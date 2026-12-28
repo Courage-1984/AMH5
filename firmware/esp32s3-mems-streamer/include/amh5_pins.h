@@ -1,0 +1,55 @@
+/*
+ * Project AMH5 — verified ESP32-S3 pin map and binary framing protocol.
+ *
+ * Path A: ESP32-S3 <-> 3-axis MEMS accelerometer over the default SPI2 bus.
+ *
+ * SAFETY (non-negotiable):
+ *   - 3.3 V logic ONLY. Never apply 5 V to the MEMS breakout (3.6 V abs max).
+ *   - Avoid PSRAM pins (GPIO 35-37) and strapping pins (0, 3, 45, 46).
+ *   - Use the native USB-CDC port for streaming (ARDUINO_USB_CDC_ON_BOOT=1).
+ *
+ * The Python-side decoder (src/amh5/capture/mems_reader.py) must stay in step
+ * with AMH5_FRAME_MAGIC and the AMH5Frame layout below.
+ */
+
+#ifndef AMH5_PINS_H
+#define AMH5_PINS_H
+
+#include <stdint.h>
+
+/* ---- SPI2 pin map (verified) ---- */
+#define AMH5_PIN_CS 10   /* chip select            */
+#define AMH5_PIN_MOSI 11 /* master out / SDA / SDI */
+#define AMH5_PIN_SCK 12  /* serial clock / SCL     */
+#define AMH5_PIN_MISO 13 /* master in  / SDO / SA0 */
+
+/* ---- Sample-rate presets (output data rate, Hz) ---- */
+/* LIS3DH: 1.344 kHz in 12-bit High-Resolution mode (AMH5 default).           */
+/* Do NOT use the 5.376 kHz 8-bit Low-Power mode for ML-grade data.           */
+#define AMH5_ODR_LIS3DH_HZ 1344
+/* ADXL345: 3.2 kHz in Full-Resolution mode (10-13 bit, 3.9 mg/LSB).          */
+#define AMH5_ODR_ADXL345_HZ 3200
+
+/* ---- Binary framing protocol ---- */
+/* Frame sync word; must match FRAME_MAGIC in mems_reader.py.                  */
+#define AMH5_FRAME_MAGIC 0xA3D5u
+
+/*
+ * One streamed sample frame (little-endian, packed = 18 bytes):
+ *   magic  : uint16  frame sync word (AMH5_FRAME_MAGIC)
+ *   seq    : uint32  monotonic counter (host-side drop detection)
+ *   micros : uint32  ESP32 micros() timestamp
+ *   ax,ay,az : int16 raw acceleration counts (sensor-native LSB)
+ */
+#pragma pack(push, 1)
+typedef struct {
+  uint16_t magic;
+  uint32_t seq;
+  uint32_t micros;
+  int16_t ax;
+  int16_t ay;
+  int16_t az;
+} AMH5Frame;
+#pragma pack(pop)
+
+#endif /* AMH5_PINS_H */
