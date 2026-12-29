@@ -11,5 +11,5 @@ export const STEPS = [
   { title: 'Connect power and audio', text: 'Plug in the ESP32-S3, the sound card and the Lightning adapter.',
     check: 'Windows lists the COM port and microphone', ids: ['usb_cable', 'esp32', 'soundcard', 'lightning_adapter', 'laptop'] },
   { title: 'Record the first take', text: 'Keep still, tap once, play the haptics, then tap once more.',
-    check: 'Both sync taps show on the trace', ids: ['phone', 'mems', 'piezo', 'laptop'], demo: 'sync' }
+    check: 'Both sync taps show on the trace', ids: ['phone', 'mems', 'piezo', 'laptop'], demo: 'take' }
 ];

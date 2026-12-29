@@ -20,6 +20,8 @@ renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.autoUpdate = false;   // redrawn only when something moves
 renderer.localClippingEnabled = true;
 container.appendChild(renderer.domElement);
+// A restored graphics context starts without shadows, so draw them again.
+renderer.domElement.addEventListener('webglcontextrestored', () => invalidate());
 
 export const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -56,6 +58,7 @@ scene.add(underLight);
 
 // --- Rendering on demand: nothing is drawn until something asks for a frame ---
 let drawFrame = null, scheduled = false;
+export const framePending = () => scheduled;
 export function setFrame(callback) { drawFrame = callback; }
 // *moved* is false when only the camera or the labels changed, so the shadows still hold.
 export function invalidate(moved = true) {

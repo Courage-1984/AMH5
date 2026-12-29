@@ -1,6 +1,6 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
-import { COMPONENT_DB, cardFor } from './components.js';
+import { COMPONENT_DB, cardFor, detailsFor } from './components.js';
 import { DEFAULTS, partShown, resetState, setPathState, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
@@ -12,7 +12,7 @@ import { applyLayout } from './rig.js';
 import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
 import { applyVisualState, cutAway, focusOn, isFaded } from './visual.js';
-import { VIEW_NAMES, frameBox, goToView, onUserMove, refit, resizeCamera } from './camera.js';
+import { VIEW_NAMES, frameBox, goToView, onUserMove, refit, rememberPose, resizeCamera, returnToPose } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS } from './guide.js';
 import { writeUrl } from './url.js';
@@ -68,6 +68,7 @@ export function setRig(name) {
 export function setPath(path, on) {
   setPathState(path, on);
   if (state.selected && !partAvailable(state.selected)) closeCard();
+  if (state.selected) fillCard();   // the piezo's text depends on the path
   refocus();
   refresh();
 }
@@ -77,6 +78,7 @@ const cycleRig = () => { const names = ['cradle', 'foam', 'desk']; setRig(names[
 // --- Side panel: the part card, the build guide or the parts list, one at a time ---
 let guideStep = -1;   // the open step, or -1 when the guide is closed
 let opener = null;    // where keyboard focus returns when a panel closes
+const sideOpen = () => ['card', 'guide', 'parts'].some((id) => !$(id).hidden);
 function showSide(name) {
   ['card', 'guide', 'parts'].forEach((id) => { $(id).hidden = id !== name; });
   refit();
@@ -110,6 +112,7 @@ function frameFocus() {
 
 // Shows a part, or one wire as 'net:SCK': its card, its label, its wires, and a closer view.
 export function select(id) {
+  if (!sideOpen()) rememberPose();
   const part = partOfSelection(id);
   if (!partAvailable(id)) {   // chosen from the list: bring it into the scene first
     if (RIG_PARTS[part]) changeRig(RIG_PARTS[part]);
@@ -119,7 +122,16 @@ export function select(id) {
   state.selected = id;
   state.spotlight = null;
   refocus();
-  const text = cardFor(id), full = COMPONENT_DB[part];
+  fillCard();
+  $('card-more').open = false;
+  showClearance();
+  $('hint').textContent = '';
+  showSide('card');
+  refresh();
+  frameFocus();
+}
+function fillCard() {
+  const text = cardFor(state.selected), full = detailsFor(partOfSelection(state.selected));
   $('card-name').textContent = text.name;
   $('card-line').textContent = text.line;
   $('card-facts').replaceChildren(...text.facts.map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
@@ -129,12 +141,6 @@ export function select(id) {
   $('more-role').textContent = full.role;
   $('more-spec').textContent = full.spec;
   $('more-safety').textContent = full.safety;
-  $('card-more').open = false;
-  showClearance();
-  $('hint').textContent = '';
-  showSide('card');
-  refresh();
-  frameFocus();
 }
 // Leaves the part, back to the guide if one is running.
 function closeCard() {
@@ -144,6 +150,7 @@ function closeCard() {
 }
 
 function showStep(index) {
+  if (!sideOpen()) rememberPose();
   guideStep = index;
   const step = STEPS[index];
   state.selected = null;
@@ -170,8 +177,12 @@ $('guide-next').addEventListener('click', () => { if (guideStep < STEPS.length -
 function closeSide() {
   if (state.selected) closeCard();
   else { guideStep = -1; refocus(); showSide(null); }
+  if (guideStep >= 0) frameFocus();
+  else {
+    returnToPose();
+    if (state.view === 'sensors') spotlightSensors();
+  }
   refresh();
-  if (guideStep >= 0) frameFocus(); else goToView('overview');
   if (opener?.isConnected && $('card').hidden && $('guide').hidden) opener.focus();
 }
 all('[data-close]').forEach((b) => b.addEventListener('click', closeSide));
@@ -250,7 +261,8 @@ canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clie
 canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
   const hit = pick(e);
-  if (!hit || (hit.id === 'desk' && state.selected)) { if (state.selected) closeSide(); return; }
+  // The desk is too easily hit by accident, so it opens from the parts list only.
+  if (!hit || hit.id === 'desk') { if (state.selected) closeSide(); return; }
   opener = null;
   select(hit.id);
 });
@@ -287,14 +299,15 @@ const onPress = (selector, action) => all(selector).forEach((b) => b.addEventLis
 }));
 const leavePart = () => { state.selected = null; state.spotlight = null; guideStep = -1; refocus(); showSide(null); };
 // The sensors sit under the phone, so their view fades everything else.
+function spotlightSensors() { state.spotlight = ['mems', 'piezo']; refocus(); }
 export function showView(name, seconds) {
   leavePart();
-  if (name === 'sensors') { state.spotlight = ['mems', 'piezo']; refocus(); }
+  if (name === 'sensors') spotlightSensors();
   goToView(name, seconds);
   refresh();
 }
 onPress('[data-rig]', (b) => setRig(b.dataset.rig));
-onPress('[data-view]', (b) => showView(b.dataset.view));
+onPress('[data-view]', (b) => { closeMenus(true); showView(b.dataset.view); });
 onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
 onPress('[data-toggle]', (b) => setOption(b.dataset.toggle, !state[b.dataset.toggle]));
 onPress('[data-shell]', (b) => setOption('shellOpacity', Number(b.dataset.shell)));
@@ -303,7 +316,9 @@ onPress('#sound', () => { sound.on = !sound.on; refresh(); });
 onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
 onPress('#open-guide', () => { opener = $('menu-more-button'); closeMenus(); showStep(0); $('guide-next').focus(); });
 onPress('#open-parts', () => {
-  opener = $('menu-more-button'); closeMenus(); leavePart(); refresh(); showSide('parts');
+  opener = $('menu-more-button'); closeMenus();
+  if (!sideOpen()) rememberPose();
+  leavePart(); refresh(); showSide('parts');
   $('parts-list').querySelector('button').focus();
 });
 onPress('#open-shortcuts', () => { closeMenus(); $('shortcuts').showModal(); });

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM, toScene, world } from './units.js';
 import { reducedMotion, state } from './state.js';
-import { camera, controls, invalidate, renderer, scene, setFrame } from './stage.js';
+import { camera, controls, framePending, invalidate, renderer, scene, setFrame } from './stage.js';
 import { interactables } from './registry.js';
 import { pins, pinPosition } from './parts.js';
 import * as bench from './bench.js';
@@ -20,11 +20,12 @@ import { readUrl } from './url.js';
 import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView } from './ui.js';
 
 let last = 0, frames = 0;
+let running = false;   // the last frame asked for this one, so the time between them counts
 let restless = true;   // the clearance figure is refreshed once things come to rest
 
 function frame(now) {
-  // After a rest there is no meaningful time since the last frame.
-  const dt = now - last < 100 ? Math.max(0.001, (now - last) / 1000) : 1 / 60;
+  // After a rest there is no meaningful time since the last frame. The cap covers a hidden tab.
+  const dt = running ? THREE.MathUtils.clamp((now - last) / 1000, 0.001, 0.25) : 1 / 60;
   last = now; frames++;
 
   const cameraMoving = stepCamera(dt);
@@ -36,15 +37,16 @@ function frame(now) {
     state.explodeCurrent += (state.explodeTarget - state.explodeCurrent) * (reducedMotion() ? 1 : Math.min(1, dt * 8));
     if (Math.abs(state.explodeTarget - state.explodeCurrent) < 5e-4) state.explodeCurrent = state.explodeTarget;
   }
-  const running = isActive();
-  placeMovingParts(stepSimulation(Math.min(dt, 0.05)));
+  const playing = isActive();
+  placeMovingParts(stepSimulation(dt));
   if (updateWiring()) restless = true;
-  else if (restless && !running && !exploding) { restless = false; showClearance(); }
+  else if (restless && !playing && !exploding) { restless = false; showClearance(); }
   movePulses(dt, isActive() && !reducedMotion());
   drawScopes();
   renderer.render(scene, camera);
   updateLabels();
-  if (running || exploding || restless) invalidate(); else if (cameraMoving) invalidate(false);
+  if (playing || exploding || restless) invalidate(); else if (cameraMoving) invalidate(false);
+  running = framePending();
 }
 
 // Internals for the browser checks in tests/e2e; exposed only with ?debug=1.
@@ -53,6 +55,7 @@ if (query.get('debug') === '1') {
   window.__AMH5__ = {
     THREE, MM, toScene, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
     foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, bench, cradle, ...phoneParts,
+    renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
   };
 }

@@ -1,5 +1,6 @@
 // Inspector text for every part. Hardware numbers come from config.py via data.js.
 import { rig, netlist } from './data.js';
+import { state } from './state.js';
 
 const { device, taptic, sensors, esp32_pins: pins } = rig;
 const lra = rig.phone.taptic_engine;
@@ -111,14 +112,14 @@ export const COMPONENT_DB = {
     name: 'Red Silicone Wire — 3.3 V Power',
     path: 'A', badge: 'Path A: SPI',
     role: 'Supplies regulated 3.3 V from the ESP32-S3 to the MEMS breakout. Floppy 28–30 AWG silicone so it never tugs the phone.',
-    spec: `${describeNet('3V3', 'VIN / 3V3')}\nGauge: 28–30 AWG slack silicone (~15 cm)`,
+    spec: `${describeNet('3V3', 'VIN / 3V3')}\nGauge: 28–30 AWG slack silicone (~25 cm, cut to fit)`,
     safety: 'NEVER connect this wire to the ESP32 5V pin. Double-check with USB unplugged.'
   },
   wire_gnd: {
     name: 'Black Silicone Wire — Common Ground',
     path: 'A', badge: 'Path A: SPI',
     role: 'Shared electrical ground reference between the ESP32-S3 and the MEMS accelerometer.',
-    spec: `${describeNet('GND', 'GND')}\nGauge: 28–30 AWG slack silicone (~15 cm)`,
+    spec: `${describeNet('GND', 'GND')}\nGauge: 28–30 AWG slack silicone (~25 cm, cut to fit)`,
     safety: 'A loose ground causes corrupted SPI readings — seat it firmly.'
   },
   wire_sck: {
@@ -131,7 +132,7 @@ export const COMPONENT_DB = {
   wire_mosi: {
     name: 'Blue Silicone Wire — SPI MOSI (SDI)',
     path: 'A', badge: 'Path A: SPI',
-    role: 'Sends register configuration commands (e.g. 12-bit High-Resolution mode) from the ESP32-S3 to the sensor.',
+    role: 'Sends register configuration commands (e.g. the 3,200 Hz rate and ±16 g range) from the ESP32-S3 to the sensor.',
     spec: `${describeNet('MOSI', 'SDA / SDI')}`,
     safety: 'Do not confuse SDA/SDI (MOSI) with SDO/SA0 (MISO).'
   },
@@ -284,4 +285,12 @@ export function netCard(name) {
   return { ...COMPONENT_DB[partOfNet(net)], name: `${name.replace(/_C$/, '').replace('_', ' ')} wire`, line: net.ends.map(endName).join(' → '), facts: [], warn };
 }
 // Card text for any selection: a part ID, or 'net:SCK' for one wire.
-export const cardFor = (id) => (id.startsWith('net:') ? netCard(id.slice(4)) : { ...COMPONENT_DB[id], name: COMPONENT_DB[id].label });
+export function cardFor(id) {
+  if (id.startsWith('net:')) return netCard(id.slice(4));
+  const card = { ...detailsFor(id), name: COMPONENT_DB[id].label };
+  if (id === 'piezo') card.facts = [`Path ${state.paths.C ? 'C' : 'B'}`, ...card.facts.slice(1)];
+  return card;
+}
+// The long text of a part. The piezo feeds either the sound card or the ESP32-S3.
+export const detailsFor = (id) => (id === 'piezo' && state.paths.C ? { ...COMPONENT_DB.piezo, role: PIEZO_ON_PATH_C } : COMPONENT_DB[id]);
+const PIEZO_ON_PATH_C = `Contact microphone on the lower rear glass (brass rim on Prestik). On Path C the ESP32-S3 reads it on GPIO ${rig.piezo_adc.adc_gpio}, through the bias and clamp circuit.`;

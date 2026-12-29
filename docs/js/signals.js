@@ -2,7 +2,15 @@
 // Pure: the same event gives the same samples whatever the frame rate.
 const TAU = Math.PI * 2;
 
-export const DURATION = { click: 0.2, typing: 0.4, sync: 0.15, music: 0.95 };
+export const DURATION = { click: 0.2, typing: 0.4, sync: 0.15, music: 0.95, take: 2.2 };
+// A whole take in miniature: Start tap, haptics, End tap, each with its start time.
+const TAKE = [['sync', 0.2], ['music', 0.7], ['sync', 2.0]];
+// The simple event going on *t* seconds into *type*, and how far into it that is.
+export function phaseAt(type, t) {
+  if (type !== 'take') return { type, t };
+  const [part, start] = TAKE.findLast(([, from]) => t >= from) ?? [null, 0];
+  return part && t - start <= DURATION[part] ? { type: part, t: t - start } : { type: null, t: 0 };
+}
 
 // A repeatable noise value in ±0.5 for sample *n* of *channel*.
 function noise(n, channel) {
@@ -12,9 +20,10 @@ function noise(n, channel) {
 const decay = (t, rate) => (t < 0 ? 0 : Math.exp(-t * rate));
 
 // [x, y, z] in g and the piezo in arbitrary units, *t* seconds after the event began.
-export function eventAt(type, t, sim) {
+export function eventAt(whole, elapsed, sim) {
+  const { type, t } = phaseAt(whole, elapsed);
   const click = TAU * sim.click_hz;
-  if (t < 0 || t > DURATION[type]) return [0, 0, 0, 0];
+  if (!type || t < 0 || t > DURATION[type]) return [0, 0, 0, 0];
   if (type === 'click') {
     const e = decay(t, 24);
     return [2 * e * Math.sin(click * t), 0, 0.2 * e * Math.sin(click * t), 1.9 * e * Math.sin(click * t)];
@@ -43,12 +52,17 @@ export function fingerHeight(t, sim, rest = 30) {
 
 export class Recorder {
   constructor(sim, memsRate, piezoRate) {
-    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null, held: 0 });
-    this.mems = [0, 1, 2].map(() => new Float32Array(Math.round(sim.scope_window_s * memsRate)));
-    this.piezo = new Float32Array(Math.round(sim.scope_window_s * piezoRate));
+    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null, held: 0, window: sim.scope_window_s });
+    const longest = Math.max(sim.scope_window_s, sim.take_window_s);
+    this.mems = [0, 1, 2].map(() => new Float32Array(Math.round(longest * memsRate)));
+    this.piezo = new Float32Array(Math.round(longest * piezoRate));
     this.memsCount = 0; this.piezoCount = 0;   // samples taken so far; the buffers are rings
   }
-  start(type) { this.event = { type, start: this.time }; this.held = 0; }
+  // *window* is how many seconds the traces show.
+  start(type) {
+    this.event = { type, start: this.time }; this.held = 0;
+    this.window = type === 'take' ? this.sim.take_window_s : this.sim.scope_window_s;
+  }
   clear() { [...this.mems, this.piezo].forEach((ring) => ring.fill(0)); this.event = null; this.held = 0; }
   get age() { return this.event ? this.time - this.event.start : Infinity; }
   step(dt, onDesk = false) {

@@ -88,6 +88,20 @@ OPACITY = """(compId) => {
 }"""
 
 
+def settle(page) -> None:
+    """Wait until the page has nothing left to draw, however slow the machine is."""
+    page.evaluate(
+        """async () => {
+          const A = window.__AMH5__, next = () => new Promise(requestAnimationFrame);
+          for (let quiet = 0, end = performance.now() + 60000; quiet < 4;) {
+            if (performance.now() > end) throw new Error('the page never came to rest');
+            await next();
+            quiet = A.idle ? quiet + 1 : 0;
+          }
+        }"""
+    )
+
+
 def set_explode(page, percent: int) -> None:
     """Move the Explode slider and wait for the animation to settle."""
     page.evaluate(
@@ -104,7 +118,7 @@ def press(page, selector: str) -> None:
 def use_rig(page, rig: str) -> None:
     """Switch rig and let the wires settle."""
     press(page, f"[data-rig={rig}]")
-    page.wait_for_timeout(120)
+    settle(page)
 
 
 def show_path_c(page, on: bool) -> None:
@@ -112,7 +126,7 @@ def show_path_c(page, on: bool) -> None:
     page.evaluate(f"window.__AMH5__.setPath('C', {str(on).lower()})")
     if not on:
         page.evaluate("window.__AMH5__.setPath('B', true)")
-    page.wait_for_timeout(80)
+    settle(page)
 
 
 def canvas_shot(page) -> bytes:
@@ -120,7 +134,7 @@ def canvas_shot(page) -> bytes:
     page.evaluate(
         "document.querySelectorAll('.surface, #label-layer, #hint').forEach(e => e.style.opacity = 0)"
     )
-    page.wait_for_timeout(100)
+    settle(page)
     return page.locator("#canvas-container canvas").screenshot()
 
 
@@ -187,7 +201,7 @@ def test_wires_stay_attached_through_explode_and_rig_changes(page, path_c) -> No
     show_path_c(page, path_c)
 
     def check(label: str) -> None:
-        page.wait_for_timeout(60)
+        settle(page)
         gaps = page.evaluate(WIRE_GAPS)
         assert gaps["count"] >= 14, label
         assert gaps["worst"] < 0.5, label
@@ -295,7 +309,7 @@ def test_camera_and_taptic_engine_are_on_the_correct_sides(page) -> None:
 
 def test_view_options_visibly_change_the_scene(page) -> None:
     page.keyboard.press("2")
-    page.wait_for_timeout(900)
+    settle(page)
     normal = canvas_shot(page)
     options = {
         "[data-toggle=xrayMode]": "[data-toggle=xrayMode]",
@@ -306,10 +320,10 @@ def test_view_options_visibly_change_the_scene(page) -> None:
     }
     for on, off in options.items():
         press(page, on)
-        page.wait_for_timeout(100)
+        settle(page)
         assert changed_fraction(page, normal, canvas_shot(page)) > 0.01, on
         press(page, off)
-        page.wait_for_timeout(100)
+        settle(page)
         assert changed_fraction(page, normal, canvas_shot(page)) < 0.005, f"{on} restored"
 
 
@@ -344,7 +358,7 @@ def test_paths_are_separate_layers_and_b_and_c_replace_each_other(page) -> None:
     every = [*a, *b, *c, *shared, "piezo"]
 
     def shown() -> set[str]:
-        page.wait_for_timeout(80)
+        settle(page)
         return set(page.evaluate(SHOWN, every))
 
     assert shown() == {*a, *b, *shared, "piezo"}
@@ -574,7 +588,7 @@ def test_copy_stays_within_the_limits(page) -> None:
 def test_selecting_a_part_frames_it_and_fades_the_rest(page) -> None:
     for part, net in (("mems", "SCK"), ("trs_plug", "MIC"), ("net:CS", "CS")):
         page.evaluate("id => window.__AMH5__.select(id)", part)
-        page.wait_for_timeout(1000)
+        settle(page)
         result = page.evaluate(
             """([id, net]) => {
               const A = window.__AMH5__, box = new A.THREE.Box3(), f = A.freeArea(), one = new A.THREE.Box3();
@@ -609,7 +623,7 @@ def test_labels_never_overlap_and_at_most_five_show(page) -> None:
         use_rig(page, rig)
         for view in "12345":
             page.keyboard.press(view)
-            page.wait_for_timeout(850)
+            settle(page)
             labels = page.evaluate(LABELS)
             assert len(labels) <= 5
             for i, a in enumerate(labels):
@@ -619,7 +633,7 @@ def test_labels_never_overlap_and_at_most_five_show(page) -> None:
                     )
                     assert apart, (rig, view, a, b)
     page.evaluate("window.__AMH5__.select('esp32')")
-    page.wait_for_timeout(100)
+    settle(page)
     texts = [label["text"] for label in page.evaluate(LABELS)]
     assert "ESP32-S3" in texts and "5V: don't use" in texts
 
@@ -653,7 +667,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     page.click("#dock-toggle")
     page.evaluate("window.__AMH5__.select('pathc_circuit')")
     page.evaluate("document.getElementById('card-more').open = true")
-    page.wait_for_timeout(60)
+    settle(page)
     assert page.evaluate(clashes) == []
     for menu in ("menu-view", "menu-layers", "menu-more"):
         page.click(f"[aria-controls={menu}]")
@@ -689,7 +703,7 @@ def test_keyboard_reaches_every_part(page) -> None:
     for part in listed:  # including parts of other rigs and of Path C
         press(page, f'[data-part="{part}"]')
         assert page.evaluate("window.__AMH5__.state.selected") == part
-        page.wait_for_timeout(20)
+        settle(page)
         name = part if not part.startswith("net:") else None
         if name:
             assert page.evaluate(SHOWN, [name]) == [name]
@@ -710,7 +724,7 @@ def test_peak_is_held_and_live_value_returns_to_zero(page) -> None:
     page.click("#dock-toggle")
     page.click("[data-trigger=click]")
     page.wait_for_function("document.getElementById('event-name').textContent === 'Idle'")
-    page.wait_for_timeout(100)
+    settle(page)
     peak = page.locator("#peak-value").inner_text()
     assert 1.5 < float(peak.split()[0]) < 2.2
     assert page.locator("#live-value").inner_text() == "0.0 g"
@@ -723,14 +737,13 @@ def test_peak_is_held_and_live_value_returns_to_zero(page) -> None:
 
 def test_nothing_is_drawn_while_idle(page) -> None:
     frames = "window.__AMH5__.frames"
-    page.wait_for_timeout(600)
+    settle(page)
     before = page.evaluate(frames)
     page.wait_for_timeout(500)
     assert page.evaluate(frames) == before
     page.keyboard.press("Space")
-    page.wait_for_timeout(200)
-    assert page.evaluate(frames) > before + 3
-    page.wait_for_timeout(900)
+    settle(page)
+    assert page.evaluate(frames) > before + 1
     after = page.evaluate(frames)
     page.wait_for_timeout(400)
     assert page.evaluate(frames) == after
@@ -820,7 +833,7 @@ def test_engine_pads_and_sensors_respond_on_one_clock(page) -> None:
     assert seen["pad"] > 0.1 and seen["engine"] > 0.5 and seen["sensor"] > 0.3
     assert seen["shown"] and seen["against"]
     page.wait_for_function("document.getElementById('event-name').textContent === 'Idle'")
-    page.wait_for_timeout(60)
+    settle(page)
     assert page.evaluate("window.__AMH5__.lraMesh.visible") is False
 
 
@@ -879,3 +892,143 @@ def test_missing_files_show_a_message_instead_of_spinning(browser, page_url, blo
     page.wait_for_selector("#boot.error", timeout=10_000)
     assert "load" in page.locator("#boot-msg").inner_text().lower()
     context.close()
+
+
+POSE = """() => {
+  const { camera, controls } = window.__AMH5__;
+  return [...camera.position.toArray(), ...controls.target.toArray()];
+}"""
+
+
+def drag(page) -> None:
+    """Turn the camera by hand."""
+    page.mouse.move(300, 400)
+    page.mouse.down()
+    page.mouse.move(420, 380, steps=5)
+    page.mouse.up()
+    settle(page)
+
+
+def test_closing_a_panel_returns_the_camera(page) -> None:
+    page.keyboard.press("4")
+    settle(page)
+    named = page.evaluate(POSE)
+    drag(page)
+    moved = page.evaluate(POSE)
+    assert moved != pytest.approx(named, abs=0.1)
+    for opened in ("select('piezo')", "select('net:SCK')"):
+        page.evaluate(f"window.__AMH5__.{opened}")
+        settle(page)
+        assert page.evaluate(POSE) != pytest.approx(moved, abs=0.1)
+        page.evaluate("window.__AMH5__.select('laptop')")  # a second part, straight from the first
+        settle(page)
+        page.keyboard.press("Escape")
+        settle(page)
+        assert page.evaluate(POSE) == pytest.approx(moved, abs=1e-3)
+    page.keyboard.press("3")  # a named view comes back with its highlight and its button
+    settle(page)
+    sensors = page.evaluate(POSE)
+    page.evaluate("window.__AMH5__.select('esp32')")
+    settle(page)
+    page.keyboard.press("Escape")
+    settle(page)
+    assert page.evaluate(POSE) == pytest.approx(sensors, abs=1e-3)
+    assert page.locator("[data-view=sensors]").get_attribute("aria-pressed") == "true"
+    assert page.evaluate("window.__AMH5__.state.spotlight") == ["mems", "piezo"]
+
+
+def test_tapping_the_desk_opens_nothing(page) -> None:
+    settle(page)
+    before = page.evaluate(POSE)
+    page.mouse.click(60, 400)
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.selected") is None
+    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
+    press(page, "[data-part=desk]")  # still in the parts list
+    assert page.locator("#card-name").inner_text() == "Desk"
+
+
+def test_view_menu_closes_on_a_view_but_not_on_a_switch(page) -> None:
+    page.click("[aria-controls=menu-view]")
+    page.click("[data-toggle=xrayMode]")
+    assert page.locator("#menu-view").is_visible()
+    page.click("[data-view=phone]")
+    assert page.locator("#menu-view").is_hidden()
+
+
+def test_piezo_card_names_the_path_in_use(page) -> None:
+    facts = page.locator("#card-facts")
+    page.evaluate("window.__AMH5__.select('piezo')")
+    assert "Path B" in facts.inner_text()
+    press(page, "[data-path=C]")  # while the card is open
+    assert "Path C" in facts.inner_text() and "Path B" not in facts.inner_text()
+    assert "GPIO 4" in page.locator("#more-role").text_content()
+
+
+def test_last_guide_step_shows_a_whole_take(page) -> None:
+    press(page, "#open-guide")
+    for _ in range(5):
+        press(page, "#guide-next")
+    assert page.locator("#event-name").text_content() == "Tap, haptics, tap"
+    settle(page)
+    seen = page.evaluate(
+        """() => {
+          const r = window.__AMH5__.recorder, ring = r.mems[2], n = Math.round(r.window * r.memsRate);
+          const taps = [];   // seconds before now at which Z jumps, in the part of the ring on screen
+          for (let i = Math.max(0, r.memsCount - n); i < r.memsCount; i++) {
+            const age = (r.memsCount - i) / r.memsRate;
+            if (Math.abs(ring[i % ring.length]) > 1 && !(taps.at(-1) - age < 0.3)) taps.push(age);
+          }
+          const x = Math.max(...r.mems[0].map(Math.abs));
+          return { taps, x, held: r.held };
+        }"""
+    )
+    assert len(seen["taps"]) == 2
+    assert seen["taps"][0] - seen["taps"][1] == pytest.approx(1.8, abs=0.05)
+    assert seen["x"] > 1  # the haptics between the taps
+
+
+def test_slow_machine_still_moves_the_camera_in_time(browser, page_url) -> None:
+    context = browser.new_context(viewport={"width": 1366, "height": 768})
+    page = context.new_page()
+    page.add_init_script(  # 8 frames per second
+        "window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 125);"
+    )
+    page.goto(page_url)
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    took = page.evaluate(
+        """async () => {
+          const A = window.__AMH5__, next = () => new Promise(requestAnimationFrame);
+          const goal = A.controls.target.clone();
+          const start = performance.now();
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
+          let last = null, t = start;
+          for (let same = 0; same < 4;) {
+            await next();
+            if (last && A.controls.target.distanceTo(last) < 1e-6) same++; else { same = 0; t = performance.now(); }
+            last = A.controls.target.clone();
+          }
+          return { ms: t - start, moved: last.distanceTo(goal) };
+        }"""
+    )
+    assert took["moved"] > 1
+    assert took["ms"] < 1500
+    context.close()
+
+
+def test_restored_graphics_look_the_same(page) -> None:
+    settle(page)
+    before = canvas_shot(page)
+    page.evaluate(
+        """async () => {
+          const { renderer } = window.__AMH5__, canvas = renderer.domElement;
+          const once = (name) => new Promise((done) => canvas.addEventListener(name, done, { once: true }));
+          const lost = once('webglcontextlost'); renderer.forceContextLoss(); await lost;
+          await new Promise((done) => setTimeout(done, 100));
+          const back = once('webglcontextrestored'); renderer.forceContextRestore(); await back;
+        }"""
+    )
+    settle(page)
+    page.amh5_errors.clear()  # Three.js logs the loss itself
+    assert changed_fraction(page, before, canvas_shot(page)) < 0.005

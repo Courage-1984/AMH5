@@ -2,7 +2,7 @@
 import { rig } from './data.js';
 import { partShown, reducedMotion, state } from './state.js';
 import { invalidate } from './stage.js';
-import { DURATION, Recorder, eventAt, fingerHeight } from './signals.js';
+import { DURATION, Recorder, eventAt, fingerHeight, phaseAt } from './signals.js';
 import { laptopScreenCtx, laptopScreenTex } from './textures.js';
 import { brassDisc, lraMat, lraMesh, memsBoard } from './phone.js';
 import { fingerGroup, setFingerHeight } from './rig.js';
@@ -18,7 +18,7 @@ export const isActive = () => recorder.event !== null || tail > 0;
 
 const READOUT = {
   sync: 'Sync tap, broadband', click: `Taptic click, ${sim.click_hz} Hz`,
-  typing: 'Finger strike, then click', music: `Music burst, ~${sim.click_hz} Hz`
+  take: 'Tap, haptics, tap', typing: 'Finger strike, then click', music: `Music burst, ~${sim.click_hz} Hz`
 };
 // Starts one event on the shared clock. Returns false where the rig cannot show it.
 export function triggerPulse(type) {
@@ -56,20 +56,21 @@ export function stepSimulation(dt) {
     recorder.step(dt, state.rig === 'desk');
     if (!recorder.event) { tail -= dt; if (tail <= 0) $('event-name').textContent = 'Idle'; }
   }
-  const { event } = recorder, still = { x: 0, y: 0, z: 0 };
-  setFingerHeight(event?.type === 'typing' ? fingerHeight(recorder.age, sim) : 30);
+  const still = { x: 0, y: 0, z: 0 };
+  const event = recorder.event && phaseAt(recorder.event.type, recorder.age);
+  setFingerHeight(event?.type === 'typing' ? fingerHeight(event.t, sim) : 30);
   fingerGroup.visible = event?.type === 'typing';
-  const t = event ? recorder.age - (event.type === 'typing' ? sim.finger_contact_s : 0) : -1;
+  const t = event?.type ? event.t - (event.type === 'typing' ? sim.finger_contact_s : 0) : -1;
   const level = t < 0 ? 0 : event.type === 'music' ? 1 : Math.exp(-t * 14);
   // A sync tap comes from outside the phone, so the engine takes no part in it.
-  const engine = event && event.type !== 'sync';
+  const engine = event?.type && event.type !== 'sync';
   lraMesh.visible = lraMesh.userData.wanted || Boolean(engine);
   lraMat.emissiveIntensity = engine ? 0.3 + 0.9 * level : 0.3;
   memsBoard.material.emissiveIntensity = partShown('mems') ? 0.9 * level : 0;
   brassDisc.material.emissiveIntensity = 0.6 * level;
   const swing = reducedMotion() ? 0 : 0.7 * level * Math.sin(t * 90);
   lraMesh.position.x = lraRest - (engine ? 2.5 * swing : 0);   // the mass moves against the phone
-  if (!event) return still;
+  if (!event?.type) return still;
   return { x: event.type === 'sync' ? 0 : swing, y: event.type === 'click' || event.type === 'music' ? 0 : swing * 0.5, z: 0 };
 }
 
@@ -79,14 +80,14 @@ function fit(canvas) {
   if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
   return w > 0;
 }
-// Draw a ring buffer as one min–max bar per pixel column, so no peak is lost.
-function trace(ctx, ring, count, colour, range) {
-  const { width, height } = ctx.canvas, n = ring.length, mid = height / 2, scale = (height * 0.45) / range;
+// Draw the newest part of a ring buffer as one min–max bar per pixel column, so no peak is lost.
+function trace(ctx, ring, count, rate, colour, range) {
+  const { width, height } = ctx.canvas, n = Math.min(ring.length, Math.round(recorder.window * rate)), first = count - n + ring.length, mid = height / 2, scale = (height * 0.45) / range;
   ctx.fillStyle = colour;
   for (let px = 0; px < width; px++) {
     let lo = Infinity, hi = -Infinity;
     for (let i = Math.floor((px * n) / width), end = Math.max(i + 1, Math.floor(((px + 1) * n) / width) + 1); i < end && i < n; i++) {
-      const v = ring[(count + i) % n];   // the oldest sample is at the write position
+      const v = ring[(first + i) % ring.length];
       if (v < lo) lo = v; if (v > hi) hi = v;
     }
     ctx.fillRect(px, mid - hi * scale, 1, Math.max(1.2, (hi - lo) * scale));
@@ -100,16 +101,17 @@ function axes(ctx, range, unit) {
   ctx.fillRect(0, height / 2, width, 1);
   ctx.fillStyle = '#a6adc8'; ctx.font = `${12 * dpr}px "JetBrains Mono", monospace`; ctx.textBaseline = 'top';
   ctx.textAlign = 'left'; ctx.fillText(`±${range} ${unit}`, 4 * dpr, 3 * dpr);
-  ctx.textAlign = 'right'; ctx.fillText(`${(sim.scope_window_s * 1000) / 5} ms/div`, width - 4 * dpr, 3 * dpr);
+  ctx.textAlign = 'right'; ctx.fillText(`${Math.round((recorder.window * 1000) / 5)} ms/div`, width - 4 * dpr, 3 * dpr);
   ctx.textAlign = 'left';
 }
+// A real accelerometer also reads 1 g along whichever axis points up.
+const MEMS_UNIT = 'g, gravity removed';
 const COLOURS = { x: '#f38ba8', y: '#7f849c', z: '#89b4fa', piezo: '#fab387' };
 function drawMems(ctx) {
   const [x, y, z] = recorder.mems;
-  trace(ctx, y, recorder.memsCount, COLOURS.y, 3);
-  trace(ctx, z, recorder.memsCount, COLOURS.z, 3);
-  trace(ctx, x, recorder.memsCount, COLOURS.x, 3);
+  [[y, 'y'], [z, 'z'], [x, 'x']].forEach(([ring, axis]) => trace(ctx, ring, recorder.memsCount, recorder.memsRate, COLOURS[axis], 3));
 }
+const drawPiezo = (ctx) => trace(ctx, recorder.piezo, recorder.piezoCount, recorder.piezoRate, COLOURS.piezo, 3);
 
 const RIG_LABEL = { cradle: 'CRADLE', foam: 'FOAM', desk: 'DESK: BAD' };
 export function drawScopes() {
@@ -120,8 +122,8 @@ export function drawScopes() {
   }
   if (fit(memsCanvas) && fit(piezoCanvas)) {
     const mems = memsCanvas.getContext('2d'), piezo = piezoCanvas.getContext('2d');
-    axes(mems, 3, 'g'); drawMems(mems);
-    axes(piezo, 3, 'a.u.'); trace(piezo, recorder.piezo, recorder.piezoCount, COLOURS.piezo, 3);
+    axes(mems, 3, MEMS_UNIT); drawMems(mems);
+    axes(piezo, 3, 'a.u.'); drawPiezo(piezo);
   }
   $('live-value').textContent = `${recorder.live().toFixed(1)} g`;
   $('peak-value').textContent = `${recorder.peak().toFixed(2)} g`;
@@ -134,7 +136,7 @@ export function drawScopes() {
   lx.fillStyle = state.rig === 'desk' ? '#f38ba8' : '#a6e3a1';
   lx.fillText(RIG_LABEL[state.rig], 400, 22);
   laptopTrace(lx, 54, drawMems);
-  laptopTrace(lx, 182, (ctx) => trace(ctx, recorder.piezo, recorder.piezoCount, COLOURS.piezo, 3));
+  laptopTrace(lx, 182, drawPiezo);
   laptopScreenTex.needsUpdate = true;
 }
 const scratch = document.createElement('canvas'); scratch.width = 480; scratch.height = 108;

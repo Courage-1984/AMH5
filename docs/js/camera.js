@@ -50,9 +50,11 @@ function distanceFor(radius) {
   return THREE.MathUtils.clamp(radius * MM / Math.sin(Math.atan(reach)), controls.minDistance, controls.maxDistance);
 }
 
-function flyTo(seconds) {
+function framedPose() {
   const [target, from, radius] = framing;
-  const end = { target: target.clone().multiplyScalar(MM), from: from.clone().normalize(), distance: distanceFor(radius) };
+  return { target: target.clone().multiplyScalar(MM), from: from.clone().normalize(), distance: distanceFor(radius) };
+}
+function flyTo(seconds, end = framedPose()) {
   const arm = camera.position.clone().sub(controls.target);
   tween = { t: 0, seconds: reducedMotion() ? 0 : seconds, end,
     start: { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() } };
@@ -73,9 +75,24 @@ export function frameBox(box, seconds = 0.6) {
   framing = [sphere.center, from, THREE.MathUtils.clamp(sphere.radius * 1.25, 24, 190)];
   flyTo(seconds);
 }
+// Opening a panel moves the camera; closing it brings back what the visitor was looking at.
+let remembered = null;
+export function rememberPose() {
+  const arm = camera.position.clone().sub(controls.target);
+  remembered = { rig: state.rig, view: state.view, framing,
+    pose: { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() } };
+}
+export function returnToPose(seconds = 0.6) {
+  const back = remembered;
+  remembered = null;
+  if (!back || back.rig !== state.rig) { goToView(back?.view ?? 'overview', seconds); return; }
+  state.view = back.view;
+  framing = back.framing;
+  flyTo(seconds, framing ? undefined : back.pose);
+}
 // Panels opened, closed or resized: hold the same subject in the new free area.
 export function refit() {
-  if (framing && !tween) flyTo(0.35); else if (framing) tween.end.distance = distanceFor(framing[2]);
+  if (framing && !tween) flyTo(0.35); else if (framing && tween) tween.end.distance = distanceFor(framing[2]);
   invalidate(false);
 }
 // First view: a slow approach from further away.
