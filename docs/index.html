@@ -116,16 +116,19 @@
   </div>
 
   <div id="tools">
-    <svg id="orb" class="surface" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
+    <div id="camera-tools" class="surface" role="group" aria-label="Camera">
+      <svg id="orb" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
+      <button id="tool-out" aria-label="Zoom out" title="Zoom out" data-tip="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+      <button id="tool-in" aria-label="Zoom in" title="Zoom in" data-tip="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
+      <button id="tool-fit" aria-label="Fit all" title="Fit all" data-tip="Fit all"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+      <button data-toggle="flat" aria-label="Flat view" title="Flat view" data-tip="Flat view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM4 10h12M10 4v12"/></svg></button>
+      <button id="tool-back" aria-label="Previous view" title="Previous view" data-tip="Previous view" aria-disabled="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3L3 7l4 4M3 7h9a4.5 4.5 0 0 1 0 9H7"/></svg></button>
+    </div>
     <button id="tools-toggle" class="surface" aria-expanded="false" aria-controls="tool-strip">Tools</button>
     <div id="tool-strip" class="surface" role="group" aria-label="Tools">
       <button aria-expanded="false" aria-controls="menu-view" aria-label="Views" title="Views" data-tip="Views"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
       <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" title="Wiring" data-tip="Wiring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
       <button aria-expanded="false" aria-controls="menu-display" aria-label="Display" title="Display" data-tip="Display"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
-      <button id="tool-in" class="gap" aria-label="Zoom in" title="Zoom in" data-tip="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
-      <button id="tool-out" aria-label="Zoom out" title="Zoom out" data-tip="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
-      <button id="tool-fit" aria-label="Fit all" title="Fit all" data-tip="Fit all"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
-      <button data-toggle="flat" aria-label="Flat view" title="Flat view" data-tip="Flat view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM4 10h12M10 4v12"/></svg></button>
       <button data-toggle="sectionCut" class="gap" aria-label="Section" title="Section" data-tip="Section" data-cradle-only><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
       <button data-toggle="xrayMode" aria-label="X-Ray" title="X-Ray" data-tip="X-Ray"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c4-7 12-7 16 0c-4 7-12 7-16 0M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
       <button id="tool-explode" aria-label="Explode" title="Explode" data-tip="Explode"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
@@ -227,6 +230,7 @@
       <dt><kbd>F</kbd></dt><dd>Fit all</dd><dt><kbd>P</kbd></dt><dd>Flat view</dd>
       <dt><kbd>N</kbd></dt><dd>Measure</dd><dt><kbd>I</kbd></dt><dd>Show only</dd>
       <dt><kbd>O</kbd></dt><dd>Rotate part</dd><dt><kbd>← →</kbd></dt><dd>Guide steps</dd>
+      <dt><kbd>Z</kbd></dt><dd>Previous view</dd>
       <dt><kbd>D</kbd></dt><dd>Diagrams</dd><dt><kbd>+ −</kbd></dt><dd>Zoom</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close</dd><dt><kbd>?</kbd></dt><dd>Shortcuts</dd>
     </dl>

@@ -17,7 +17,7 @@ import { flowing, showSignals } from './flow.js';
 import { drawScopes, isActive, isLit, recorder, signalsNow, stepSimulation, triggerPulse } from './scope.js';
 import * as signals from './signals.js';
 import { applyVisualState } from './visual.js';
-import { freeArea, goToView, introMove, resizeCamera, stepCamera } from './camera.js';
+import { freeArea, goToView, introMove, resizeCamera, startHistory, stepCamera } from './camera.js';
 import { updateLabels } from './labels.js';
 import { drawOrb, lookAlong } from './orb.js';
 import { drawMeasure, measured } from './measure.js';
@@ -81,6 +81,7 @@ try {
   if (state.selected) { goToView('overview', 0); stepCamera(0); select(state.selected); }
   else if (restored || query.get('debug') === '1') showView(state.view, 0);
   else { introMove(); hint('Tap a part', 8); }
+  startHistory();
   document.getElementById('boot').style.display = 'none';
   window.dispatchEvent(new Event('amh5:ready'));   // boot is over: stop treating errors as fatal
 } catch (err) {

@@ -24,6 +24,38 @@ const VIEWS = {
 };
 export const VIEW_NAMES = Object.keys(VIEWS.cradle);
 
+// Where the camera stood before each move, for 'Previous view'. A run of small steps counts as one.
+const history = [], KEPT = 40, ONE_RUN = 700;   // milliseconds
+let noted = -Infinity, quiet = true;   // quiet at first: the page's own opening move is not one of the visitor's
+export const onHistory = { callback: () => {} };
+const poseNow = () => {
+  const arm = camera.position.clone().sub(controls.target);
+  return tween ? tween.end : { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };
+};
+const standing = () => ({ rig: state.rig, view: state.view, framing, pose: poseNow() });
+function note(place = standing(), step = false) {
+  if (quiet) return;
+  const now = performance.now(), sameRun = step && now - noted < ONE_RUN;
+  noted = step ? now : -Infinity;
+  if (sameRun) return;
+  if (history.length && history.at(-1).rig !== state.rig) history.length = 0;   // the other rig stands elsewhere
+  history.push(place);
+  if (history.length > KEPT) history.shift();
+  onHistory.callback(true);
+}
+// Goes back one move. *show* brings back a named view with all that belongs to it. Returns false when there is none.
+export function goBack(show) {
+  while (history.length && history.at(-1).rig !== state.rig) history.pop();
+  const back = history.pop();
+  onHistory.callback(history.length > 0);
+  if (!back) return false;
+  quiet = true; noted = -Infinity;
+  if (back.view) show(back.view);
+  else { state.view = null; framing = back.framing; flyTo(0.6, framing ? undefined : back.pose); }
+  quiet = false;
+  return true;
+}
+
 let framing = null;   // [target, from, radius] being held, or null once the visitor moves the camera
 let tween = null;
 const offset = { x: 0, y: 0 };
@@ -59,7 +91,14 @@ function framedPose() {
   const [target, from, radius] = framing;
   return { target: target.clone().multiplyScalar(MM), from: from.clone().normalize(), distance: distanceFor(radius) };
 }
+// What is left of a drag's glide would push the camera off the place it is flying to.
+function stopGlide() {
+  const at = camera.position.clone(), target = controls.target.clone();
+  controls.enableDamping = false; controls.update(); controls.enableDamping = true;
+  camera.position.copy(at); controls.target.copy(target);
+}
 function flyTo(seconds, end = framedPose()) {
+  stopGlide();
   const arm = camera.position.clone().sub(controls.target);
   tween = { t: 0, seconds: reducedMotion() ? 0 : seconds, end,
     start: { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() } };
@@ -79,7 +118,7 @@ export function applyLens() {
   scene.fog.density = state.flat ? 0 : limits.fog;
   camera.position.sub(controls.target).multiplyScalar(k).add(controls.target);
   if (tween) { tween.start.distance *= k; tween.end.distance *= k; }
-  if (remembered) remembered.pose.distance *= k;
+  [remembered, ...history].forEach((place) => { if (place) place.pose.distance *= k; });
   setDepth(); applyOffset(); invalidate(false);
 }
 // The flat lens stands far off, so only the depth around the rig is kept: it stays sharp and nothing flickers.
@@ -95,6 +134,7 @@ const tiltLimit = () => {
 };
 // Look at the same place from another direction, which the orb gives.
 export function lookFrom(direction, seconds = 0.6) {
+  note();
   const from = direction.clone();
   if (Math.hypot(from.x, from.z) < 1e-3) from.z = 5e-4;   // straight down: the phone's top edge points up
   state.view = null;
@@ -108,6 +148,7 @@ function letGo() {
   if (framing) { framing = null; state.view = null; onUserMove.callback(); }
 }
 export function orbitBy(turn, tilt) {
+  note(standing(), true);
   letGo();
   const arm = camera.position.clone().sub(controls.target), s = new THREE.Spherical().setFromVector3(arm);
   s.theta += turn; s.phi = THREE.MathUtils.clamp(s.phi + tilt, 1e-3, Math.PI - 1e-3);
@@ -119,6 +160,7 @@ export function orbitBy(turn, tilt) {
 }
 // The same without gliding there, for two fingers.
 export function dollyBy(k) {
+  note(standing(), true);
   letGo();
   const arm = camera.position.clone().sub(controls.target);
   camera.position.copy(controls.target).add(arm.setLength(THREE.MathUtils.clamp(arm.length() * k, controls.minDistance, controls.maxDistance)));
@@ -127,17 +169,20 @@ export function dollyBy(k) {
 }
 // *k* below 1 moves closer.
 export function zoomBy(k) {
-  const arm = camera.position.clone().sub(controls.target), from = tween?.end ?? { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };
+  const from = poseNow();
+  note(standing(), true);
   letGo();
   flyTo(0.25, { ...from, distance: THREE.MathUtils.clamp(from.distance * k, controls.minDistance, controls.maxDistance) });
 }
 export function goToView(name, seconds = 0.7) {
+  if (state.view !== name || !framing) note();
   state.view = name;
   framing = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name];
   flyTo(seconds);
 }
 // Frame a box given in millimetres from the side the camera is already on.
 export function frameBox(box, seconds = 0.6, keepDirection = false) {
+  note();
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   const from = camera.position.clone().sub(controls.target).normalize();
   if (from.y > 0 && !keepDirection) from.y = Math.max(from.y, 0.6);
@@ -147,15 +192,13 @@ export function frameBox(box, seconds = 0.6, keepDirection = false) {
 }
 // Opening a panel moves the camera; closing it brings back what the visitor was looking at.
 let remembered = null;
-export function rememberPose() {
-  const arm = camera.position.clone().sub(controls.target);
-  remembered = { rig: state.rig, view: state.view, framing,
-    pose: { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() } };
-}
+export function rememberPose() { remembered = { ...standing(), moves: history.length }; }
 export function returnToPose(seconds = 0.6) {
   const back = remembered;
   remembered = null;
   if (!back || back.rig !== state.rig) { goToView(back?.view ?? 'overview', seconds); return; }
+  history.length = Math.min(history.length, back.moves);   // what happened while the panel was open is over
+  onHistory.callback(history.length > 0);
   state.view = back.view;
   framing = back.framing;
   flyTo(seconds, framing ? undefined : back.pose);
@@ -205,10 +248,12 @@ export function resizeCamera() {
 }
 
 // The visitor always wins: a drag stops the move, and the view is no longer the named one.
-let held = false;
+let held = false, stoodAt = null;
+export const startHistory = () => { quiet = false; };
 export const onUserMove = { callback: () => {} };
 controls.addEventListener('start', () => {
   held = true;
+  stoodAt = standing();   // noted only once the camera really moves
   if (tween) { tween = null; controls.maxPolarAngle = tiltLimit(); }
 });
 controls.addEventListener('end', () => { held = false; });
@@ -219,6 +264,7 @@ controls.addEventListener('change', () => {
   if (lastPosition.distanceTo(camera.position) < 1e-6 && lastTarget.distanceTo(controls.target) < 1e-6) return;
   lastPosition.copy(camera.position); lastTarget.copy(controls.target);
   invalidate(false);
+  if (held && stoodAt) { note(stoodAt, true); stoodAt = null; }
   if (held && framing) { framing = null; state.view = null; onUserMove.callback(); }
 });
 export const isMoving = () => tween !== null;

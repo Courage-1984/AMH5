@@ -97,15 +97,19 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 /* Orb and tools, beside the side panel when one is open */
 #tools { position: fixed; z-index: 8; top: calc(var(--bar) + 8px); right: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 #tools > * { pointer-events: auto; }
-#orb { width: 84px; height: 84px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; }
+/* The orbit ball with the camera's own buttons under it. */
+#camera-tools { display: grid; grid-template-columns: repeat(6, calc(var(--tap) / 2)); justify-items: center; padding: 1px 1px 2px; border-radius: 47px 47px 8px 8px; }
+#camera-tools button { grid-column: span 2; width: var(--tap); padding: 0; }
+#camera-tools #tool-out, #camera-tools #tool-in { grid-column: span 3; width: 100%; }
+#camera-tools svg:not(#orb), #tool-strip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#orb { grid-column: 1 / -1; width: 84px; height: 84px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; }
 #orb:hover { background: var(--surface0); }
 #orb text { font-family: var(--mono); pointer-events: none; }
 #tools-toggle { display: none; }
-#tool-strip { display: flex; flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 120px); }
+#tool-strip { display: flex; flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 2 * var(--tap) - 126px); }
 #tool-strip button { width: var(--tap); padding: 0; }
 #tool-strip .gap { position: relative; margin-top: 7px; }
 #tool-strip .gap::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid var(--surface1); }
-#tool-strip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .measuring #canvas-container { cursor: crosshair; }
 #measure-readout { position: absolute; top: 0; left: 0; padding: 4px 10px; border-radius: 4px; background: var(--yellow); color: var(--crust); font: 12px/1.4 var(--mono); white-space: pre; }
 #measure-readout b { display: block; font-size: 14px; }
@@ -189,7 +193,8 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   #top-bar > [aria-controls="menu-more"], #top-bar > [data-open] { display: none; }
   #menu-main-button { display: inline-flex; }
   #tools-toggle { display: inline-flex; }
-  #tool-strip { display: none; }
+  #tool-strip, #tools:not(.open) #camera-tools button { display: none; }
+  #tools:not(.open) #camera-tools { border-radius: 50%; grid-template-columns: 84px; padding: 0; }
   #tools.open #tool-strip { display: grid; grid-template-columns: 40px 40px; max-height: none; }
   #tool-strip .gap { margin-top: 0; }
   #tool-strip .gap::before { content: none; }
@@ -198,7 +203,7 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   .menu-open #tools { display: none; }
   #tools:has(~ #parts:not([hidden])) #tools-toggle { display: none; }   /* the long list needs the room */
   #keepout-legend { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 9px; }
-  #notes { right: 108px; left: 8px; width: auto; transform: none; align-items: flex-start; gap: 6px; }   /* clear of the orb */
+  #notes { right: 140px; left: 8px; width: auto; transform: none; align-items: flex-start; gap: 6px; }   /* clear of the orb */
   .menu, .side { top: auto; right: 8px; left: 8px; width: auto; }
   .menu { bottom: 8px; max-height: 70dvh; z-index: 30; }
   .side { bottom: calc(var(--dock-height) + 16px); max-height: 38dvh; }

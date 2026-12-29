@@ -17,7 +17,7 @@ import { angles, onTurn, outdated, overPart, resetTurn, setAngle, showFace, star
 import { savePicture } from './picture.js';
 import { onAxis } from './orb.js';
 import { drawingFor, openDiagram } from './diagrams.js';
-import { VIEW_NAMES, applyLens, frameBox, goToView, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
+import { VIEW_NAMES, applyLens, frameBox, goBack, goToView, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, chosen as textFor, missingAt } from './guide.js';
 import { writeUrl } from './url.js';
@@ -535,6 +535,12 @@ const explode = () => { clearMeasure(); setOption('explodeTarget', state.explode
 onPress('#tool-in', () => zoomBy(0.75));
 onPress('#tool-out', () => zoomBy(1 / 0.75));
 onPress('#tool-fit', fit);
+// With a panel open only the camera goes back; otherwise a named view comes back as a whole.
+const back = () => {
+  if (goBack((view) => { if (sideOpen()) goToView(view); else showView(view); })) refresh(); else hint('Nothing to go back to');
+};
+$('tool-back').addEventListener('click', back);
+onHistory.callback = (any) => $('tool-back').setAttribute('aria-disabled', String(!any));
 onPress('#tool-explode', explode);
 onPress('#tool-measure', () => setMeasuring(!state.measuring));
 onPress('#turn-open', openTurn);
@@ -577,6 +583,7 @@ const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
   e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => { if (state.turning) hint('Finish rotating first'); else setMeasuring(!state.measuring); }, o: () => { if (state.turning) closeTurn(); else openTurn(); }, d: () => openDiagram(),
   i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
+  z: back,
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
   x: () => setOption('xrayMode', !state.xrayMode), s: () => onlyInCradle('sectionCut'),
   l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),

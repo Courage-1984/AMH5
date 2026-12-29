@@ -81,7 +81,7 @@ let checked = '', hidden = new Set();
 let spots = new Map();   // in 'All', the visible point of each part that its label points at
 // Further out on every side, for crowded views.
 const FAR_PLACES = [...PLACES, ...[90, 125, 165, 210, 260, 320].flatMap((r) => Array.from({ length: 16 }, (_, i) => [Math.round(1.3 * r * Math.cos(i * Math.PI / 8)), Math.round(r * Math.sin(i * Math.PI / 8))]))];
-const tools = [...document.querySelectorAll('#orb, #tools-toggle, #tool-strip, #build-tag')];
+const tools = [...document.querySelectorAll('#camera-tools, #tools-toggle, #tool-strip, #build-tag')];
 const toolRects = () => tools.map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
 export function updateLabels() {
   const free = freeArea(), placed = [], taken = toolRects();   // no label over the orb or the tools

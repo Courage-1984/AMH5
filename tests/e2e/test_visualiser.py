@@ -1036,7 +1036,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #orb, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
@@ -2598,6 +2598,64 @@ def test_zoom_and_fit(page) -> None:
     assert page.evaluate(CAMERA_FROM)[0] == pytest.approx(
         1, abs=0.002
     )  # fitting keeps the direction
+
+
+def test_camera_buttons_sit_under_the_orbit_ball(page) -> None:
+    for width, height in ((1366, 768), (1366, 560), (900, 700)):
+        page.set_viewport_size({"width": width, "height": height})
+        settle(page)
+        boxes = page.evaluate(
+            "['orb', 'tool-out', 'tool-in', 'tool-fit', 'tool-back', 'tool-strip', 'dock'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; })"
+        )
+        orb, out, in_, fit_, back, strip, dock = boxes
+        assert out[1] >= orb[3] - 1 and out[2] <= in_[0] + 1 and in_[1] == out[1]
+        assert fit_[1] == back[1] >= out[3] - 1
+        assert strip[1] >= back[3] and strip[3] <= dock[1]  # the toolbar follows below
+    assert page.locator("#tool-strip #tool-in").count() == 0
+
+
+@pytest.mark.still
+def test_previous_view_goes_back_step_by_step(page) -> None:
+    back = page.locator("#tool-back")
+    settle(page)
+    assert back.get_attribute("aria-disabled") == "true"
+    press(page, "#tool-back")
+    assert page.locator("#hint").inner_text() == "Nothing to go back to"
+    first = page.evaluate(POSE)
+    page.keyboard.press("3")
+    settle(page)
+    sensors = page.evaluate(POSE)
+    drag(page)
+    dragged = page.evaluate(POSE)
+    page.wait_for_timeout(750)
+    for _ in range(3):  # quick steps count as one
+        page.keyboard.press("+")
+    settle(page)
+    page.click("#tool-back")
+    settle(page)
+    assert page.evaluate(POSE) == pytest.approx(dragged, abs=0.01)  # it glides on a little
+    page.keyboard.press("z")
+    settle(page)
+    assert page.evaluate(POSE) == pytest.approx(sensors, abs=1e-3)
+    assert page.evaluate("window.__AMH5__.state.view") == "sensors"
+    assert page.evaluate("window.__AMH5__.state.spotlight") == ["mems", "piezo"]
+    page.keyboard.press("z")
+    settle(page)
+    assert page.evaluate(POSE) == pytest.approx(first, abs=1e-3)
+    assert back.get_attribute("aria-disabled") == "true"
+    # What the camera did for a card is forgotten once the card closes.
+    page.evaluate("window.__AMH5__.select('esp32')")
+    settle(page)
+    assert back.get_attribute("aria-disabled") == "false"
+    page.keyboard.press("Escape")
+    settle(page)
+    assert back.get_attribute("aria-disabled") == "true"
+    # Another rig stands elsewhere, so there is no way back into it.
+    page.keyboard.press("2")
+    use_rig(page, "foam")
+    page.keyboard.press("z")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.rig") == "foam"
 
 
 def test_saved_picture_shows_the_scene_and_its_labels(page) -> None:
