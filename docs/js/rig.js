@@ -7,7 +7,9 @@ import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathBBoard, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
-import { bayCentreX, bayFloorY, cardSeat, cradle, cradlePhoneY, espSeat, padGroup, pads } from './cradle.js';
+import { bayCentreX, bayFloorY, cardSeat, cradle, cradlePhoneY, espSeat, padGroup, pads, strip } from './cradle.js';
+import { mixer, uca, umc } from './audio.js';
+import { controlBoard } from './controls.js';
 import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
 
 const CLOTH = 0.8;
@@ -36,7 +38,8 @@ const bench = {
   boardB: [100, 0, -45], boardBTurn: Math.PI / 2,
   boardC: [-90, 0, 24], boardCTurn: -Math.PI / 2,
   soundcard: [190, 0, -43], soundcardTurn: 0, audioSide: 1,
-  socket: [35, 0, -185], socketTurn: Math.PI
+  socket: [35, 0, -185], socketTurn: Math.PI,
+  controls: [-195, 0, -19.8], umc: [330, 0, 0], uca: [260, 0, 40], boxTurn: -Math.PI / 2, mixer: [80, 0, -240], mixerTurn: 0
 };
 const inBay = [bayCentreX, bayFloorY, 69];
 const LAYOUTS = {
@@ -45,7 +48,9 @@ const LAYOUTS = {
     esp: [espSeat.x, espSeat.y, espSeat.z],
     boardB: inBay, boardBTurn: -Math.PI / 2, boardC: inBay, boardCTurn: -Math.PI / 2,
     soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], soundcardTurn: Math.PI, audioSide: -1,
-    socket: [30, 0, 190], socketTurn: 0
+    socket: [30, 0, 190], socketTurn: 0,
+    // The boxes stand beside the buttons, so that no lead crosses another.
+    controls: [strip.x, strip.y, strip.z], umc: [-320, 0, 0], uca: [-252, 0, -10], boxTurn: Math.PI / 2, mixer: [-70, 0, 240], mixerTurn: Math.PI
   },
   foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
@@ -64,6 +69,10 @@ export function applyLayout() {
   soundcard.position.set(...L.soundcard); soundcard.rotation.y = L.soundcardTurn;
   setAudioPortSide(L.audioSide);
   adapterSocket.position.set(...L.socket); adapterSocket.rotation.y = L.socketTurn;
+  controlBoard.position.set(...L.controls);
+  umc.position.set(...L.umc); umc.rotation.y = L.boxTurn;
+  uca.position.set(...L.uca); uca.rotation.y = L.boxTurn;
+  mixer.position.set(...L.mixer); mixer.rotation.y = L.mixerTurn;
   phoneAssembly.rotation.x = L.flip;
   setFingerHeight(30);
   placeMovingParts({ x: 0, y: 0, z: 0 });

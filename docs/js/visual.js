@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM } from './units.js';
-import { partShown, state } from './state.js';
+import { OVERLAYS, PARENT, familyOf, partShown, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
 import { adapterSocket, breadboard, desk, esp, laptop, pathBBoard, pathCBoard, soundcard, trsPlug } from './bench.js';
+import { mixer, phonePlug, uca, umc } from './audio.js';
+import { controlBoard, syncPlug } from './controls.js';
 import { shell } from './cradle.js';
 import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
@@ -33,36 +35,39 @@ export function focusOn(ids) {
       nets.add(net.name); net.ends.forEach((end) => parts.add(partOfEnd(end)));
       return;
     }
-    parts.add(id);
-    if (id === 'passives_b') parts.add('cap_1uf');
-    netlist.nets.filter((n) => partShown(partOfNet(n)) && (partOfNet(n) === id || n.ends.some((end) => partOfEnd(end) === id)))
-      .forEach((n) => nets.add(n.name));
+    const family = familyOf(id).filter((part) => part === id || !OVERLAYS.includes(part));
+    family.forEach((part) => parts.add(part));
+    netlist.nets.filter((n) => family.includes(partOfNet(n)) || n.ends.some((end) => family.includes(partOfEnd(end)))).forEach((n) => nets.add(n.name));
   });
   return { parts, nets };
 }
 const inFocus = ({ compId, net }) => !state.focus || compId === 'desk' || state.focus.parts.has(compId) || (net && state.focus.nets.has(net));
 export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5;
 
+// Parts that sit inside another part's group but can be absent on their own.
+const LOOSE = new Set(['cap_1uf', 'usb_cable', 'card_holder']);
 export function applyVisualState() {
   [[memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [pathBBoard, 'passives_b'], [pathCBoard, 'pathc_circuit'],
-    [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
+    [controlBoard, 'control_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [uca, 'uca222'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
+    [breadboard, 'breadboard'], [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
   // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
-  breadboard.visible = state.rig !== 'cradle' && partShown('breadboard');
   lraMesh.userData.wanted = state.xrayMode || Boolean(state.focus?.parts.has('taptic'));
   lraMesh.visible = lraMesh.userData.wanted;
-  keepOutGroup.visible = state.showKeepOuts;
-  magsafe.visible = state.showMagsafe;
+  const chosen = (id) => Boolean(state.focus?.parts.has(id));
+  keepOutGroup.visible = state.showKeepOuts || chosen('keep_outs');
+  magsafe.visible = state.showMagsafe || chosen('magsafe');
   shell.visible = state.shellOpacity > 0;
   desk.visible = !state.below;
   underLight.visible = state.below;
   sensorAxes.visible = !state.focus || state.focus.parts.has('mems');
   interactables.forEach((mesh) => {
-    const { compId, net } = mesh.userData;
+    const { compId, net } = mesh.userData, inShell = compId === 'cradle_shell' || PARENT[compId] === 'cradle_shell';
+    if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId);
     const factor = Math.min(inFocus(mesh.userData) ? 1 : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
-      compId === 'cradle_shell' ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
-    const cut = sectionOn() && (compId.startsWith('cradle_') || phoneMeshes.has(mesh));
+      inShell ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
+    const cut = sectionOn() && (inShell || compId.startsWith('cradle_') || phoneMeshes.has(mesh));
     const glow = Boolean(net && state.focus?.nets.has(net));
     [mesh.material].flat().forEach((m) => {
       m.opacity = m.userData.baseOpacity * factor;
@@ -71,7 +76,7 @@ export function applyVisualState() {
       const planes = cut ? sectionPlanes : null;
       if (m.transparent !== transparent || m.clippingPlanes !== planes) {
         m.transparent = transparent; m.clippingPlanes = planes;
-        if (!m.map) m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
+        if (!m.map) m.side = cut ? THREE.DoubleSide : m.userData.baseSide;
         m.needsUpdate = true;
       }
     });

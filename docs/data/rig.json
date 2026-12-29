@@ -583,7 +583,8 @@
     ],
     "connector_pitch_mm": 2.0,
     "connector_first_y_mm": 112.9,
-    "button_shelf_width_mm": 18.0,
+    "button_shelf_width_mm": 24.0,
+    "cable_holder_mm": 33.0,
     "pad_resonance_hz": [
       10.0,
       25.0
@@ -624,7 +625,11 @@
       176.84,
       94.07
     ],
-    "height_mm": 28.8
+    "height_mm": 28.8,
+    "footprint_mm": [
+      209.84,
+      172.07
+    ]
   },
   "mount_layer_mm": 1.0,
   "simulation": {

@@ -146,7 +146,10 @@ constant below — **keep the two in step**.
   `data/*.json` (never edit by hand), and `architecture/` notes. Parts are built in millimetres; every wire
   is drawn from the netlist, so change `NETLIST` in `config.py`, not the page; its path is
   in `js/routes.js` (wires bend at 4 mm or more, cables at 10 mm, clear of no-metal zones). Controls change `js/state.js`,
-  then `refresh()` redraws them; frames are drawn only on `invalidate()`. Card text
+  then `refresh()` redraws them; frames are drawn only on `invalidate()`.
+  Every visible mesh needs `registerComp()` and a full entry in `components.js` or `small-parts.js`
+  (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
+  bigger part in `PARENT` (`state.js`). `One box` / `Small box` is `state.audio`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 
 ## Common commands

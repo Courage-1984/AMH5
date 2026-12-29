@@ -4,8 +4,8 @@ import { COMPONENT_DB } from './components.js';
 import { netlist } from './data.js';
 import { VIEW_NAMES } from './camera.js';
 
-const FLAGS = { labels: 'showLabels', xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen' };
-const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', ...Object.keys(FLAGS)];
+const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen' };
+const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hide', ...Object.keys(FLAGS)];
 const validPart = (id) => Object.hasOwn(COMPONENT_DB, id) || netlist.nets.some((n) => `net:${n.name}` === id);
 
 // Reads the address into the state. Unknown values are ignored. Returns whether there were any settings.
@@ -14,6 +14,11 @@ export function readUrl() {
   if (['cradle', 'foam', 'desk'].includes(q.get('rig'))) state.rig = q.get('rig');
   if (VIEW_NAMES.includes(q.get('view'))) state.view = q.get('view');
   if (q.has('paths')) ['A', 'B', 'C'].forEach((p) => setPathState(p, q.get('paths').toUpperCase().includes(p)));
+  if ((q.get('hide') ?? '').includes('p')) state.paths.P = false;
+  if ((q.get('hide') ?? '').includes('s')) state.paths.S = false;
+  if (q.get('audio') === 'small') state.audio = 'small_box';
+  if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
+  if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
   if (validPart(q.get('part') ?? '')) state.selected = q.get('part');
   if (['30', '0'].includes(q.get('shell'))) state.shellOpacity = Number(q.get('shell')) / 100;
   const explode = Number(q.get('explode'));
@@ -32,6 +37,10 @@ export function writeUrl() {
     if (state.view && state.view !== DEFAULTS.view) q.set('view', state.view);
     const paths = ['A', 'B', 'C'].filter((p) => state.paths[p]).join('');
     if (paths !== 'AB') q.set('paths', paths.toLowerCase());
+    const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
+    if (hidden) q.set('hide', hidden.toLowerCase());
+    if (state.audio !== DEFAULTS.audio) q.set('audio', 'small');
+    if (state.labels !== 'off') q.set('labels', state.labels);
     if (state.selected) q.set('part', state.selected);
     if (state.shellOpacity !== 1) q.set('shell', String(state.shellOpacity * 100));
     if (state.explodeTarget > 0) q.set('explode', String(Math.round(state.explodeTarget * 100)));

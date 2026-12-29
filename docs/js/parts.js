@@ -43,6 +43,33 @@ export function label(parent, text, width, depth, x, y, z, colour = '#e6e9ef') {
   return mesh;
 }
 
+// Passives: 1/4 W resistors with real bands and DO-41 diodes, lying between two holes at (x1, z) and (x2, z).
+function lead(parent, from, to) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+  const mesh = cylinder(parent, 0.3, a.distanceTo(b), metal(0xc0c5ce), 0, 0, 0, 8);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+}
+export function axial(parent, x1, x2, z, bodyLength, radius, bodyColour, bands) {
+  const part = group(parent), mid = (x1 + x2) / 2, y = radius + 0.3;
+  lead(part, [x1, 0, z], [x1, y, z]); lead(part, [x1, y, z], [x2, y, z]); lead(part, [x2, y, z], [x2, 0, z]);
+  cylinder(part, radius, bodyLength, mat(bodyColour, 0.45), mid, y, z, 16).rotation.z = Math.PI / 2;
+  bands.forEach(([offset, colour]) => { cylinder(part, radius * 1.05, 0.5, mat(colour), mid + offset, y, z, 16).rotation.z = Math.PI / 2; });
+  return part;
+}
+const BAND = [0x11111b, 0x8b4513, 0xd32f2f, 0xfab387, 0xf9e2af, 0x22c55e];
+// *zeros* is the third band: 2 for 1 kΩ, 3 for 10 kΩ, 5 for 1 MΩ.
+export const resistor = (parent, x1, x2, z, zeros) =>
+  axial(parent, x1, x2, z, 6.3, 1.15, 0xd9b98b, [[-1.6, BAND[1]], [-0.6, BAND[0]], [0.4, BAND[zeros]], [1.9, 0xd4af37]]);
+
+// Perfboard on 3 mm nylon feet: its top surface is BOARD_TOP above whatever it stands on.
+export const BOARD_TOP = 4.6;
+export function perfboard(parent, width = 32, length = 28) {
+  box(parent, width, 1.6, length, mat(0x6b4f2a, 0.7), 0, BOARD_TOP - 0.8, 0);
+  [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cylinder(parent, 1.5, 3, mat(0xe6e9ef), sx * (width / 2 - 2), 1.5, sz * (length / 2 - 2), 12)));
+}
+export const leg = (name, parent, x, z) => pin(name, parent, x, BOARD_TOP, z);
+
 // Named points that wires start and end on. Each moves with the part that owns it.
 export const pins = {};
 export function pin(name, parent, x, y, z) {

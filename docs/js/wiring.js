@@ -1,8 +1,8 @@
 // Every wire and cable, drawn from the netlist between named pins. Millimetres throughout.
 import * as THREE from 'three';
 import { netlist } from './data.js';
-import { partShown, state } from './state.js';
-import { partOfNet } from './components.js';
+import { state } from './state.js';
+import { partOfNet, wireShown } from './components.js';
 import { world } from './units.js';
 import { group, mat, pinPosition } from './parts.js';
 import { registerComp, signalPulses } from './registry.js';
@@ -33,10 +33,11 @@ const laneCount = {};
 netlist.nets.forEach((net) => {
   const cable = net.colour === 'cable';
   for (let i = 1; i < net.ends.length; i++) {
-    const [from, to] = [net.ends[i - 1], net.ends[i]];
+    const [from, to] = [net.ends[net.star ? 0 : i - 1], net.ends[i]];
     const curve = new Path();
-    const radius = net.name === 'AUDIO_OUT' ? 1.3 : cable ? 2.2 : 0.4;   // 30 AWG silicone is about 0.8 mm across
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable ? 200 : 180, radius, 8, false), mat(COLOURS[net.colour], 0.55));
+    const lead = net.path === 'audio' || from.startsWith('sync_plug');   // one conductor of a shielded lead
+    const radius = net.name === 'AUDIO_OUT' ? 1.3 : cable ? 2.2 : lead ? 0.9 : 0.4;   // 30 AWG silicone is about 0.8 mm across
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable || lead ? 240 : 180, radius, 8, false), mat(COLOURS[net.colour], 0.55));
     wireGroup.add(mesh);
     registerComp(mesh, partOfNet(net));
     mesh.userData.net = net.name;
@@ -81,7 +82,7 @@ export function updateWiring() {
   world.updateWorldMatrix(true, true);
   let changed = false;
   wires.forEach((w) => {
-    w.mesh.visible = partShown(partOfNet(w.net));
+    w.mesh.visible = wireShown(w);
     if (!w.mesh.visible) return;
     const a = pinPosition(w.from), b = pinPosition(w.to);
     if (w.rig === state.rig && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;

@@ -756,7 +756,8 @@ class CradleSpec:
     connector_pitch_mm: float = 2.0
     connector_first_y_mm: float = 112.9  # Apple y of the first of the 8 sensor wires
     #: Strip along the outer edge of the electronics bay for the buttons and the light.
-    button_shelf_width_mm: float = 18.0
+    button_shelf_width_mm: float = 24.0
+    cable_holder_mm: float = 33.0  # reaches out in front, for the Lightning cable
     #: Every way the phone can swing on its pads should fall in this band.
     pad_resonance_hz: tuple[float, float] = (10.0, 25.0)
     #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
@@ -776,6 +777,13 @@ class CradleSpec:
         """Outside (length, width) of the phone bay."""
         margin = 2 * (self.wall_gap_mm + self.wall_mm)
         return (PHONE.length_mm + margin, PHONE.width_mm + margin)
+
+    @property
+    def footprint_mm(self) -> tuple[float, float]:
+        """Overall (length, width) of the printed shell, for the printer's bed."""
+        length, width = self.bay_outside_mm
+        sides = self.electronics_bay_width_mm + self.button_shelf_width_mm
+        return (length + self.cable_holder_mm, width + sides)
 
     @property
     def height_mm(self) -> float:
@@ -826,6 +834,8 @@ class Net:
     colour: str
     #: Set when the connection exists in one audio setup only.
     setup: AudioSetupName | None = None
+    #: Draw a wire from the first end to each other one, as in a Y-cable, not end to end.
+    star: bool = False
 
 
 _ONE, _SMALL = AudioSetupName.ONE_BOX, AudioSetupName.SMALL_BOX
@@ -862,6 +872,7 @@ NETLIST: tuple[Net, ...] = (
         ("phone_plug.sleeve", "umc.in1_sleeve", "umc.in2_sleeve"),
         "black",
         _ONE,
+        star=True,
     ),
     Net("USB_UMC", "audio", ("umc.USB", "laptop.USB_2"), "cable", _ONE),
     Net("PHONE_L", "audio", ("phone_plug.tip", "r8.1"), "white", _SMALL),
@@ -876,7 +887,7 @@ NETLIST: tuple[Net, ...] = (
     Net("LED_A", "sync", ("r5.2", "led1.anode"), "green"),
     Net("PULSE", "sync", ("esp32.J1-8", "r6.1"), "orange"),
     Net("SYNC", "sync", ("r6.2", "r7.1", "sync.tip"), "purple"),
-    Net("GND_BTN", "sync", ("esp32.J3-22", "sw1.2", "sw2.2", "led1.cathode"), "black"),
+    Net("GND_BTN", "sync", ("esp32.J3-22", "led1.cathode", "sw2.2", "sw1.2"), "black"),
     Net("GND_SYNC", "sync", ("esp32.J3-21", "r7.2", "sync.sleeve"), "black"),
     Net("SYNC_ONE", "sync", ("sync_plug.tip", "umc.in4_tip"), "purple", _ONE),
     Net("SYNC_GND_ONE", "sync", ("sync_plug.sleeve", "umc.in4_sleeve"), "black", _ONE),

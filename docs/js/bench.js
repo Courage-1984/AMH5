@@ -2,15 +2,15 @@
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { world } from './units.js';
-import { add, box, cylinder, group, label, mat, metal, pin, rounded } from './parts.js';
+import { BOARD_TOP, add, axial, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor, rounded } from './parts.js';
 import { createDeskGridTexture, laptopScreenTex } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 
 const PITCH = rig.breadboard_pitch_mm;
 
 // --- Desk ---
-export const deskSize = [900, 14, 760];
-export const desk = box(world, ...deskSize, mat(0xffffff, 0.9, 0, { envMapIntensity: 0.15, map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -80);
+export const deskSize = [900, 14, 840];
+export const desk = box(world, ...deskSize, mat(0xffffff, 0.9, 0, { envMapIntensity: 0.15, map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -120);
 registerComp(desk, 'desk');
 
 // --- 830-point breadboard: 63 rows, a–j either side of a 7.62 mm gap, four rails ---
@@ -46,7 +46,7 @@ box(esp, 16, 2.4, 17, metal(0xbac2de), 0, top + 2.0, -espLength / 2 + 15.5);    
 label(esp, 'ESP32-S3-N16R8', 15, 3, 0, top + 3.25, -espLength / 2 + 15.5, '#1e1e2e');
 const usbX = 6.5;
 [[usbX, 'USB'], [-usbX, 'UART']].forEach(([x, name]) => {
-  rounded(esp, 8.9, 3.2, 7.3, 1.2, metal(0x9399b2), x, top + 1.6, espLength / 2 - 2.6);     // USB-C socket
+  registerComp(rounded(esp, 8.9, 3.2, 7.3, 1.2, metal(0x9399b2), x, top + 1.6, espLength / 2 - 2.6), name === 'USB' ? 'esp32_usb' : 'esp32_uart');
   label(esp, name, 7, 2.2, x, top + 0.15, espLength / 2 - 8);
 });
 [[-6, 'BOOT'], [6, 'RST']].forEach(([x, name]) => {
@@ -83,44 +83,21 @@ export function seatEspPins(onBreadboard) {
   });
 }
 pin('esp32.USB', esp, usbX, top + 1.6, espLength / 2 + 8);
-rounded(esp, 8.4, 4.4, 8, 1.4, mat(0x313244, 0.6), usbX, top + 1.6, espLength / 2 + 4.5);   // plug overmould
+registerComp(rounded(esp, 8.4, 4.4, 8, 1.4, mat(0x313244, 0.6), usbX, top + 1.6, espLength / 2 + 4.5), 'usb_cable');   // plug overmould
+registerComp(hazardMarker, 'esp32_5v');
 registerComp(esp, 'esp32');
 addAnchor('esp32', espPcb, 0, 4, -8);
 addAnchor('esp32_5v', hazardMarker);
 
-// --- Passives: 1/4 W resistors with real bands, a film capacitor and DO-41 diodes ---
-// Holes are chosen so that no two wires come down past each other.
-function lead(parent, from, to) {
-  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
-  const mesh = cylinder(parent, 0.3, a.distanceTo(b), metal(0xc0c5ce), 0, 0, 0, 8);
-  mesh.position.copy(a).add(b).multiplyScalar(0.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-}
-// An axial part lying between two holes at (x1, z) and (x2, z).
-function axial(parent, x1, x2, z, bodyLength, radius, bodyColour, bands) {
-  const mid = (x1 + x2) / 2, y = radius + 0.3;
-  lead(parent, [x1, 0, z], [x1, y, z]); lead(parent, [x1, y, z], [x2, y, z]); lead(parent, [x2, y, z], [x2, 0, z]);
-  cylinder(parent, radius, bodyLength, mat(bodyColour, 0.45), mid, y, z, 16).rotation.z = Math.PI / 2;
-  bands.forEach(([offset, colour]) => { cylinder(parent, radius * 1.05, 0.5, mat(colour), mid + offset, y, z, 16).rotation.z = Math.PI / 2; });
-}
-const ONE_MEG = [[-1.6, 0x8b4513], [-0.6, 0x11111b], [0.4, 0x22c55e], [1.9, 0xd4af37]];
-const TEN_K = [[-1.6, 0x8b4513], [-0.6, 0x11111b], [0.4, 0xfab387], [1.9, 0xd4af37]];
-// Perfboard on 3 mm nylon feet: its top surface is BOARD_TOP above whatever it stands on.
-export const BOARD_TOP = 4.6;
-function perfboard(parent) {
-  box(parent, 32, 1.6, 28, mat(0x6b4f2a, 0.7), 0, BOARD_TOP - 0.8, 0);
-  [[-14, -12], [14, -12], [-14, 12], [14, 12]].forEach(([x, z]) => cylinder(parent, 1.5, 3, mat(0xe6e9ef), x, 1.5, z, 12));
-}
-const leg = (name, parent, x, z) => pin(name, parent, x, BOARD_TOP, z);
-
+// --- Boards. Holes are chosen so that no two wires come down past each other. ---
 // Path B: R1 across the piezo, C1 in series with the Tip.
 export const pathBBoard = group(world);
 perfboard(pathBBoard);
 const bParts = group(pathBBoard, 0, BOARD_TOP, 0);
-axial(bParts, -5.08, 5.08, -7.62, 6.3, 1.15, 0xd9b98b, ONE_MEG);
+registerComp(resistor(bParts, -5.08, 5.08, -7.62, 5), 'r1');
 label(bParts, 'R1 1M', 9, 2.4, 0, 0.1, -11.4);
 export const capBody = rounded(bParts, 5.0, 10, 7.2, 0.8, mat(0xc0392b, 0.5), -5.08, 5.2, 2.54);
-label(bParts, '1µF', 4.6, 3, -5.08, 10.3, 2.54);
+registerComp(label(bParts, '1µF', 4.6, 3, -5.08, 10.3, 2.54), 'cap_1uf');
 registerComp(capBody, 'cap_1uf');
 registerComp(pathBBoard, 'passives_b');
 leg('r1.1', pathBBoard, -5.08, -7.62); leg('r1.2', pathBBoard, 5.08, -7.62);
@@ -131,27 +108,25 @@ addAnchor('cap_1uf', capBody, 0, 5, 0);
 export const pathCBoard = group(world);
 perfboard(pathCBoard);
 const cParts = group(pathCBoard, 0, BOARD_TOP, 0);
-axial(cParts, -11.43, 1.27, -10.16, 6.3, 1.15, 0xd9b98b, ONE_MEG);
-axial(cParts, -8.89, 1.27, -5.08, 6.3, 1.15, 0xd9b98b, ONE_MEG);
-axial(cParts, 1.27, 11.43, 0, 6.3, 1.15, 0xd9b98b, TEN_K);
+registerComp(resistor(cParts, -11.43, 1.27, -10.16, 5), 'r2');
+registerComp(resistor(cParts, -8.89, 1.27, -5.08, 5), 'r3');
+registerComp(resistor(cParts, 1.27, 11.43, 0, 3), 'r4');
 // Cathode bands mark the end that faces 3V3.
-export const d1 = group(cParts);
-axial(d1, 1.27, 11.43, 5.08, 5.2, 1.35, 0x1b1b22, [[-1.8, 0xe6e9ef]]);
-axial(cParts, 1.27, 11.43, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e9ef]]);
+registerComp(axial(cParts, 1.27, 11.43, 5.08, 5.2, 1.35, 0x1b1b22, [[-1.8, 0xe6e9ef]]), 'd1');
+registerComp(axial(cParts, 1.27, 11.43, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e9ef]]), 'd2');
 [['R2', -13.6, -10.16], ['R3', -13.6, -5.08], ['R4', 14, 0], ['D1', 14, 5.08], ['D2', 14, 10.16]].forEach(([name, x, z]) =>
   label(cParts, name, 4, 2, x, 0.1, z));
 [['r2.1', -11.43, -10.16], ['r2.2', 1.27, -10.16], ['r3.2', -8.89, -5.08], ['r3.1', 1.27, -5.08], ['r4.1', 1.27, 0], ['r4.2', 11.43, 0],
   ['d1.cathode', 1.27, 5.08], ['d1.anode', 11.43, 5.08], ['d2.anode', 1.27, 10.16], ['d2.cathode', 11.43, 10.16]]
   .forEach(([name, x, z]) => leg(name, pathCBoard, x, z));
 registerComp(pathCBoard, 'pathc_circuit');
-pathCBoard.visible = false;
-addAnchor('pathc_circuit', d1);
 
 // --- USB sound card with the screw-terminal plug pushed into its pink jack (−X end) ---
 export const soundcard = group(world);
 export const scBody = rounded(soundcard, 52, 12, 24, 3, mat(0x363a52, 0.5, 0.1), 0, 6, 0);
 const jack = (z, colour) => { cylinder(soundcard, 4, 1.5, mat(colour, 0.4), -26.4, 6, z, 20).rotation.z = Math.PI / 2; };
 jack(-5, 0xf38ba8); jack(6, 0xa6e3a1);
+registerComp(box(soundcard, 9, 4.5, 12, metal(0x9399b2), 28, 6, 0), 'usb_audio');
 registerComp(soundcard, 'soundcard');
 export const trsPlug = group(soundcard, -26.4, 6, -5);
 cylinder(trsPlug, 1.75, 8, metal(0xcdd6f4), 2, 0, 0).rotation.z = Math.PI / 2;        // shaft inside the jack
@@ -163,14 +138,13 @@ rounded(trsPlug, 12, 8, 11, 1, mat(0x22c55e, 0.45), -20.5, 0, 0);               
 });
 pin('trs.sleeve', trsPlug, -23, 4.2, -3.6);
 pin('trs.tip', trsPlug, -23, 4.2, 3.6);
-pin('soundcard.USB', soundcard, 30, 6, 0);
-box(soundcard, 9, 4.5, 12, metal(0x9399b2), 28, 6, 0);
+pin('soundcard.USB', soundcard, 33, 6, 0);
 registerComp(trsPlug, 'trs_plug');
 addAnchor('trs_plug', trsPlug, -20, 4, 0);
 addAnchor('soundcard', scBody, 0, 6, 0);
 
 // --- Laptop ---
-export const laptop = group(world, 80, 0, -310);
+export const laptop = group(world, 80, 0, -390);
 laptop.rotation.y = -0.2;
 const shell = mat(0x8a91a5, 0.42, 0.75);
 rounded(laptop, 320, 16, 220, 5, shell, 0, 8, 0);
@@ -180,7 +154,12 @@ export const lidBack = rounded(lid, 320, 200, 7, 3, shell, 0, 100, 0);
 add(lid, new THREE.PlaneGeometry(300, 180), new THREE.MeshBasicMaterial({ map: laptopScreenTex }), 0, 100, 3.7);
 pin('laptop.USB_1', laptop, -160, 8, 45);
 const audioPort = pin('laptop.USB_2', laptop, -160, 8, 20);
-export const setAudioPortSide = (side) => { audioPort.position.x = side * 160; };
+const thirdPort = pin('laptop.USB_3', laptop, -160, 8, -5);
+export function setAudioPortSide(side) {
+  audioPort.position.x = thirdPort.position.x = side * 160;
+  audioPort.position.z = 7.5 + 12.5 * side;    // so that the two audio cables never cross
+  thirdPort.position.z = 7.5 - 12.5 * side;
+}
 registerComp(laptop, 'laptop');
 addAnchor('laptop', lidBack);
 

@@ -7,6 +7,7 @@ import math
 import pytest
 
 from amh5.config import (
+    CONTROLS,
     CRADLE,
     DEFAULT_MEMS,
     DEVICE,
@@ -25,6 +26,9 @@ from amh5.config import (
 from amh5.geometry import to_scene
 
 pytestmark = pytest.mark.e2e
+
+# Both audio setups, each with Path B and with Path C.
+SETUPS = [("one_box", False), ("one_box", True), ("small_box", False), ("small_box", True)]
 
 # Largest gap, in millimetres, between each visible wire's drawn ends and its pins.
 # Ends are measured from the tube's own vertices, not from the curve that made them.
@@ -136,6 +140,12 @@ def show_path_c(page, on: bool) -> None:
     settle(page)
 
 
+def use_audio(page, setup: str) -> None:
+    """Switch between the one box and the small box."""
+    press(page, f"[data-audio={setup}]")
+    settle(page)
+
+
 def canvas_shot(page) -> bytes:
     """The 3D view with every overlay hidden, so only the scene is compared."""
     page.evaluate(
@@ -203,8 +213,9 @@ def test_desk_rig_only_removes_the_foam(page) -> None:
     assert page.evaluate(BOX_Y, "frame")[0] == pytest.approx(0, abs=0.5)
 
 
-@pytest.mark.parametrize("path_c", [False, True])
-def test_wires_stay_attached_through_explode_and_rig_changes(page, path_c) -> None:
+@pytest.mark.parametrize(("setup", "path_c"), SETUPS)
+def test_wires_stay_attached_through_explode_and_rig_changes(page, setup, path_c) -> None:
+    use_audio(page, setup)
     show_path_c(page, path_c)
 
     def check(label: str) -> None:
@@ -229,11 +240,12 @@ def test_wires_stay_attached_through_explode_and_rig_changes(page, path_c) -> No
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_wires_clear_every_part_and_each_other(page, rig) -> None:
     use_rig(page, rig)
-    for path_c in (False, True):
+    for setup, path_c in SETUPS:
+        use_audio(page, setup)
         show_path_c(page, path_c)
         result = page.evaluate(WIRE_COLLISIONS)
-        assert result["tested"]["wires"] >= 14 and result["tested"]["solids"] > 60
-        assert result["bad"] == [], f"path {'C' if path_c else 'B'}"
+        assert result["tested"]["wires"] >= 25 and result["tested"]["solids"] > 60
+        assert result["bad"] == [], f"{setup}, path {'C' if path_c else 'B'}"
 
 
 # Wires that bend tighter than allowed, away from the 5 mm next to a joint. The radius is
@@ -278,7 +290,8 @@ WIRES_IN_KEEP_OUTS = """() => {
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_wires_bend_gently_and_avoid_apples_no_metal_zones(page, rig) -> None:
     use_rig(page, rig)
-    for path_c in (False, True):
+    for setup, path_c in SETUPS:
+        use_audio(page, setup)
         show_path_c(page, path_c)
         assert page.evaluate(TIGHT_BENDS, [MIN_WIRE_BEND_MM, MIN_CABLE_BEND_MM]) == []
         assert page.evaluate(WIRES_IN_KEEP_OUTS) == []
@@ -332,13 +345,12 @@ def test_collision_check_notices_a_bad_wire(page) -> None:
 
 def test_every_connection_in_the_netlist_is_drawn_once(page) -> None:
     drawn = page.evaluate("window.__AMH5__.wires.map((w) => [w.net.name, w.from, w.to])")
-    # The buttons and the audio boxes have no 3D parts yet (see docs/js/data.js).
-    waiting = [
-        n for n in NETLIST
-        if n.path == "sync" or n.setup == "one_box" or (n.path == "audio" and n.setup)
-    ]  # fmt: skip
-    nets = [n for n in NETLIST if n not in waiting]
-    assert drawn == [[n.name, a, b] for n in nets for a, b in zip(n.ends, n.ends[1:], strict=False)]
+    # A star net joins its first end to each of the others, as a Y-cable does.
+    assert drawn == [
+        [n.name, n.ends[0 if n.star else i], end]
+        for n in NETLIST
+        for i, end in enumerate(n.ends[1:])
+    ]
 
 
 @pytest.mark.parametrize("rig", ["cradle", "foam"])
@@ -475,6 +487,9 @@ SHOWN = """(ids) => ids.filter((id) => window.__AMH5__.interactables.some((o) =>
 
 
 def test_paths_are_separate_layers_and_b_and_c_replace_each_other(page) -> None:
+    use_audio(page, "small_box")
+    press(page, "[data-path=S]")  # the buttons and the phone's sound have their own switches
+    press(page, "[data-path=P]")
     a, b = ["mems", "wire_sck"], ["soundcard", "trs_plug", "passives_b", "wires_b"]
     c, shared = ["pathc_circuit", "wires_c"], ["esp32", "usb_cable"]
     every = [*a, *b, *c, *shared, "piezo"]
@@ -508,9 +523,17 @@ def test_space_presses_a_focused_button_and_otherwise_fires_a_click(page) -> Non
     page.keyboard.press("Space")
     assert page.evaluate("window.__AMH5__.state.rig") == "foam"
     assert page.locator("#event-name").text_content() == "Idle"
-    page.evaluate("document.activeElement.blur()")
+    # Collect the names as they change: a click is over in 0.3 s, sooner than a slow machine may look.
+    page.evaluate(
+        """() => {
+          document.activeElement.blur();
+          const el = document.getElementById('event-name');
+          window.names = [];
+          new MutationObserver(() => window.names.push(el.textContent)).observe(el, { childList: true });
+        }"""
+    )
     page.keyboard.press("Space")
-    assert "Taptic click" in page.locator("#event-name").text_content()
+    page.wait_for_function("window.names.some((name) => name.includes('Taptic click'))")
     page.wait_for_function("document.getElementById('event-name').textContent === 'Idle'")
 
 
@@ -520,12 +543,12 @@ def test_touch_selects_the_part_under_the_finger(touch_page) -> None:
         """() => {
           const A = window.__AMH5__;
           const v = A.interactables
-            .find((o) => o.userData.compId === 'soundcard').getWorldPosition(new A.THREE.Vector3()).project(A.camera);
+            .find((o) => o.userData.compId === 'button_sync').getWorldPosition(new A.THREE.Vector3()).project(A.camera);
           return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
         }"""
     )
     page.touchscreen.tap(x, y)
-    assert page.locator("#card-name").inner_text() == "Sound card"
+    assert page.locator("#card-name").inner_text() == "Sync button"
 
 
 def test_controls_that_do_not_apply_stay_and_say_why(page) -> None:
@@ -669,9 +692,10 @@ def test_drawn_fingertip_never_passes_the_glass(page) -> None:
     lowest = page.evaluate(
         """async () => {
           const A = window.__AMH5__, box = new A.THREE.Box3();
-          A.triggerPulse('typing');
           let low = Infinity, seen = 0;
-          for (let i = 0; i < 40 && (i < 3 || A.recorder.event); i++) {
+          // A slow machine can miss the moment of contact, so strike until one is seen.
+          for (let i = 0; i < 400 && (seen < 4 || low > 1); i++) {
+            if (!A.recorder.event) A.triggerPulse('typing');
             await new Promise(requestAnimationFrame);
             A.scene.updateMatrixWorld(true);
             if (!A.fingerGroup.visible) continue;
@@ -688,7 +712,10 @@ def test_drawn_fingertip_never_passes_the_glass(page) -> None:
 def test_card_numbers_come_from_config(page) -> None:
     def card(part: str) -> str:
         page.evaluate("id => window.__AMH5__.select(id)", part)
-        return page.locator("#card").text_content()
+        page.click("#open-details")
+        text = page.locator("#card").text_content() + page.locator("#details").text_content()
+        page.click("#details form button")
+        return text
 
     phone = card("phone")
     assert f"{DEVICE.length_mm} × {DEVICE.width_mm}" in phone and f"{DEVICE.mass_g:g} g" in phone
@@ -717,7 +744,16 @@ def test_copy_stays_within_the_limits(page) -> None:
         assert card["line"] or card["id"].startswith("wire"), card["id"]
         assert len(card["facts"]) <= 3, card["id"]
     warned = {c["id"] for c in cards if c["warn"]}
-    assert warned == {"mems", "esp32", "pathc_circuit", "net:3V3", "net:3V3_C", "net:ADC"}
+    assert warned == {
+        "mems",
+        "esp32",
+        "pathc_circuit",
+        "net:3V3",
+        "net:3V3_C",
+        "net:ADC",
+        "esp32_5v",
+        "umc404hd",
+    }
     buttons = page.evaluate(
         "[...document.querySelectorAll('button')].map((b) => b.textContent.trim())"
     )
@@ -761,9 +797,10 @@ LABELS = """() => [...document.querySelectorAll('.label:not([hidden])')].map((el
 def test_labels_never_overlap_and_at_most_five_show(page) -> None:
     assert page.evaluate(LABELS) == []  # nothing hovered or selected
     page.keyboard.press("l")
+    assert page.evaluate("window.__AMH5__.state.labels") == "main"
     for rig in ("cradle", "foam", "desk"):
         use_rig(page, rig)
-        for view in "12345":
+        for view in "123456":
             page.keyboard.press(view)
             settle(page)
             labels = page.evaluate(LABELS)
@@ -810,7 +847,6 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     assert page.evaluate(clashes) == []
     page.click("#dock-toggle")
     page.evaluate("window.__AMH5__.select('pathc_circuit')")
-    page.evaluate("document.getElementById('card-more').open = true")
     settle(page)
     assert page.evaluate(clashes) == []
     for menu in ("menu-view", "menu-layers", "menu-more"):
@@ -827,7 +863,132 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     assert page.evaluate(clashes) == []
 
 
-def test_keyboard_reaches_every_part(page) -> None:
+def test_all_labels_name_every_visible_part_without_overlap(page) -> None:
+    page.keyboard.press("l")
+    page.keyboard.press("l")
+    page.keyboard.press("4")
+    settle(page)
+    labels = page.evaluate(LABELS)
+    texts = [label["text"] for label in labels]
+    assert len(labels) > 20 and len(set(texts)) == len(texts)
+    assert {"Sync button", "Mark button", "Status light", "Resistor R5", "ESP32-S3"} <= set(texts)
+    for i, a in enumerate(labels):
+        for b in labels[i + 1 :]:
+            assert a["r"] <= b["x"] or b["r"] <= a["x"] or a["b"] <= b["y"] or b["b"] <= a["y"]
+    # Every part whose centre is in plain view has its name on the screen.
+    missing = page.evaluate(
+        """async () => {
+          const A = window.__AMH5__, { COMPONENT_DB } = await import('./js/components.js');
+          const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+          const f = A.freeArea(), ray = new A.THREE.Raycaster(), named = [...document.querySelectorAll('.label:not([hidden])')].map((e) => e.textContent);
+          const targets = A.interactables.filter(shown), out = {};
+          for (let x = f.x + 30; x < f.x + f.w - 30; x += 12) for (let y = f.y + 30; y < f.y + f.h - 30; y += 12) {
+            ray.setFromCamera(new A.THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), A.camera);
+            const { compId: id, net } = ray.intersectObjects(targets, false)[0]?.object.userData ?? {};
+            if (id && !net && !named.includes(id === 'esp32_5v' ? "5V: don't use" : COMPONENT_DB[id].label)) out[id] = (out[id] ?? 0) + 1;
+          }
+          return Object.keys(out).filter((id) => out[id] >= 10);   // more than a sliver
+        }"""
+    )
+    assert missing == []
+    page.keyboard.press("l")
+    assert page.evaluate("window.__AMH5__.state.labels") == "off"
+
+
+def test_everything_visible_has_an_explanation(page) -> None:
+    """Nothing in the scene may be left without a part of its own, and its full text."""
+    seen = set()
+    for rig in ("cradle", "foam", "desk"):
+        use_rig(page, rig)
+        for setup, path_c in SETUPS:
+            use_audio(page, setup)
+            show_path_c(page, path_c)
+            nameless = page.evaluate(
+                """() => {
+                  const A = window.__AMH5__, bad = [];
+                  A.world.traverseVisible((o) => {
+                    const helper = o.isLine || o.parent?.type === 'ArrowHelper' || o.geometry?.type === 'SphereGeometry';
+                    if (o.isMesh && !o.userData.compId && !helper) bad.push(o.geometry.type);
+                  });
+                  return bad;
+                }"""
+            )
+            assert nameless == [], (rig, setup)
+            seen |= set(page.evaluate(IN_SCENE)["parts"])
+    texts = page.evaluate(
+        """async () => Object.fromEntries(Object.entries((await import('./js/components.js')).COMPONENT_DB)
+              .map(([id, m]) => [id, [m.label, m.name, m.role, m.spec, m.buy, m.safety]]))"""
+    )
+    assert set(texts) - seen <= {"taptic", "magsafe", "keep_outs"}  # overlays, off by default
+    assert [part for part, text in texts.items() if not all(text)] == []
+
+
+def test_details_window_shows_wiring_and_leads_to_related_parts(page) -> None:
+    page.evaluate("window.__AMH5__.select('button_sync')")
+    page.click("#open-details")
+    assert page.locator("#details").is_visible()
+    wiring = page.locator("#details-wires").inner_text()
+    assert f"GPIO {CONTROLS.sync_gpio} (J1-5) → SYNC button" in wiring
+    for part in ("#details-role", "#details-spec", "#details-buy", "#details-check"):
+        assert page.locator(part).inner_text()
+    page.keyboard.press("5")  # shortcuts do nothing behind the window
+    assert page.evaluate("window.__AMH5__.state.selected") == "button_sync"
+    page.click("#details-links [data-part=control_board]")
+    assert page.locator("#details").is_hidden()
+    assert page.locator("#card-name").inner_text() == "Button board"
+    page.click("#open-details")
+    page.keyboard.press("Escape")
+    assert page.locator("#details").is_hidden() and page.locator("#card").is_visible()
+
+
+@pytest.mark.parametrize("width", [390, 1366])
+def test_details_fit_the_screen_for_every_part(page, width) -> None:
+    page.set_viewport_size({"width": width, "height": 700})
+    problems = page.evaluate(
+        """async () => {
+          const { COMPONENT_DB } = await import('./js/components.js'), out = [], box = document.getElementById('details');
+          const ids = [...Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')), 'net:SCK', 'net:PHONE_GND_ONE'];
+          for (const id of ids) {
+            window.__AMH5__.select(id);
+            document.getElementById('open-details').click();
+            const r = box.getBoundingClientRect();
+            if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || box.scrollWidth > box.clientWidth) out.push(id);
+            box.querySelectorAll('button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.height < 40 || q.width < 40) out.push(`${id} small`); });
+            box.close();
+          }
+          return out;
+        }"""
+    )
+    assert problems == []
+
+
+def test_audio_switch_swaps_the_boxes(page) -> None:
+    one = ["umc404hd", "jack_plugs"]
+    small = [
+        "uca222",
+        "rca_plugs",
+        "mixer_board",
+        "soundcard",
+        "trs_plug",
+        "cap_1uf",
+        "card_holder",
+    ]
+    settle(page)
+    assert page.evaluate(SHOWN, one + small) == one
+    use_audio(page, "small_box")
+    assert page.evaluate(SHOWN, one + small) == small
+    assert page.evaluate("window.__AMH5__.state.view") == "audio"
+    page.evaluate("window.__AMH5__.select('umc404hd')")  # choosing a part brings its setup back
+    settle(page)
+    assert page.evaluate(SHOWN, one + small) == one
+    # A card for a part that the other setup lacks closes.
+    use_audio(page, "small_box")
+    assert page.locator("#card").is_hidden()
+
+
+@pytest.mark.parametrize("part_of", range(4))
+def test_keyboard_reaches_every_part(page, part_of) -> None:
+    """Split in four, so that the quarters can run side by side."""
     page.locator("#menu-more-button").focus()
     page.keyboard.press("Enter")
     page.keyboard.press("Tab")
@@ -841,11 +1002,11 @@ def test_keyboard_reaches_every_part(page) -> None:
               u.net && u.compId.startsWith('wire') ? `net:${u.net}` : u.compId))]"""
     )
     assert set(listed) == set(clickable)
-    names = page.locator("[data-part]").all_text_contents()
+    names = page.locator("#parts [data-part]").all_text_contents()
     assert len(set(names)) == len(names)
     assert page.evaluate("document.activeElement.dataset.part") == listed[0]
-    for part in listed:  # including parts of other rigs and of Path C
-        press(page, f'[data-part="{part}"]')
+    for part in listed[part_of::4]:  # including parts of other rigs and of Path C
+        press(page, f'#parts [data-part="{part}"]')
         assert page.evaluate("window.__AMH5__.state.selected") == part
         settle(page)
         name = part if not part.startswith("net:") else None
@@ -857,7 +1018,7 @@ def test_every_control_has_a_name_and_a_state(page) -> None:
     problems = page.evaluate(
         """() => [...document.querySelectorAll('button')].filter((b) => {
           const name = (b.getAttribute('aria-label') ?? b.textContent).trim();
-          const stateful = b.matches('[data-rig], [data-view], [data-path], [data-toggle], [data-shell], #sound');
+          const stateful = b.matches('[data-rig], [data-view], [data-path], [data-toggle], [data-shell], [data-audio], [data-labels], #sound');
           return !/\\w/.test(name) || (stateful && !['true', 'false'].includes(b.getAttribute('aria-pressed')));
         }).map((b) => b.outerHTML)"""
     )
@@ -922,6 +1083,9 @@ def test_dragging_stops_a_camera_move_and_clears_the_view(page) -> None:
 def test_address_restores_the_view(page) -> None:
     use_rig(page, "foam")
     press(page, "[data-path=C]")
+    press(page, "[data-path=S]")
+    press(page, "[data-audio=small_box]")
+    press(page, "[data-labels=all]")
     press(page, "[data-toggle=showKeepOuts]")
     set_explode(page, 40)
     page.click("#dock-toggle")
@@ -931,7 +1095,8 @@ def test_address_restores_the_view(page) -> None:
     page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
     state = page.evaluate("window.__AMH5__.state")
     assert (state["rig"], state["selected"], state["explodeTarget"]) == ("foam", "net:ADC", 0.4)
-    assert state["paths"] == {"A": True, "B": False, "C": True}
+    assert state["paths"] == {"A": True, "B": False, "C": True, "P": True, "S": False}
+    assert (state["audio"], state["labels"]) == ("small_box", "all")
     assert state["showKeepOuts"] and state["dockOpen"]
     assert page.locator("#card-name").inner_text() == "ADC wire"
     press(page, "#reset")
@@ -980,8 +1145,15 @@ IN_SCENE = """() => {
 
 def test_build_guide_shows_only_what_is_fitted_so_far(page) -> None:
     electronics = {"esp32", "breadboard", "wire_3v3", "wire_sck"}
-    piezo_parts = {"passives_b", "cap_1uf", "trs_plug", "wires_b"}
-    powered = {"usb_cable", "soundcard", "lightning_adapter", "laptop"}
+    piezo_parts = {"passives_b", "r1"}
+    powered = {
+        "usb_cable",
+        "umc404hd",
+        "control_board",
+        "phone_lead",
+        "lightning_adapter",
+        "laptop",
+    }
     later = [electronics | piezo_parts | powered, piezo_parts | powered, powered, powered]
     later += [set(), set()]
     fitted = [{"phone", "mems", "piezo", "foam"}, electronics, piezo_parts]
@@ -1033,7 +1205,13 @@ def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     press(page, "#guide [data-close]")
     settle(page)
     state = page.evaluate("window.__AMH5__.state")
-    assert state["rig"] == "desk" and state["paths"] == {"A": True, "B": False, "C": True}
+    assert state["rig"] == "desk" and state["paths"] == {
+        "A": True,
+        "B": False,
+        "C": True,
+        "P": True,
+        "S": True,
+    }
 
 
 def test_breadboard_has_830_holes(page) -> None:
@@ -1176,7 +1354,18 @@ def test_closing_a_panel_returns_the_camera(page) -> None:
 def test_tapping_the_desk_opens_nothing(page) -> None:
     settle(page)
     before = page.evaluate(POSE)
-    page.mouse.click(60, 400)
+    bare = page.evaluate(
+        """() => {   // a point on the desk with nothing in front of it
+          const A = window.__AMH5__, ray = new A.THREE.Raycaster(), f = A.freeArea();
+          const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+          const targets = A.interactables.filter(shown);
+          for (let x = 60; x < innerWidth; x += 40) for (let y = f.y + 60; y < f.y + f.h - 60; y += 40) {
+            ray.setFromCamera(new A.THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), A.camera);
+            if (ray.intersectObjects(targets, false)[0]?.object.userData.compId === 'desk') return [x, y];
+          }
+        }"""
+    )
+    page.mouse.click(*bare)
     settle(page)
     assert page.evaluate("window.__AMH5__.state.selected") is None
     assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
@@ -1198,7 +1387,8 @@ def test_piezo_card_names_the_path_in_use(page) -> None:
     assert "Path B" in facts.inner_text()
     press(page, "[data-path=C]")  # while the card is open
     assert "Path C" in facts.inner_text() and "Path B" not in facts.inner_text()
-    assert "GPIO 4" in page.locator("#more-role").text_content()
+    page.click("#open-details")
+    assert "GPIO 4" in page.locator("#details-role").text_content()
 
 
 def test_last_guide_step_shows_a_whole_take(page) -> None:

@@ -1,6 +1,7 @@
 // Inspector text for every part. Hardware numbers come from config.py via data.js.
 import { rig, netlist } from './data.js';
-import { state } from './state.js';
+import { BUY, SMALL_PARTS } from './small-parts.js';
+import { PARENT, childrenOf, familyOf, partShown, state } from './state.js';
 
 const { device, taptic, sensors, esp32_pins: pins } = rig;
 const lra = rig.phone.taptic_engine;
@@ -47,7 +48,7 @@ const SHORT = {
   piezo: ['Piezo disc', 'Picks up fast surface vibration.', ['Path B', `Ø${parts.piezo.size_mm[0]} mm`]],
   esp32: ['ESP32-S3', 'Reads the accelerometer and streams to the laptop.', [`GPIO ${pins.cs}–${pins.miso}`, 'USB'], 'Do not use the 5V pin.'],
   breadboard: ['Breadboard', 'Holds the prototype circuit.', ['830 points']],
-  passives_b: ['R1 and C1', 'Load the piezo and block DC.', [`${rig.piezo_audio.parallel_load_ohms / 1e6} MΩ`, `${rig.piezo_audio.dc_block_uf} µF`]],
+  passives_b: ['Piezo board', 'Steadies the piezo signal before it is recorded.', [`${rig.piezo_audio.parallel_load_ohms / 1e6} MΩ load`]],
   cap_1uf: ['Capacitor C1', 'Blocks DC from the sound card.', [`${rig.piezo_audio.dc_block_uf} µF film`, 'Non-polarised']],
   trs_plug: ['TRS plug', 'Connects the piezo to the sound card.', ['Tip signal', 'Ring empty']],
   soundcard: ['Sound card', 'Records the piezo.', [khz(rig.piezo_audio.sample_rate_hz), `${rig.piezo_audio.bit_depth}-bit`]],
@@ -236,18 +237,18 @@ export const COMPONENT_DB = {
     safety: 'Choose one that cannot be plugged in backwards: 3.3 V would reach the wrong pin.'
   },
   passives_b: {
-    name: 'Path B Board: 1 MΩ Load + 1 µF DC Block',
+    name: 'Path B Board: Piezo Load',
     path: 'B', badge: 'Path B: Piezo',
-    role: 'R1 sits across the piezo to bleed static charge. C1 sits in series with the TRS Tip to block the microphone bias. Without a high-impedance buffer this path is for onsets only.',
-    spec: 'R1 = 1 MΩ, brown-black-green\nC1 = 1 µF film, non-polarised\nPiezo + → R1 → C1 → Tip | Piezo − → R1 → Sleeve',
+    role: 'R1 sits across the piezo to bleed static charge. With the one box, that is all it needs. With the small box, C1 also sits in series with the TRS Tip to block the microphone bias, and the path is for onsets only.',
+    spec: 'R1 = 1 MΩ, brown-black-green\nC1 = 1 µF film, non-polarised (small box only)',
     safety: 'Never connect Path B and Path C to the same piezo at once.'
   },
   wires_b: {
     name: 'Path B Wires',
     path: 'B', badge: 'Path B: Piezo',
-    role: 'Piezo leads to the load resistor, then the microphone signal and ground to the 3.5 mm plug.',
-    spec: 'Red: piezo ceramic → R1 and C1\nBlack: piezo brass → R1 → Sleeve\nWhite: C1 → Tip',
-    safety: 'Leave the Ring terminal empty.'
+    role: 'Piezo leads to the load resistor, then signal and ground to the audio box or the 3.5 mm plug.',
+    spec: 'Red: piezo ceramic (signal)\nBlack: piezo brass (ground)\nWhite: C1 → Tip, small box only',
+    safety: 'Keep these wires short: they pick up hum.'
   },
   wires_c: {
     name: 'Path C Wires',
@@ -266,31 +267,43 @@ export const COMPONENT_DB = {
 };
 Object.entries(COMPONENT_DB).forEach(([id, meta]) => {
   const [title, line = '', facts = [], warn = ''] = SHORT[id];
-  Object.assign(meta, { label: title, line, facts, warn });
+  Object.assign(meta, { label: title, line, facts, warn, buy: BUY[id] ?? BUY.wire });
+});
+Object.entries(SMALL_PARTS).forEach(([id, { card: [title, line = '', facts = [], warn = ''], ...meta }]) => {
+  COMPONENT_DB[id] = { ...meta, label: title, line, facts, warn, buy: meta.buy ?? `Comes with: ${COMPONENT_DB[PARENT[id]]?.label ?? 'the cradle'}` };
 });
 
 // The part that owns a wire end, such as 'mems.SCL'.
-const OWNERS = { r1: 'passives_b', c1: 'cap_1uf', trs: 'trs_plug', phone: 'lightning_adapter' };
-export function partOfEnd(end) {
-  const owner = end.split('.')[0];
-  return OWNERS[owner] ?? (/^[rd]\d$/.test(owner) ? 'pathc_circuit' : owner);
-}
+const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
+  sw1: 'button_sync', sw2: 'button_mark', led1: 'status_led', umc: 'umc404hd', uca: 'uca222' };
+export const partOfEnd = (end) => OWNERS[end.split('.')[0]] ?? end.split('.')[0];
 // The inspector entry of a net's wires.
-export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'soundcard', AUDIO_OUT: 'lightning_adapter' })[net.name]
+export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'usb_audio', USB_UMC: 'usb_audio', USB_UCA: 'usb_audio', AUDIO_OUT: 'lightning_adapter' })[net.name]
   ?? (net.path === 'A' ? `wire_${net.name.toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
+// A wire is drawn when it, and the parts at both its ends, are in the scene.
+export const wireShown = ({ net, from, to }) => (!net.setup || net.setup === state.audio)
+  && [partOfNet(net), partOfEnd(from), partOfEnd(to)].every(partShown);
+export const netAvailable = (net) => net.ends.slice(1).some((to, i) => wireShown({ net, from: net.ends[net.star ? 0 : i], to }));
 
-const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve' };
+const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve',
+  'phone.lightning': 'Lightning port', 'lightning_adapter.plug': 'Adapter', 'led1.anode': 'Light long leg', 'led1.cathode': 'Light short leg',
+  'uca.left': 'Left centre', 'uca.left_gnd': 'Left ring', 'uca.right': 'Right centre', 'uca.right_gnd': 'Right ring' };
+const OWNER_NAMES = { sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
+const PLUG_NAMES = { phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
 function endName(end) {
   if (END_NAMES[end]) return END_NAMES[end];
   const [owner, contact] = end.split('.');
-  if (contact.startsWith('USB')) return owner === 'esp32' ? 'ESP32-S3 USB' : `${owner} USB`;
-  return owner === 'esp32' ? espPinName(end) : owner === 'mems' ? contact : owner.toUpperCase();
+  if (PLUG_NAMES[owner]) return `${PLUG_NAMES[owner]} ${contact}`;
+  if (/^in\d/.test(contact)) return `Input ${contact[2]} ${contact.slice(4)}`;
+  if (contact.startsWith('USB')) return `${OWNER_NAMES[owner]} USB`;
+  return owner === 'esp32' ? espPinName(end) : owner === 'mems' ? contact : OWNER_NAMES[owner] ?? owner.toUpperCase();
 }
+export const netTitle = (name) => `${name.replace(/_(C|ONE|SMALL)$/, '').replaceAll('_', ' ')} wire`;
 // Card text for one wire: its net name and the pins it joins.
 export function netCard(name) {
   const net = netlist.nets.find((n) => n.name === name);
   const warn = name.startsWith('3V3') ? `${pins.logic_voltage} V only.` : name === 'ADC' ? SHORT.pathc_circuit[3] : '';
-  return { ...COMPONENT_DB[partOfNet(net)], name: `${name.replace(/_C$/, '').replace('_', ' ')} wire`, line: net.ends.map(endName).join(' → '), facts: [], warn };
+  return { ...COMPONENT_DB[partOfNet(net)], name: netTitle(name), line: net.ends.map(endName).join(' → '), facts: [], warn };
 }
 // Card text for any selection: a part ID, or 'net:SCK' for one wire.
 export function cardFor(id) {
@@ -302,3 +315,21 @@ export function cardFor(id) {
 // The long text of a part. The piezo feeds either the sound card or the ESP32-S3.
 export const detailsFor = (id) => (id === 'piezo' && state.paths.C ? { ...COMPONENT_DB.piezo, role: PIEZO_ON_PATH_C } : COMPONENT_DB[id]);
 const PIEZO_ON_PATH_C = `Contact microphone on the lower rear glass (brass rim on Prestik). On Path C the ESP32-S3 reads it on GPIO ${rig.piezo_adc.adc_gpio}, through the bias and clamp circuit.`;
+
+// --- The full window: wiring with pin names, and the parts it joins ---
+const inUse = (net) => (!net.setup || net.setup === state.audio) && (net.path !== 'B' || !state.paths.C) && (net.path !== 'C' || state.paths.C);
+function netsOf(id) {
+  if (id.startsWith('net:')) return netlist.nets.filter((n) => `net:${n.name}` === id);
+  const family = familyOf(id);
+  const mine = netlist.nets.filter((n) => family.includes(partOfNet(n)) || n.ends.some((end) => family.includes(partOfEnd(end))));
+  const active = mine.filter(inUse);
+  return active.length ? active : mine;   // a part of the other setup or path still shows its own wiring
+}
+const pinCode = (end) => (end.startsWith('esp32.J') ? ` (${end.split('.')[1]})` : '');
+export const wiringOf = (id) => netsOf(id).map((net) => [netTitle(net.name).replace(/ wire$/, ''), net.ends.map((end) => endName(end) + pinCode(end)).join(' → ')]);
+export function relatedTo(id) {
+  const part = id.startsWith('net:') ? null : id;
+  const linked = netsOf(id).flatMap((n) => n.ends.map(partOfEnd));
+  const own = part ? [PARENT[part], ...childrenOf(part)] : [];
+  return [...new Set([...own, ...linked])].filter((other) => other && other !== part && COMPONENT_DB[other]);
+}

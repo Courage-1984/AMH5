@@ -16,7 +16,7 @@ const innerX = PW / 2 + gap, outerX = innerX + wall, innerZ = PL / 2 + gap, oute
 const cavity = c.sensor_cavity;
 // The wire channel through the volume-button wall sits level with the sensor cavity.
 const channel = { zMin: az(cavity.y_min_mm), zMax: az(cavity.y_max_mm) };
-const bayOuterX = -outerX - c.electronics_bay_width_mm, bayZ = [-30, outerZ], bayWall = foot + 15;
+const bayOuterX = -outerX - c.electronics_bay_width_mm, stripOuterX = bayOuterX - c.button_shelf_width_mm, bayZ = [-30, outerZ], bayWall = foot + 15;
 
 export const cradle = group(world);
 export const shell = group(cradle);
@@ -42,11 +42,12 @@ floorBlock(-outerX, hx0, hz0, hz1);
 floorBlock(hx1, outerX, hz0, hz1);
 block(hatch, mat(0x585b70, 0.7), hx0 + 0.3, hx1 - 0.3, foot, floorTop, hz0 + 0.3, hz1 - 0.3, 'hatch');
 // Vents: real slots, left open between ribs.
+const vented = group(shell);
 const [ventW, ventL] = c.vent_slot_mm;
 floorBlock(-outerX, -ventW / 2, -outerZ, hz0);
 floorBlock(ventW / 2, outerX, -outerZ, hz0);
 export const vents = c.vent_y_mm.map(az);
-[-outerZ, ...vents.map((z) => z + ventL / 2)].forEach((from, i) => floorBlock(-ventW / 2, ventW / 2, from, i < vents.length ? vents[i] - ventL / 2 : hz0));
+[-outerZ, ...vents.map((z) => z + ventL / 2)].forEach((from, i) => block(vented, shellMat, -ventW / 2, ventW / 2, foot, floorTop, from, i < vents.length ? vents[i] - ventL / 2 : hz0, 'floor'));
 
 // Side walls as runs of [z from, z to, bottom, top]: scallops for buttons, thumb notches, channel.
 const [vol0, vol1] = c.button_scallop_y_mm.map(az);
@@ -70,6 +71,11 @@ const bay = (...extents) => block(shell, shellMat, ...extents, 'bay');
 bay(bayOuterX, -outerX, foot, floorTop, ...bayZ);
 bay(bayOuterX, bayOuterX + wall, floorTop, bayWall, ...bayZ);
 bay(bayOuterX + wall, -outerX, floorTop, bayWall, bayZ[1] - wall, bayZ[1]);
+// Strip along the outer edge for the buttons. Its wall is lower where the SYNC plug goes in.
+export const strip = { x: (stripOuterX + wall + bayOuterX) / 2, y: floorTop, z: (bayZ[0] + bayZ[1]) / 2, socketZ: 0 };
+bay(stripOuterX, bayOuterX, foot, floorTop, ...bayZ);
+[[bayZ[0], -7, bayWall], [-7, 7, floorTop + 3.5], [7, bayZ[1], bayWall]].forEach(([z0, z1, top]) => bay(stripOuterX, stripOuterX + wall, floorTop, top, z0, z1));
+[bayZ[0], bayZ[1] - wall].forEach((z) => bay(stripOuterX + wall, bayOuterX, floorTop, bayWall, z, z + wall));
 export const bayCentreX = (bayOuterX + wall - outerX) / 2;
 export const bayFloorY = floorTop;
 
@@ -77,11 +83,13 @@ export const bayFloorY = floorTop;
 const [espL, espW, espT] = rig.parts.esp32.size_mm;
 export const espSeat = { x: bayOuterX + wall + 2 + espW / 2, y: floorTop + 10.3, z: 19 };
 const boardTop = espSeat.y + espT / 2, antennaEnd = espSeat.z + espL / 2, usbEnd = espSeat.z - espL / 2;
-[-29, 29].forEach((dz) => box(shell, 12, 9.5, 3, shellMat, espSeat.x, floorTop + 4.75, espSeat.z + dz));
+const hookGroup = group(shell), clipGroup = group(shell);
+[-29, 29].forEach((dz) => box(hookGroup, 12, 9.5, 3, shellMat, espSeat.x, floorTop + 4.75, espSeat.z + dz));
 export const hooks = [];
 function hook(x0, x1, z0, z1, lip) {   // a post beside the board, and a lip over its edge
-  bay(x0, x1, floorTop, boardTop + 1.6, z0, z1);
-  hooks.push(bay(lip[0], lip[1], boardTop + 0.1, boardTop + 1.6, lip[2], lip[3]));
+  const part = (...extents) => block(hookGroup, shellMat, ...extents, 'bay');
+  part(x0, x1, floorTop, boardTop + 1.6, z0, z1);
+  hooks.push(part(lip[0], lip[1], boardTop + 0.1, boardTop + 1.6, lip[2], lip[3]));
 }
 hook(espSeat.x - 4, espSeat.x + 4, antennaEnd + 0.3, antennaEnd + 2.3, [espSeat.x - 4, espSeat.x + 4, antennaEnd - 1, antennaEnd + 0.3]);
 [-1, 1].forEach((side) => {
@@ -106,40 +114,49 @@ bay(plug.xOut + 1, plug.xIn - 1, floorTop, plug.y - plugH / 2, firstZ - 1, lastZ
 
 // Strain relief: an open clip that holds the ESP32-S3 wires, and posts for the two cables.
 export const lanes = { x: plug.xOut - 5.2, pitch: 1.5, y: espSeat.y + 7 };
-const clipZ = 19;
-bay(lanes.x + 1, lanes.x + 2.6, floorTop, lanes.y + 2.6, clipZ - 1.5, clipZ + 1.5);
-[-2.6, 1].forEach((dy) => bay(lanes.x - 4 * lanes.pitch - 0.6, lanes.x + 1, lanes.y + dy, lanes.y + dy + 1.6, clipZ - 1.5, clipZ + 1.5));
+const clipZ = 19, clip = (...extents) => block(clipGroup, shellMat, ...extents, 'bay');
+clip(lanes.x + 1, lanes.x + 2.6, floorTop, lanes.y + 2.6, clipZ - 1.5, clipZ + 1.5);
+[-2.6, 1].forEach((dy) => clip(lanes.x - 4 * lanes.pitch - 0.6, lanes.x + 1, lanes.y + dy, lanes.y + dy + 1.6, clipZ - 1.5, clipZ + 1.5));
 export const usbX = espSeat.x - 6.5;
-[-1, 1].forEach((side) => bay(usbX + side * 4 - 1, usbX + side * 4 + 1, floorTop, boardTop + 4, bayZ[0], bayZ[0] + 4));
-export const anchorZ = outerZ + 30;
-wallBlock(-6, 6, foot, floorTop, outerZ, anchorZ + 3);
-[-1, 1].forEach((side) => wallBlock(side * 3.3 - 1.2, side * 3.3 + 1.2, floorTop, rearGlassY - 2, anchorZ - 3, anchorZ + 3));
+[-1, 1].forEach((side) => clip(usbX + side * 4 - 1, usbX + side * 4 + 1, floorTop, boardTop + 4, bayZ[0], bayZ[0] + 4));
+export const anchorZ = outerZ + c.cable_holder_mm - 3;
+block(clipGroup, shellMat, -6, 6, foot, floorTop, outerZ, anchorZ + 3, 'wall');
+[-1, 1].forEach((side) => block(clipGroup, shellMat, side * 3.3 - 1.2, side * 3.3 + 1.2, floorTop, rearGlassY - 2, anchorZ - 3, anchorZ + 3, 'wall'));
 
 // A separate printed clip keeps the sound card in place on the desk.
-export const cardSeat = { x: -182, y: 2, z: 69 };
-box(shell, 30, 2, 29, shellMat, cardSeat.x, 1, cardSeat.z);
+export const cardSeat = { x: -222, y: 2, z: 69 };
+const cardHolder = group(cradle);
+box(cardHolder, 30, 2, 29, shellMat, cardSeat.x, 1, cardSeat.z);
 [-1, 1].forEach((side) => {
-  box(shell, 16, 11, 1.8, shellMat, cardSeat.x, 7.5, cardSeat.z + side * 13.2);
-  box(shell, 16, 1.4, 2.6, shellMat, cardSeat.x, 14.8, cardSeat.z + side * 12.6);
+  box(cardHolder, 16, 11, 1.8, shellMat, cardSeat.x, 7.5, cardSeat.z + side * 13.2);
+  box(cardHolder, 16, 1.4, 2.6, shellMat, cardSeat.x, 14.8, cardSeat.z + side * 12.6);
 });
 
 // Rubber feet.
-[[-outerX + 6, -outerZ + 6], [outerX - 6, -outerZ + 6], [outerX - 6, outerZ - 6], [bayOuterX + 6, outerZ - 6], [bayOuterX + 6, bayZ[0] + 6]]
-  .forEach(([x, z]) => cylinder(shell, 4, foot, mat(0x313244, 0.95), x, foot / 2, z));
+const feet = group(shell);
+[[-outerX + 6, -outerZ + 6], [outerX - 6, -outerZ + 6], [outerX - 6, outerZ - 6], [stripOuterX + 6, outerZ - 6], [stripOuterX + 6, bayZ[0] + 6]]
+  .forEach(([x, z]) => cylinder(feet, 4, foot, mat(0x313244, 0.95), x, foot / 2, z));
 
 // Foam pads under the rear glass, soft bumpers around all four corners, and one on each long edge.
 export const pads = c.pads.map((p) => block(padGroup, padMat, ax(p.x_max_mm), ax(p.x_min_mm), floorTop, rearGlassY, az(p.y_min_mm), az(p.y_max_mm), 'pad'));
+const bumperGroup = group(padGroup);
 const BUMPER = c.bumper_height_mm, bumperY = rearGlassY + c.bumper_centre_mm;
 export const bumpers = [[-innerX, -PW / 2], [PW / 2, innerX]].map(([x0, x1]) =>
-  box(padGroup, x1 - x0, BUMPER, c.side_bumper_length_mm, padMat, (x0 + x1) / 2, bumperY, az(c.side_bumper_y_mm)));
+  box(bumperGroup, x1 - x0, BUMPER, c.side_bumper_length_mm, padMat, (x0 + x1) / 2, bumperY, az(c.side_bumper_y_mm)));
 const [fromPoint, toPoint] = c.corner_bumper_points.map((i) => rig.phone.corner_profile_mm[i]);
 const hug = cornerProfile.filter(([x]) => x >= fromPoint[0] && x <= toPoint[0]);
 [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
   const loop = [...hug, [toPoint[0], -gap], [-gap, -gap], [-gap, fromPoint[1]]].map(([x, z]) => [sx * (PW / 2 - x), sz * (PL / 2 - z)]);
-  bumpers.push(add(padGroup, plate(sx * sz > 0 ? loop.reverse() : loop, BUMPER), padMat, 0, bumperY, 0));
+  bumpers.push(add(bumperGroup, plate(sx * sz > 0 ? loop.reverse() : loop, BUMPER), padMat, 0, bumperY, 0));
 });
 label(shell, 'AMH5 CRADLE (not print-ready)', 60, 5, 0, floorTop + 0.2, -74, '#a6adc8');
 
+registerComp(vented, 'cradle_vents');
+registerComp(hookGroup, 'board_hooks');
+registerComp(clipGroup, 'cable_clips');
+registerComp(cardHolder, 'card_holder');
+registerComp(feet, 'cradle_feet');
+registerComp(bumperGroup, 'cradle_bumpers');
 registerComp(shell, 'cradle_shell');
 registerComp(padGroup, 'cradle_pads');
 registerComp(hatch, 'cradle_hatch');

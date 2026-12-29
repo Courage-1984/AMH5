@@ -2,7 +2,8 @@
 export const DEFAULTS = {
   rig: 'cradle',            // 'cradle', 'foam' or 'desk'
   view: 'overview',         // a camera view, or null once the visitor has moved the camera
-  showLabels: false,
+  labels: 'off',            // 'off', 'main' or 'all'
+  audio: 'one_box',         // or 'small_box': how sound reaches the laptop
   xrayMode: false,
   sectionCut: false,
   showKeepOuts: false,
@@ -11,7 +12,8 @@ export const DEFAULTS = {
   explodeTarget: 0,         // 0 to 1
   dockOpen: false
 };
-const defaultPaths = () => ({ A: true, B: true, C: false });
+// P is the phone's sound; S is the buttons and the sync pulse.
+const defaultPaths = () => ({ A: true, B: true, C: false, P: true, S: true });
 export const state = {
   ...DEFAULTS,
   paths: defaultPaths(),
@@ -28,19 +30,48 @@ export const resetState = () => Object.assign(state, DEFAULTS, { paths: defaultP
 // Path B and Path C share one piezo, so switching one on switches the other off.
 export function setPathState(path, on) {
   state.paths[path] = on;
-  if (on && path !== 'A') state.paths[path === 'B' ? 'C' : 'B'] = false;
+  if (on && 'BC'.includes(path)) state.paths[path === 'B' ? 'C' : 'B'] = false;
 }
 
-const PATHS_OF = {
-  mems: 'A', esp32: 'AC', breadboard: 'AC', usb_cable: 'AC',
-  piezo: 'BC', wires_b: 'B', passives_b: 'B', cap_1uf: 'B', trs_plug: 'B', soundcard: 'B',
-  wires_c: 'C', pathc_circuit: 'C'
+// Small items belong to a bigger part: they come and go with it.
+export const PARENT = {
+  esp32_usb: 'esp32', esp32_uart: 'esp32', esp32_5v: 'esp32',
+  phone_cameras: 'phone', phone_port: 'phone', phone_speaker: 'phone', phone_mics: 'phone', phone_buttons: 'phone', sim_tray: 'phone', magsafe: 'phone', keep_outs: 'phone', taptic: 'phone',
+  r1: 'passives_b', cap_1uf: 'passives_b', r2: 'pathc_circuit', r3: 'pathc_circuit', r4: 'pathc_circuit', d1: 'pathc_circuit', d2: 'pathc_circuit',
+  r8: 'mixer_board', r9: 'mixer_board',
+  button_sync: 'control_board', button_mark: 'control_board', status_led: 'control_board', r5: 'control_board', r6: 'control_board', r7: 'control_board', sync_socket: 'control_board',
+  cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'cradle_shell', cable_clips: 'cradle_shell'
 };
+// Drawn only when switched on, or when selected.
+export const OVERLAYS = ['taptic', 'magsafe', 'keep_outs'];
+export const childrenOf = (id) => Object.keys(PARENT).filter((child) => PARENT[child] === id);
+export const familyOf = (id) => [id, ...childrenOf(id)];
+
+const PATHS_OF = {
+  mems: 'A', esp32: 'ACS', breadboard: 'ACS', usb_cable: 'ACS',
+  piezo: 'BC', putty: 'ABC', passives_b: 'B', cap_1uf: 'B', trs_plug: 'B', soundcard: 'B', card_holder: 'B', wires_b: 'B',
+  wires_c: 'C', pathc_circuit: 'C',
+  control_board: 'S', sync_lead: 'S', wires_sync: 'S',
+  umc404hd: 'BPS', jack_plugs: 'BPS', uca222: 'PS', rca_plugs: 'PS', mixer_board: 'P', phone_lead: 'P', wires_audio: 'P', usb_audio: 'BPS'
+};
+export const SETUP_OF = {
+  umc404hd: 'one_box', jack_plugs: 'one_box',
+  uca222: 'small_box', rca_plugs: 'small_box', mixer_board: 'small_box', cap_1uf: 'small_box', trs_plug: 'small_box', soundcard: 'small_box', card_holder: 'small_box'
+};
+export const RIG_OF = {
+  cradle_shell: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', sensor_connector: 'cradle', card_holder: 'cradle',
+  foam: 'foam', cloth: 'foam', breadboard: 'bench'
+};
+export const pathsOf = (id) => PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : '');
+const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.rig !== 'cradle');
 // Mechanical parts belong to no path and are always shown, unless the build guide has yet to fit them.
-export function partShown(partId) {
-  if (state.missing?.has(partId)) return false;
-  const paths = PATHS_OF[partId] ?? (partId.startsWith('wire_') ? 'A' : '');
+export function partShown(id) {
+  if (state.missing?.has(id) || !inRig(RIG_OF[id])) return false;
+  if (SETUP_OF[id] && SETUP_OF[id] !== state.audio) return false;
+  if (PARENT[id] && !partShown(PARENT[id])) return false;
+  const paths = pathsOf(id);
   return paths === '' || [...paths].some((p) => state.paths[p]);
 }
+export const pathKey = (net) => ({ audio: 'P', sync: 'S' })[net.path] ?? net.path;
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

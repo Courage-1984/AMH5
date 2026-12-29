@@ -1,10 +1,10 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
-import { COMPONENT_DB, cardFor, detailsFor } from './components.js';
-import { DEFAULTS, partShown, reducedMotion, resetState, setPathState, state } from './state.js';
+import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
+import { DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUP_OF, familyOf, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
-import { rig } from './data.js';
+import { netlist, rig } from './data.js';
 import { MM } from './units.js';
 import { clearances } from './cradle.js';
 import { brassDisc, memsGroup } from './phone.js';
@@ -36,6 +36,8 @@ export function refresh() {
   all('[data-view]').forEach((b) => press(b, b.dataset.view === state.view));
   all('[data-path]').forEach((b) => press(b, state.paths[b.dataset.path]));
   all('[data-toggle]').forEach((b) => press(b, state[b.dataset.toggle]));
+  all('[data-audio]').forEach((b) => press(b, b.dataset.audio === state.audio));
+  all('[data-labels]').forEach((b) => press(b, b.dataset.labels === state.labels));
   all('[data-shell]').forEach((b) => press(b, Number(b.dataset.shell) === state.shellOpacity));
   all('[data-cradle-only]').forEach((b) => {
     const off = state.rig !== 'cradle';
@@ -74,6 +76,16 @@ export function setPath(path, on) {
   refocus();
   refresh();
 }
+// Switch between the two ways to record sound, and show the box in question.
+export function setAudio(name) {
+  state.audio = name;
+  if (guideStep >= 0 && !state.selected) { showStep(guideStep); return; }
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  if (state.selected) fillCard();
+  refocus();
+  if (!sideOpen()) goToView('audio');
+  refresh();
+}
 export function setOption(key, value) { state[key] = value; refresh(); }
 const cycleRig = () => { const names = ['cradle', 'foam', 'desk']; setRig(names[(names.indexOf(state.rig) + 1) % 3]); };
 
@@ -88,27 +100,35 @@ function showSide(name) {
   refit();
 }
 
-const partOfSelection = (id) => (id.startsWith('net:') ? wires.find((w) => w.net.name === id.slice(4)).mesh.userData.compId : id);
-const RIG_PARTS = { cradle_shell: 'cradle', cradle_pads: 'cradle', cradle_hatch: 'cradle', sensor_connector: 'cradle', foam: 'foam', cloth: 'foam' };
-function partAvailable(id) {
-  const part = partOfSelection(id);
-  return partShown(part) && (RIG_PARTS[part] ?? state.rig) === state.rig && !(part === 'breadboard' && state.rig === 'cradle');
+const netNamed = (id) => netlist.nets.find((n) => `net:${n.name}` === id);
+const partOfSelection = (id) => (id.startsWith('net:') ? partOfNet(netNamed(id)) : id);
+const partAvailable = (id) => (id.startsWith('net:') ? netAvailable(netNamed(id)) : partShown(id));
+// Switch to the rig, audio setup and path that a part belongs to.
+function bringIn(id) {
+  const net = netNamed(id), part = partOfSelection(id), root = PARENT[part] ?? part;
+  const setup = net ? net.setup : SETUP_OF[part] ?? SETUP_OF[root];
+  if (setup) state.audio = setup;
+  if (RIG_OF[root] && RIG_OF[root] !== state.rig) changeRig(RIG_OF[root] === 'bench' ? 'foam' : RIG_OF[root]);
+  if (partAvailable(id)) return;
+  const paths = net ? [pathKey(net)] : [...pathsOf(root)].slice(0, 1);
+  if (net && pathKey(net) === 'S') paths.unshift('P');
+  paths.forEach((path) => setPathState(path, true));
 }
 function refocus() {
   const ids = state.selected ? [state.selected] : guideStep >= 0 ? STEPS[guideStep].ids : state.spotlight;
   state.focus = ids && focusOn(ids);
   // The guide fades nothing: only the parts fitted so far are in the scene.
-  if (guideStep >= 0 && !state.selected) Object.keys(COMPONENT_DB).filter((id) => id !== 'taptic').forEach((id) => state.focus.parts.add(id));
+  if (guideStep >= 0 && !state.selected) Object.keys(COMPONENT_DB).filter((id) => !OVERLAYS.includes(id)).forEach((id) => state.focus.parts.add(id));
 }
 
 const focusBox = new THREE.Box3(), meshBox = new THREE.Box3();
 function frameFocus() {
   updateWiring();
-  const ids = state.selected ? [state.selected] : STEPS[guideStep].ids;
+  const ids = (state.selected ? [state.selected] : STEPS[guideStep].ids).flatMap(familyOf);
   focusBox.makeEmpty();
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData;
-    if (!mesh.visible || !ids.some((id) => (id.startsWith('net:') ? net === id.slice(4) : compId === id && (!net || compId === 'usb_cable')))) return;
+    if (!mesh.visible || !ids.some((id) => (id.startsWith('net:') ? net === id.slice(4) : compId === id && (!net || compId.startsWith('usb_'))))) return;
     focusBox.union(meshBox.setFromObject(mesh));
   });
   if (focusBox.isEmpty()) return;
@@ -119,17 +139,12 @@ function frameFocus() {
 // Shows a part, or one wire as 'net:SCK': its card, its label, its wires, and a closer view.
 export function select(id) {
   if (!sideOpen()) rememberPose();
-  const part = partOfSelection(id);
-  if (!partAvailable(id)) {   // chosen from the list: bring it into the scene first
-    if (RIG_PARTS[part]) changeRig(RIG_PARTS[part]);
-    else if (part === 'breadboard' && state.rig === 'cradle') changeRig('foam');
-    if (!partShown(part)) setPathState(['wires_c', 'pathc_circuit'].includes(part) ? 'C' : COMPONENT_DB[part].path === 'B' ? 'B' : 'A', true);
-  }
+  if (!partAvailable(id)) bringIn(id);   // chosen from the list: bring it into the scene first
+  if (state.shellOpacity === 0 && familyOf('cradle_shell').includes(id)) state.shellOpacity = 1;
   state.selected = id;
   state.spotlight = null;
   refocus();
   fillCard();
-  $('card-more').open = false;
   showClearance();
   $('hint').textContent = '';
   showSide('card');
@@ -137,16 +152,37 @@ export function select(id) {
   frameFocus();
 }
 function fillCard() {
-  const text = cardFor(state.selected), full = detailsFor(partOfSelection(state.selected));
+  const text = cardFor(state.selected);
   $('card-name').textContent = text.name;
   $('card-line').textContent = text.line;
   $('card-facts').replaceChildren(...text.facts.map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
   $('card-warn').textContent = text.warn;
   $('card-warn').hidden = !text.warn;
-  $('more-name').textContent = full.name;
-  $('more-role').textContent = full.role;
-  $('more-spec').textContent = full.spec;
-  $('more-safety').textContent = full.safety;
+}
+// The full window: purpose, wiring, size, what to buy, one check, and the parts beside it.
+function openDetails() {
+  const id = state.selected, full = detailsFor(partOfSelection(id)), wiring = wiringOf(id);
+  $('details-name').textContent = id.startsWith('net:') ? cardFor(id).name : full.name;
+  $('details-role').textContent = full.role;
+  $('details-wiring').hidden = !wiring.length;
+  $('details-wires').replaceChildren(...wiring.flatMap(([name, path]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name; dd.textContent = path; return [dt, dd];
+  }));
+  $('details-spec').textContent = full.spec;
+  $('details-buy').textContent = full.buy;
+  $('details-check').textContent = full.safety;
+  const related = relatedTo(id);
+  $('details-related').hidden = !related.length;
+  $('details-links').replaceChildren(...related.map((other) => {
+    const button = document.createElement('button');
+    button.textContent = COMPONENT_DB[other].label;
+    button.dataset.part = other;
+    button.addEventListener('click', () => { $('details').close(); select(other); });
+    return button;
+  }));
+  $('details').showModal();
+  $('details').scrollTop = 0;
 }
 // Leaves the part, back to the guide if one is running.
 function closeCard() {
@@ -167,8 +203,8 @@ function showStep(index) {
   ['A', 'B'].forEach((path) => setPathState(path, true));
   $('guide-count').textContent = `Step ${index + 1} of ${STEPS.length}`;
   $('guide-title').textContent = step.title;
-  $('guide-text').textContent = step.text;
-  $('guide-check').textContent = step.check;
+  $('guide-text').textContent = step.text[state.audio] ?? step.text;
+  $('guide-check').textContent = step.check[state.audio] ?? step.check;
   $('guide-done').checked = done.has(index);
   $('guide-back').disabled = index === 0;
   $('guide-next').textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
@@ -205,18 +241,34 @@ function closeSide() {
 }
 all('[data-close]').forEach((b) => b.addEventListener('click', closeSide));
 
-// The parts list lets the keyboard reach every part and wire.
+// The parts list lets the keyboard reach every part and wire, grouped by what they belong to.
+const GROUPS = ['Phone', 'Cradle', 'Accelerometer', 'Piezo', 'Path C', 'Buttons', 'Audio', 'Bench'];
+const PATH_GROUP = { A: 'Accelerometer', B: 'Piezo', C: 'Path C', S: 'Buttons', P: 'Audio' };
+function groupOf(id) {
+  if (id.startsWith('net:')) return PATH_GROUP[pathKey(netNamed(id))];
+  if (id === 'phone' || PARENT[id] === 'phone') return 'Phone';
+  if (RIG_OF[id] === 'cradle' || PARENT[id] === 'cradle_shell') return 'Cradle';
+  if (id === 'lightning_adapter') return 'Audio';
+  return id === 'breadboard' ? 'Bench' : PATH_GROUP[COMPONENT_DB[id].path] ?? 'Bench';
+}
 function fillParts() {
   const ids = [...Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')),
     ...new Set(wires.filter((w) => /^wire/.test(w.mesh.userData.compId)).map((w) => `net:${w.net.name}`))];
   const names = ids.map((id) => cardFor(id).name);
-  $('parts-list').replaceChildren(...ids.map((id, i) => {
-    const button = document.createElement('button');
-    // Path A and Path C both have a 3V3 and a GND wire.
-    button.textContent = names.indexOf(names[i]) === i ? names[i] : `${names[i]} (Path C)`;
-    button.dataset.part = id;
-    button.addEventListener('click', () => { select(id); $('card-close').focus(); });
-    const li = document.createElement('li'); li.append(button); return li;
+  // Some wires exist once per audio setup, or on Path A and Path C.
+  const suffix = (id) => ({ one_box: 'one box', small_box: 'small box' })[netNamed(id)?.setup] ?? 'Path C';
+  $('parts-list').replaceChildren(...GROUPS.flatMap((title) => {
+    const heading = document.createElement('h3'), list = document.createElement('ul');
+    heading.textContent = title;
+    ids.forEach((id, i) => {
+      if (groupOf(id) !== title) return;
+      const button = document.createElement('button');
+      button.textContent = names.indexOf(names[i]) === i ? names[i] : `${names[i]} (${suffix(id)})`;
+      button.dataset.part = id;
+      button.addEventListener('click', () => { select(id); $('card-close').focus(); });
+      const li = document.createElement('li'); li.append(button); list.append(li);
+    });
+    return [heading, list];
   }));
 }
 fillParts();
@@ -327,6 +379,9 @@ export function showView(name, seconds) {
 onPress('[data-rig]', (b) => setRig(b.dataset.rig));
 onPress('[data-view]', (b) => { closeMenus(true); showView(b.dataset.view); });
 onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
+onPress('[data-audio]', (b) => setAudio(b.dataset.audio));
+onPress('[data-labels]', (b) => setOption('labels', b.dataset.labels));
+onPress('#open-details', openDetails);
 onPress('[data-toggle]', (b) => setOption(b.dataset.toggle, !state[b.dataset.toggle]));
 onPress('[data-shell]', (b) => setOption('shellOpacity', Number(b.dataset.shell)));
 onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
@@ -356,12 +411,12 @@ const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
   e: () => setOption('explodeTarget', state.explodeTarget > 0.5 ? 0 : 1),
   x: () => setOption('xrayMode', !state.xrayMode), s: () => onlyInCradle('sectionCut'),
-  l: () => setOption('showLabels', !state.showLabels), c: () => setPath('C', !state.paths.C),
+  l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),
   r: reset, '?': () => $('shortcuts').showModal()
 };
 VIEW_NAMES.forEach((name, i) => { KEYS[i + 1] = () => showView(name); });
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || $('shortcuts').open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     if (document.body.classList.contains('menu-open')) closeMenus(true);
     else if (all('.side').some((el) => !el.hidden)) closeSide();

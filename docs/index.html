@@ -46,6 +46,7 @@
     <button data-view="sensors">Sensors</button>
     <button data-view="electronics">Electronics</button>
     <button data-view="underside">Underside</button>
+    <button data-view="audio">Audio</button>
     <hr />
     <div class="row"><label for="explode">Explode</label><input type="range" id="explode" min="0" max="100" value="0" /><output id="explode-value" for="explode">0%</output></div>
     <button class="switch" data-toggle="sectionCut" data-cradle-only>Section</button>
@@ -56,8 +57,20 @@
     <button class="switch" data-path="A">Path A</button>
     <button class="switch" data-path="B" title="Replaces Path C">Path B</button>
     <button class="switch" data-path="C" title="Replaces Path B">Path C</button>
+    <button class="switch" data-path="S">Buttons</button>
+    <button class="switch" data-path="P">Phone audio</button>
+    <div class="segments wide" role="group" aria-label="Audio setup">
+      <button data-audio="one_box">One box</button>
+      <button data-audio="small_box">Small box</button>
+    </div>
     <hr />
-    <button class="switch" data-toggle="showLabels">Labels</button>
+    <div class="row">Labels
+      <div class="segments" role="group" aria-label="Labels">
+        <button data-labels="off">Off</button>
+        <button data-labels="main">Main</button>
+        <button data-labels="all">All</button>
+      </div>
+    </div>
     <div class="row">Shell
       <div class="segments" role="group" aria-label="Shell">
         <button data-shell="1" data-cradle-only>Solid</button>
@@ -88,13 +101,7 @@
       <p id="card-warn" class="warning" hidden></p>
       <p id="clearance" hidden></p>
     </div>
-    <details id="card-more">
-      <summary>More</summary>
-      <h3 id="more-name"></h3>
-      <p id="more-role"></p>
-      <div id="more-spec"></div>
-      <p id="more-safety"></p>
-    </details>
+    <div class="actions"><button id="open-details" class="primary">Details</button></div>
   </section>
 
   <section id="guide" class="side surface" aria-label="Build guide" hidden>
@@ -106,7 +113,7 @@
 
   <section id="parts" class="side surface" aria-label="Parts list" hidden>
     <header><h2>Parts</h2><button data-close aria-label="Close parts list">✕</button></header>
-    <ul id="parts-list"></ul>
+    <div id="parts-list"></div>
   </section>
 
   <div id="hint" role="status"></div>
@@ -130,10 +137,20 @@
     </div>
   </section>
 
+  <dialog id="details" class="surface" aria-labelledby="details-name">
+    <form method="dialog"><h2 id="details-name"></h2><button aria-label="Close details">✕</button></form>
+    <p id="details-role"></p>
+    <section id="details-wiring"><h3>Wiring</h3><dl id="details-wires"></dl></section>
+    <h3>Size and type</h3><p id="details-spec"></p>
+    <h3>What to buy</h3><p id="details-buy"></p>
+    <h3>Check</h3><p id="details-check"></p>
+    <section id="details-related"><h3>Related parts</h3><div id="details-links"></div></section>
+  </dialog>
+
   <dialog id="shortcuts" class="surface" aria-labelledby="shortcuts-title">
     <h2 id="shortcuts-title">Shortcuts</h2>
     <dl>
-      <dt><kbd>1–5</kbd></dt><dd>Views</dd><dt><kbd>Space</kbd></dt><dd>Click</dd>
+      <dt><kbd>1–6</kbd></dt><dd>Views</dd><dt><kbd>Space</kbd></dt><dd>Click</dd>
       <dt><kbd>M</kbd></dt><dd>Next rig</dd><dt><kbd>G</kbd></dt><dd>Type</dd>
       <dt><kbd>E</kbd></dt><dd>Explode</dd><dt><kbd>T</kbd></dt><dd>Sync</dd>
       <dt><kbd>S</kbd></dt><dd>Section</dd><dt><kbd>B</kbd></dt><dd>Music</dd>

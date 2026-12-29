@@ -62,16 +62,18 @@ export const camBump = add(phone, plate(roundRect(plateau.x_max_mm - plateau.x_m
 export const lenses = spec.cameras.map((c) => cylinder(phone, c.diameter_mm / 2, spec.camera_lens_height_mm,
   mat(0x0b0b12, 0.2, 0.6), ax(c.x_mm), rear - spec.camera_lens_height_mm / 2, az(c.y_mm), 32));
 // A metal ring around each lens.
-spec.cameras.forEach((c) => {
+const cameraTrim = spec.cameras.map((c) => {
   const ring = add(phone, new THREE.TorusGeometry(c.diameter_mm / 2, 0.6, 12, 40), metal(0xaab2c5), ax(c.x_mm), rear - spec.camera_lens_height_mm + 0.6, az(c.y_mm));
   ring.rotation.x = Math.PI / 2;
+  return ring;
 });
-[[spec.flash, 0xf9e2af], [spec.rear_mic, 0x0b0b12]].forEach(([c, colour]) =>
+const [flash, rearMic] = [[spec.flash, 0xf9e2af], [spec.rear_mic, 0x0b0b12]].map(([c, colour]) =>
   cylinder(phone, c.diameter_mm / 2, 0.4, mat(colour), ax(c.x_mm), rear - plateauHeight - 0.1, az(c.y_mm)));
+cameraTrim.push(flash);
 
 // Bottom edge: Lightning opening, both port groups and screws.
 const dark = mat(0x08080c, 0.7);
-box(phone, spec.lightning_x_mm[1] - spec.lightning_x_mm[0], 2.6, 0.4, dark, ax((spec.lightning_x_mm[0] + spec.lightning_x_mm[1]) / 2), 0, PL / 2);
+const lightningPort = box(phone, spec.lightning_x_mm[1] - spec.lightning_x_mm[0], 2.6, 0.4, dark, ax((spec.lightning_x_mm[0] + spec.lightning_x_mm[1]) / 2), 0, PL / 2);
 export const ports = [];
 [spec.bottom_ports_mic_x_mm, spec.bottom_ports_speaker_x_mm].forEach(([first, last, count]) => {
   for (let i = 0; i < count; i++) {
@@ -96,6 +98,12 @@ lraMesh.visible = false;
 lraMesh.renderOrder = 6;
 
 registerComp(lraMesh, 'taptic');
+[camBump, ...lenses, ...cameraTrim].forEach((mesh) => registerComp(mesh, 'phone_cameras'));
+[rearMic, ...ports.slice(0, spec.bottom_ports_mic_x_mm[2])].forEach((mesh) => registerComp(mesh, 'phone_mics'));
+ports.slice(spec.bottom_ports_mic_x_mm[2]).forEach((mesh) => registerComp(mesh, 'phone_speaker'));
+registerComp(lightningPort, 'phone_port');
+registerComp(magsafe, 'magsafe');
+Object.entries(edgeFeatures).forEach(([name, mesh]) => registerComp(mesh, name === 'sim_tray' ? 'sim_tray' : 'phone_buttons'));
 registerComp(phone, 'phone');
 addAnchor('taptic', lraMesh);
 addAnchor('phone', display);
@@ -129,7 +137,7 @@ memsPinNames.forEach((name, i) => {
   pin(`mems.${name}`, memsGroup, -boardShort / 2 + 1.6, -1.9, z);
   label(memsGroup, name, 3.6, 1.5, -boardShort / 2 + 4.6, -1.65, z).rotation.x = Math.PI / 2;
 });
-[[-6, -8], [6, -8], [-6, 8], [6, 8]].forEach(([dx, dz]) => cylinder(memsGroup, 2.2, mountLayer, putty, dx, mountLayer / 2, dz, 16));
+[[-6, -8], [6, -8], [-6, 8], [6, 8]].map(([dx, dz]) => cylinder(memsGroup, 2.2, mountLayer, putty, dx, mountLayer / 2, dz, 16)).forEach((dab) => registerComp(dab, 'putty'));
 // Sensor axes: X across the width, Y along the length, Z out of the rear glass.
 export const sensorAxes = group(memsGroup);
 [[[1, 0, 0], 0xf38ba8], [[0, 0, 1], 0xa6e3a1], [[0, -1, 0], 0x89b4fa]].forEach(([dir, colour]) =>
@@ -144,7 +152,7 @@ export const brassDisc = cylinder(piezoGroup, piezo[0] / 2, 0.3, metal(0xd4af37)
 cylinder(piezoGroup, 10, piezo[2] - 0.3, mat(0xf5f5f5, 0.35), 0, -0.3 - (piezo[2] - 0.3) / 2, 0, 48);
 for (let i = 0; i < 6; i++) {
   const a = (i * Math.PI) / 3;
-  cylinder(piezoGroup, 1.6, mountLayer, putty, Math.cos(a) * 12, mountLayer / 2, Math.sin(a) * 12, 12);
+  registerComp(cylinder(piezoGroup, 1.6, mountLayer, putty, Math.cos(a) * 12, mountLayer / 2, Math.sin(a) * 12, 12), 'putty');
 }
 [['ceramic', -6, -piezo[2]], ['brass', -11.8, -0.3]].forEach(([name, x, y]) => {
   add(piezoGroup, new THREE.SphereGeometry(1.1, 10, 8), metal(0xc0c5ce), x, y, name === 'brass' ? 3 : 0);
@@ -181,4 +189,5 @@ const [wallFrom, wallTo] = rig.side_wall_keepout_y_mm;
 const sideWall = overlay(new THREE.PlaneGeometry(wallTo - wallFrom, PD), NO_METAL, 'side_wall');
 sideWall.rotation.y = Math.PI / 2;
 sideWall.position.set(ax(0) + 0.25, 0.25 - rear, az((wallFrom + wallTo) / 2));
+registerComp(keepOutGroup, 'keep_outs');
 keepOutGroup.visible = false;

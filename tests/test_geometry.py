@@ -159,6 +159,10 @@ def test_no_two_wires_share_a_header_pin() -> None:
     assert len(used) == len(set(used))
 
 
+def test_cradle_fits_the_print_bed() -> None:
+    assert max(CRADLE.footprint_mm) <= 215  # on a 220 mm bed
+
+
 def test_new_pins_are_safe() -> None:
     pins = {CONTROLS.sync_gpio, CONTROLS.mark_gpio, CONTROLS.led_gpio, CONTROLS.pulse_gpio}
     taken = {ESP32_PINS.cs, ESP32_PINS.mosi, ESP32_PINS.sck, ESP32_PINS.miso, PIEZO_ADC.adc_gpio}

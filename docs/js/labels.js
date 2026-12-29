@@ -3,19 +3,23 @@ import * as THREE from 'three';
 import { COMPONENT_DB, netCard, partOfEnd } from './components.js';
 import { netlist } from './data.js';
 import { MM } from './units.js';
-import { state } from './state.js';
+import { OVERLAYS, PARENT, partShown, state } from './state.js';
 import { camera, renderer } from './stage.js';
 import { anchors, interactables, objectVisible } from './registry.js';
 import { freeArea, isMoving } from './camera.js';
 import { cutAway, isFaded } from './visual.js';
 import { wires } from './wiring.js';
+import { visibleSpots } from './spots.js';
 
 export const MAX_LABELS = 5;
-const MAIN_PARTS = ['phone', 'mems', 'piezo', 'esp32', 'soundcard', 'pathc_circuit', 'cradle_pads', 'foam', 'laptop'];
+const MAX_ALL = 60;
+const MAIN_PARTS = ['phone', 'mems', 'piezo', 'esp32', 'control_board', 'umc404hd', 'uca222', 'soundcard', 'pathc_circuit', 'cradle_pads', 'foam', 'laptop'];
+// 'All' names every part, the biggest first. Wires are named when pointed at.
+const ALL_PARTS = Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')).sort((a, b) => (a in PARENT) - (b in PARENT));
 const layer = document.getElementById('label-layer'), lines = document.getElementById('label-lines');
 export const hover = { id: null, point: new THREE.Vector3() };
 
-const slots = Array.from({ length: MAX_LABELS }, () => {
+const slots = Array.from({ length: MAX_ALL }, () => {
   const el = document.createElement('div');   // a caption only: the parts list and the scene do the selecting
   el.className = 'label'; el.hidden = true; layer.append(el);
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -48,7 +52,8 @@ function wanted() {
     if (state.selected === 'esp32') ids.push('esp32_5v');
     const ends = state.selected.startsWith('net:') ? netlist.nets.find((n) => `net:${n.name}` === state.selected).ends : [];
     ids.push(...ends.map(partOfEnd));
-  } else if (state.showLabels) ids.push(...MAIN_PARTS);
+  } else if (state.labels === 'main') ids.push(...MAIN_PARTS);
+  else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id)));
   return [...new Set(ids)];
 }
 
@@ -62,24 +67,29 @@ function occluded(id, point) {
   return Boolean(hit) && hit.distance < distance - 6 * MM && hit.object.userData.compId !== id;
 }
 
+const showingAll = () => state.labels === 'all' && !state.selected;
 const PLACES = [[0, -34], [46, -30], [-46, -30], [60, 0], [-60, 0], [0, -62], [70, -56], [-70, -56], [0, 34], [60, 34], [-60, 34], [0, -92], [0, 62]];
 const overlaps = (a, b) => a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 4 && b.y < a.y + a.h + 4;
 const point = new THREE.Vector3(), screen = new THREE.Vector3();
 let checked = '', hidden = new Set();
+let spots = new Map();   // in 'All', the visible point of each part that its label points at
+// Further out on every side, for crowded views.
+const FAR_PLACES = [...PLACES, ...[90, 125, 165, 210, 260, 320].flatMap((r) => Array.from({ length: 16 }, (_, i) => [Math.round(1.3 * r * Math.cos(i * Math.PI / 8)), Math.round(r * Math.sin(i * Math.PI / 8))]))];
 export function updateLabels() {
   const free = freeArea(), placed = [];
   const { clientWidth: w, clientHeight: h } = renderer.domElement;
   const ids = wanted();
   // Occlusion needs ray casts, so it waits until the camera comes to rest.
-  const key = ids.join() + camera.position.toArray().map((v) => v.toFixed(2)).join();
+  const key = ids.join() + state.rig + state.explodeCurrent + state.shellOpacity + state.xrayMode + state.sectionCut + camera.position.toArray().map((v) => v.toFixed(2)).join();
   const recheck = !isMoving() && key !== checked;
-  if (recheck) { checked = key; hidden = new Set(); }
+  if (recheck) { checked = key; hidden = new Set(); if (showingAll()) spots = visibleSpots(free, isFaded); }
+  const all = showingAll(), most = all ? MAX_ALL : MAX_LABELS, places = all ? FAR_PLACES : PLACES;
   ids.forEach((id) => {
-    if (placed.length === MAX_LABELS) return;
-    const at = id === hover.id && !anchors.has(id) ? point.copy(hover.point) : anchorOf(id, point);
+    if (placed.length === most) return;
+    const at = id === hover.id && !anchors.has(id) ? point.copy(hover.point) : all && id !== hover.id ? spots.get(id) : anchorOf(id, point);
     if (!at) return;
     const important = id === state.selected || id === hover.id || id === 'esp32_5v';
-    if (recheck && !important && occluded(id, at)) hidden.add(id);
+    if (recheck && !all && !important && occluded(id, at)) hidden.add(id);
     if (!important && hidden.has(id)) return;
     screen.copy(at).project(camera);
     if (screen.z > 1) return;
@@ -89,7 +99,7 @@ export function updateLabels() {
     if (el.dataset.id !== id) { el.dataset.id = id; el.textContent = textOf(id); el.className = `label ${classOf(id)}`; }
     el.hidden = false;
     const size = { w: el.offsetWidth, h: el.offsetHeight };
-    const rect = PLACES.map(([dx, dy]) => ({ x: x + dx + Math.sign(dx) * size.w / 2 - size.w / 2, y: y + dy - size.h / 2, ...size }))
+    const rect = places.map(([dx, dy]) => ({ x: x + dx + Math.sign(dx) * size.w / 2 - size.w / 2, y: y + dy - size.h / 2, ...size }))
       .find((r) => r.x >= free.x + 4 && r.x + r.w <= free.x + free.w - 4 && r.y >= free.y + 4 && r.y + r.h <= free.y + free.h - 4
         && !placed.some((p) => overlaps(p, r)));
     if (!rect) { el.hidden = true; return; }

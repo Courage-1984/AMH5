@@ -14,6 +14,7 @@ function ownMaterial(material) {
   const own = ownedMaterials.has(material) ? material.clone() : material;
   ownedMaterials.add(own);
   own.userData.baseOpacity = material.userData.baseOpacity ?? material.opacity;
+  own.userData.baseSide = material.userData.baseSide ?? material.side;
   own.userData.baseTransparent = material.userData.baseTransparent ?? material.transparent;
   return own;
 }
