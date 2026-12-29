@@ -12,6 +12,11 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 ## Audio — choose one setup
 
+> **Test this before ordering a box.** Plug wired headphones into the phone through the
+> Lightning-to-3.5 mm adapter, play a song that supports Music Haptics, and feel whether the
+> phone still vibrates. No source was found that confirms it does. If the vibration stops,
+> do not buy a box yet: music takes would need another way to keep the speaker silent.
+
 Prices are what South African shops listed on 29/12/2026. Check them again before buying.
 
 | | One box | Small box |
@@ -35,9 +40,6 @@ Prices are what South African shops listed on 29/12/2026. Check them again befor
 | Cable, 3.5 mm mono to RCA | 1–2 m, shielded | 1 | small box, sync |
 | Resistors R8 and R9 | 1 kΩ | 2 | small box |
 | USB hub, powered | 3 or more ports | 1 | small box, if the laptop lacks ports |
-
-Before buying: play a Music Haptics song with headphones connected and check that the
-phone still vibrates. No source was found that confirms it for the wired adapter.
 
 ## Buttons and sync pulse
 

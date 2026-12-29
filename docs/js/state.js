@@ -10,6 +10,7 @@ export const DEFAULTS = {
   showMagsafe: false,
   shellOpacity: 1,          // cradle shell: 1, 0.3 or 0
   explodeTarget: 0,         // 0 to 1
+  flat: false,              // true: no perspective, as in a technical drawing
   dockOpen: false
 };
 // P is the phone's sound; S is the buttons and the sync pulse.
@@ -20,12 +21,14 @@ export const state = {
   explodeCurrent: 0,
   selected: null,           // a part ID, or 'net:SCK' for one wire
   focus: null,              // { parts: Set, nets: Set } that stay solid while the rest fades
-  spotlight: null,          // part IDs that the Sensors view keeps solid
+  spotlight: null,          // part IDs that the Sensors view keeps solid, or 'wires'
+  isolate: false,           // true: hide everything but the selected part
+  measuring: false,         // true: taps set measuring points
   missing: null,            // part IDs that the build guide has not fitted yet
   lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle
   below: false              // true while the camera is under the desk
 };
-export const resetState = () => Object.assign(state, DEFAULTS, { paths: defaultPaths() });
+export const resetState = () => Object.assign(state, DEFAULTS, { isolate: false, measuring: false, paths: defaultPaths() });
 
 // Path B and Path C share one piezo, so switching one on switches the other off.
 export function setPathState(path, on) {

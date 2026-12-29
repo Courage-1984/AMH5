@@ -7,7 +7,13 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from amh5.config import PIEZO_ADC, Net
-from amh5.schematics import SCHEMATICS_DIR, Sheet, resistor_bands, schematic_files
+from amh5.schematics import (
+    SCHEMATICS_DIR,
+    SITE_DIAGRAMS_DIR,
+    Sheet,
+    resistor_bands,
+    schematic_files,
+)
 
 
 @pytest.mark.parametrize("name", sorted(schematic_files()))
@@ -16,6 +22,7 @@ def test_drawings_are_valid_and_up_to_date(name: str) -> None:
     text = schematic_files()[name]
     ET.fromstring(text)
     assert (SCHEMATICS_DIR / name).read_text(encoding="utf-8") == text
+    assert (SITE_DIAGRAMS_DIR / name).read_text(encoding="utf-8") == text  # the page's copy
 
 
 def test_resistor_colour_bands() -> None:

@@ -4,7 +4,7 @@ import { COMPONENT_DB } from './components.js';
 import { netlist } from './data.js';
 import { VIEW_NAMES } from './camera.js';
 
-const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen' };
+const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
 const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hide', ...Object.keys(FLAGS)];
 const validPart = (id) => Object.hasOwn(COMPONENT_DB, id) || netlist.nets.some((n) => `net:${n.name}` === id);
 
@@ -24,6 +24,7 @@ export function readUrl() {
   const explode = Number(q.get('explode'));
   if (explode > 0 && explode <= 100) state.explodeTarget = state.explodeCurrent = explode / 100;
   Object.entries(FLAGS).forEach(([name, key]) => { if (q.get(name) === '1') state[key] = true; });
+  if (!state.selected) state.isolate = false;
   return OWN.some((name) => q.has(name));
 }
 

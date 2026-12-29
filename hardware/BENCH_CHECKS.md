@@ -11,6 +11,18 @@ Dates are `DD/MM/YYYY`.
 | 4. Fit coupons | Small prints fit: a phone corner, the Lightning slot, a button scallop, a board standoff | |
 | 5. Cradle proven | A cradle take is within 1.5 dB of a Mode 1 take from 80 to 300 Hz, same stimulus, no rattle | |
 
+## Before buying an audio box: does the phone still vibrate?
+
+Needs only the phone, the Lightning-to-3.5 mm adapter and wired headphones.
+
+1. Turn on Music Haptics (Settings, Accessibility) and play a song that supports it.
+2. With nothing plugged in, feel the vibration.
+3. Plug the headphones in through the adapter and play the same part again.
+
+Still vibrates with the adapter: ____ (yes / no). Date: ____
+
+If it stops, do not buy a box yet: the audio setup relies on this.
+
 ## Gate 1: measure the parts
 
 Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now.

@@ -17,6 +17,9 @@ import * as signals from './signals.js';
 import { applyVisualState } from './visual.js';
 import { freeArea, goToView, introMove, resizeCamera, stepCamera } from './camera.js';
 import { updateLabels } from './labels.js';
+import { drawOrb, lookAlong } from './orb.js';
+import { drawMeasure, measured } from './measure.js';
+import { drawPicture } from './picture.js';
 import { readUrl } from './url.js';
 import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView } from './ui.js';
 
@@ -46,7 +49,9 @@ function frame(now) {
   else if (restless && !playing && !exploding && !lowering) { restless = false; showClearance(); }
   movePulses(dt, isActive() && !reducedMotion());
   drawScopes();
+  drawMeasure(freeArea());
   renderer.render(scene, camera);
+  drawOrb();
   updateLabels();
   if (playing || exploding || lowering || restless) invalidate(); else if (cameraMoving) invalidate(false);
   running = framePending();
@@ -57,7 +62,7 @@ const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
     THREE, MM, toScene, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
-    foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, bench, cradle, phoneLoop, ...phoneParts,
+    foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
   };

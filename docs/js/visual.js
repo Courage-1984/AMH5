@@ -41,8 +41,17 @@ export function focusOn(ids) {
   });
   return { parts, nets };
 }
+// Wiring view: every wire and cable stays solid, and every part fades.
+export const focusOnWires = () => ({ parts: new Set(), nets: new Set(netlist.nets.map((n) => n.name)), plain: true });
+// 'Show only': the selected part with its small parts, or one wire.
+function isolated({ compId, net }) {
+  const id = state.selected;
+  if (!state.isolate || !id) return true;
+  return id.startsWith('net:') ? net === id.slice(4) : familyOf(id).includes(compId);
+}
 const inFocus = ({ compId, net }) => !state.focus || compId === 'desk' || state.focus.parts.has(compId) || (net && state.focus.nets.has(net));
-export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5;
+export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5 || isHidden(mesh);
+export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 
 // Parts that sit inside another part's group but can be absent on their own.
 const LOOSE = new Set(['cap_1uf', 'usb_cable', 'card_holder']);
@@ -61,15 +70,16 @@ export function applyVisualState() {
   shell.visible = state.shellOpacity > 0;
   desk.visible = !state.below;
   underLight.visible = state.below;
-  sensorAxes.visible = !state.focus || state.focus.parts.has('mems');
+  sensorAxes.visible = !state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' }));
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData, inShell = compId === 'cradle_shell' || PARENT[compId] === 'cradle_shell';
     if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId);
     const factor = Math.min(inFocus(mesh.userData) ? 1 : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
       inShell ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
     const cut = sectionOn() && (inShell || compId.startsWith('cradle_') || phoneMeshes.has(mesh));
-    const glow = Boolean(net && state.focus?.nets.has(net));
+    const glow = Boolean(net && state.focus?.nets.has(net) && !state.focus.plain), visible = isolated(mesh.userData);
     [mesh.material].flat().forEach((m) => {
+      m.visible = visible;
       m.opacity = m.userData.baseOpacity * factor;
       if (net) { m.emissive.copy(m.color); m.emissiveIntensity = glow ? 0.75 : 0; }
       const transparent = m.userData.baseTransparent || m.opacity < 1;

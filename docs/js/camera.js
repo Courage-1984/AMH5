@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MM } from './units.js';
 import { reducedMotion, state } from './state.js';
-import { camera, controls, invalidate } from './stage.js';
+import { camera, controls, invalidate, scene } from './stage.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Target and radius in millimetres; *from* is the direction the camera looks from.
@@ -10,12 +10,16 @@ const VIEWS = {
   cradle: {
     overview: [V(-30, 8, 5), V(0.32, 0.72, 0.85), 128], phone: [V(0, 20, 0), V(0.25, 0.9, 0.5), 88],
     sensors: [V(0, 14, 45), V(-0.55, 0.65, 0.75), 48], electronics: [V(-67, 10, 35), V(-0.5, 0.85, 0.6), 62],
-    underside: [V(0, 10, 0), V(-0.35, -0.85, 0.5), 95], audio: [V(-190, 10, 70), V(0.1, 0.9, 0.6), 240]
+    underside: [V(0, 10, 0), V(-0.35, -0.85, 0.5), 95], audio: [V(-190, 10, 70), V(0.1, 0.9, 0.6), 240],
+    top: [V(-30, 8, 5), V(0, 1, 5e-4), 128], front: [V(-30, 16, 5), V(0, 0, 1), 110], side: [V(-30, 16, 5), V(1, 0, 0), 110],
+    buttons: [V(-111, 12, 29), V(-0.35, 0.9, 0.45), 58], wiring: [V(-60, 12, 35), V(-0.3, 0.9, 0.6), 105]
   },
   bench: {
     overview: [V(5, 10, -30), V(0.25, 0.8, 0.75), 165], phone: [V(0, 28, 0), V(0.4, 0.9, 0.35), 88],
     sensors: [V(0, 30, -45), V(0.35, 0.85, -0.5), 48], electronics: [V(-150, 12, -50), V(0.45, 0.85, 0.5), 80],
-    underside: [V(0, 20, 0), V(-0.35, -0.85, 0.5), 95], audio: [V(190, 10, -80), V(0.1, 0.9, 0.6), 250]
+    underside: [V(0, 20, 0), V(-0.35, -0.85, 0.5), 95], audio: [V(190, 10, -80), V(0.1, 0.9, 0.6), 250],
+    top: [V(-15, 10, -40), V(0, 1, 5e-4), 185], front: [V(-15, 16, -30), V(0, 0, 1), 150], side: [V(-15, 16, -30), V(-1, 0, 0), 120],
+    buttons: [V(-195, 8, -20), V(-0.35, 0.9, 0.45), 58], wiring: [V(-60, 10, -30), V(0.1, 0.9, 0.6), 160]
   }
 };
 export const VIEW_NAMES = Object.keys(VIEWS.cradle);
@@ -31,9 +35,9 @@ const sidePanel = () => [...document.querySelectorAll('.side')].find((el) => el.
 export function freeArea() {
   const w = window.innerWidth;
   const top = document.getElementById('top-bar').getBoundingClientRect().bottom;
-  let bottom = document.getElementById('dock').getBoundingClientRect().top, right = w;
+  let bottom = document.getElementById('dock').getBoundingClientRect().top, right = narrow.matches ? w : document.getElementById('tools').getBoundingClientRect().left;
   const side = shownRect((narrow.matches && document.querySelector('.menu:not([hidden])')) || sidePanel());
-  if (side?.width) { if (narrow.matches) bottom = side.top; else right = side.left; }
+  if (side?.width) { if (narrow.matches) bottom = side.top; }
   return { x: 0, y: top, w: right, h: Math.max(80, bottom - top) };
 }
 function targetOffset() {
@@ -61,16 +65,73 @@ function flyTo(seconds, end = framedPose()) {
   controls.maxPolarAngle = Math.PI;   // free to pass under the desk while moving
   invalidate(false);
 }
+// Flat drawing without perspective: the same camera, very far away through a very narrow lens.
+// So picking, labels and panels work the same in both.
+const LENS = camera.fov, FLAT_LENS = 2, REACH = Math.tan(THREE.MathUtils.degToRad(LENS / 2)) / Math.tan(THREE.MathUtils.degToRad(FLAT_LENS / 2));
+const limits = { min: controls.minDistance, max: controls.maxDistance, near: camera.near, far: camera.far, fog: scene.fog.density };
+export function applyLens() {
+  const flat = camera.fov !== LENS;
+  if (flat === state.flat) return;
+  const k = state.flat ? REACH : 1 / REACH;
+  camera.fov = state.flat ? FLAT_LENS : LENS;
+  controls.minDistance = limits.min * (state.flat ? REACH : 1); controls.maxDistance = limits.max * (state.flat ? REACH : 1);
+  scene.fog.density = state.flat ? 0 : limits.fog;
+  camera.position.sub(controls.target).multiplyScalar(k).add(controls.target);
+  if (tween) { tween.start.distance *= k; tween.end.distance *= k; }
+  if (remembered) remembered.pose.distance *= k;
+  setDepth(); applyOffset(); invalidate(false);
+}
+// The flat lens stands far off, so only the depth around the rig is kept: it stays sharp and nothing flickers.
+function setDepth() {
+  const distance = camera.position.distanceTo(controls.target);
+  const near = state.flat ? Math.max(1, distance - 60) : limits.near, far = state.flat ? distance + 90 : limits.far;
+  if (near !== camera.near || far !== camera.far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
+}
+// How far down the visitor may tilt: to the desk from above, or anywhere below it.
+const tiltLimit = () => {
+  const arm = camera.position.clone().sub(controls.target);
+  return camera.position.y < 0 ? Math.PI - 1e-4 : Math.max(Math.PI / 2 - 0.03, Math.min(Math.PI / 2 + 0.03, arm.angleTo(V(0, 1, 0)) + 1e-6));
+};
+// Look at the same place from another direction, which the orb gives.
+export function lookFrom(direction, seconds = 0.6) {
+  const from = direction.clone();
+  if (Math.hypot(from.x, from.z) < 1e-3) from.z = 5e-4;   // straight down: the phone's top edge points up
+  state.view = null;
+  const end = { target: controls.target.clone(), from: from.normalize(), distance: camera.position.distanceTo(controls.target) };
+  if (framing) framing = [framing[0], end.from, framing[2]];
+  flyTo(seconds, framing ? undefined : end);
+  onUserMove.callback();
+}
+function letGo() {
+  tween = null;
+  if (framing) { framing = null; state.view = null; onUserMove.callback(); }
+}
+export function orbitBy(turn, tilt) {
+  letGo();
+  const arm = camera.position.clone().sub(controls.target), s = new THREE.Spherical().setFromVector3(arm);
+  s.theta += turn; s.phi = THREE.MathUtils.clamp(s.phi + tilt, 1e-3, Math.PI - 1e-3);
+  controls.maxPolarAngle = Math.PI;
+  camera.position.copy(controls.target).add(arm.setFromSpherical(s));
+  controls.maxPolarAngle = tiltLimit();
+  controls.update();
+  invalidate(false);
+}
+// *k* below 1 moves closer.
+export function zoomBy(k) {
+  const arm = camera.position.clone().sub(controls.target), from = tween?.end ?? { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };
+  letGo();
+  flyTo(0.25, { ...from, distance: THREE.MathUtils.clamp(from.distance * k, controls.minDistance, controls.maxDistance) });
+}
 export function goToView(name, seconds = 0.7) {
   state.view = name;
   framing = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name];
   flyTo(seconds);
 }
 // Frame a box given in millimetres from the side the camera is already on.
-export function frameBox(box, seconds = 0.6) {
+export function frameBox(box, seconds = 0.6, keepDirection = false) {
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   const from = camera.position.clone().sub(controls.target).normalize();
-  if (from.y > 0) from.y = Math.max(from.y, 0.6);
+  if (from.y > 0 && !keepDirection) from.y = Math.max(from.y, 0.6);
   state.view = null;
   framing = [sphere.center, from, THREE.MathUtils.clamp(sphere.radius * 1.25, 24, 270)];
   flyTo(seconds);
@@ -117,9 +178,10 @@ export function stepCamera(dt) {
     camera.position.copy(controls.target).addScaledVector(from.normalize(), THREE.MathUtils.lerp(start.distance, end.distance, ease));
     if (tween.t >= 1) {
       tween = null;
-      controls.maxPolarAngle = camera.position.y < 0 ? Math.PI - 0.05 : Math.PI / 2 - 0.03;
+      controls.maxPolarAngle = tiltLimit();
     }
   }
+  setDepth();
   const goal = targetOffset(), k = reducedMotion() ? 1 : Math.min(1, dt * 9);
   const dx = goal.x - offset.x, dy = goal.y - offset.y, settled = Math.hypot(dx, dy) < 0.5;
   offset.x += settled ? dx : dx * k; offset.y += settled ? dy : dy * k;
@@ -138,7 +200,7 @@ let held = false;
 export const onUserMove = { callback: () => {} };
 controls.addEventListener('start', () => {
   held = true;
-  if (tween) { tween = null; if (camera.position.y > 0) controls.maxPolarAngle = Math.PI / 2 - 0.03; }
+  if (tween) { tween = null; controls.maxPolarAngle = tiltLimit(); }
 });
 controls.addEventListener('end', () => { held = false; });
 // OrbitControls can round its target differently on every update and report that as a change,

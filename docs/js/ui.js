@@ -11,8 +11,12 @@ import { brassDisc, memsGroup } from './phone.js';
 import { applyLayout } from './rig.js';
 import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
-import { applyVisualState, cutAway, focusOn, isFaded } from './visual.js';
-import { VIEW_NAMES, frameBox, goToView, onUserMove, refit, rememberPose, resizeCamera, returnToPose } from './camera.js';
+import { applyVisualState, cutAway, focusOn, focusOnWires, isFaded, isHidden } from './visual.js';
+import { addPoint, clearMeasure } from './measure.js';
+import { savePicture } from './picture.js';
+import { onAxis } from './orb.js';
+import { drawingFor, openDiagram } from './diagrams.js';
+import { VIEW_NAMES, applyLens, frameBox, goToView, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, missingAt } from './guide.js';
 import { writeUrl } from './url.js';
@@ -42,7 +46,7 @@ export function refresh() {
   all('[data-cradle-only]').forEach((b) => {
     const off = state.rig !== 'cradle';
     b.setAttribute('aria-disabled', String(off));
-    b.title = off ? CRADLE_ONLY : '';
+    b.title = off ? CRADLE_ONLY : b.dataset.tip ?? '';
   });
   $('explode').value = Math.round(state.explodeTarget * 100);
   $('explode-value').textContent = `${$('explode').value}%`;
@@ -51,13 +55,18 @@ export function refresh() {
   $('dock-more').hidden = !state.dockOpen;
   $('dock-toggle').setAttribute('aria-expanded', String(state.dockOpen));
   press($('sound'), sound.on);
+  press($('tool-explode'), state.explodeTarget > 0);
+  press($('tool-measure'), state.measuring);
+  press($('show-only'), state.isolate);
+  document.body.classList.toggle('measuring', state.measuring);
+  applyLens();
   applyVisualState();
   writeUrl();
   invalidate();
 }
 
 function changeRig(name) {
-  if (name !== state.rig) clearTrace();
+  if (name !== state.rig) { clearTrace(); clearMeasure(); }
   state.rig = name;
   applyLayout();
 }
@@ -95,8 +104,14 @@ let guideRig = null;  // the rig the visitor chose during the guide
 let before = null;    // the rig and paths from before the guide
 let opener = null;    // where keyboard focus returns when a panel closes
 const sideOpen = () => ['card', 'guide', 'parts'].some((id) => !$(id).hidden);
+function toggleTools(open) {
+  $('tools').classList.toggle('open', open);
+  $('tools-toggle').setAttribute('aria-expanded', String(open));
+}
 function showSide(name) {
   ['card', 'guide', 'parts'].forEach((id) => { $(id).hidden = id !== name; });
+  document.body.classList.toggle('side-open', Boolean(name));
+  if (name) toggleTools(false);   // on a small screen both do not fit
   refit();
 }
 
@@ -116,7 +131,7 @@ function bringIn(id) {
 }
 function refocus() {
   const ids = state.selected ? [state.selected] : guideStep >= 0 ? STEPS[guideStep].ids : state.spotlight;
-  state.focus = ids && focusOn(ids);
+  state.focus = ids && (ids === 'wires' ? focusOnWires() : focusOn(ids));
   // The guide fades nothing: only the parts fitted so far are in the scene.
   if (guideStep >= 0 && !state.selected) Object.keys(COMPONENT_DB).filter((id) => !OVERLAYS.includes(id)).forEach((id) => state.focus.parts.add(id));
 }
@@ -172,6 +187,9 @@ function openDetails() {
   $('details-spec').textContent = full.spec;
   $('details-buy').textContent = full.buy;
   $('details-check').textContent = full.safety;
+  const drawing = drawingFor(partOfSelection(id), state.audio);
+  $('details-drawing').hidden = !drawing;
+  $('details-drawing').dataset.drawing = drawing ?? '';
   const related = relatedTo(id);
   $('details-related').hidden = !related.length;
   $('details-links').replaceChildren(...related.map((other) => {
@@ -187,6 +205,7 @@ function openDetails() {
 // Leaves the part, back to the guide if one is running.
 function closeCard() {
   state.selected = null;
+  state.isolate = false;
   refocus();
   showSide(guideStep >= 0 ? 'guide' : null);
 }
@@ -234,7 +253,7 @@ function closeSide() {
   if (guideStep >= 0) frameFocus();
   else {
     returnToPose();
-    if (state.view === 'sensors') spotlightSensors();
+    spotlight(state.view);
   }
   refresh();
   if (opener?.isConnected && $('card').hidden && $('guide').hidden) opener.focus();
@@ -310,7 +329,7 @@ const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 function pick(e) {
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(interactables, false).filter((h) => objectVisible(h.object) && !cutAway(h.point));
+  const hits = raycaster.intersectObjects(interactables, false).filter((h) => objectVisible(h.object) && !isHidden(h.object) && !cutAway(h.point));
   // Look through whatever is faded, unless there is nothing but the desk behind it.
   const hit = hits.find((h) => !isFaded(h.object) && h.object.userData.compId !== 'desk') ?? hits[0];
   if (!hit) return null;
@@ -331,6 +350,10 @@ canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clie
 canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
   const hit = pick(e);
+  if (state.measuring) {
+    if (hit) hint(addPoint(hit.point) === 1 ? 'Tap the second point' : 'Tap again to start over');
+    return;
+  }
   // The desk is too easily hit by accident, so it opens from the parts list only.
   if (!hit || hit.id === 'desk') { if (state.selected) closeSide(); return; }
   opener = null;
@@ -349,17 +372,21 @@ function closeMenus(returnFocus = false) {
   });
   if (document.body.classList.contains('menu-open')) { document.body.classList.remove('menu-open'); refit(); }   // on small screens a menu covers the scene
 }
-menuButtons.forEach((button) => button.addEventListener('click', () => {
-  const open = button.getAttribute('aria-expanded') !== 'true';
-  closeMenus();
-  if (!open) return;
+function openMenu(button) {
   const menu = $(button.getAttribute('aria-controls'));
   button.setAttribute('aria-expanded', 'true');
   menu.hidden = false;
   menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - button.getBoundingClientRect().right)}px`);
   document.body.classList.add('menu-open');
   refit();
+}
+menuButtons.forEach((button) => button.addEventListener('click', () => {
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  closeMenus();
+  if (open) openMenu(button);
 }));
+// On a small screen the one menu leads to the others.
+all('[data-menu]').forEach((b) => b.addEventListener('click', () => { closeMenus(); openMenu(document.querySelector(`[aria-controls=${b.dataset.menu}]`)); $(b.dataset.menu).querySelector('button').focus(); }));
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, [aria-controls^="menu-"]')) closeMenus(); });
 
 // --- Controls ---
@@ -367,12 +394,14 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, 
 const onPress = (selector, action) => all(selector).forEach((b) => b.addEventListener('click', () => {
   if (b.getAttribute('aria-disabled') === 'true') hint(b.title); else action(b);
 }));
-const leavePart = () => { state.selected = null; state.spotlight = null; endGuide(); refocus(); showSide(null); };
+const leavePart = () => { state.selected = null; state.isolate = false; state.spotlight = null; endGuide(); refocus(); showSide(null); };
 // The sensors sit under the phone, so their view fades everything else.
-function spotlightSensors() { state.spotlight = ['mems', 'piezo']; refocus(); }
+// The wiring view shows the wires alone, with the parts as ghosts.
+const SPOTLIGHTS = { sensors: ['mems', 'piezo'], wiring: 'wires' };
+function spotlight(view) { if (SPOTLIGHTS[view]) { state.spotlight = SPOTLIGHTS[view]; refocus(); } }
 export function showView(name, seconds) {
   leavePart();
-  if (name === 'sensors') spotlightSensors();
+  spotlight(name);
   goToView(name, seconds);
   refresh();
 }
@@ -387,18 +416,51 @@ onPress('[data-shell]', (b) => setOption('shellOpacity', Number(b.dataset.shell)
 onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
 onPress('#sound', () => { sound.on = !sound.on; refresh(); });
 onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
-onPress('#open-guide', () => { opener = $('menu-more-button'); closeMenus(); showStep(0); $('guide-next').focus(); });
-onPress('#open-parts', () => {
-  opener = $('menu-more-button'); closeMenus();
+// --- Tools beside the orb ---
+function fit() {
+  if (state.selected || guideStep >= 0) { frameFocus(); return; }
+  updateWiring();
+  focusBox.makeEmpty();
+  // The rig itself: the desk, the laptop and the cables that run to it would make it tiny.
+  interactables.filter((o) => objectVisible(o) && !/^(desk|laptop|usb_)/.test(o.userData.compId)).forEach((o) => focusBox.union(meshBox.setFromObject(o)));
+  focusBox.min.divideScalar(MM); focusBox.max.divideScalar(MM);
+  frameBox(focusBox, 0.6, true);
+  refresh();
+}
+function setMeasuring(on) {
+  state.measuring = on;
+  clearMeasure();
+  hint(on ? 'Tap two points' : '');
+  refresh();
+}
+const explode = () => { clearMeasure(); setOption('explodeTarget', state.explodeTarget > 0 ? 0 : 1); };
+onPress('#tool-in', () => zoomBy(0.75));
+onPress('#tool-out', () => zoomBy(1 / 0.75));
+onPress('#tool-fit', fit);
+onPress('#tool-explode', explode);
+onPress('#tool-measure', () => setMeasuring(!state.measuring));
+onPress('#tool-save', () => savePicture().then((name) => hint(`Saved ${name}`)));
+onPress('#tools-toggle', () => toggleTools(!$('tools').classList.contains('open')));
+onPress('#show-only', () => { setOption('isolate', !state.isolate); frameFocus(); });
+onAxis.callback = (text) => { hint(text, 2.5); refresh(); };
+
+// The same three buttons are in the bar, and in the menu that replaces it on a small screen.
+const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
+onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
+onPress('#details-drawing', () => { $('details').close(); openDiagram($('details-drawing').dataset.drawing); });
+onPress('[data-open=guide]', (b) => { opener = openerFor(b); closeMenus(); showStep(0); $('guide-next').focus(); });
+onPress('[data-open=parts]', (b) => {
+  opener = openerFor(b); closeMenus();
   if (!sideOpen()) rememberPose();
   leavePart(); refresh(); showSide('parts');
   $('parts-list').querySelector('button').focus();
 });
 onPress('#open-shortcuts', () => { closeMenus(); $('shortcuts').showModal(); });
 onPress('#reset', () => { closeMenus(true); reset(); });
-$('explode').addEventListener('input', (e) => setOption('explodeTarget', Number(e.target.value) / 100));
+$('explode').addEventListener('input', (e) => { clearMeasure(); setOption('explodeTarget', Number(e.target.value) / 100); });
 function reset() {
   leavePart();
+  clearMeasure();
   resetState();
   sound.on = false;
   setRig(DEFAULTS.rig);
@@ -409,7 +471,9 @@ const trigger = (type) => { if (!triggerPulse(type)) hint(`Type: ${CRADLE_ONLY.t
 const onlyInCradle = (key) => { if (state.rig === 'cradle') setOption(key, !state[key]); else hint(CRADLE_ONLY); };
 const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
-  e: () => setOption('explodeTarget', state.explodeTarget > 0.5 ? 0 : 1),
+  e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => setMeasuring(!state.measuring), d: () => openDiagram(),
+  i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
+  '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
   x: () => setOption('xrayMode', !state.xrayMode), s: () => onlyInCradle('sectionCut'),
   l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),
   r: reset, '?': () => $('shortcuts').showModal()
@@ -419,6 +483,7 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     if (document.body.classList.contains('menu-open')) closeMenus(true);
+    else if (state.measuring) setMeasuring(false);
     else if (all('.side').some((el) => !el.hidden)) closeSide();
     return;
   }

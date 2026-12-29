@@ -96,7 +96,7 @@ export function updateWiring() {
 // Dots run along the connected wires while a simulated event is being recorded.
 export function movePulses(dt, running) {
   signalPulses.forEach((p) => {
-    p.mesh.visible = running && p.wire.visible;
+    p.mesh.visible = running && p.wire.visible && !state.isolate;
     if (!p.mesh.visible) return;
     p.t = (p.t + dt * p.speed / p.curve.len.at(-1)) % 1;
     p.curve.getPoint(p.t, p.mesh.position);

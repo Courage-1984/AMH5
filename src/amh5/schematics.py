@@ -15,9 +15,18 @@ from pathlib import Path
 from . import config
 from .config import PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
 
-__all__ = ["SCHEMATICS_DIR", "Sheet", "resistor_bands", "schematic_files", "write_schematics"]
+__all__ = [
+    "SCHEMATICS_DIR",
+    "SITE_DIAGRAMS_DIR",
+    "Sheet",
+    "resistor_bands",
+    "schematic_files",
+    "write_schematics",
+]
 
 SCHEMATICS_DIR: Path = PROJECT_ROOT / "hardware" / "schematics"
+#: The page can only show files from ``docs/``, so it gets its own copies.
+SITE_DIAGRAMS_DIR: Path = PROJECT_ROOT / "docs" / "diagrams"
 
 Point = tuple[float, float]
 
@@ -660,11 +669,15 @@ def schematic_files() -> dict[str, str]:
     }
 
 
-def write_schematics(directory: Path = SCHEMATICS_DIR) -> list[Path]:
-    """Regenerate the drawings and return their paths."""
+def write_schematics(
+    directories: tuple[Path, ...] = (SCHEMATICS_DIR, SITE_DIAGRAMS_DIR),
+) -> list[Path]:
+    """Regenerate the drawings, also for the web page, and return their paths."""
     paths = []
-    for name, text in schematic_files().items():
-        path = directory / name
-        path.write_text(text, encoding="utf-8", newline="\n")
-        paths.append(path)
+    for directory in directories:
+        directory.mkdir(parents=True, exist_ok=True)
+        for name, text in schematic_files().items():
+            path = directory / name
+            path.write_text(text, encoding="utf-8", newline="\n")
+            paths.append(path)
     return paths

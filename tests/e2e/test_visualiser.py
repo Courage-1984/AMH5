@@ -823,7 +823,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #orb, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
       rects.forEach(([a, r], i) => rects.slice(i + 1).forEach(([b, q]) => {
@@ -850,15 +850,24 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     settle(page)
     assert page.evaluate(clashes) == []
     for menu in ("menu-view", "menu-layers", "menu-more"):
-        page.click(f"[aria-controls={menu}]")
+        if width < 900:  # one menu leads to the others
+            page.click("#menu-main-button")
+            assert page.evaluate(clashes) == [], "main menu"
+            page.click(f"[data-menu={menu}]")
+        else:
+            page.click(f"[aria-controls={menu}]")
         assert page.evaluate(clashes) == [], menu
         open_menus = page.locator(".menu:visible").count()
         assert open_menus == 1
         if width < 900:
             assert page.locator("#card").is_hidden()  # one sheet at a time
-    page.click("#open-guide")
+    press(page, "#open-guide")
     assert page.evaluate(clashes) == []
     press(page, "#guide [data-close]")
+    if width < 900:
+        page.click("#tools-toggle")
+        assert page.locator("#tool-measure").is_visible()
+        assert page.evaluate(clashes) == [], "tools"
     press(page, "#open-parts")
     assert page.evaluate(clashes) == []
 
@@ -953,7 +962,7 @@ def test_details_fit_the_screen_for_every_part(page, width) -> None:
             document.getElementById('open-details').click();
             const r = box.getBoundingClientRect();
             if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || box.scrollWidth > box.clientWidth) out.push(id);
-            box.querySelectorAll('button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.height < 40 || q.width < 40) out.push(`${id} small`); });
+            box.querySelectorAll('button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.width && (q.height < 40 || q.width < 40)) out.push(`${id} small`); });
             box.close();
           }
           return out;
@@ -989,9 +998,7 @@ def test_audio_switch_swaps_the_boxes(page) -> None:
 @pytest.mark.parametrize("part_of", range(4))
 def test_keyboard_reaches_every_part(page, part_of) -> None:
     """Split in four, so that the quarters can run side by side."""
-    page.locator("#menu-more-button").focus()
-    page.keyboard.press("Enter")
-    page.keyboard.press("Tab")
+    page.locator("#open-guide").focus()
     page.keyboard.press("Tab")
     page.keyboard.press("Enter")
     listed = page.evaluate(
@@ -1111,7 +1118,6 @@ def test_bad_address_values_are_ignored(page) -> None:
 
 
 def test_build_guide_walks_through_every_step(page) -> None:
-    page.click("#menu-more-button")
     page.click("#open-guide")
     titles = []
     for step in range(1, 7):
@@ -1375,7 +1381,7 @@ def test_tapping_the_desk_opens_nothing(page) -> None:
 
 def test_view_menu_closes_on_a_view_but_not_on_a_switch(page) -> None:
     page.click("[aria-controls=menu-view]")
-    page.click("[data-toggle=xrayMode]")
+    page.locator("#explode").fill("20")
     assert page.locator("#menu-view").is_visible()
     page.click("[data-view=phone]")
     assert page.locator("#menu-view").is_hidden()
@@ -1458,3 +1464,267 @@ def test_restored_graphics_look_the_same(page) -> None:
     settle(page)
     page.amh5_errors.clear()  # Three.js logs the loss itself
     assert changed_fraction(page, before, canvas_shot(page)) < 0.005
+
+
+# The way the camera looks, and where it stands from its target, along the phone's own axes.
+CAMERA_FROM = """() => {
+  const A = window.__AMH5__, q = A.phone.getWorldQuaternion(new A.THREE.Quaternion()).invert();
+  const v = A.camera.position.clone().sub(A.controls.target).normalize().applyQuaternion(q);
+  return [v.x, v.z, -v.y];
+}"""
+
+
+def click_axis(page, name: str) -> None:
+    """Press one ball of the orb where it is drawn."""
+    x, y = page.evaluate(
+        """(name) => {
+          const text = [...document.querySelectorAll('#orb text')].find((t) => t.textContent === name);
+          const r = text.getBoundingClientRect();
+          return [r.x + r.width / 2, r.y + r.height / 2];
+        }""",
+        name,
+    )
+    page.mouse.click(x, y)
+    settle(page)
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+def test_orb_looks_along_the_axes_of_the_phone(page, rig) -> None:
+    use_rig(page, rig)
+    page.keyboard.press("1")
+    settle(page)
+    up = "−Z" if rig == "cradle" else "Z"  # the phone lies the other way up on the foam
+    near = ("Y", 1, 1) if rig == "cradle" else ("−Y", 1, -1)  # the one that faces the camera
+    for name, axis, sign in [("X", 0, 1), near, (up, 2, -1 if rig == "cradle" else 1)]:
+        page.keyboard.press("1")
+        settle(page)
+        click_axis(page, name)
+        expected = [0, 0, 0]
+        expected[axis] = sign
+        assert page.evaluate(CAMERA_FROM) == pytest.approx(expected, abs=0.002), name
+    # A second press on the same ball looks from the other side.
+    click_axis(page, up)
+    expected[2] *= -1
+    assert page.evaluate(CAMERA_FROM) == pytest.approx(expected, abs=0.002)
+    assert page.evaluate("window.__AMH5__.state.below") is True
+
+
+def test_dragging_the_orb_turns_the_camera(page) -> None:
+    before = page.evaluate(CAMERA_FROM)
+    distance = "() => window.__AMH5__.camera.position.distanceTo(window.__AMH5__.controls.target)"
+    far = page.evaluate(distance)
+    box = page.locator("#orb").bounding_box()
+    x, y = box["x"] + 46, box["y"] + 46
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 60, y, steps=6)
+    page.mouse.up()
+    settle(page)
+    after = page.evaluate(CAMERA_FROM)
+    assert math.dist(before, after) > 0.3
+    assert after[2] == pytest.approx(before[2], abs=0.01)  # sideways only
+    assert page.evaluate(distance) == pytest.approx(far, rel=0.01)
+    assert page.locator("[data-view][aria-pressed=true]").count() == 0
+
+
+def test_flat_view_has_no_perspective_and_can_be_undone(page) -> None:
+    size = """() => {
+      const A = window.__AMH5__, V = A.THREE.Vector3, at = A.controls.target;
+      const right = new V().setFromMatrixColumn(A.camera.matrixWorld, 0), back = new V().setFromMatrixColumn(A.camera.matrixWorld, 2);
+      const width = (depth) => { const p = at.clone().addScaledVector(back, depth); return p.clone().add(right).project(A.camera).x - p.project(A.camera).x; };
+      return [width(5) / width(-5), width(0), A.camera.position.distanceTo(at)];
+    }"""
+    ratio, scale, distance = page.evaluate(size)
+    assert ratio > 1.2  # nearer things look bigger
+    page.keyboard.press("p")
+    settle(page)
+    flat_ratio, flat_scale, _ = page.evaluate(size)
+    assert flat_ratio == pytest.approx(1, abs=0.03)
+    assert flat_scale == pytest.approx(scale, rel=0.01)  # the subject keeps its size
+    page.evaluate("window.__AMH5__.select('button_sync')")  # framing and labels still work
+    settle(page)
+    assert "Sync button" in [label["text"] for label in page.evaluate(LABELS)]
+    page.wait_for_function("location.search.includes('flat=1')")
+    page.keyboard.press("Escape")
+    page.keyboard.press("1")
+    page.keyboard.press("p")
+    settle(page)
+    assert page.evaluate(size) == pytest.approx([ratio, scale, distance], rel=0.01)
+
+
+@pytest.mark.parametrize("flat", [False, True])
+def test_measuring_gives_the_real_distance(page, flat) -> None:
+    press(page, "[data-view=top]")
+    if flat:
+        page.keyboard.press("p")
+    page.keyboard.press("n")
+    settle(page)
+    # Two points on the glass, 40 mm apart across the phone and 100 mm along it.
+    for across, along in ((-20, -50), (20, 50)):
+        x, y = page.evaluate(
+            """([across, along]) => {
+              const A = window.__AMH5__, V = A.THREE.Vector3;
+              A.frontScreen.geometry.computeBoundingBox();
+              const top = new A.THREE.Box3().setFromObject(A.frontScreen).max.y;
+              const v = A.phone.localToWorld(new V(across, 0, along)); v.y = top; v.project(A.camera);
+              return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
+            }""",
+            [across, along],
+        )
+        page.mouse.click(x, y)
+    m = page.evaluate("window.__AMH5__.measured()")
+    assert (abs(m["x"]), abs(m["y"])) == pytest.approx((40, 100), abs=0.6)
+    assert abs(m["z"]) < 0.6
+    assert m["total"] == pytest.approx(math.hypot(40, 100), abs=0.6)
+    settle(page)
+    assert f"{m['total']:.1f} mm" in page.locator("#measure-readout").inner_text()
+    assert page.locator("#card").is_hidden()  # a tap measures, and selects nothing
+    page.keyboard.press("Escape")
+    settle(page)
+    assert page.locator("#measure-readout").is_hidden()
+    assert page.evaluate("window.__AMH5__.measured()") is None
+
+
+DRAWN = """() => [...new Set(window.__AMH5__.interactables.filter((o) => {
+  if (![o.material].flat()[0].visible) return false;
+  while (o) { if (!o.visible) return false; o = o.parent; }
+  return true;
+}).map((o) => o.userData.compId))].sort()"""
+
+
+def test_show_only_hides_everything_else(page) -> None:
+    settle(page)
+    before = page.evaluate(DRAWN)
+    page.evaluate("window.__AMH5__.select('mems')")
+    page.click("#show-only")
+    settle(page)
+    assert page.evaluate(DRAWN) == ["mems"]
+    assert page.locator("#show-only").get_attribute("aria-pressed") == "true"
+    # What is hidden cannot be clicked: the corner shows the desk normally.
+    page.mouse.click(200, 700)
+    assert page.locator("#card-name").inner_text() != "Desk"
+    page.keyboard.press("Escape")
+    settle(page)
+    assert page.evaluate(DRAWN) == before
+    page.keyboard.press("i")
+    assert page.locator("#hint").inner_text() == "Tap a part first"
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
+    use_rig(page, rig)
+    subject = {"audio": "umc404hd", "buttons": "control_board", "electronics": "esp32"}
+    names = page.evaluate(
+        "[...document.querySelectorAll('[data-view]')].map((b) => b.dataset.view)"
+    )
+    assert len(names) == 11
+    for name in names:
+        press(page, f"[data-view={name}]")
+        settle(page)
+        assert page.evaluate("window.__AMH5__.state.view") == name
+        x, y, free = page.evaluate(
+            """(part) => {
+              const A = window.__AMH5__, box = new A.THREE.Box3();
+              A.interactables.filter((o) => o.userData.compId === part).forEach((o) => box.expandByObject(o));
+              const v = box.getCenter(new A.THREE.Vector3()).project(A.camera);
+              return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, A.freeArea()];
+            }""",
+            subject.get(name, "mems" if name == "sensors" else "phone"),
+        )
+        assert free["x"] < x < free["x"] + free["w"], name
+        assert free["y"] < y < free["y"] + free["h"], name
+
+
+def test_wiring_view_keeps_wires_solid_and_fades_parts(page) -> None:
+    press(page, "[data-view=wiring]")
+    settle(page)
+    assert page.evaluate(OPACITY, "esp32") < 0.2
+    solid = page.evaluate(
+        "window.__AMH5__.wires.filter((w) => w.mesh.visible).every((w) => w.mesh.material.opacity > 0.5)"
+    )
+    assert solid
+    page.keyboard.press("1")
+    settle(page)
+    assert page.evaluate(OPACITY, "esp32") == 1
+
+
+def test_zoom_and_fit(page) -> None:
+    distance = "() => window.__AMH5__.camera.position.distanceTo(window.__AMH5__.controls.target)"
+    far = page.evaluate(distance)
+    page.click("#tool-in")
+    settle(page)
+    assert page.evaluate(distance) == pytest.approx(0.75 * far, rel=0.01)
+    page.keyboard.press("-")
+    settle(page)
+    assert page.evaluate(distance) == pytest.approx(far, rel=0.01)
+    page.evaluate("window.__AMH5__.lookAlong('X')")
+    settle(page)
+    page.click("#tool-fit")
+    settle(page)
+    assert page.evaluate(CAMERA_FROM)[0] == pytest.approx(
+        1, abs=0.002
+    )  # fitting keeps the direction
+
+
+def test_saved_picture_shows_the_scene_and_its_labels(page) -> None:
+    press(page, "[data-labels=main]")
+    settle(page)
+    colours, label = page.evaluate(
+        """() => {
+          const canvas = window.__AMH5__.drawPicture(), g = canvas.getContext('2d'), k = canvas.width / innerWidth;
+          const data = g.getImageData(0, 0, canvas.width, canvas.height).data, seen = new Set();
+          for (let i = 0; i < data.length; i += 4004) seen.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
+          const r = document.querySelector('.label:not([hidden])').getBoundingClientRect();
+          const text = g.getImageData(r.x * k, r.y * k, r.width * k, r.height * k).data;
+          let light = 0;
+          for (let i = 0; i < text.length; i += 4) if (text[i] > 180 && text[i + 1] > 180) light++;
+          return [seen.size, light];
+        }"""
+    )
+    assert colours > 20
+    assert label > 20
+    with page.expect_download() as download:
+        page.click("#tool-save")
+    assert download.value.suggested_filename == "amh5-cradle-overview.png"
+
+
+def test_diagrams_open_on_the_page(page) -> None:
+    page.click("#open-diagrams")
+    tabs = page.locator("#diagram-tabs button")
+    assert tabs.count() == 7
+    for i in range(tabs.count()):
+        tabs.nth(i).click()
+        page.wait_for_function(
+            "(() => { const i = document.getElementById('diagram-image'); return i.complete && i.naturalWidth > 300; })()"
+        )
+    page.keyboard.press("Escape")
+    assert page.locator("#diagrams").is_hidden()
+    # A part leads to the drawing that it is in, for the chosen audio setup.
+    for part, drawing in [
+        ("control_board", "Buttons"),
+        ("mems", "Accelerometer"),
+        ("umc404hd", "One box"),
+    ]:
+        page.evaluate(f"window.__AMH5__.select('{part}')")
+        page.click("#open-details")
+        page.click("#details-drawing")
+        assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == drawing
+        page.keyboard.press("Escape")
+    page.evaluate("window.__AMH5__.select('cradle_shell')")
+    page.click("#open-details")
+    assert page.locator("#details-drawing").is_hidden()
+
+
+def test_small_screen_menu_reaches_everything(page) -> None:
+    page.set_viewport_size({"width": 390, "height": 800})
+    for menu in ("menu-view", "menu-layers", "menu-more"):
+        page.click("#menu-main-button")
+        page.click(f"[data-menu={menu}]")
+        assert page.locator(f"#{menu}").is_visible()
+        page.keyboard.press("Escape")
+    for name, panel in (("guide", "#guide"), ("parts", "#parts"), ("diagrams", "#diagrams")):
+        page.click("#menu-main-button")
+        page.click(f"#menu-main [data-open={name}]")
+        assert page.locator(panel).is_visible()
+        page.keyboard.press("Escape")
+        assert page.locator(panel).is_hidden()

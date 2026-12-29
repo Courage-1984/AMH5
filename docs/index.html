@@ -28,9 +28,13 @@
       <button data-rig="desk" aria-label="Desk, comparison only">Desk<span class="warn-icon" aria-hidden="true">⚠</span></button>
     </div>
     <span class="spacer"></span>
-    <button aria-expanded="false" aria-controls="menu-view">View<span class="caret" aria-hidden="true">▾</span></button>
+    <button aria-expanded="false" aria-controls="menu-view">Views<span class="caret" aria-hidden="true">▾</span></button>
     <button aria-expanded="false" aria-controls="menu-layers">Layers<span class="caret" aria-hidden="true">▾</span></button>
+    <button id="open-guide" data-open="guide">Build guide</button>
+    <button id="open-parts" data-open="parts">Parts</button>
+    <button id="open-diagrams" data-open="diagrams">Diagrams</button>
     <button id="menu-more-button" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
+    <button id="menu-main-button" aria-expanded="false" aria-controls="menu-main">Menu</button>
   </header>
   <div id="notes">
     <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
@@ -40,17 +44,22 @@
     </ul>
   </div>
 
-  <div id="menu-view" class="menu surface" role="group" aria-label="View" hidden>
-    <button data-view="overview">Overview</button>
-    <button data-view="phone">Phone</button>
-    <button data-view="sensors">Sensors</button>
-    <button data-view="electronics">Electronics</button>
-    <button data-view="underside">Underside</button>
-    <button data-view="audio">Audio</button>
+  <div id="menu-view" class="menu surface" role="group" aria-label="Views" hidden>
+    <div class="grid">
+      <button data-view="overview">Overview</button>
+      <button data-view="top">Top</button>
+      <button data-view="front">Front</button>
+      <button data-view="side">Side</button>
+      <button data-view="underside">Underside</button>
+      <button data-view="phone">Phone</button>
+      <button data-view="sensors">Sensors</button>
+      <button data-view="electronics">Electronics</button>
+      <button data-view="buttons">Buttons</button>
+      <button data-view="audio">Audio</button>
+      <button data-view="wiring">Wiring only</button>
+    </div>
     <hr />
     <div class="row"><label for="explode">Explode</label><input type="range" id="explode" min="0" max="100" value="0" /><output id="explode-value" for="explode">0%</output></div>
-    <button class="switch" data-toggle="sectionCut" data-cradle-only>Section</button>
-    <button class="switch" data-toggle="xrayMode">X-Ray</button>
   </div>
 
   <div id="menu-layers" class="menu surface" role="group" aria-label="Layers" hidden>
@@ -83,15 +92,38 @@
   </div>
 
   <div id="menu-more" class="menu surface" role="group" aria-label="More" hidden>
-    <button id="open-guide">Build guide</button>
-    <button id="open-parts">Parts list</button>
     <button id="open-shortcuts">Shortcuts</button>
     <button id="reset">Reset</button>
     <a class="link" href="https://github.com/Courage-1984/AMH5" target="_blank" rel="noopener">GitHub</a>
   </div>
 
-  <main id="canvas-container" aria-label="3D model of the capture rig. Use the parts list in the More menu to reach every part by keyboard."></main>
-  <div id="label-layer" aria-hidden="true"><svg id="label-lines"></svg></div>
+  <div id="menu-main" class="menu surface" role="group" aria-label="Menu" hidden>
+    <button data-menu="menu-view">Views</button>
+    <button data-menu="menu-layers">Layers</button>
+    <button data-open="guide">Build guide</button>
+    <button data-open="parts">Parts</button>
+    <button data-open="diagrams">Diagrams</button>
+    <button data-menu="menu-more">More</button>
+  </div>
+
+  <div id="tools">
+    <svg id="orb" class="surface" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
+    <button id="tools-toggle" class="surface" aria-expanded="false" aria-controls="tool-strip">Tools</button>
+    <div id="tool-strip" class="surface" role="group" aria-label="Tools">
+      <button id="tool-in" aria-label="Zoom in" title="Zoom in" data-tip="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
+      <button id="tool-out" aria-label="Zoom out" title="Zoom out" data-tip="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+      <button id="tool-fit" aria-label="Fit all" title="Fit all" data-tip="Fit all"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+      <button data-toggle="flat" aria-label="Flat view" title="Flat view" data-tip="Flat view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM4 10h12M10 4v12"/></svg></button>
+      <button data-toggle="sectionCut" aria-label="Section" title="Section" data-tip="Section" data-cradle-only><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
+      <button data-toggle="xrayMode" aria-label="X-Ray" title="X-Ray" data-tip="X-Ray"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c4-7 12-7 16 0c-4 7-12 7-16 0M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
+      <button id="tool-explode" aria-label="Explode" title="Explode" data-tip="Explode"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
+      <button id="tool-measure" aria-label="Measure" title="Measure" data-tip="Measure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg></button>
+      <button id="tool-save" aria-label="Save picture" title="Save picture" data-tip="Save picture"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg></button>
+    </div>
+  </div>
+
+  <main id="canvas-container" aria-label="3D model of the capture rig. Use the parts list in the top bar to reach every part by keyboard."></main>
+  <div id="label-layer" aria-hidden="true"><svg id="label-lines"></svg><div id="measure-readout" hidden><b></b><span></span></div></div>
 
   <section id="card" class="side surface" aria-label="Selected part" hidden>
     <header><h2 id="card-name"></h2><button id="card-close" data-close aria-label="Close">✕</button></header>
@@ -101,7 +133,7 @@
       <p id="card-warn" class="warning" hidden></p>
       <p id="clearance" hidden></p>
     </div>
-    <div class="actions"><button id="open-details" class="primary">Details</button></div>
+    <div class="actions"><button id="show-only" aria-pressed="false">Show only</button><button id="open-details" class="primary">Details</button></div>
   </section>
 
   <section id="guide" class="side surface" aria-label="Build guide" hidden>
@@ -141,21 +173,31 @@
     <form method="dialog"><h2 id="details-name"></h2><button aria-label="Close details">✕</button></form>
     <p id="details-role"></p>
     <section id="details-wiring"><h3>Wiring</h3><dl id="details-wires"></dl></section>
+    <button id="details-drawing">Circuit drawing</button>
     <h3>Size and type</h3><p id="details-spec"></p>
     <h3>What to buy</h3><p id="details-buy"></p>
     <h3>Check</h3><p id="details-check"></p>
     <section id="details-related"><h3>Related parts</h3><div id="details-links"></div></section>
   </dialog>
 
+  <dialog id="diagrams" class="surface" aria-labelledby="diagrams-title">
+    <form method="dialog"><h2 id="diagrams-title">Diagrams</h2><a id="diagram-file" class="link" target="_blank" rel="noopener">Full size</a><button aria-label="Close diagrams">✕</button></form>
+    <div id="diagram-tabs" role="group" aria-label="Drawing"></div>
+    <div id="diagram-frame" tabindex="0"><img id="diagram-image" alt="" /></div>
+  </dialog>
+
   <dialog id="shortcuts" class="surface" aria-labelledby="shortcuts-title">
     <h2 id="shortcuts-title">Shortcuts</h2>
     <dl>
-      <dt><kbd>1–6</kbd></dt><dd>Views</dd><dt><kbd>Space</kbd></dt><dd>Click</dd>
+      <dt><kbd>1–9</kbd></dt><dd>Views</dd><dt><kbd>Space</kbd></dt><dd>Click</dd>
       <dt><kbd>M</kbd></dt><dd>Next rig</dd><dt><kbd>G</kbd></dt><dd>Type</dd>
       <dt><kbd>E</kbd></dt><dd>Explode</dd><dt><kbd>T</kbd></dt><dd>Sync</dd>
       <dt><kbd>S</kbd></dt><dd>Section</dd><dt><kbd>B</kbd></dt><dd>Music</dd>
       <dt><kbd>X</kbd></dt><dd>X-Ray</dd><dt><kbd>C</kbd></dt><dd>Path C</dd>
       <dt><kbd>L</kbd></dt><dd>Labels</dd><dt><kbd>R</kbd></dt><dd>Reset</dd>
+      <dt><kbd>F</kbd></dt><dd>Fit all</dd><dt><kbd>P</kbd></dt><dd>Flat view</dd>
+      <dt><kbd>N</kbd></dt><dd>Measure</dd><dt><kbd>I</kbd></dt><dd>Show only</dd>
+      <dt><kbd>D</kbd></dt><dd>Diagrams</dd><dt><kbd>+ −</kbd></dt><dd>Zoom</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close</dd><dt><kbd>?</kbd></dt><dd>Shortcuts</dd>
     </dl>
     <form method="dialog"><button class="primary">Done</button></form>

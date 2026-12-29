@@ -51,7 +51,7 @@ function wanted() {
     ids.push(state.selected);
     if (state.selected === 'esp32') ids.push('esp32_5v');
     const ends = state.selected.startsWith('net:') ? netlist.nets.find((n) => `net:${n.name}` === state.selected).ends : [];
-    ids.push(...ends.map(partOfEnd));
+    if (!state.isolate) ids.push(...ends.map(partOfEnd));
   } else if (state.labels === 'main') ids.push(...MAIN_PARTS);
   else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id)));
   return [...new Set(ids)];
@@ -75,8 +75,10 @@ let checked = '', hidden = new Set();
 let spots = new Map();   // in 'All', the visible point of each part that its label points at
 // Further out on every side, for crowded views.
 const FAR_PLACES = [...PLACES, ...[90, 125, 165, 210, 260, 320].flatMap((r) => Array.from({ length: 16 }, (_, i) => [Math.round(1.3 * r * Math.cos(i * Math.PI / 8)), Math.round(r * Math.sin(i * Math.PI / 8))]))];
+const tools = [...document.querySelectorAll('#orb, #tools-toggle, #tool-strip')];
+const toolRects = () => tools.map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
 export function updateLabels() {
-  const free = freeArea(), placed = [];
+  const free = freeArea(), placed = [], taken = toolRects();   // no label over the orb or the tools
   const { clientWidth: w, clientHeight: h } = renderer.domElement;
   const ids = wanted();
   // Occlusion needs ray casts, so it waits until the camera comes to rest.
@@ -101,9 +103,9 @@ export function updateLabels() {
     const size = { w: el.offsetWidth, h: el.offsetHeight };
     const rect = places.map(([dx, dy]) => ({ x: x + dx + Math.sign(dx) * size.w / 2 - size.w / 2, y: y + dy - size.h / 2, ...size }))
       .find((r) => r.x >= free.x + 4 && r.x + r.w <= free.x + free.w - 4 && r.y >= free.y + 4 && r.y + r.h <= free.y + free.h - 4
-        && !placed.some((p) => overlaps(p, r)));
+        && !taken.some((p) => overlaps(p, r)));
     if (!rect) { el.hidden = true; return; }
-    placed.push(rect);
+    placed.push(rect); taken.push(rect);
     el.style.transform = `translate(${Math.round(rect.x)}px, ${Math.round(rect.y)}px)`;
     const ends = { x1: x, y1: y, x2: Math.min(Math.max(x, rect.x), rect.x + rect.w), y2: Math.min(Math.max(y, rect.y), rect.y + rect.h) };
     Object.entries(ends).forEach(([k, v]) => line.setAttribute(k, v.toFixed(1)));

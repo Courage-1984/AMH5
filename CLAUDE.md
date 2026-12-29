@@ -149,7 +149,10 @@ constant below — **keep the two in step**.
   then `refresh()` redraws them; frames are drawn only on `invalidate()`.
   Every visible mesh needs `registerComp()` and a full entry in `components.js` or `small-parts.js`
   (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
-  bigger part in `PARENT` (`state.js`). `One box` / `Small box` is `state.audio`. Card text
+  bigger part in `PARENT` (`state.js`). `One box` / `Small box` is `state.audio`. The orb's axes
+  (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
+  Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
+  `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 
 ## Common commands
