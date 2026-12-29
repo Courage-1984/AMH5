@@ -10,7 +10,7 @@ import { mixer, mixerSync, mixerSyncPlug, phonePlug, uca, umc, umc202 } from './
 import { controlBoard, podBoard, podPlug, syncPlug } from './controls.js';
 import { printOf } from './prints.js';
 import { breadboardBuild, connector, hub, piezoJumpers, plugs, sockets, soldered } from './hub.js';
-import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
+import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup, sizeLines } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
 
 const FADED = 0.1;
@@ -39,7 +39,10 @@ export function focusOn(ids) {
 // Wiring view: every wire and cable stays solid, and every part fades.
 export const focusOnWires = () => ({ parts: new Set(), nets: new Set(netlist.nets.map((n) => n.name)), plain: true });
 // 'Show only': the selected part with its small parts, or one wire.
+const ON_PHONE = new Set([...familyOf('phone'), 'mems', 'piezo', 'mount_tape']);
+export const withPhone = (id) => ON_PHONE.has(id);
 function isolated({ compId, net }) {
+  if (state.phoneOnly && !ON_PHONE.has(compId)) return false;
   const id = state.selected;
   if (!state.isolate || !id) return true;
   return id.startsWith('net:') ? net === id.slice(4) : familyOf(id).includes(compId);
@@ -67,7 +70,7 @@ export function applyVisualState() {
   mixerSyncPlug.visible = partShown('sync_lead') && partShown('mixer_sync_jack');
   // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
-  lraMesh.userData.wanted = state.xrayMode || Boolean(state.focus?.parts.has('taptic'));
+  lraMesh.userData.wanted = state.xrayMode || state.showTaptic || Boolean(state.focus?.parts.has('taptic'));
   lraMesh.visible = lraMesh.userData.wanted;
   const chosen = (id) => Boolean(state.focus?.parts.has(id));
   keepOutGroup.visible = state.showKeepOuts || chosen('keep_outs');
@@ -77,7 +80,8 @@ export function applyVisualState() {
   desk.visible = !state.below;
   underLight.visible = state.below;
   placeCut();
-  sensorAxes.visible = !state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' }));
+  sizeLines.visible = state.showSizes;
+  sensorAxes.visible = state.showArrows && (!state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' })));
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData, printed = inShell(compId);
     // The sound card's own USB plug goes with the card, also while another audio box has that cable.

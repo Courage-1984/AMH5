@@ -113,8 +113,8 @@ export function placeMovingParts(shake) {
   turnButtons(state.missing?.has('cradle_hatch') ? 1 : e);   // open while the hatch is out
   // The jig lies on the phone while the guide sets the sensors, and beside the cradle otherwise.
   if (phoneAside()) { jig.position.set(L.phoneX, L.phoneY, 0); jig.rotation.z = Math.PI; } else { jig.position.set(jigRest.x + 40 * e, jigRest.y, jigRest.z); jig.rotation.z = 0; }
-  const lowered = state.lowering ** 2 * (3 - 2 * state.lowering);   // starts and lands gently
-  const raised = lift + Math.max(e, lowered) * L.phoneLift;
+  const gently = (t) => t ** 2 * (3 - 2 * t);   // starts and lands softly
+  const raised = lift + Math.max(e, gently(state.lowering), gently(state.outCurrent)) * L.phoneLift;
   phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + raised + shake.y, shake.z);
   adapterSocket.position.y = L.socket[1] + raised;   // the adapter stays in the phone when that is lifted out
   sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is

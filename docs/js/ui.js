@@ -7,11 +7,11 @@ import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
 import { MM, ax } from './units.js';
 import { clearances } from './cradle.js';
-import { brassDisc, memsGroup } from './phone.js';
+import { brassDisc, memsGroup, phoneAssembly } from './phone.js';
 import { applyLayout } from './rig.js';
 import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
-import { applyVisualState, focusOn, focusOnWires, isFaded, isHidden } from './visual.js';
+import { applyVisualState, focusOn, focusOnWires, isFaded, isHidden, withPhone } from './visual.js';
 import { cutAway, cutBox, cutDirection, cutRange, drawCut } from './cut.js';
 import { espSeat } from './prints.js';
 import { addPoint, clearMeasure } from './measure.js';
@@ -92,6 +92,7 @@ export function refresh() {
   press($('tool-explode'), state.explodeTarget > 0);
   press($('tool-measure'), state.measuring);
   showCut();
+  press($('tool-phone'), PHONE_OPTIONS.some((key) => state[key]));
   press($('show-only'), state.isolate);
   document.body.classList.toggle('measuring', state.measuring);
   document.body.classList.toggle('turning', Boolean(state.turning));
@@ -213,6 +214,7 @@ export function select(id) {
   if (!sideOpen()) rememberPose();
   if (!partAvailable(id)) bringIn(id);   // chosen from the list: bring it into the scene first
   if (state.shellOpacity === 0 && inShell(id)) { takeOver('shellOpacity'); state.shellOpacity = 1; }
+  if (state.phoneOnly && !withPhone(partOfSelection(id))) state.phoneOnly = false;   // or the part would not show
   state.selected = id;
   state.spotlight = null;
   refocus();
@@ -303,7 +305,7 @@ function setAside(aside) {
 }
 function showStep(index) {
   if (!sideOpen()) rememberPose();
-  if (guideStep < 0) { giveBack(); before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
+  if (guideStep < 0) { giveBack(); Object.assign(state, { phoneOnly: false, phoneOut: false }); before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
   guideStep = index;
   const step = STEPS[index], stepRig = guideRig ?? 'cradle', chosen = (value) => textFor(value, state);
   state.selected = null;
@@ -422,7 +424,7 @@ export const checkClearance = () => (state.rig === 'cradle' && !sensorsAway() ? 
 const CLEARANCE_PARTS = ['mems', 'piezo', 'cradle_shell', 'cradle_pads', 'cradle_hatch'];
 export function showClearance() {
   const el = $('clearance');
-  const result = CLEARANCE_PARTS.includes(state.selected) && state.explodeCurrent === 0 ? checkClearance() : null;
+  const result = CLEARANCE_PARTS.includes(state.selected) && state.explodeCurrent === 0 && state.outCurrent === 0 ? checkClearance() : null;
   el.hidden = !result || result.min === Infinity;
   if (el.hidden) return;
   const ok = result.contacts.length === 0;
@@ -514,6 +516,7 @@ function spotlight(view) { if (SPOTLIGHTS[view]) { state.spotlight = SPOTLIGHTS[
 // Goes to a view with the settings that belong to it. Those of the view before it are given back.
 function enterView(name, seconds) {
   lend(VIEW_SETS[name]);
+  state.phoneOnly = false;
   spotlight(name);
   applyVisualState();   // a view that frames parts has to know which of them show
   goToView(name, seconds);
@@ -553,7 +556,7 @@ onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
 onPress('#sound', () => { sound.on = !sound.on; refresh(); });
 onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
 // --- Panels beside the toolbar: they stay open, one at a time, while you work in the scene ---
-const PANELS = { 'panel-section': 'tool-section' };
+const PANELS = { 'panel-phone': 'tool-phone', 'panel-section': 'tool-section' };
 const roomy = window.matchMedia('(min-width: 1180px)');   // room for a side panel as well
 const openPanel = () => Object.keys(PANELS).find((id) => !$(id).hidden) ?? null;
 function showPanel(name) {
@@ -573,8 +576,23 @@ function closePanel() {
 }
 all('[data-close-panel]').forEach((b) => b.addEventListener('click', closePanel));
 
-// --- The section ---
+const togglePanel = (name) => { if ($(name).hidden) { showPanel(name); refresh(); } else closePanel(); };
+
 const point3 = (...at) => new THREE.Vector3(...at);
+// --- The phone ---
+const PHONE_OPTIONS = ['xrayMode', 'showTaptic', 'showMagsafe', 'showKeepOuts', 'showSizes', 'phoneOnly', 'phoneOut'];
+onPress('#tool-phone', () => togglePanel('panel-phone'));
+// Straight at one side of the phone, with its top edge up. Everything else would be in the way, so it is hidden.
+function facePhone(side) {
+  const up = state.rig === 'cradle', top = up ? -1 : 1, y = phoneAssembly.position.y, ends = { screen: up ? 1 : -1, rear: up ? -1 : 1 };
+  setOption('phoneOnly', true);
+  if (side === 'ports') lookAtPlace(point3(0, y, -top * rig.phone.length_mm / 2), point3(0, 0.3, -top), 46);
+  else lookAtPlace(point3(0, y, 0), point3(0, ends[side], -top * ends[side] * 5e-4), state.showSizes ? 106 : 90);
+  refresh();
+}
+onPress('[data-phone-face]', (b) => facePhone(b.dataset.phoneFace));
+
+// --- The section ---
 const LOOK_DOWN = 0.45, NAMES_OF_AXIS = { x: 'across', y: 'along', z: 'height' };
 let beforeCut = null;   // where the camera was
 function showCut() {

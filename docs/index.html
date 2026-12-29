@@ -112,17 +112,33 @@
       <div class="fly surface" id="fly-views" role="group" aria-label="Views" hidden></div>
       <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" title="Wiring" data-tip="Wiring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
       <button aria-expanded="false" aria-controls="menu-display" aria-label="Display" title="Display" data-tip="Display"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
+      <button id="tool-phone" aria-label="Phone" title="Phone" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg></button>
       <button id="tool-section" class="gap" aria-label="Section" title="Section" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
-      <button data-toggle="xrayMode" aria-label="X-Ray" title="X-Ray" data-tip="X-Ray"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c4-7 12-7 16 0c-4 7-12 7-16 0M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
       <button id="tool-explode" aria-label="Explode"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
       <div class="fly surface" role="group" aria-label="Explode" hidden>
         <div class="row"><label for="explode">Explode</label><input type="range" id="explode" min="0" max="100" value="0" /><output id="explode-value" for="explode">0%</output></div>
       </div>
-      <button data-toggle="showKeepOuts" aria-label="Keep-outs" title="Keep-outs" data-tip="Keep-outs"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M5 5l10 10"/></svg></button>
-      <button data-toggle="showMagsafe" aria-label="MagSafe ring" title="MagSafe ring" data-tip="MagSafe ring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10 14v4"/></svg></button>
       <button id="tool-measure" class="gap" aria-label="Measure" title="Measure" data-tip="Measure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg></button>
       <button id="tool-save" aria-label="Save picture" title="Save picture" data-tip="Save picture"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg></button>
     </div>
+    <section id="panel-phone" class="panel surface" aria-label="Phone" hidden>
+      <header><h2>Phone</h2><button data-close-panel aria-label="Close" title="Close">✕</button></header>
+      <div class="segments wide" role="group" aria-label="Look at"><button data-phone-face="screen">Screen</button><button data-phone-face="rear">Rear</button><button data-phone-face="ports">Ports</button></div>
+      <hr />
+      <div class="switches">
+      <button class="switch" data-toggle="xrayMode">X-Ray</button>
+      <button class="switch" data-toggle="showTaptic">Taptic Engine</button>
+      <button class="switch" data-toggle="showMagsafe">MagSafe ring</button>
+      <button class="switch" data-toggle="showKeepOuts">Keep-outs</button>
+      <button class="switch" data-toggle="showArrows">Sensor arrows</button>
+      <button class="switch" data-toggle="showSizes">Dimensions</button>
+      </div>
+      <hr />
+      <div class="switches">
+      <button class="switch" data-toggle="phoneOnly">Phone only</button>
+      <button class="switch" data-toggle="phoneOut">Lift out</button>
+      </div>
+    </section>
     <section id="panel-section" class="panel surface" aria-label="Section" hidden>
       <header><h2>Section</h2><button data-close-panel aria-label="Close, keep the cut" title="Close, keep the cut">✕</button></header>
       <div class="segments wide" role="group" aria-label="Direction">

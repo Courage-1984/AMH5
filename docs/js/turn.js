@@ -20,7 +20,7 @@ const GROUPS = new Map([['phone', phoneAssembly], ['mems', memsGroup], ['piezo',
   ['control_board', controlBoard], ['pod_board', podBoard], ['mixer_board', mixer], ['umc202hd', umc202], ['umc404hd', umc], ['uca222', uca], ['soundcard', soundcard],
   ...[...printOf].map(([group, id]) => [id, group])]);
 // Plugs belong to their leads, which stay behind.
-const LEFT_BEHIND = new Set(['lightning_adapter', 'jack_plugs', 'rca_plugs', 'usb_audio', 'usb_cable', 'phone_lead', 'sync_lead', 'trs_plug', ...OVERLAYS]);
+const LEFT_BEHIND = new Set(['lightning_adapter', 'jack_plugs', 'rca_plugs', 'usb_audio', 'usb_cable', 'phone_lead', 'sync_lead', 'trs_plug', 'phone_sizes', ...OVERLAYS]);
 // What turns when a part is selected: itself, or the bigger part that a small one sits on. Null for wires, cables and the desk.
 export function turnsWith(id) {
   if (!id || id.startsWith('net:')) return null;

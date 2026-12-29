@@ -49,12 +49,17 @@ function frame(now) {
   }
   const lowering = state.lowering > 0;
   if (lowering) state.lowering = Math.max(0, state.lowering - dt / 1.6);
+  const lifting = state.outCurrent !== Number(state.phoneOut);
+  if (lifting) {
+    const step = reducedMotion() ? 1 : dt / 0.8;
+    state.outCurrent = state.phoneOut ? Math.min(1, state.outCurrent + step) : Math.max(0, state.outCurrent - step);
+  }
   const playing = isActive() || isLit();
   placeMovingParts(stepSimulation(dt));
   const wiresMoved = updateWiring();
-  if (redrawCut || wiresMoved || exploding || lowering || playing) { redrawCut = false; section.drawCut(); }
+  if (redrawCut || wiresMoved || exploding || lowering || lifting || playing) { redrawCut = false; section.drawCut(); }
   if (wiresMoved) restless = true;
-  else if (restless && !playing && !exploding && !lowering) { restless = false; showClearance(); }
+  else if (restless && !playing && !exploding && !lowering && !lifting) { restless = false; showClearance(); }
   showSignals(dt, signalsNow());
   const gliding = stepTurn(dt);
   drawScopes();
@@ -62,7 +67,7 @@ function frame(now) {
   renderer.render(scene, camera);
   drawOrb();
   updateLabels();
-  if (playing || exploding || lowering || restless || gliding) invalidate(); else if (cameraMoving) invalidate(false);
+  if (playing || exploding || lowering || lifting || restless || gliding) invalidate(); else if (cameraMoving) invalidate(false);
   running = framePending();
 }
 

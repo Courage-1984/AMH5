@@ -17,6 +17,11 @@ export const DEFAULTS = {
   cutFlip: false,           // true: the other side of the cut is taken away
   showKeepOuts: false,
   showMagsafe: false,
+  showTaptic: false,        // the Taptic Engine, seen through everything
+  showArrows: true,         // the accelerometer's axes
+  showSizes: false,         // the phone's length, width and thickness
+  phoneOnly: false,         // true: hide everything but the phone and its sensors
+  phoneOut: false,          // true: the phone is lifted out of its cradle, or off the foam
   shellOpacity: 1,          // cradle shell: 1, 0.3 or 0
   explodeTarget: 0,         // 0 to 1
   flat: false,              // true: no perspective, as in a technical drawing
@@ -29,6 +34,7 @@ export const state = {
   ...DEFAULTS,
   paths: defaultPaths(),
   explodeCurrent: 0,
+  outCurrent: 0,            // 0 to 1 while the phone is being lifted out
   selected: null,           // a part ID, or 'net:SCK' for one wire
   focus: null,              // { parts: Set, nets: Set } that stay solid while the rest fades
   lent: {},                 // the visitor's own settings that a view has replaced for now

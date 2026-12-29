@@ -146,6 +146,30 @@ registerComp(magsafe, 'magsafe');
 Object.entries(edgeFeatures).forEach(([name, mesh]) => registerComp(mesh, name === 'sim_tray' ? 'sim_tray' : 'phone_buttons'));
 registerComp(phone, 'phone');
 addAnchor('taptic', lraMesh);
+
+// The phone's own sizes, off by default. They are drawn over everything, and their figures always face the camera.
+export const sizeLines = group(phoneAssembly);
+sizeLines.userData.compId = 'phone_sizes';
+const sizeColour = '#f9e2af', overAll = { depthTest: false, transparent: true, toneMapped: false };
+function sizeText(text, x, y, z) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#181825'; g.fillRect(0, 0, 320, 64);
+  g.fillStyle = sizeColour; g.font = 'bold 42px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 34);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), ...overAll }));
+  sprite.scale.set(30, 6, 1); sprite.position.set(x, y, z); sprite.renderOrder = 9;
+  sizeLines.add(sprite);
+}
+const sideX = PW / 2 + 12, topZ = -PL / 2 - 12, TICK = 3;
+[[[-PW / 2, 0, topZ], [PW / 2, 0, topZ], [0, 0, TICK], PW, [0, 0, topZ]], [[sideX, 0, -PL / 2], [sideX, 0, PL / 2], [TICK, 0, 0], PL, [sideX, 0, 0]],
+  [[sideX, -PD / 2, PL / 2 + 8], [sideX, PD / 2, PL / 2 + 8], [TICK, 0, 0], PD, [sideX, 0, PL / 2 + 16]]].forEach(([from, to, tick, size, at]) => {
+  const ends = [from, to].map((p) => new THREE.Vector3(...p)), step = new THREE.Vector3(...tick);
+  const points = [...ends, ...ends.flatMap((p) => [p.clone().sub(step), p.clone().add(step)])];
+  const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: sizeColour, ...overAll }));
+  line.renderOrder = 8; sizeLines.add(line);
+  sizeText(`${size.toFixed(2)} mm`, ...at);
+});
+sizeLines.visible = false;
 addAnchor('phone', display);
 
 // Phone end of the Lightning to 3.5 mm adapter: the tip in the port, the flat plug housing and the first sleeve.

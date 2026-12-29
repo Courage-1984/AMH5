@@ -2626,6 +2626,116 @@ def test_zoom_and_fit(page) -> None:
     )  # fitting keeps the direction
 
 
+# --- The Phone panel ---
+
+
+@pytest.mark.still
+def test_phone_panel_holds_everything_about_the_phone(page) -> None:
+    assert page.locator("#panel-phone").is_hidden()
+    page.click("#tool-phone")
+    names = page.locator("#panel-phone .switch").all_inner_texts()
+    assert [n.split("\n")[0] for n in names] == [
+        "X-Ray",
+        "Taptic Engine",
+        "MagSafe ring",
+        "Keep-outs",
+        "Sensor arrows",
+        "Dimensions",
+        "Phone only",
+        "Lift out",
+    ]
+    assert page.locator("#tool-strip [data-toggle]").count() == 0
+    # You can go on working in the scene, and see each switch at once.
+    page.mouse.move(300, 400)
+    page.mouse.down()
+    page.mouse.move(340, 410, steps=4)
+    page.mouse.up()
+    settle(page)
+    assert page.locator("#panel-phone").is_visible()
+    for option in (
+        "showTaptic",
+        "showMagsafe",
+        "showKeepOuts",
+        "showSizes",
+        "phoneOnly",
+        "phoneOut",
+    ):
+        shown = "() => { const A = window.__AMH5__; return [A.lraMesh, A.magsafe, A.keepOutGroup, A.sizeLines].map((o) => o.visible).concat(A.phoneAssembly.position.y); }"
+        before = page.evaluate(shown)
+        page.click(f"[data-toggle={option}]")
+        settle(page)
+        assert page.locator("#tool-phone").get_attribute("aria-pressed") == "true"
+        if option != "phoneOnly":
+            assert page.evaluate(shown) != before, option
+        page.click(f"[data-toggle={option}]")
+        settle(page)
+        assert page.evaluate(shown) == pytest.approx(before), option
+    page.click("#panel-phone [data-close-panel]")
+    assert page.locator("#panel-phone").is_hidden()
+    assert page.locator("#tool-phone").get_attribute("aria-pressed") == "false"
+
+
+@pytest.mark.still
+def test_phone_only_hides_the_rest_until_another_part_is_wanted(page) -> None:
+    seen = """() => { const A = window.__AMH5__, shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+      return [...new Set(A.interactables.filter((o) => shown(o) && [o.material].flat()[0].visible).map((o) => o.userData.compId))]; }"""
+    press(page, "[data-toggle=phoneOnly]")
+    settle(page)
+    left = set(page.evaluate(seen))
+    assert {"phone", "mems", "piezo", "phone_cameras"} <= left
+    assert not {"desk", "cradle_shell", "esp32", "laptop", "lightning_adapter"} & left
+    page.evaluate("window.__AMH5__.select('mems')")
+    assert page.evaluate("window.__AMH5__.state.phoneOnly") is True
+    page.evaluate("window.__AMH5__.select('esp32')")
+    assert "esp32" in page.evaluate(seen)
+    page.keyboard.press("Escape")
+    press(page, "[data-toggle=phoneOnly]")
+    page.keyboard.press("v")  # a view of the rig needs the rig
+    assert page.evaluate("window.__AMH5__.state.phoneOnly") is False
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_phone_faces_are_shown_straight_and_upright(page, rig) -> None:
+    use_rig(page, rig)
+    page.click("#tool-phone")
+    look = """(own) => { const A = window.__AMH5__, V = A.THREE.Vector3, q = A.phone.getWorldQuaternion(new A.THREE.Quaternion());
+      A.camera.updateMatrixWorld();
+      const from = A.camera.position.clone().sub(A.controls.target).normalize(), up = new V().setFromMatrixColumn(A.camera.matrixWorld, 1);
+      return [from.dot(new V(...own).applyQuaternion(q)), up.dot(new V(0, 0, -1).applyQuaternion(q))]; }"""
+    for face, own in (("screen", [0, 1, 0]), ("rear", [0, -1, 0])):
+        page.click(f"[data-phone-face={face}]")
+        settle(page)
+        straight, upright = page.evaluate(look, own)
+        assert straight == pytest.approx(1, abs=1e-3), face
+        assert upright == pytest.approx(1, abs=1e-2), face
+    page.click("[data-phone-face=ports]")
+    settle(page)
+    assert page.evaluate(look, [0, 0, 1])[0] > 0.9
+
+
+@pytest.mark.still
+def test_phone_lifts_out_with_its_sensors_and_comes_back(page) -> None:
+    height = "window.__AMH5__.phoneAssembly.position.y"
+    before = page.evaluate(height)
+    press(page, "[data-toggle=phoneOut]")
+    settle(page)
+    assert page.evaluate(height) - before == pytest.approx(60, abs=0.01)
+    assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
+    bottom = page.evaluate(
+        "() => { const A = window.__AMH5__; return new A.THREE.Box3().setFromObject(A.memsGroup).min.y / A.MM; }"
+    )
+    assert bottom > CRADLE.height_mm + 10  # clear of the walls
+    reload(page)
+    assert page.evaluate(height) - before == pytest.approx(60, abs=0.01)
+    press(page, "#open-guide")  # the guide starts with the rig as it is
+    settle(page)
+    assert page.evaluate(height) == pytest.approx(before, abs=0.01)
+    press(page, "[data-toggle=showArrows]")
+    reload(page)
+    assert page.evaluate("window.__AMH5__.state.showArrows") is False
+
+
 # --- The views ---
 
 VIEW_ORDER = "overview plan exploded wiring underside phone sensors taptic cut adapter wires hub esp32 buttons audio".split()
