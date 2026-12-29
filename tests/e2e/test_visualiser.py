@@ -1120,14 +1120,14 @@ def test_bad_address_values_are_ignored(page) -> None:
 def test_build_guide_walks_through_every_step(page) -> None:
     page.click("#open-guide")
     titles = []
-    for step in range(1, 7):
-        assert page.locator("#guide-count").inner_text() == f"Step {step} of 6"
+    for step in range(1, 12):
+        assert page.locator("#guide-count").inner_text() == f"Step {step} of 11"
         titles.append(page.locator("#guide-title").inner_text())
         assert page.locator("#guide-check").inner_text()
         assert page.evaluate("window.__AMH5__.state.focus.parts.size") > 0
         page.locator("#guide-done").check()
         page.click("#guide-next")
-    assert len(set(titles)) == 6
+    assert len(set(titles)) == 11
     assert page.locator("#guide").is_hidden()
     assert page.evaluate("window.__AMH5__.state.focus") is None
     # A part opened during the guide gives way to the guide again.
@@ -1149,43 +1149,109 @@ IN_SCENE = """() => {
 }"""
 
 
-def test_build_guide_shows_only_what_is_fitted_so_far(page) -> None:
-    electronics = {"esp32", "breadboard", "wire_3v3", "wire_sck"}
-    piezo_parts = {"passives_b", "r1"}
-    powered = {
-        "usb_cable",
-        "umc404hd",
-        "control_board",
-        "phone_lead",
-        "lightning_adapter",
-        "laptop",
-    }
-    later = [electronics | piezo_parts | powered, piezo_parts | powered, powered, powered]
-    later += [set(), set()]
-    fitted = [{"phone", "mems", "piezo", "foam"}, electronics, piezo_parts]
-    fitted += [{"cradle_shell", "cradle_pads", "sensor_connector"} | piezo_parts, powered, powered]
+# What each step of the guide adds, from step 2 on. Step 1 shows the finished rig.
+GUIDE_ADDS = [
+    {"cradle_shell", "cradle_feet", "cradle_pads", "cradle_bumpers"},
+    {"esp32", "control_board", "button_sync"},
+    {"wires_sync"},
+    {"sensor_connector", "wire_3v3", "wire_sck"},
+    {"passives_b", "r1", "wires_b"},
+    {"usb_cable", "laptop"},
+    {"phone", "mems", "piezo", "putty"},
+    {"cradle_hatch"},
+    {"phone_lead", "lightning_adapter", "sync_lead", "usb_audio", "wires_audio"},
+    set(),
+]
+GUIDE_AUDIO = {
+    "one_box": {"umc404hd", "jack_plugs"},
+    "small_box": {"uca222", "rca_plugs", "mixer_board"},
+}
+
+
+@pytest.mark.parametrize("setup", ["one_box", "small_box"])
+def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
+    use_audio(page, setup)
+    adds = [set(parts) for parts in GUIDE_ADDS]
+    adds[8] |= GUIDE_AUDIO[setup]
+    if setup == "small_box":  # the piezo's own sound card
+        adds[4] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder"}
+    everything = set().union(*adds)
     press(page, "#open-guide")
-    for step in range(6):
-        settle(page)
-        scene = page.evaluate(IN_SCENE)
-        assert fitted[step] <= set(scene["parts"]), step + 1
-        assert not later[step] & set(scene["parts"]), step + 1
-        assert scene["faceDown"] == (step < 3), step + 1
-        assert scene["rig"] == ("foam" if step < 3 else "cradle"), step + 1
-        faded = page.evaluate(
-            "window.__AMH5__.interactables.filter((o) => o.userData.compId === 'phone' && o.material.opacity < 0.5 && !o.material.userData.baseTransparent).length"
-        )
-        assert faded == 0, step + 1
-        press(page, "#guide-next")
     settle(page)
-    assert (electronics - {"breadboard"}) | powered <= set(page.evaluate(IN_SCENE)["parts"])
+    assert everything <= set(page.evaluate(IN_SCENE)["parts"])
+    fitted = set()
+    for step, parts in enumerate(adds, start=2):
+        press(page, "#guide-next")
+        settle(page)
+        fitted |= parts
+        scene = page.evaluate(IN_SCENE)
+        assert fitted <= set(scene["parts"]), step
+        assert not (everything - fitted) & set(scene["parts"]), step
+        assert scene["rig"] == "cradle", step
+        assert scene["faceDown"] == (step == 8), step
+        faded = page.evaluate(
+            "window.__AMH5__.interactables.filter((o) => o.material.opacity < 0.5 && !o.material.userData.baseTransparent && !['taptic', 'magsafe', 'keep_outs'].includes(o.userData.compId)).length"
+        )
+        assert faded == 0, step
+        clashes = page.evaluate(WIRE_COLLISIONS)
+        assert clashes["bad"] == [], step
+
+
+def test_sensor_wires_end_at_the_connector_until_the_phone_is_in(page) -> None:
+    ends = """() => {
+      const A = window.__AMH5__, box = new A.THREE.Box3().setFromObject(A.cradle.connector);
+      box.min.divideScalar(A.MM); box.max.divideScalar(A.MM);
+      return A.wires.filter((w) => w.mesh.visible && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).map((w) => {
+        const sensor = w.curve.getPoint(/^(mems|piezo)/.test(w.from) ? 0 : 1);
+        return box.distanceToPoint(sensor);
+      });
+    }"""
+    press(page, "#open-guide")
+    for _ in range(5):
+        press(page, "#guide-next")
+    for _ in (6, 7, 8):
+        settle(page)
+        gaps = page.evaluate(ends)
+        assert len(gaps) == 8  # six for the accelerometer, two for the piezo
+        assert max(gaps) < 0.5
+        press(page, "#guide-next")
+    settle(page)  # step 9: the phone is in, so every wire reaches its sensor
+    assert min(page.evaluate(ends)) > 5
+    assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
+
+
+def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
+    press(page, "#open-guide")
+    assert page.locator("#guide-drawing").is_hidden()
+    for _ in range(9):
+        press(page, "#guide-next")
+    assert "input 3" in page.locator("#guide-text").inner_text()
+    page.click("#guide-drawing")
+    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "One box"
+    page.keyboard.press("Escape")
+    assert page.locator("#guide").is_visible()
+    use_audio(page, "small_box")
+    assert page.locator("#guide-title").inner_text() == "Connect the audio"
+    assert "sound card" in page.locator("#guide-text").inner_text()
+    page.click("#guide-drawing")
+    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "Small box"
+    page.keyboard.press("Escape")
+    # Closing the guide in the sensor step puts the phone back in the cradle.
+    for _ in range(2):
+        press(page, "#guide-back")
+    settle(page)
+    assert page.evaluate(IN_SCENE)["faceDown"] is True
+    press(page, "#guide [data-close]")
+    settle(page)
+    assert page.evaluate(IN_SCENE)["faceDown"] is False
+    assert page.evaluate("window.__AMH5__.checkClearance().contacts") == []
 
 
 def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     use_rig(page, "desk")
     page.evaluate("window.__AMH5__.setPath('C', true)")
     press(page, "#open-guide")
-    for _ in range(2):
+    for _ in range(7):
         press(page, "#guide-next")
     settle(page)
     heights = page.evaluate(
@@ -1202,7 +1268,7 @@ def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     assert heights[0] - heights[-1] > 40  # it starts well above the pads
     assert all(b <= a + 1e-6 for a, b in zip(heights, heights[1:], strict=False))
     assert page.evaluate("window.__AMH5__.checkClearance().contacts") == []
-    # A rig chosen from step 4 on is kept for the following steps.
+    # A rig chosen during the guide is kept for the following steps.
     press(page, "[data-rig=foam]")
     press(page, "#guide-next")
     assert page.evaluate("window.__AMH5__.state.rig") == "foam"
@@ -1399,7 +1465,7 @@ def test_piezo_card_names_the_path_in_use(page) -> None:
 
 def test_last_guide_step_shows_a_whole_take(page) -> None:
     press(page, "#open-guide")
-    for _ in range(5):
+    for _ in range(10):
         press(page, "#guide-next")
     assert page.locator("#event-name").text_content() == "Tap, haptics, tap"
     settle(page)

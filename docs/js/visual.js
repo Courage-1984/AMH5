@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM } from './units.js';
-import { OVERLAYS, PARENT, familyOf, partShown, state } from './state.js';
+import { OVERLAYS, PARENT, familyOf, partShown, sensorsAway, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
 import { adapterSocket, breadboard, desk, esp, laptop, pathBBoard, pathCBoard, soundcard, trsPlug } from './bench.js';
 import { mixer, phonePlug, uca, umc } from './audio.js';
 import { controlBoard, syncPlug } from './controls.js';
-import { shell } from './cradle.js';
-import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
+import { connector, hatch, phoneHalf, shell } from './cradle.js';
+import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
 
 const FADED = 0.1;
@@ -54,9 +54,10 @@ export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5 || isHi
 export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 
 // Parts that sit inside another part's group but can be absent on their own.
-const LOOSE = new Set(['cap_1uf', 'usb_cable', 'card_holder']);
+const LOOSE = new Set(['cap_1uf', 'usb_cable', 'usb_audio', 'card_holder']);
 export function applyVisualState() {
-  [[memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [pathBBoard, 'passives_b'], [pathCBoard, 'pathc_circuit'],
+  phoneHalf.visible = !sensorsAway();
+  [[phoneAssembly, 'phone'], [hatch, 'cradle_hatch'], [connector, 'sensor_connector'], [memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [pathBBoard, 'passives_b'], [pathCBoard, 'pathc_circuit'],
     [controlBoard, 'control_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [uca, 'uca222'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
     [breadboard, 'breadboard'], [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
     .forEach(([group, partId]) => { group.visible = partShown(partId); });

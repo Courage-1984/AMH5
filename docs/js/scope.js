@@ -1,6 +1,6 @@
 // Runs the simulated events and draws the traces. Not real capture data.
 import { rig } from './data.js';
-import { partShown, reducedMotion, state } from './state.js';
+import { partShown, phoneAside, reducedMotion, state } from './state.js';
 import { invalidate } from './stage.js';
 import { DURATION, Recorder, eventAt, fingerHeight, phaseAt } from './signals.js';
 import { laptopScreenCtx, laptopScreenTex } from './textures.js';
@@ -59,7 +59,7 @@ export function stepSimulation(dt) {
   const still = { x: 0, y: 0, z: 0 };
   const event = recorder.event && phaseAt(recorder.event.type, recorder.age);
   setFingerHeight(event?.type === 'typing' ? fingerHeight(event.t, sim) : 30);
-  fingerGroup.visible = event?.type === 'typing';
+  fingerGroup.visible = event?.type === 'typing' && !phoneAside();
   const t = event?.type ? event.t - (event.type === 'typing' ? sim.finger_contact_s : 0) : -1;
   const level = t < 0 ? 0 : event.type === 'music' ? 1 : Math.exp(-t * 14);
   // A sync tap comes from outside the phone, so the engine takes no part in it.

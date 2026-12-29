@@ -1,7 +1,7 @@
 // Where everything sits in each rig: printed cradle, foam (Mode 1) or bare desk.
 import * as THREE from 'three';
 import { FOAM_MM } from './components.js';
-import { state } from './state.js';
+import { phoneAside, state } from './state.js';
 import { PD, PL, PW, world } from './units.js';
 import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
@@ -55,6 +55,9 @@ const LAYOUTS = {
   foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
 };
+// Face-down beside the cradle, while the guide fixes the sensors to it.
+const ASIDE = { phoneX: 135, phoneY: PD / 2 + 0.15, phoneLift: 25 };
+export const layoutNow = () => (phoneAside() ? { ...LAYOUTS.cradle, ...ASIDE } : LAYOUTS[state.rig]);
 const SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
 
 export function applyLayout() {
@@ -73,7 +76,7 @@ export function applyLayout() {
   umc.position.set(...L.umc); umc.rotation.y = L.boxTurn;
   uca.position.set(...L.uca); uca.rotation.y = L.boxTurn;
   mixer.position.set(...L.mixer); mixer.rotation.y = L.mixerTurn;
-  phoneAssembly.rotation.x = L.flip;
+  phoneAssembly.rotation.set(L.flip, 0, phoneAside() ? Math.PI : 0);
   setFingerHeight(30);
   placeMovingParts({ x: 0, y: 0, z: 0 });
 }
@@ -82,9 +85,9 @@ const padRest = pads.map((pad) => pad.position.clone());
 
 // Exploded view and vibration.
 export function placeMovingParts(shake) {
-  const L = LAYOUTS[state.rig], e = state.explodeCurrent;
+  const L = layoutNow(), e = state.explodeCurrent;
   const lowered = state.lowering ** 2 * (3 - 2 * state.lowering);   // starts and lands gently
-  phoneAssembly.position.set(shake.x, L.phoneY + Math.max(e, lowered) * L.phoneLift + shake.y, shake.z);
+  phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + Math.max(e, lowered) * L.phoneLift + shake.y, shake.z);
   sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
   padGroup.position.y = e * PAD_LIFT;
   // The pads give a little: their tops follow the phone, their undersides stay put.

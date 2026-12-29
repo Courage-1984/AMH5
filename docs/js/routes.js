@@ -46,7 +46,7 @@ function arch(a, b, height) {
 
 const BOARDS = [[/^(r1|c1)\./, pathBBoard], [/^(r[2-4]|d\d)\./, pathCBoard], [/^(r[5-7]|sw\d|led1|sync)\./, controlBoard], [/^r[89]\./, mixer]];
 export const boardOf = (end) => BOARDS.find(([pattern]) => pattern.test(end))?.[1] ?? null;
-const isSensor = (end) => /^(mems|piezo)\./.test(end);
+export const isSensor = (end) => /^(mems|piezo)\./.test(end);
 
 // Heights of the sensor wires inside the cavity, measured from the connector: wires that swap places pass at different levels.
 const CAVITY_LEVEL = { 'mems.SDO': 0, 'mems.VIN': -1.35, 'piezo.ceramic': -1.35, 'piezo.brass': -1.35 };

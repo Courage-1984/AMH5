@@ -1,7 +1,7 @@
 // Inspector text for every part. Hardware numbers come from config.py via data.js.
 import { rig, netlist } from './data.js';
 import { BUY, SMALL_PARTS } from './small-parts.js';
-import { PARENT, childrenOf, familyOf, partShown, state } from './state.js';
+import { PARENT, childrenOf, familyOf, partShown, sensorsAway, state } from './state.js';
 
 const { device, taptic, sensors, esp32_pins: pins } = rig;
 const lra = rig.phone.taptic_engine;
@@ -280,9 +280,10 @@ export const partOfEnd = (end) => OWNERS[end.split('.')[0]] ?? end.split('.')[0]
 // The inspector entry of a net's wires.
 export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'usb_audio', USB_UMC: 'usb_audio', USB_UCA: 'usb_audio', AUDIO_OUT: 'lightning_adapter' })[net.name]
   ?? (net.path === 'A' ? `wire_${net.name.toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
+const endShown = (end) => partShown(partOfEnd(end)) || (sensorsAway() && /^(mems|piezo)\./.test(end) && partShown('sensor_connector'));
 // A wire is drawn when it, and the parts at both its ends, are in the scene.
 export const wireShown = ({ net, from, to }) => (!net.setup || net.setup === state.audio)
-  && [partOfNet(net), partOfEnd(from), partOfEnd(to)].every(partShown);
+  && partShown(partOfNet(net)) && endShown(from) && endShown(to);
 export const netAvailable = (net) => net.ends.slice(1).some((to, i) => wireShown({ net, from: net.ends[net.star ? 0 : i], to }));
 
 const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve',

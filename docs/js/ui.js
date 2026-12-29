@@ -1,7 +1,7 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
-import { DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUP_OF, familyOf, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, state } from './state.js';
+import { DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUP_OF, familyOf, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
@@ -210,20 +210,28 @@ function closeCard() {
   showSide(guideStep >= 0 ? 'guide' : null);
 }
 
+function setAside(aside) {
+  if (state.aside === aside) return;
+  state.aside = aside;
+  applyLayout();
+}
 function showStep(index) {
   if (!sideOpen()) rememberPose();
   if (guideStep < 0) { before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
   guideStep = index;
-  const step = STEPS[index], stepRig = step.rig === 'cradle' ? guideRig ?? 'cradle' : step.rig;
+  const step = STEPS[index], stepRig = guideRig ?? 'cradle', chosen = (value) => value?.[state.audio] ?? value;
   state.selected = null;
   state.missing = missingAt(index);
+  setAside(Boolean(step.aside));
   if (state.rig !== stepRig) changeRig(stepRig);
   state.lowering = step.lower && state.rig === 'cradle' && !reducedMotion() ? 1 : 0;
   ['A', 'B'].forEach((path) => setPathState(path, true));
   $('guide-count').textContent = `Step ${index + 1} of ${STEPS.length}`;
   $('guide-title').textContent = step.title;
-  $('guide-text').textContent = step.text[state.audio] ?? step.text;
-  $('guide-check').textContent = step.check[state.audio] ?? step.check;
+  $('guide-text').textContent = chosen(step.text);
+  $('guide-check').textContent = chosen(step.check);
+  $('guide-drawing').hidden = !step.drawing;
+  $('guide-drawing').dataset.drawing = chosen(step.drawing) ?? '';
   $('guide-done').checked = done.has(index);
   $('guide-back').disabled = index === 0;
   $('guide-next').textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
@@ -239,6 +247,7 @@ function endGuide() {
   guideStep = -1;
   state.missing = null;
   state.lowering = 0;
+  setAside(false);
   state.paths = before.paths;
   if (state.rig !== before.rig) changeRig(before.rig);
 }
@@ -311,7 +320,7 @@ function sampleItems() {
   });
   return items;
 }
-export const checkClearance = () => (state.rig === 'cradle' ? clearances(sampleItems()) : null);
+export const checkClearance = () => (state.rig === 'cradle' && !sensorsAway() ? clearances(sampleItems()) : null);
 const CLEARANCE_PARTS = ['mems', 'piezo', 'cradle_shell', 'cradle_pads', 'cradle_hatch'];
 export function showClearance() {
   const el = $('clearance');
@@ -447,6 +456,7 @@ onAxis.callback = (text) => { hint(text, 2.5); refresh(); };
 // The same three buttons are in the bar, and in the menu that replaces it on a small screen.
 const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
 onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
+onPress('#guide-drawing', (b) => openDiagram(b.dataset.drawing));
 onPress('#details-drawing', () => { $('details').close(); openDiagram($('details-drawing').dataset.drawing); });
 onPress('[data-open=guide]', (b) => { opener = openerFor(b); closeMenus(); showStep(0); $('guide-next').focus(); });
 onPress('[data-open=parts]', (b) => {

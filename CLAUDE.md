@@ -152,6 +152,8 @@ constant below — **keep the two in step**.
   bigger part in `PARENT` (`state.js`). `One box` / `Small box` is `state.audio`. The orb's axes
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
   Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
+  The build guide (`js/guide.js`) stays on the cradle: each step lists the parts it adds, and until
+  the phone is in, sensor wires end at the connector (`sensorsAway()`).
   `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 

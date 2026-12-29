@@ -25,10 +25,11 @@ export const state = {
   isolate: false,           // true: hide everything but the selected part
   measuring: false,         // true: taps set measuring points
   missing: null,            // part IDs that the build guide has not fitted yet
+  aside: false,             // true: the guide has the phone face-down beside the cradle
   lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle
   below: false              // true while the camera is under the desk
 };
-export const resetState = () => Object.assign(state, DEFAULTS, { isolate: false, measuring: false, paths: defaultPaths() });
+export const resetState = () => Object.assign(state, DEFAULTS, { isolate: false, measuring: false, aside: false, paths: defaultPaths() });
 
 // Path B and Path C share one piezo, so switching one on switches the other off.
 export function setPathState(path, on) {
@@ -75,6 +76,9 @@ export function partShown(id) {
   const paths = pathsOf(id);
   return paths === '' || [...paths].some((p) => state.paths[p]);
 }
+export const phoneAside = () => state.aside && state.rig === 'cradle';
+// While the guide has no sensors in the cradle, their wires end at the connector.
+export const sensorsAway = () => state.rig === 'cradle' && (phoneAside() || Boolean(state.missing?.has('mems')));
 export const pathKey = (net) => ({ audio: 'P', sync: 'S' })[net.path] ?? net.path;
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

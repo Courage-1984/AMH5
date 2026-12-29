@@ -103,13 +103,16 @@ const [plugL, plugW, plugH] = rig.parts.sensor_connector.size_mm;
 const PLUG_ORDER = ['mems.GND', 'mems.SDO', 'mems.SCL', 'mems.SDA', 'mems.CS', 'mems.VIN', 'piezo.ceramic', 'piezo.brass'];
 const firstZ = az(c.connector_first_y_mm), lastZ = firstZ + (PLUG_ORDER.length - 1) * c.connector_pitch_mm;
 export const plug = {
+  xSplit: -outerX - 2 - plugL * 0.55,   // where its two halves meet
   xIn: -outerX - 2, xOut: -outerX - 2 - plugL, y: rearGlassY - 8.2,
   z: Object.fromEntries(PLUG_ORDER.map((end, i) => [end, firstZ + i * c.connector_pitch_mm]))
 };
 export const connector = group(cradle, (plug.xIn + plug.xOut) / 2, plug.y, (firstZ + lastZ) / 2);
-box(connector, plugL * 0.55, plugH, plugW, mat(0xeceff4, 0.5), plugL * 0.225, 0, 0);
+// The half with the key stays on the phone's wires.
+export const phoneHalf = group(connector);
+box(phoneHalf, plugL * 0.55, plugH, plugW, mat(0xeceff4, 0.5), plugL * 0.225, 0, 0);
 box(connector, plugL * 0.45 - 0.2, plugH - 1.2, plugW - 1.2, mat(0xbac2de, 0.5), -plugL * 0.275, 0, 0);
-box(connector, plugL * 0.5, 0.9, 3, mat(0xf9e2af, 0.5), plugL * 0.1, plugH / 2 + 0.4, 4);   // the key
+box(phoneHalf, plugL * 0.5, 0.9, 3, mat(0xf9e2af, 0.5), plugL * 0.1, plugH / 2 + 0.4, 4);   // the key
 bay(plug.xOut + 1, plug.xIn - 1, floorTop, plug.y - plugH / 2, firstZ - 1, lastZ + 1);                   // its seat
 
 // Strain relief: an open clip that holds the ESP32-S3 wires, and posts for the two cables.
