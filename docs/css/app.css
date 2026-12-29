@@ -257,7 +257,7 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   .panel { position: fixed; top: auto; right: 8px; bottom: calc(var(--dock-height) + 16px); left: 8px; width: auto; max-height: min(44dvh, calc(100dvh - var(--dock-height) - 236px)); }
   .panel .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
   .side { bottom: calc(var(--dock-height) + 16px); max-height: 38dvh; }
-  #guide { height: 38dvh; }   /* it stands on the dock, so one height keeps its header in place */
+  #guide { height: min(38dvh, 304px); }   /* it stands on the dock, so one height keeps its header in place */
   /* One sheet at a time: the panel returns when the menu closes. */
   .menu-open .side { display: none; }
   .menu-open #hint { display: none; }
