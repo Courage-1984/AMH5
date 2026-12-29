@@ -58,6 +58,3 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
-
-# ---- Third-party documents we may not redistribute ----
-hardware/reference/*.pdf
