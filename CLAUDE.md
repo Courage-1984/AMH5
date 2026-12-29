@@ -213,6 +213,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   Views, wiring, labels, shell, keep-outs and all view modes live in the tool strip (`#tool-strip`);
   the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.
+  Rotate (`js/turn.js`, key `O`) turns a temporary copy of the selected phone, print, board or box about its
+  own middle. The original is only hidden from the camera (render layers), so layout, wires, clearance,
+  measuring and links never change. `refresh()` ends it when the part, rig, build or layout changes.
   Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
   Simulated events light only the wires that carry them (`js/flow.js`): `Net.carries` in `config.py` says what
   each net carries, `signalsAt()` in `js/signals.js` what each event makes. "Sync" there means a tap on the phone

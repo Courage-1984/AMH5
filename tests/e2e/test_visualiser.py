@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import json
 import math
 
 import pytest
@@ -2604,3 +2605,274 @@ def test_small_screen_menu_reaches_everything(page) -> None:
         assert page.locator(panel).is_visible()
         page.keyboard.press("Escape")
         assert page.locator(panel).is_hidden()
+
+
+# --- Rotating one part on its own ---
+
+# Everything that turning a part must leave alone: where every mesh is, the wires' paths, what is
+# shown and how solid it is, the clearance check and the measuring points.
+UNTOUCHED = """() => {
+  const A = window.__AMH5__, round = (v) => +v.toFixed(4);
+  A.scene.updateMatrixWorld(true);
+  const { turning, ...state } = A.state;
+  return JSON.stringify({
+    meshes: A.interactables.map((o) => [o.visible, o.layers.mask, o.matrixWorld.elements.map(round)]),
+    solid: A.interactables.map((o) => [o.material].flat().map((m) => [m.opacity, m.visible, m.transparent])),
+    wires: A.wires.map((w) => [w.mesh.visible, w.curve.len.at(-1), w.curve.getPoint(0.4).toArray().map(round)]),
+    clearance: A.checkClearance(), measured: A.measured(), state: { ...state, focus: null, missing: null }
+  });
+}"""
+TURN = """() => { const t = window.__AMH5__.turning(), A = window.__AMH5__;
+  return { id: t.id, copies: t.copies, q: t.quaternion.toArray(), at: t.position.toArray(), radius: t.radius, camera: A.camera.position.toArray(), target: A.controls.target.toArray(), distance: A.camera.position.distanceTo(A.controls.target) }; }"""
+
+
+def start_turning(page, part: str) -> dict:
+    """Select a part and open its Rotate mode."""
+    page.evaluate("id => window.__AMH5__.select(id)", part)
+    settle(page)
+    page.click("#turn-open")
+    settle(page)
+    return page.evaluate(TURN)
+
+
+def middle_of_view(page) -> list[float]:
+    """The middle of the free part of the window, where the turning part is."""
+    return page.evaluate(
+        "(() => { const f = window.__AMH5__.freeArea(); return [f.x + f.w / 2, f.y + f.h / 2]; })()"
+    )
+
+
+def drag_by(page, start, by) -> None:
+    """Drag with the mouse, in small steps."""
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(start[0] + by[0], start[1] + by[1], steps=8)
+    page.mouse.up()
+    settle(page)
+
+
+@pytest.mark.still
+def test_turning_a_part_changes_nothing_else(page) -> None:
+    address = None
+    for part in ("phone", "cradle_shell", "sensor_hub", "umc202hd"):
+        page.evaluate("id => window.__AMH5__.select(id)", part)
+        settle(page)
+        page.wait_for_timeout(200)
+        before, address = page.evaluate(UNTOUCHED), page.url
+        page.click("#turn-open")
+        settle(page)
+        assert page.evaluate(TURN)["id"] == part
+        assert page.locator("#turn").is_visible() and page.locator("#card").is_hidden()
+        page.click("[data-face=back]")
+        page.keyboard.press("ArrowLeft")
+        settle(page)
+        # The original stays put while it is out of sight, and so does everything around it.
+        during = page.evaluate(UNTOUCHED)
+        for key in ("wires", "clearance", "measured", "state"):
+            assert json.loads(during)[key] == json.loads(before)[key], (part, key)
+        moved = [
+            i
+            for i, (a, b) in enumerate(
+                zip(json.loads(before)["meshes"], json.loads(during)["meshes"], strict=True)
+            )
+            if (a[0], a[2]) != (b[0], b[2])
+        ]
+        assert moved == [], part
+        page.click("#turn-done")
+        settle(page)
+        page.wait_for_timeout(200)
+        assert page.evaluate(UNTOUCHED) == before, part
+        assert page.url == address, part
+        assert page.locator("#card").is_visible() and page.locator("#turn").is_hidden()
+        assert page.evaluate(TURN)["copies"] == 0
+
+
+@pytest.mark.still
+def test_dragging_turns_the_part_and_beside_it_the_camera(page) -> None:
+    start = start_turning(page, "phone")
+    centre = middle_of_view(page)
+    drag_by(page, centre, (80, 30))
+    after = page.evaluate(TURN)
+    assert after["q"] != pytest.approx(start["q"], abs=0.05)
+    assert after["camera"] == pytest.approx(start["camera"], abs=1e-6)
+    assert after["id"] == "phone"  # the drag selects nothing
+    # Beside the part the camera orbits, and the part keeps its attitude.
+    drag_by(page, (60, 400), (70, 20))
+    orbited = page.evaluate(TURN)
+    assert orbited["q"] == pytest.approx(after["q"], abs=1e-9)
+    assert math.dist(orbited["camera"], after["camera"]) > 0.1
+    page.mouse.move(*centre)
+    page.mouse.wheel(0, -400)
+    settle(page)
+    assert page.evaluate(TURN)["distance"] < orbited["distance"] * 0.97
+
+
+@pytest.mark.still
+def test_rotate_panel_sliders_views_and_keys(page) -> None:
+    start_turning(page, "umc202hd")
+    for axis, degrees in (("x", 35), ("y", -20), ("z", 110)):
+        page.evaluate(
+            "([a, v]) => { const s = document.querySelector(`[data-angle=${a}]`); s.value = v; s.dispatchEvent(new Event('input')); }",
+            [axis, degrees],
+        )
+        assert page.locator(f"[data-angle={axis}] + output").inner_text() == f"{degrees}°"
+    values = "[...document.querySelectorAll('[data-angle]')].map((s) => Number(s.value))"
+    assert page.evaluate(values) == [35, -20, 110]
+    # Each quick view shows another side, squarely to the camera.
+    facing = """(own) => { const A = window.__AMH5__, t = A.turning(), way = A.camera.position.clone().sub(t.group.position).normalize();
+      return new A.THREE.Vector3(...own).applyQuaternion(t.quaternion).dot(way); }"""
+    sides = {"front": (0, 0, 1), "back": (0, 0, -1), "right": (1, 0, 0), "left": (-1, 0, 0)}
+    for face, own in (sides | {"top": (0, 1, 0), "bottom": (0, -1, 0)}).items():
+        page.click(f"[data-face={face}]")
+        settle(page)
+        assert page.evaluate(facing, list(own)) == pytest.approx(1, abs=1e-6), face
+    page.click("#turn-reset")
+    settle(page)
+    assert page.evaluate(values) == [0, 0, 0]
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    turned = 2 * math.degrees(math.acos(min(1, abs(page.evaluate(TURN)["q"][3]))))
+    assert turned == pytest.approx(10, abs=0.01)
+    page.keyboard.press("Escape")
+    settle(page)
+    assert page.evaluate(TURN)["id"] is None and page.locator("#card").is_visible()
+    page.keyboard.press("o")
+    assert page.evaluate(TURN)["id"] == "umc202hd"
+    page.keyboard.press("o")
+    assert page.evaluate(TURN)["id"] is None
+
+
+@pytest.mark.still
+def test_the_phone_turns_with_its_sensors_clear_of_everything(page) -> None:
+    for rig in ("cradle", "foam", "desk"):
+        use_rig(page, rig)
+        start_turning(page, "phone")
+        page.click("[data-face=back]")
+        settle(page)
+        seen = page.evaluate(
+            """() => {
+              const A = window.__AMH5__, t = A.turning(), box = new A.THREE.Box3(), others = A.interactables.filter((o) => { if (!(o.layers.mask & 1)) return false; for (let p = o; p; p = p.parent) if (!p.visible) return false; return o.userData.compId !== 'desk'; });
+              const c = t.position, r = t.radius;
+              const under = others.map((o) => { const b = box.setFromObject(o).clone(); b.min.divideScalar(A.MM); b.max.divideScalar(A.MM); return b.distanceToPoint(c); });
+              const glass = new A.THREE.Vector3(0, -1, 0).applyQuaternion(A.phone.getWorldQuaternion(new A.THREE.Quaternion())).applyQuaternion(t.quaternion);
+              return { parts: [...new Set(t.group.children.map((o) => o.userData.compId))], nearest: Math.min(...under) - r, desk: c.y - r,
+                rear: glass.dot(A.camera.position.clone().sub(t.group.position).normalize()),
+                faded: Math.max(...others.map((o) => [o.material].flat()[0].opacity)), solid: Math.min(...t.group.children.filter((o) => o.userData.compId === 'mems').map((o) => [o.material].flat()[0].opacity)) };
+            }"""
+        )
+        assert {"phone", "mems", "piezo", "mount_tape", "phone_cameras"} <= set(seen["parts"])
+        assert not {"lightning_adapter", "taptic", "cradle_pads"} & set(seen["parts"])
+        assert seen["nearest"] > 0 and seen["desk"] > 0, rig  # it can turn any way without touching
+        assert seen["rear"] == pytest.approx(1, abs=1e-6), rig
+        assert seen["faded"] <= 0.11 and seen["solid"] == 1, rig
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        settle(page)
+
+
+@pytest.mark.still
+def test_turning_ends_when_the_part_the_rig_or_the_build_changes(page) -> None:
+    changes = {
+        "part": lambda: page.evaluate("window.__AMH5__.select('button_pod')"),
+        "rig": lambda: press(page, "[data-rig=foam]"),
+        "build": lambda: press(page, "[data-build=umc404hd]"),
+        "path": lambda: press(page, "[data-path=C]"),
+        "explode": lambda: press(page, "#tool-explode"),
+        "reset": lambda: press(page, "#reset"),
+    }
+    for name, change in changes.items():
+        press(page, "#reset")
+        settle(page)
+        start_turning(page, "phone")
+        assert page.evaluate(TURN)["copies"] > 0
+        change()
+        settle(page)
+        assert page.evaluate(TURN)["id"] is None and page.evaluate(TURN)["copies"] == 0, name
+        assert page.locator("#turn").is_hidden(), name
+        hidden = "window.__AMH5__.interactables.filter((o) => !(o.layers.mask & 1)).length"
+        assert page.evaluate(hidden) == 0, name
+
+
+@pytest.mark.still
+def test_only_solid_parts_offer_to_turn(page) -> None:
+    turnable = ["phone", "mems", "esp32", "sensor_hub", "control_board", "pod_board", "mixer_board"]
+    turnable += ["umc202hd", "cradle_shell", "cradle_arm", "cradle_hatch", "electronics_base"]
+    turnable += ["hub_tray", "esp32_tray", "button_pod", "mixer_tray", "sensor_jig", "r10"]
+    for part in turnable:
+        page.evaluate("id => window.__AMH5__.select(id)", part)
+        assert page.locator("#turn-open").is_visible(), part
+    for part in ("usb_cable", "pod_lead", "net:SCK", "laptop", "desk"):
+        page.evaluate("id => window.__AMH5__.select(id)", part)
+        assert page.locator("#turn-open").is_hidden(), part
+    page.keyboard.press("o")
+    assert "does not turn" in page.locator("#hint").inner_text()
+    page.keyboard.press("Escape")
+    page.keyboard.press("o")
+    assert page.locator("#hint").inner_text() == "Tap a part first"
+    # Measuring waits until the part is back in its place.
+    start_turning(page, "phone")
+    page.keyboard.press("n")
+    assert page.evaluate("window.__AMH5__.state.measuring") is False
+    assert "rotating" in page.locator("#hint").inner_text()
+
+
+def test_quick_views_glide_unless_motion_is_unwanted(page) -> None:
+    start_turning(page, "phone")
+    steps = page.evaluate(
+        """async () => {
+          const A = window.__AMH5__, seen = new Set();
+          document.querySelector('[data-face=back]').click();
+          for (let i = 0; i < 12; i++) { await new Promise(requestAnimationFrame); seen.add(A.turning().quaternion.toArray().map((v) => v.toFixed(4)).join()); }
+          return seen.size;
+        }"""
+    )
+    assert steps > 2
+
+
+@pytest.mark.parametrize("size", [(390, 800), (820, 1100)])
+def test_rotate_works_with_a_finger_on_a_small_screen(browser, page_url, size) -> None:
+    context = browser.new_context(
+        viewport={"width": size[0], "height": size[1]}, has_touch=True, reduced_motion="reduce"
+    )
+    page = context.new_page()
+    page.goto(page_url)
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    start = start_turning(page, "phone")
+    layout = page.evaluate(
+        """() => {
+          const box = document.getElementById('turn').getBoundingClientRect(), f = window.__AMH5__.freeArea();
+          const small = [...document.querySelectorAll('#turn button, #turn input')].filter((el) => el.getBoundingClientRect().height < 40).length;
+          return { inside: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, small, room: f.h, scrolls: document.getElementById('turn').scrollHeight > document.getElementById('turn').clientHeight + 1 };
+        }"""
+    )
+    assert layout["inside"] and layout["small"] == 0 and layout["room"] > 200
+    assert not layout["scrolls"]
+    x, y = middle_of_view(page)
+    session = context.new_cdp_session(page)
+
+    def touch(kind: str, *points: tuple[float, float]) -> None:
+        session.send(
+            "Input.dispatchTouchEvent",
+            {
+                "type": kind,
+                "touchPoints": [{"x": a, "y": b, "id": i} for i, (a, b) in enumerate(points)],
+            },
+        )
+
+    touch("touchStart", (x, y))
+    for i in range(1, 7):
+        touch("touchMove", (x + 10 * i, y + 4 * i))
+    touch("touchEnd")
+    settle(page)
+    after = page.evaluate(TURN)
+    assert after["q"] != pytest.approx(start["q"], abs=0.05)
+    assert after["camera"] == pytest.approx(start["camera"], abs=1e-6)
+    # Two fingers apart: closer.
+    touch("touchStart", (x - 20, y), (x + 20, y))
+    for i in range(1, 7):
+        touch("touchMove", (x - 20 - 8 * i, y), (x + 20 + 8 * i, y))
+    touch("touchEnd")
+    settle(page)
+    assert page.evaluate(TURN)["distance"] < after["distance"] * 0.95
+    assert page.evaluate("window.__AMH5__.controls.enabled") is True
+    context.close()

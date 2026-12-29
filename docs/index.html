@@ -147,7 +147,21 @@
       <p id="card-warn" class="warning" hidden></p>
       <p id="clearance" hidden></p>
     </div>
-    <div class="actions"><button id="show-only" aria-pressed="false">Show only</button><button id="open-details" class="primary">Details</button></div>
+    <div class="actions"><button id="show-only" aria-pressed="false">Show only</button><button id="turn-open" title="Turn this part on its own">Rotate</button><button id="open-details" class="primary">Details</button></div>
+  </section>
+
+  <section id="turn" class="side surface" aria-label="Rotate the part" hidden>
+    <header><h2 id="turn-title"></h2></header>
+    <div class="angles">
+      <label class="x" title="Across the phone">X<input type="range" data-angle="x" min="-180" max="180" step="1" value="0" aria-label="Turn about X, across the phone, in degrees" /><output>0°</output></label>
+      <label class="turn-y" title="Along the phone">Y<input type="range" data-angle="y" min="-180" max="180" step="1" value="0" aria-label="Turn about Y, along the phone, in degrees" /><output>0°</output></label>
+      <label class="z" title="Upright">Z<input type="range" data-angle="z" min="-180" max="180" step="1" value="0" aria-label="Turn about Z, upright, in degrees" /><output>0°</output></label>
+    </div>
+    <div class="faces" role="group" aria-label="Show a side">
+      <button data-face="front">Front</button><button data-face="back">Back</button><button data-face="left">Left</button>
+      <button data-face="right">Right</button><button data-face="top">Top</button><button data-face="bottom">Bottom</button>
+    </div>
+    <div class="actions"><button id="turn-reset">Reset</button><button id="turn-done" class="primary">Done</button></div>
   </section>
 
   <section id="guide" class="side surface" aria-label="Build guide" hidden>
@@ -213,6 +227,7 @@
       <dt><kbd>L</kbd></dt><dd>Labels</dd><dt><kbd>R</kbd></dt><dd>Reset</dd>
       <dt><kbd>F</kbd></dt><dd>Fit all</dd><dt><kbd>P</kbd></dt><dd>Flat view</dd>
       <dt><kbd>N</kbd></dt><dd>Measure</dd><dt><kbd>I</kbd></dt><dd>Show only</dd>
+      <dt><kbd>O</kbd></dt><dd>Rotate part</dd><dt><kbd>← ↑</kbd></dt><dd>While rotating</dd>
       <dt><kbd>D</kbd></dt><dd>Diagrams</dd><dt><kbd>+ −</kbd></dt><dd>Zoom</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close</dd><dt><kbd>?</kbd></dt><dd>Shortcuts</dd>
     </dl>

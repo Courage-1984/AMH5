@@ -50,7 +50,8 @@ function isolated({ compId, net }) {
   if (!state.isolate || !id) return true;
   return id.startsWith('net:') ? net === id.slice(4) : familyOf(id).includes(compId);
 }
-const inFocus = ({ compId, net }) => !state.focus || compId === 'desk' || state.focus.parts.has(compId) || (net && state.focus.nets.has(net));
+// While one part is turned on its own, everything else fades.
+const inFocus = ({ compId, net }) => compId === 'desk' || (!state.turning && (!state.focus || state.focus.parts.has(compId) || (net && state.focus.nets.has(net))));
 export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5 || isHidden(mesh);
 export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 

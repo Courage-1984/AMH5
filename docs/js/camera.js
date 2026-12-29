@@ -117,6 +117,14 @@ export function orbitBy(turn, tilt) {
   controls.update();
   invalidate(false);
 }
+// The same without gliding there, for two fingers.
+export function dollyBy(k) {
+  letGo();
+  const arm = camera.position.clone().sub(controls.target);
+  camera.position.copy(controls.target).add(arm.setLength(THREE.MathUtils.clamp(arm.length() * k, controls.minDistance, controls.maxDistance)));
+  controls.update();
+  invalidate(false);
+}
 // *k* below 1 moves closer.
 export function zoomBy(k) {
   const arm = camera.position.clone().sub(controls.target), from = tween?.end ?? { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };

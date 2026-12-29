@@ -61,7 +61,7 @@ export function showSignals(dt, now) {
   last = [...wires.filter((w) => w.mesh.visible), ...THROUGH.filter((r) => partShown(r.part))].map((w) => {
     const letters = lettersOn(w.net, now), on = letters.length > 0, seen = { net: w.net.name, from: w.from, to: w.to, carries: w.net.carries, active: on, dots: 0, least: Infinity };
     const board = boardOf(w.from), hidden = board && board === boardOf(w.to) && !w.part && !onMixer(w);
-    if (!on || still || hidden || (w.mesh && isHidden(w.mesh)) || (w.part && state.isolate)) return seen;
+    if (!on || still || hidden || (w.mesh && !(w.mesh.layers.mask & 1)) || (w.mesh && isHidden(w.mesh)) || (w.part && state.isolate)) return seen;
     const curve = w.part || onMixer(w) ? overTheBoard(w) : w.curve, long = curve.len.at(-1), jacket = w.part ? null : insideJacket(w, all);
     const gap = Math.min(SPACING, long / 2), first = travelled % gap, turns = Math.floor(travelled / gap);
     for (let k = 0, d = first; d <= long && n < MOST; k++, d += gap) {

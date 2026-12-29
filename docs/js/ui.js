@@ -13,6 +13,7 @@ import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
 import { applyVisualState, cutAway, focusOn, focusOnWires, isFaded, isHidden } from './visual.js';
 import { addPoint, clearMeasure } from './measure.js';
+import { angles, onTurn, outdated, overPart, resetTurn, setAngle, showFace, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
 import { onAxis } from './orb.js';
 import { drawingFor, openDiagram } from './diagrams.js';
@@ -44,6 +45,10 @@ $('build-list').append(...Object.entries(rig.builds).map(([name, build]) => {
 // --- Draw every control from the state ---
 const CRADLE_ONLY = 'Cradle rig only';
 export function refresh() {
+  if (outdated()) {   // another part, rig or build: the original comes back first, and the panel closes
+    stopTurning();
+    if (!$('turn').hidden) showSide(state.selected ? 'card' : guideStep >= 0 ? 'guide' : null);
+  }
   all('[data-rig]').forEach((b) => press(b, b.dataset.rig === state.rig));
   all('[data-view]').forEach((b) => press(b, b.dataset.view === state.view));
   all('[data-path]').forEach((b) => press(b, state.paths[b.dataset.path]));
@@ -71,6 +76,10 @@ export function refresh() {
   press($('tool-measure'), state.measuring);
   press($('show-only'), state.isolate);
   document.body.classList.toggle('measuring', state.measuring);
+  document.body.classList.toggle('turning', Boolean(state.turning));
+  $('tool-measure').setAttribute('aria-disabled', String(Boolean(state.turning)));
+  $('tool-measure').title = state.turning ? 'Finish rotating first' : 'Measure';
+  $('turn-open').hidden = !turnsWith(state.selected);
   applyLens();
   applyVisualState();
   writeUrl();
@@ -128,13 +137,13 @@ let guideStep = -1;   // the open step, or -1 when the guide is closed
 let guideRig = null;  // the rig the visitor chose during the guide
 let before = null;    // the rig and paths from before the guide
 let opener = null;    // where keyboard focus returns when a panel closes
-const sideOpen = () => ['card', 'guide', 'parts'].some((id) => !$(id).hidden);
+const sideOpen = () => ['card', 'guide', 'parts', 'turn'].some((id) => !$(id).hidden);
 function toggleTools(open) {
   $('tools').classList.toggle('open', open);
   $('tools-toggle').setAttribute('aria-expanded', String(open));
 }
 function showSide(name) {
-  ['card', 'guide', 'parts'].forEach((id) => { $(id).hidden = id !== name; });
+  ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
   if (name) toggleTools(false);   // on a small screen both do not fit
   refit();
@@ -228,8 +237,37 @@ function openDetails() {
   $('details').showModal();
   $('details').scrollTop = 0;
 }
+// --- Turning one part on its own ---
+function openTurn() {
+  const id = turnsWith(state.selected);
+  if (!id) { hint(state.selected ? 'This part does not turn' : 'Tap a part first'); return; }
+  if (state.measuring) setMeasuring(false);
+  clearMeasure();
+  const around = startTurning(id);
+  $('turn-title').textContent = `Rotate: ${COMPONENT_DB[id].label}`;
+  showSide('turn');
+  refresh();
+  onTurn.callback();
+  frameBox(around, 0.6, true);
+  $('turn-done').focus({ preventScroll: true });
+}
+// Everything is back in its place, and so is the card.
+function closeTurn() {
+  if (!state.turning) return;
+  stopTurning();
+  showSide('card');
+  refresh();
+  frameFocus();
+  $('turn-open').focus({ preventScroll: true });
+}
+onTurn.callback = () => Object.entries(angles()).forEach(([axis, degrees]) => {
+  const slider = document.querySelector(`[data-angle=${axis}]`);
+  if (Number(slider.value) !== degrees) slider.value = degrees;
+  slider.nextElementSibling.textContent = `${degrees}°`;
+});
 // Leaves the part, back to the guide if one is running.
 function closeCard() {
+  stopTurning();
   state.selected = null;
   state.isolate = false;
   refocus();
@@ -389,11 +427,14 @@ function setHover(hit) {
 }
 let down = null;
 const canvas = renderer.domElement;
-canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && e.buttons === 0) setHover(pick(e)); });
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons !== 0) return;
+  if (state.turning) { setHover(null); container.style.cursor = overPart(e) ? 'move' : ''; } else setHover(pick(e));
+});
 canvas.addEventListener('pointerleave', () => setHover(null));
 canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; closeMenus(); });
 canvas.addEventListener('pointerup', (e) => {
-  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
+  if (state.turning || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
   const hit = pick(e);
   if (state.measuring) {
     if (hit) hint(addPoint(hit.point) === 1 ? 'Tap the second point' : 'Tap again to start over');
@@ -494,6 +535,11 @@ onPress('#tool-out', () => zoomBy(1 / 0.75));
 onPress('#tool-fit', fit);
 onPress('#tool-explode', explode);
 onPress('#tool-measure', () => setMeasuring(!state.measuring));
+onPress('#turn-open', openTurn);
+onPress('#turn-done', closeTurn);
+onPress('#turn-reset', resetTurn);
+onPress('[data-face]', (b) => showFace(b.dataset.face));
+all('[data-angle]').forEach((slider) => slider.addEventListener('input', () => setAngle(slider.dataset.angle, Number(slider.value))));
 onPress('#tool-save', () => savePicture().then((name) => hint(`Saved ${name}`)));
 onPress('#tools-toggle', () => toggleTools(!$('tools').classList.contains('open')));
 onPress('#show-only', () => { setOption('isolate', !state.isolate); frameFocus(); });
@@ -527,20 +573,28 @@ const trigger = (type) => { if (!triggerPulse(type)) hint(`Type: ${CRADLE_ONLY.t
 const onlyInCradle = (key) => { if (state.rig === 'cradle') setOption(key, !state[key]); else hint(CRADLE_ONLY); };
 const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
-  e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => setMeasuring(!state.measuring), d: () => openDiagram(),
+  e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => { if (state.turning) hint('Finish rotating first'); else setMeasuring(!state.measuring); }, o: () => { if (state.turning) closeTurn(); else openTurn(); }, d: () => openDiagram(),
   i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
   x: () => setOption('xrayMode', !state.xrayMode), s: () => onlyInCradle('sectionCut'),
   l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),
   r: reset, '?': () => $('shortcuts').showModal()
 };
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 VIEW_NAMES.forEach((name, i) => { KEYS[i + 1] = () => showView(name); });
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     if (document.body.classList.contains('menu-open')) closeMenus(true);
+    else if (state.turning) closeTurn();
     else if (state.measuring) setMeasuring(false);
     else if (all('.side').some((el) => !el.hidden)) closeSide();
+    return;
+  }
+  if (state.turning && ARROWS[e.key] && !e.target.closest('input')) {   // on a slider the arrows move that slider
+    e.preventDefault();
+    const [right, down] = ARROWS[e.key], by = THREE.MathUtils.degToRad(e.shiftKey ? 1 : 5);
+    turnBy(right * by, down * by);
     return;
   }
   if (e.code === 'Space') {   // let Space press the focused control

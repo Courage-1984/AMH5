@@ -29,6 +29,7 @@ export const state = {
   spotlight: null,          // part IDs that the Sensors view keeps solid, or 'wires'
   isolate: false,           // true: hide everything but the selected part
   measuring: false,         // true: taps set measuring points
+  turning: null,            // the part that is being turned on its own, see turn.js
   missing: null,            // part IDs that the build guide has not fitted yet
   aside: false,             // true: the guide has the phone face-down beside the cradle
   lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle

@@ -86,7 +86,7 @@ const toolRects = () => tools.map((el) => el.getBoundingClientRect()).filter((r)
 export function updateLabels() {
   const free = freeArea(), placed = [], taken = toolRects();   // no label over the orb or the tools
   const { clientWidth: w, clientHeight: h } = renderer.domElement;
-  const ids = wanted();
+  const ids = state.turning ? [] : wanted();   // names would point at the hidden original
   // Occlusion needs ray casts, so it waits until the camera comes to rest.
   const key = ids.join() + state.rig + state.explodeCurrent + state.shellOpacity + state.xrayMode + state.sectionCut + camera.position.toArray().map((v) => v.toFixed(2)).join();
   const recheck = !isMoving() && key !== checked;

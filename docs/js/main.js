@@ -21,6 +21,7 @@ import { freeArea, goToView, introMove, resizeCamera, stepCamera } from './camer
 import { updateLabels } from './labels.js';
 import { drawOrb, lookAlong } from './orb.js';
 import { drawMeasure, measured } from './measure.js';
+import { stepTurn, turning } from './turn.js';
 import { drawPicture } from './picture.js';
 import { readUrl } from './url.js';
 import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView } from './ui.js';
@@ -50,12 +51,13 @@ function frame(now) {
   if (updateWiring()) restless = true;
   else if (restless && !playing && !exploding && !lowering) { restless = false; showClearance(); }
   showSignals(dt, signalsNow());
+  const gliding = stepTurn(dt);
   drawScopes();
   drawMeasure(freeArea());
   renderer.render(scene, camera);
   drawOrb();
   updateLabels();
-  if (playing || exploding || lowering || restless) invalidate(); else if (cameraMoving) invalidate(false);
+  if (playing || exploding || lowering || restless || gliding) invalidate(); else if (cameraMoving) invalidate(false);
   running = framePending();
 }
 
@@ -63,7 +65,7 @@ function frame(now) {
 const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
-    THREE, MM, toScene, cableLength, jackets, flowing, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
+    THREE, MM, toScene, cableLength, jackets, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
     adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }

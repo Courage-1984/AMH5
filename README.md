@@ -28,7 +28,8 @@ The page is served directly from `main` → `/docs` (no build step, no CI). It c
 be opened as a file; to view it locally, run
 `uv run python -m http.server -d docs` and open <http://localhost:8000>.
 
-Tap a part to see what it does and follow its wires. The top bar holds the build guide,
+Tap a part to see what it does and follow its wires. **Rotate** on its card turns the phone, a print, a board
+or a box on its own, to look at it from every side. The top bar holds the build guide,
 the parts list and the circuit drawings. It opens on the printed cradle with build 1 (UMC202HD);
 **Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
 current one. The address keeps the current rig, build,
