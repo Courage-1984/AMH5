@@ -12,9 +12,10 @@ export function closeFlyout() {
 export const flyoutOpen = () => open !== null;
 function place({ button, panel }) {
   const at = button.getBoundingClientRect(), strip = button.closest('#tool-strip').getBoundingClientRect(), dock = document.getElementById('dock').getBoundingClientRect().top;
-  const top = Math.max(8, Math.min(at.top + at.height / 2 - panel.offsetHeight / 2, dock - panel.offsetHeight - 8));
-  panel.style.top = `${Math.round(top)}px`;
-  panel.style.right = `${Math.round(window.innerWidth - strip.left + 6)}px`;
+  // Level with its tool, but clear of the camera's buttons above and the dock below. The place comes first: the height follows from it.
+  const highest = document.getElementById('camera-tools').getBoundingClientRect().bottom + 8;
+  Object.assign(panel.style, { right: `${Math.round(window.innerWidth - strip.left + 6)}px`, maxWidth: `${Math.round(strip.left - 14)}px`, maxHeight: `${Math.round(dock - highest - 8)}px` });
+  panel.style.top = `${Math.round(Math.max(highest, Math.min(at.top + at.height / 2 - panel.offsetHeight / 2, dock - panel.offsetHeight - 8)))}px`;
 }
 function show(fly) {
   clearTimeout(timer);

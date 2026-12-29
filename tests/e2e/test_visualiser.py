@@ -1086,6 +1086,24 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
         page.click("#tools-toggle")
         assert page.locator("#tool-measure").is_visible()
         assert page.evaluate(clashes) == [], "tools"
+    # Every panel that opens beside a tool, and those that stay open.
+    for i in range(page.locator(".fly").count()):
+        page.locator("button:has(+ .fly)").nth(i).hover()
+        settle(page)
+        assert page.locator(".fly:visible").count() == 1
+        assert page.locator(".fly:visible").bounding_box()["width"] < 400
+        assert page.evaluate(clashes) == [], f"flyout {i}"
+        page.mouse.move(5, 5)
+        page.wait_for_timeout(350)
+        assert page.locator(".fly:visible").count() == 0
+    for tool in page.evaluate(
+        "[...document.querySelectorAll('[aria-controls^=panel-]')].map((b) => b.id)"
+    ):
+        press(page, f"#{tool}")
+        settle(page)
+        assert page.locator(".panel:visible").count() == 1
+        assert page.evaluate(clashes) == [], tool
+        press(page, ".panel:not([hidden]) [data-close-panel]")
     press(page, "#open-parts")
     assert page.evaluate(clashes) == []
 
