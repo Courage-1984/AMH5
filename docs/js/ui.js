@@ -5,20 +5,22 @@ import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SET
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
-import { MM } from './units.js';
+import { MM, ax } from './units.js';
 import { clearances } from './cradle.js';
 import { brassDisc, memsGroup } from './phone.js';
 import { applyLayout } from './rig.js';
 import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
-import { applyVisualState, cutAway, focusOn, focusOnWires, isFaded, isHidden } from './visual.js';
+import { applyVisualState, focusOn, focusOnWires, isFaded, isHidden } from './visual.js';
+import { cutAway, cutBox, cutDirection, cutRange, drawCut } from './cut.js';
+import { espSeat } from './prints.js';
 import { addPoint, clearMeasure } from './measure.js';
 import { angles, onTurn, outdated, overPart, resetTurn, setAngle, showFace, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
 import { onAxis } from './orb.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { drawingFor, openDiagram } from './diagrams.js';
-import { VIEW_NAMES, applyLens, frameBox, goBack, goToView, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
+import { VIEW_NAMES, applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, chosen as textFor, missingAt } from './guide.js';
 import { writeUrl } from './url.js';
@@ -75,6 +77,7 @@ export function refresh() {
   press($('sound'), sound.on);
   press($('tool-explode'), state.explodeTarget > 0);
   press($('tool-measure'), state.measuring);
+  showCut();
   press($('show-only'), state.isolate);
   document.body.classList.toggle('measuring', state.measuring);
   document.body.classList.toggle('turning', Boolean(state.turning));
@@ -148,6 +151,7 @@ function showSide(name) {
   ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
   if (name) toggleTools(false);   // on a small screen both do not fit
+  if (name && !roomy.matches && openPanel()) showPanel(null);
   refit();
 }
 
@@ -517,6 +521,101 @@ onPress('[data-shell]', (b) => setOption('shellOpacity', Number(b.dataset.shell)
 onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
 onPress('#sound', () => { sound.on = !sound.on; refresh(); });
 onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
+// --- Panels beside the toolbar: they stay open, one at a time, while you work in the scene ---
+const PANELS = { 'panel-section': 'tool-section' };
+const roomy = window.matchMedia('(min-width: 1180px)');   // room for a side panel as well
+const openPanel = () => Object.keys(PANELS).find((id) => !$(id).hidden) ?? null;
+function showPanel(name) {
+  closeFlyout(); closeMenus();
+  if (name && !roomy.matches && sideOpen()) closeSide();
+  Object.entries(PANELS).forEach(([id, tool]) => { $(id).hidden = id !== name; $(tool).setAttribute('aria-expanded', String(id === name)); });
+  document.body.classList.toggle('panel-open', Boolean(name));
+  if (name) toggleTools(false);
+  refit();
+}
+function closePanel() {
+  const name = openPanel();
+  if (!name) return;
+  const inside = $(name).contains(document.activeElement);
+  showPanel(null);
+  if (inside) ($(PANELS[name]).offsetParent ? $(PANELS[name]) : $('tools-toggle')).focus({ preventScroll: true });
+}
+all('[data-close-panel]').forEach((b) => b.addEventListener('click', closePanel));
+
+// --- The section ---
+const point3 = (...at) => new THREE.Vector3(...at);
+const LOOK_DOWN = 0.45, NAMES_OF_AXIS = { x: 'across', y: 'along', z: 'height' };
+let beforeCut = null;   // where the camera was
+function showCut() {
+  press($('tool-section'), state.sectionCut);
+  all('[data-cut-axis]').forEach((b) => press(b, b.dataset.cutAxis === state.cutAxis));
+  press($('cut-flip'), state.cutFlip);
+  if (state.sectionCut || !$('panel-section').hidden) {
+    const [from, to] = cutRange();
+    Object.assign($('cut-at'), { min: from, max: to });
+    $('cut-at').value = state.cutAt;
+  }
+  $('cut-value').textContent = `${state.cutAt.toFixed(1)} mm`;
+  $('cut-at').setAttribute('aria-valuetext', `${state.cutAt} millimetres ${NAMES_OF_AXIS[state.cutAxis]}`);
+}
+function cutAt(at, axis = state.cutAxis, flip = state.cutFlip) {
+  Object.assign(state, { sectionCut: true, cutAxis: axis, cutAt: at, cutFlip: flip });
+  refresh();
+}
+// The side the cut is seen from: the one that was taken away, from a little above it (or below, when the lower half is gone).
+function cutSide() {
+  const from = cutDirection().clone().multiplyScalar(state.cutFlip ? -1 : 1);
+  if (state.cutAxis === 'z') return from.add(point3(0.12, 0, 0.5));
+  return from.add(state.cutAxis === 'x' ? point3(0, LOOK_DOWN, 0.2) : point3(-0.2, LOOK_DOWN, 0));
+}
+function faceCut() {
+  updateWiring(); drawCut();
+  if (cutBox.isEmpty()) { hint('The cut is beside the rig'); return; }
+  const sphere = cutBox.getBoundingSphere(new THREE.Sphere());
+  lookAtPlace(sphere.center, cutSide(), THREE.MathUtils.clamp(sphere.radius * 1.1, 24, 220));
+}
+// Useful places: the axis, where on it, which side goes, and what to look at. Along Y the foam and the desk are the other way round.
+const alongPhone = (z) => (state.rig === 'cradle' ? z : -z);
+const STOPS = {
+  sensors: () => ({ axis: 'y', at: DEFAULTS.cutAt, look: point3(-6, state.rig === 'cradle' ? 13 : 30, alongPhone(DEFAULTS.cutAt)), radius: 50 }),
+  adapter: () => ({ axis: 'x', at: 0, look: point3(0, state.rig === 'cradle' ? 16 : 24, alongPhone(112)), radius: 66 }),
+  hatch: () => { const [x, y] = rig.cradle.hatch_button_at_mm[0]; return { axis: 'x', at: ax(x), look: point3(ax(x), 9, y - rig.phone.length_mm / 2 - 3), radius: 24 }; },
+  esp32: () => ({ axis: 'x', at: espSeat.x + 3, look: point3(espSeat.x + 3, 13, espSeat.z), radius: 44 })
+};
+function cutThrough(name) {
+  const { axis, at, look, radius } = STOPS[name]();
+  cutAt(Math.round(at * 10) / 10, axis, false);
+  lookAtPlace(look, cutSide(), radius);
+  refresh();
+}
+// The button opens the panel with a cut, and puts everything back when pressed again. The cross closes the panel only.
+function toggleSection() {
+  if (state.sectionCut && !$('panel-section').hidden) {
+    closePanel();
+    state.sectionCut = false;
+    if (beforeCut) flyBack(beforeCut);
+    beforeCut = null;
+    refresh();
+    return;
+  }
+  const fresh = !state.sectionCut;
+  if (fresh) beforeCut = here();
+  showPanel('panel-section');
+  if (fresh) cutThrough('sensors'); else refresh();
+}
+onPress('#tool-section', toggleSection);
+onPress('[data-cut-axis]', (b) => {
+  const axis = b.dataset.cutAxis;
+  state.cutAxis = axis;
+  const [from, to] = cutRange();
+  cutAt({ x: 0, y: DEFAULTS.cutAt, z: Math.round((from + to) / 2) }[axis], axis);
+  faceCut(); refresh();
+});
+onPress('[data-cut-stop]', (b) => cutThrough(b.dataset.cutStop));
+onPress('#cut-flip', () => { cutAt(state.cutAt, state.cutAxis, !state.cutFlip); faceCut(); refresh(); });
+onPress('#cut-face', () => { faceCut(); refresh(); });
+$('cut-at').addEventListener('input', (e) => cutAt(Number(e.target.value)));
+
 // --- Tools beside the orb ---
 function fit() {
   if (state.selected || guideStep >= 0) { frameFocus(); return; }
@@ -582,14 +681,13 @@ function reset() {
 
 // --- Keyboard ---
 const trigger = (type) => { if (!triggerPulse(type)) hint(`Type: ${CRADLE_ONLY.toLowerCase()}`); };
-const onlyInCradle = (key) => { if (state.rig === 'cradle') setOption(key, !state[key]); else hint(CRADLE_ONLY); };
 const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
   e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => { if (state.turning) hint('Finish rotating first'); else setMeasuring(!state.measuring); }, o: () => { if (state.turning) closeTurn(); else openTurn(); }, d: () => openDiagram(),
   i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
   z: back,
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
-  x: () => setOption('xrayMode', !state.xrayMode), s: () => onlyInCradle('sectionCut'),
+  x: () => setOption('xrayMode', !state.xrayMode), s: toggleSection,
   l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),
   r: reset, '?': () => $('shortcuts').showModal()
 };
@@ -603,6 +701,7 @@ window.addEventListener('keydown', (e) => {
     else if (state.turning) closeTurn();
     else if (state.measuring) setMeasuring(false);
     else if (all('.side').some((el) => !el.hidden)) closeSide();
+    else if (openPanel()) closePanel();
     return;
   }
   if (state.turning && ARROWS[e.key] && !e.target.closest('input')) {   // on a slider the arrows move that slider

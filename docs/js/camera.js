@@ -68,7 +68,9 @@ export function freeArea() {
   const w = window.innerWidth;
   const top = document.getElementById('top-bar').getBoundingClientRect().bottom;
   let bottom = document.getElementById('dock').getBoundingClientRect().top, right = narrow.matches ? w : document.getElementById('tools').getBoundingClientRect().left;
-  const side = shownRect((narrow.matches && document.querySelector('.menu:not([hidden])')) || sidePanel());
+  const panel = document.querySelector('.panel:not([hidden])');
+  if (panel && !narrow.matches) right = panel.getBoundingClientRect().left - 8;
+  const side = shownRect((narrow.matches && document.querySelector('.menu:not([hidden])')) || sidePanel() || (narrow.matches && panel));
   if (side?.width) { if (narrow.matches) bottom = side.top; }
   return { x: 0, y: top, w: right, h: Math.max(80, bottom - top) };
 }
@@ -173,6 +175,21 @@ export function zoomBy(k) {
   note(standing(), true);
   letGo();
   flyTo(0.25, { ...from, distance: THREE.MathUtils.clamp(from.distance * k, controls.minDistance, controls.maxDistance) });
+}
+// Looks at one place from one side, held like a named view. All in millimetres.
+export function lookAtPlace(target, from, radius, seconds = 0.6) {
+  note();
+  state.view = null;
+  framing = [target, from, radius];
+  flyTo(seconds);
+}
+// Where the camera is now, to come back to later.
+export const here = standing;
+export function flyBack(place) {
+  if (place.rig !== state.rig) return;
+  note();
+  state.view = place.view; framing = place.framing;
+  flyTo(0.6, framing ? undefined : place.pose);
 }
 export function goToView(name, seconds = 0.7) {
   if (state.view !== name || !framing) note();

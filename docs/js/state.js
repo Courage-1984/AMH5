@@ -2,6 +2,8 @@
 import { rig } from './data.js';
 
 const first = rig.builds[rig.default_build];
+// The first cut runs through the middle of the sensors.
+const CUT_AT = Math.round((rig.placement.mems.y_min_mm + rig.placement.mems.y_max_mm - rig.phone.length_mm) * 5) / 10;
 export const DEFAULTS = {
   rig: 'cradle',            // 'cradle', 'foam' or 'desk'
   view: 'overview',         // a camera view, or null once the visitor has moved the camera
@@ -9,7 +11,10 @@ export const DEFAULTS = {
   audio: first.audio,   // a key of rig.audio_setups: how sound reaches the laptop
   hubBuild: first.hub_board, // 'breadboard' for the trial, 'soldered' for the finished hub
   xrayMode: false,
-  sectionCut: false,
+  sectionCut: false,        // true: a flat cut through the rig, see cut.js
+  cutAxis: 'y',             // the phone's axis that it moves along
+  cutAt: CUT_AT,            // millimetres along that axis
+  cutFlip: false,           // true: the other side of the cut is taken away
   showKeepOuts: false,
   showMagsafe: false,
   shellOpacity: 1,          // cradle shell: 1, 0.3 or 0

@@ -82,9 +82,18 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .menu .switch[data-path="A"][aria-pressed="true"] { color: var(--blue); }
 .menu .switch[data-path="B"][aria-pressed="true"] { color: var(--peach); }
 .menu .switch[data-path="C"][aria-pressed="true"] { color: var(--mauve); }
-.fly .row, .menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }
-.fly .row input, .menu .row input { flex: 1; min-width: 0; height: var(--tap); accent-color: var(--blue); }
-.fly .row output, .menu .row output { width: 36px; text-align: right; font: 12px var(--mono); }
+/* Panels that stay open beside the toolbar while you work in the scene. */
+.panel { position: absolute; top: 0; right: calc(100% + 8px); width: 236px; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 32px); overflow-y: auto; padding: 5px 6px 7px; }
+.panel header { display: flex; align-items: center; justify-content: space-between; padding-left: 7px; }
+.panel h2 { font-size: 14px; font-weight: 650; }
+.panel .caption { padding: 6px 7px 2px; color: var(--subtext); font-size: 12px; }
+.panel .grid { display: grid; grid-template-columns: 1fr 1fr; }
+.panel .grid button { justify-content: flex-start; }
+.panel .segments.wide button { flex: 1; padding: 0 4px; }
+.panel [data-cut-axis="x"] { color: var(--red); } .panel [data-cut-axis="y"] { color: var(--green); } .panel [data-cut-axis="z"] { color: var(--blue); }
+.panel .row, .fly .row, .menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }
+.panel .row input, .fly .row input, .menu .row input { flex: 1; min-width: 0; height: var(--tap); accent-color: var(--blue); }
+.panel .row output, .fly .row output, .menu .row output { min-width: 36px; text-align: right; font: 12px var(--mono); }
 .menu .switch[data-path="S"][aria-pressed="true"] { color: var(--yellow); }
 .menu .switch[data-path="P"][aria-pressed="true"] { color: var(--green); }
 .menu .build { display: block; width: 100%; height: auto; min-height: var(--tap); padding: 5px 9px 6px; text-align: left; white-space: normal; line-height: 1.3; }
@@ -115,6 +124,7 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #tool-strip .gap { position: relative; margin-top: 7px; }
 #tool-strip .gap::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid var(--surface1); }
 .measuring #canvas-container { cursor: crosshair; }
+.panel .row output { width: 68px; white-space: nowrap; }
 #measure-readout { position: absolute; top: 0; left: 0; padding: 4px 10px; border-radius: 4px; background: var(--yellow); color: var(--crust); font: 12px/1.4 var(--mono); white-space: pre; }
 #measure-readout b { display: block; font-size: 14px; }
 #menu-main-button { display: none; }
@@ -210,6 +220,7 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   #notes { right: 140px; left: 8px; width: auto; transform: none; align-items: flex-start; gap: 6px; }   /* clear of the orb */
   .menu, .side { top: auto; right: 8px; left: 8px; width: auto; }
   .menu { bottom: 8px; max-height: 70dvh; z-index: 30; }
+  .panel { position: fixed; top: auto; right: 8px; bottom: calc(var(--dock-height) + 16px); left: 8px; width: auto; max-height: 44dvh; }
   .side { bottom: calc(var(--dock-height) + 16px); max-height: 38dvh; }
   #guide { height: 38dvh; }   /* it stands on the dock, so one height keeps its header in place */
   /* One sheet at a time: the panel returns when the menu closes. */

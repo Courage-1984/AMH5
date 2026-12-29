@@ -2,6 +2,7 @@
 // colours of the traces and the Wiring menu, only stronger. With reduced motion the same cables light up and nothing moves.
 import * as THREE from 'three';
 import { isHidden, applyVisualState } from './visual.js';
+import { cutToo } from './cut.js';
 import { group, pinPosition } from './parts.js';
 import { mixer } from './audio.js';
 import { boardOf } from './routes.js';
@@ -16,6 +17,7 @@ const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), new TH
 dots.setColorAt(0, COLOURS.A);   // makes room for the colours
 dots.count = 0; dots.frustumCulled = false;
 group(world).add(dots);
+cutToo(dots.material);
 
 // These run from the far end of the net towards its first one: a reading, or a press that pulls a pin low.
 const towardsStart = ({ net }) => /^(MISO|BTN_)/.test(net.name);

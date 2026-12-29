@@ -7,7 +7,8 @@ import { OVERLAYS, PARENT, partShown, state } from './state.js';
 import { camera, controls, renderer } from './stage.js';
 import { anchors, interactables, objectVisible } from './registry.js';
 import { freeArea, isMoving } from './camera.js';
-import { cutAway, isFaded } from './visual.js';
+import { cutAway } from './cut.js';
+import { isFaded } from './visual.js';
 import { wires } from './wiring.js';
 import { visibleSpots } from './spots.js';
 
@@ -88,7 +89,7 @@ export function updateLabels() {
   const { clientWidth: w, clientHeight: h } = renderer.domElement;
   const ids = state.turning ? [] : wanted();   // names would point at the hidden original
   // Occlusion needs ray casts, so it waits until the camera comes to rest.
-  const key = ids.join() + state.rig + state.explodeCurrent + state.shellOpacity + state.xrayMode + state.sectionCut + camera.position.toArray().map((v) => v.toFixed(2)).join();
+  const key = ids.join() + state.rig + state.explodeCurrent + state.shellOpacity + state.xrayMode + [state.sectionCut, state.cutAxis, state.cutAt, state.cutFlip] + camera.position.toArray().map((v) => v.toFixed(2)).join();
   const recheck = !isMoving() && key !== checked;
   if (recheck) { checked = key; hidden = new Set(); if (showingAll()) spots = visibleSpots(free, isFaded); }
   const all = showingAll(), most = all ? MAX_ALL : MAX_LABELS, places = all ? FAR_PLACES : PLACES;

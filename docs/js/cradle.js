@@ -113,13 +113,14 @@ wedge(hatch, hatchMat, [hx0 + 2, hx1 - 2, hz0 + PLAY, hz0 + PLAY + 1], [hx0 + 2,
 nameOn(hatch, 'sensor_hatch', 40, (hx0 + hx1) / 2, floorTop, (hz0 + hz1) / 2, { depth: 4.4 });
 nameOn(hatch, 'sensor_hatch', 40, (hx0 + hx1) / 2, foot, (hz0 + hz1) / 2, { depth: 4.4, down: true });
 // Two buttons turn under its other end. Each turns on a countersunk nylon screw, up into a boss on the inside of the floor. It belongs to the cradle and stays on it when open.
-const [buttonLong, buttonWide, buttonThick] = c.hatch_button_mm, [bossWide, bossHigh] = c.hatch_boss_mm, [, headWide, headHigh] = c.hatch_screw_mm;
+const [buttonLong, buttonWide, buttonThick] = c.hatch_button_mm, [bossWide, bossHigh] = c.hatch_boss_mm, [screwLong, headWide, headHigh] = c.hatch_screw_mm;
 export const BUTTON_GAP = foot - 0.1 - buttonThick;   // to the desk
 export const hatchButtons = buttonAt.map(({ x, z }) => {
   post(shell, shellMat, x, z, bossWide / 2, floorTop, floorTop + bossHigh, 'floor');
   const turn = group(shell, x, BUTTON_GAP, z);
   add(turn, plate(roundRect(buttonWide, buttonLong, buttonWide / 2 - 0.01), buttonThick), mat(0xf9e2af, 0.6), 0, buttonThick / 2, buttonWide / 2 - buttonLong / 2);
   cylinder(turn, headWide / 2, headHigh, mat(0xe6e9ef, 0.5), 0, headHigh / 2 - 0.01, 0, 24);
+  cylinder(turn, PILOT - 0.02, screwLong - headHigh, mat(0xe6e9ef, 0.5), 0, (screwLong + headHigh) / 2, 0, 20);
   box(turn, headWide * 0.7, 0.1, 0.8, mat(0x45475a), 0, -0.02, 0);
   nameOn(turn, 'hatch_button', 7.6, 0, 0, -7.2, { depth: 2.2, down: true, turn: Math.PI / 2 }).material.color.set(0x181825);
   registerComp(turn, 'hatch_buttons');

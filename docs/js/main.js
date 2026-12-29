@@ -16,18 +16,21 @@ import { cableLength, jackets, updateWiring, wires } from './wiring.js';
 import { flowing, showSignals } from './flow.js';
 import { drawScopes, isActive, isLit, recorder, signalsNow, stepSimulation, triggerPulse } from './scope.js';
 import * as signals from './signals.js';
-import { applyVisualState } from './visual.js';
+import { applyVisualState, onVisualChange } from './visual.js';
 import { freeArea, goToView, introMove, resizeCamera, startHistory, stepCamera } from './camera.js';
 import { updateLabels } from './labels.js';
 import { drawOrb, lookAlong } from './orb.js';
 import { drawMeasure, measured } from './measure.js';
 import { stepTurn, turning } from './turn.js';
+import * as section from './cut.js';
 import { drawPicture } from './picture.js';
 import { readUrl } from './url.js';
 import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView } from './ui.js';
 
 let last = 0, frames = 0;
 let running = false;   // the last frame asked for this one, so the time between them counts
+let redrawCut = true;  // the filled faces of the section are out of date
+onVisualChange.callback = () => { redrawCut = true; };
 let restless = true;   // the clearance figure is refreshed once things come to rest
 
 function frame(now) {
@@ -48,7 +51,9 @@ function frame(now) {
   if (lowering) state.lowering = Math.max(0, state.lowering - dt / 1.6);
   const playing = isActive() || isLit();
   placeMovingParts(stepSimulation(dt));
-  if (updateWiring()) restless = true;
+  const wiresMoved = updateWiring();
+  if (redrawCut || wiresMoved || exploding || lowering || playing) { redrawCut = false; section.drawCut(); }
+  if (wiresMoved) restless = true;
   else if (restless && !playing && !exploding && !lowering) { restless = false; showClearance(); }
   showSignals(dt, signalsNow());
   const gliding = stepTurn(dt);
@@ -66,7 +71,7 @@ const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
     THREE, MM, toScene, cableLength, jackets, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
-    adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
+    adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, section, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
   };

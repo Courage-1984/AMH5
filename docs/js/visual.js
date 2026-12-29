@@ -1,16 +1,16 @@
 // The only place that sets visibility and opacity: derives them from every view option together.
 import * as THREE from 'three';
-import { rig, netlist } from './data.js';
-import { MM } from './units.js';
+import { netlist } from './data.js';
 import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
+import { cutToo, placeCut, planesFor } from './cut.js';
 import { adapterSocket, breadboard, desk, esp, laptop, pathCBoard, pathCPlug, soundcard, trsPlug } from './bench.js';
 import { mixer, mixerSync, mixerSyncPlug, phonePlug, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard, podPlug, syncPlug } from './controls.js';
 import { printOf } from './prints.js';
 import { breadboardBuild, connector, hub, piezoJumpers, plugs, sockets, soldered } from './hub.js';
-import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
+import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
 
 const FADED = 0.1;
@@ -18,14 +18,8 @@ const FADED = 0.1;
 const XRAY_MESHES = new Map([[frame, 0.3], [rearGlass, 0.3], [frontScreen, 0.15], [display, 0.12], [camBump, 0.4]]);
 sensorsGroup.traverse((o) => { if (o.isMesh && o.userData.compId) XRAY_MESHES.set(o, 0.25); });
 
-// The section keeps everything behind the middle of the sensor cavity.
-const SECTION_Z = (rig.placement.mems.y_min_mm + rig.placement.mems.y_max_mm) / 2 - rig.phone.length_mm / 2;
-const sectionPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, -1), SECTION_Z * MM)];
-const sectionOn = () => state.sectionCut && state.rig === 'cradle';
-export const cutAway = (point) => sectionOn() && point.z > SECTION_Z * MM;
-const phoneMeshes = new Set();
-phone.traverse((o) => { if (o.isMesh) phoneMeshes.add(o); });
-sensorsGroup.traverse((o) => phoneMeshes.delete(o));
+// The arrows on the accelerometer end at the section too.
+sensorAxes.traverse((o) => { if (o.material) cutToo(o.material); });
 
 // What stays solid when a part ('mems') or one wire ('net:SCK') is selected.
 export function focusOn(ids) {
@@ -57,7 +51,9 @@ export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 
 // Parts that sit inside another part's group but can be absent on their own.
 const LOOSE = new Set([...childrenOf('sensor_hub').filter((id) => !id.startsWith('hub_')), 'usb_cable', 'usb_audio', 'card_holder', 'cradle_pads', 'cradle_bumpers']);
+export const onVisualChange = { callback: () => {} };
 export function applyVisualState() {
+  onVisualChange.callback();
   Object.entries(plugs).forEach(([path, plug]) => { plug.visible = state.paths[path] && !sensorsAway(); });
   [[phoneAssembly, 'phone'], [connector, 'sensor_connector'], [memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [hub, 'sensor_hub'], [pathCBoard, 'pathc_circuit'],
     [controlBoard, 'control_board'], [podBoard, 'pod_board'], [podPlug, 'pod_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [umc202, 'umc202hd'], [uca, 'uca222'], [mixerSync, 'mixer_sync_jack'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
@@ -80,6 +76,7 @@ export function applyVisualState() {
   printOf.forEach((partId, print) => { print.visible = state.shellOpacity > 0 && partShown(partId); });
   desk.visible = !state.below;
   underLight.visible = state.below;
+  placeCut();
   sensorAxes.visible = !state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' }));
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData, printed = inShell(compId);
@@ -87,17 +84,16 @@ export function applyVisualState() {
     if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId) && (mesh.parent !== soundcard || partShown('soundcard'));
     const factor = Math.min(inFocus(mesh.userData) ? 1 : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
       printed ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
-    const cut = sectionOn() && (printed || compId.startsWith('cradle_') || phoneMeshes.has(mesh));
+    const planes = planesFor(compId), cut = planes !== null;
     const glow = Boolean(net && state.focus?.nets.has(net) && !state.focus.plain), visible = isolated(mesh.userData);
     [mesh.material].flat().forEach((m) => {
       m.visible = visible;
       m.opacity = m.userData.baseOpacity * factor;
       if (net) { m.emissive.copy(m.color); m.emissiveIntensity = glow ? 0.75 : 0; }
       const transparent = m.userData.baseTransparent || m.opacity < 1;
-      const planes = cut ? sectionPlanes : null;
       if (m.transparent !== transparent || m.clippingPlanes !== planes) {
         m.transparent = transparent; m.clippingPlanes = planes; m.clipShadows = cut;
-        if (!m.map) m.side = cut ? THREE.DoubleSide : m.userData.baseSide;
+        if (!m.map || !m.userData.baseTransparent) m.side = cut ? THREE.DoubleSide : m.userData.baseSide;
         m.needsUpdate = true;
       }
     });

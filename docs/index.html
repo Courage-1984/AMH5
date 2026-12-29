@@ -127,7 +127,7 @@
       <button aria-expanded="false" aria-controls="menu-view" aria-label="Views" title="Views" data-tip="Views"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
       <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" title="Wiring" data-tip="Wiring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
       <button aria-expanded="false" aria-controls="menu-display" aria-label="Display" title="Display" data-tip="Display"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
-      <button data-toggle="sectionCut" class="gap" aria-label="Section" title="Section" data-tip="Section" data-cradle-only><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
+      <button id="tool-section" class="gap" aria-label="Section" title="Section" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
       <button data-toggle="xrayMode" aria-label="X-Ray" title="X-Ray" data-tip="X-Ray"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c4-7 12-7 16 0c-4 7-12 7-16 0M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
       <button id="tool-explode" aria-label="Explode"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
       <div class="fly surface" role="group" aria-label="Explode" hidden>
@@ -138,6 +138,23 @@
       <button id="tool-measure" class="gap" aria-label="Measure" title="Measure" data-tip="Measure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg></button>
       <button id="tool-save" aria-label="Save picture" title="Save picture" data-tip="Save picture"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg></button>
     </div>
+    <section id="panel-section" class="panel surface" aria-label="Section" hidden>
+      <header><h2>Section</h2><button data-close-panel aria-label="Close, keep the cut" title="Close, keep the cut">✕</button></header>
+      <div class="segments wide" role="group" aria-label="Direction">
+        <button data-cut-axis="x" title="Moves across the phone">X across</button>
+        <button data-cut-axis="y" title="Moves along the phone">Y along</button>
+        <button data-cut-axis="z" title="Moves up and down">Z height</button>
+      </div>
+      <div class="row"><input type="range" id="cut-at" step="0.5" aria-label="Place of the cut, in millimetres" /><output id="cut-value" for="cut-at"></output></div>
+      <div class="segments wide"><button id="cut-flip">Flip</button><button id="cut-face">Face it</button></div>
+      <p class="caption" id="cut-stops">Cut through</p>
+      <div class="grid" role="group" aria-labelledby="cut-stops">
+        <button data-cut-stop="sensors">Sensors</button>
+        <button data-cut-stop="adapter">Adapter</button>
+        <button data-cut-stop="hatch" data-cradle-only>Hatch button</button>
+        <button data-cut-stop="esp32" data-cradle-only>ESP32-S3</button>
+      </div>
+    </section>
   </div>
 
   <main id="canvas-container" aria-label="3D model of the capture rig. Use the Parts button in the top bar to reach every part by keyboard."></main>

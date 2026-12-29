@@ -594,7 +594,6 @@ def test_view_options_visibly_change_the_scene(page) -> None:
     normal = canvas_shot(page)
     options = {
         "[data-toggle=xrayMode]": "[data-toggle=xrayMode]",
-        "[data-toggle=sectionCut]": "[data-toggle=sectionCut]",
         "[data-toggle=showKeepOuts]": "[data-toggle=showKeepOuts]",
         "[data-shell='0.3']": "[data-shell='1']",
         "[data-shell='0']": "[data-shell='1']",
@@ -702,7 +701,7 @@ def test_controls_that_do_not_apply_stay_and_say_why(page) -> None:
     typing = page.locator("[data-trigger=typing]")
     assert typing.get_attribute("aria-disabled") == "false"
     use_rig(page, "foam")
-    for selector in ("[data-trigger=typing]", "[data-toggle=sectionCut]", "[data-shell='0']"):
+    for selector in ("[data-trigger=typing]", "[data-cut-stop=hatch]", "[data-shell='0']"):
         assert page.locator(selector).get_attribute("aria-disabled") == "true"
         assert "Cradle" in page.locator(selector).get_attribute("title")
         page.evaluate("hint.textContent = ''")
@@ -1036,7 +1035,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
@@ -1435,7 +1434,7 @@ def test_hatch_lies_in_its_sloped_seat_and_the_slot_is_open(page) -> None:
       const A = window.__AMH5__, V = A.THREE.Vector3;
       A.cradle.turnButtons(open); A.scene.updateMatrixWorld(true);
       return A.cradle.hatchButtons.map((turn) => {
-        const b = new A.THREE.Box3().setFromObject(turn, true), onShell = turn.parent === A.cradle.shell;
+        const b = new A.THREE.Box3().setFromObject(turn.children[0], true), onShell = turn.parent === A.cradle.shell;   // without its screw
         return { min: b.min.divideScalar(A.MM).toArray(), max: b.max.divideScalar(A.MM).toArray(), onShell, x: turn.position.x };
       });
     }"""
@@ -2599,6 +2598,135 @@ def test_zoom_and_fit(page) -> None:
     assert page.evaluate(CAMERA_FROM)[0] == pytest.approx(
         1, abs=0.002
     )  # fitting keeps the direction
+
+
+# --- The section ---
+
+CUT = """() => { const A = window.__AMH5__, { cutAxis, cutAt, cutFlip, sectionCut } = A.state;
+  return { on: sectionCut, axis: cutAxis, at: cutAt, flip: cutFlip, faces: A.section.cutFaces }; }"""
+# Every solid part that still shows on the side that was cut away, apart from the desk and the laptop.
+LEFT_OVER = """() => {
+  const A = window.__AMH5__, shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  return [...new Set(A.interactables.filter((o) => shown(o) && ![o.material].flat().every((m) => m.clippingPlanes?.length)).map((o) => o.userData.compId))];
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_section_cuts_everything_and_fills_the_faces(page, rig) -> None:
+    use_rig(page, rig)
+    page.click("#tool-section")
+    settle(page)
+    cut = page.evaluate(CUT)
+    assert cut["on"] and cut["axis"] == "y"
+    # Boards, wires and cables are cut with the prints, so that nothing is left floating.
+    assert set(page.evaluate(LEFT_OVER)) == {"desk", "laptop"}
+    faces = {}
+    for face in cut["faces"]:
+        faces[face["id"]] = faces.get(face["id"], 0) + face["area"]
+    # The body is a plate 78.07 mm wide and 7.80 mm thick. Its glass is a layer of its own that overlaps it a little.
+    assert faces["phone"] == pytest.approx(PHONE.width_mm * PHONE.depth_mm, rel=0.15)
+    board = PARTS["adxl345"].size_mm
+    exact = sorted((f["area"] for f in cut["faces"] if f["id"] == "mems"), reverse=True)[:2]
+    assert exact == pytest.approx([board[1] * 1.6, 3 * (board[2] - 1.6)], rel=1e-3)
+    assert ("cradle_shell" in faces) == (rig == "cradle") and ("foam" in faces) == (rig == "foam")
+    assert any(id.startswith("wire") for id in faces)
+    # The camera looks at the cut from the side that is gone.
+    towards = page.evaluate(
+        "() => { const A = window.__AMH5__; return A.camera.position.clone().sub(A.controls.target).normalize().dot(A.section.cutDirection()); }"
+    )
+    assert towards > 0.7
+
+
+@pytest.mark.still
+def test_section_moves_flips_and_stops_at_useful_places(page) -> None:
+    page.click("#tool-section")
+    slider = page.locator("#cut-at")
+    low, high = (float(slider.get_attribute(k)) for k in ("min", "max"))
+    assert low < -80 and high > 200  # from the top of the cradle to the end of its arm
+    slider.fill("60")
+    settle(page)
+    assert page.evaluate(CUT)["at"] == 60 and page.locator("#cut-value").inner_text() == "60.0 mm"
+    before = {f["id"] for f in page.evaluate(CUT)["faces"]}
+    assert "cradle_pads" not in before
+    slider.fill("70")
+    settle(page)
+    assert {f["id"] for f in page.evaluate(CUT)["faces"]} >= {"cradle_pads", "cradle_shell"}
+    normal = "window.__AMH5__.section.cutPlane.normal.toArray()"
+    kept = page.evaluate(normal)
+    page.click("#cut-flip")
+    settle(page)
+    assert page.evaluate(normal) == pytest.approx([-v for v in kept])
+    wanted = {
+        "sensors": ("y", {"mems", "piezo", "cradle_hatch"}),
+        "adapter": ("x", {"lightning_adapter", "adapter_saddle", "cradle_arm", "arm_foot"}),
+        "hatch": ("x", {"hatch_buttons", "cradle_hatch", "cradle_shell"}),
+        "esp32": ("x", {"esp32", "board_hooks", "esp32_tray", "electronics_base"}),
+    }
+    for stop, (axis, parts) in wanted.items():
+        page.click(f"[data-cut-stop={stop}]")
+        settle(page)
+        cut = page.evaluate(CUT)
+        assert cut["axis"] == axis and not cut["flip"], stop
+        assert parts <= {f["id"] for f in cut["faces"]}, stop
+    page.click("[data-cut-axis=z]")
+    settle(page)
+    assert {"phone", "cradle_shell"} & {f["id"] for f in page.evaluate(CUT)["faces"]}
+
+
+@pytest.mark.still
+def test_section_button_puts_everything_back(page) -> None:
+    page.keyboard.press("2")
+    settle(page)
+    before, shot = page.evaluate(POSE), canvas_shot(page)
+    page.keyboard.press("s")
+    settle(page)
+    assert page.locator("#panel-section").is_visible()
+    assert changed_fraction(page, shot, canvas_shot(page)) > 0.05
+    press(page, "#panel-section [data-close-panel]")  # the cross keeps the cut
+    settle(page)
+    assert page.evaluate(CUT)["on"] and page.locator("#panel-section").is_hidden()
+    assert page.locator("#tool-section").get_attribute("aria-pressed") == "true"
+    page.keyboard.press("s")  # opens it again
+    assert page.locator("#panel-section").is_visible() and page.evaluate(CUT)["on"]
+    page.keyboard.press("s")
+    settle(page)
+    assert not page.evaluate(CUT)["on"] and page.locator("#panel-section").is_hidden()
+    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
+    assert changed_fraction(page, shot, canvas_shot(page)) < 0.005
+    assert set(page.evaluate(LEFT_OVER)) > {"desk", "laptop"}
+
+
+@pytest.mark.still
+def test_section_survives_a_reload_and_hides_nothing_from_a_click(page) -> None:
+    page.click("#tool-section")
+    page.click("[data-cut-stop=esp32]")
+    page.click("#cut-flip")
+    settle(page)
+    before = page.evaluate(CUT)
+    reload(page)
+    assert "section=x" in page.url and page.url.count("section=") == 1
+    after = page.evaluate(CUT)
+    assert [after[k] for k in ("on", "axis", "at", "flip")] == [
+        before[k] for k in ("on", "axis", "at", "flip")
+    ]
+    page.goto(
+        f"{page.url.split('?')[0]}?debug=1&section=1"
+    )  # a link from before there was a choice
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    cut = page.evaluate(CUT)
+    assert cut["on"] and cut["axis"] == "y" and cut["at"] == pytest.approx(44.6, abs=1)
+    # Where the front was cut off, a click goes through to what now shows.
+    hit = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, v = new A.THREE.Vector3(0, 8 * A.MM, 150 * A.MM).project(A.camera);   // the arm
+          return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
+        }"""
+    )
+    page.mouse.click(*hit)
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.selected") not in ("cradle_arm", "adapter_saddle")
 
 
 @pytest.mark.still
