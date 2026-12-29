@@ -44,22 +44,6 @@
     </ul>
   </div>
 
-  <div id="menu-view" class="menu surface" role="group" aria-label="Views" hidden>
-    <div class="grid">
-      <button data-view="overview">Overview</button>
-      <button data-view="top">Top</button>
-      <button data-view="front">Front</button>
-      <button data-view="side">Side</button>
-      <button data-view="underside">Underside</button>
-      <button data-view="phone">Phone</button>
-      <button data-view="sensors">Sensors</button>
-      <button data-view="electronics">Electronics</button>
-      <button data-view="buttons">Buttons</button>
-      <button data-view="audio">Audio</button>
-      <button data-view="wiring">Wiring only</button>
-    </div>
-  </div>
-
   <div id="menu-wiring" class="menu surface" role="group" aria-label="Wiring" hidden>
     <p class="caption" id="build-caption">Build</p>
     <div id="build-list" role="group" aria-labelledby="build-caption"></div>
@@ -124,7 +108,8 @@
     </div>
     <button id="tools-toggle" class="surface" aria-expanded="false" aria-controls="tool-strip">Tools</button>
     <div id="tool-strip" class="surface" role="group" aria-label="Tools">
-      <button aria-expanded="false" aria-controls="menu-view" aria-label="Views" title="Views" data-tip="Views"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
+      <button id="tool-views" aria-label="Next view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
+      <div class="fly surface" id="fly-views" role="group" aria-label="Views" hidden></div>
       <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" title="Wiring" data-tip="Wiring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
       <button aria-expanded="false" aria-controls="menu-display" aria-label="Display" title="Display" data-tip="Display"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
       <button id="tool-section" class="gap" aria-label="Section" title="Section" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
@@ -239,7 +224,8 @@
   <dialog id="shortcuts" class="surface" aria-labelledby="shortcuts-title">
     <h2 id="shortcuts-title">Shortcuts</h2>
     <dl>
-      <dt><kbd>1–9</kbd></dt><dd>Views</dd><dt><kbd>Space</kbd></dt><dd>Click</dd>
+      <dt><kbd>V</kbd></dt><dd>Next view</dd><dt><kbd>⇧ V</kbd></dt><dd>View before</dd>
+      <dt><kbd>1–9</kbd></dt><dd>Fixed views</dd><dt><kbd>Space</kbd></dt><dd>Click</dd>
       <dt><kbd>M</kbd></dt><dd>Next rig</dd><dt><kbd>G</kbd></dt><dd>Type</dd>
       <dt><kbd>E</kbd></dt><dd>Explode</dd><dt><kbd>T</kbd></dt><dd>Sync</dd>
       <dt><kbd>S</kbd></dt><dd>Section</dd><dt><kbd>B</kbd></dt><dd>Music</dd>

@@ -1,8 +1,8 @@
 // Keeps the rig, layers, view and open panels in the address, so a link restores them.
-import { DEFAULTS, applyBuild, buildNow, setPathState, state } from './state.js';
+import { DEFAULTS, applyBuild, buildNow, linked, setPathState, state } from './state.js';
 import { COMPONENT_DB } from './components.js';
 import { netlist, rig } from './data.js';
-import { VIEW_NAMES } from './camera.js';
+import { VIEW_NAMES } from './views.js';
 
 const FLAGS = { xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
 const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', 'section', ...Object.keys(FLAGS)];
@@ -57,10 +57,10 @@ export function writeUrl() {
     }
     if (state.labels !== 'off') q.set('labels', state.labels);
     if (state.selected) q.set('part', state.selected);
-    if (state.shellOpacity !== 1) q.set('shell', String(state.shellOpacity * 100));
-    if (state.explodeTarget > 0) q.set('explode', String(Math.round(state.explodeTarget * 100)));
-    Object.entries(FLAGS).forEach(([name, key]) => { if (state[key]) q.set(name, '1'); });
-    if (state.sectionCut) q.set('section', `${state.cutAxis}${state.cutAt}${state.cutFlip ? 'f' : ''}`);
+    if (linked('shellOpacity') !== 1) q.set('shell', String(linked('shellOpacity') * 100));
+    if (linked('explodeTarget') > 0) q.set('explode', String(Math.round(linked('explodeTarget') * 100)));
+    Object.entries(FLAGS).forEach(([name, key]) => { if (linked(key)) q.set(name, '1'); });
+    if (linked('sectionCut')) q.set('section', `${linked('cutAxis')}${linked('cutAt')}${linked('cutFlip') ? 'f' : ''}`);
     const query = q.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
   }, 150);

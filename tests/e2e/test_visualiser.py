@@ -1062,7 +1062,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     page.evaluate("window.__AMH5__.select('pathc_circuit')")
     settle(page)
     assert page.evaluate(clashes) == []
-    for menu in ("menu-view", "menu-wiring", "menu-display", "menu-more"):
+    for menu in ("menu-wiring", "menu-display", "menu-more"):
         if width < 900 and menu == "menu-more":  # one menu leads to the other
             page.click("#menu-main-button")
             assert page.evaluate(clashes) == [], "main menu"
@@ -2304,13 +2304,12 @@ def test_tapping_the_desk_opens_nothing(page) -> None:
     assert page.locator("#card-name").inner_text() == "Desk"
 
 
-def test_view_menu_closes_on_a_view_but_not_on_a_switch(page) -> None:
+def test_a_menu_stays_open_while_its_switches_are_used(page) -> None:
     page.click("[aria-controls=menu-display]")
     page.click("[data-shell='0.3']")
     assert page.locator("#menu-display").is_visible()
-    page.click("[aria-controls=menu-view]")
-    page.click("[data-view=phone]")
-    assert page.locator("#menu-view").is_hidden()
+    page.keyboard.press("Escape")
+    assert page.locator("#menu-display").is_hidden()
 
 
 def test_piezo_card_names_the_path_in_use(page) -> None:
@@ -2480,7 +2479,7 @@ def test_flat_view_has_no_perspective_and_can_be_undone(page) -> None:
 
 @pytest.mark.parametrize("flat", [False, True])
 def test_measuring_gives_the_real_distance(page, flat) -> None:
-    press(page, "[data-view=top]")
+    page.keyboard.press("7")
     if flat:
         page.keyboard.press("p")
     page.keyboard.press("n")
@@ -2547,13 +2546,22 @@ def test_show_only_hides_everything_else(page) -> None:
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
     use_rig(page, rig)
-    subject = {"audio": "uca222", "buttons": "button_sync", "electronics": "esp32"}
-    names = page.evaluate(
-        "[...document.querySelectorAll('[data-view]')].map((b) => b.dataset.view)"
-    )
-    assert len(names) == 11
+    subject = {
+        "audio": "umc202hd",
+        "buttons": "button_sync",
+        "electronics": "esp32",
+        "esp32": "esp32",
+        "hub": "sensor_hub",
+        "wires": "sensor_connector",
+        "adapter": "lightning_adapter",
+        "sensors": "mems",
+        "taptic": "taptic",
+        "cut": "mems",
+    }
+    names = page.evaluate("async () => (await import('./js/views.js')).VIEW_NAMES")
+    assert len(names) == 19  # fifteen in the list, and four with a number key or an old link only
     for name in names:
-        press(page, f"[data-view={name}]")
+        page.evaluate("async (name) => (await import('./js/ui.js')).showView(name)", name)
         settle(page)
         assert page.evaluate("window.__AMH5__.state.view") == name
         x, y, free = page.evaluate(
@@ -2563,7 +2571,7 @@ def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
               const v = box.getCenter(new A.THREE.Vector3()).project(A.camera);
               return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, A.freeArea()];
             }""",
-            subject.get(name, "mems" if name == "sensors" else "phone"),
+            subject.get(name, "phone"),
         )
         assert free["x"] < x < free["x"] + free["w"], name
         assert free["y"] < y < free["y"] + free["h"], name
@@ -2598,6 +2606,119 @@ def test_zoom_and_fit(page) -> None:
     assert page.evaluate(CAMERA_FROM)[0] == pytest.approx(
         1, abs=0.002
     )  # fitting keeps the direction
+
+
+# --- The views ---
+
+VIEW_ORDER = "overview plan exploded wiring underside phone sensors taptic cut adapter wires hub esp32 buttons audio".split()
+OPTIONS = """() => { const s = window.__AMH5__.state;
+  return { flat: s.flat, xray: s.xrayMode, shell: s.shellOpacity, explode: s.explodeTarget, cut: s.sectionCut, at: s.cutAt, axis: s.cutAxis }; }"""
+
+
+@pytest.mark.still
+def test_views_button_goes_through_fifteen_views_and_back(page) -> None:
+    view = "window.__AMH5__.state.view"
+    poses = [page.evaluate(POSE)]
+    for i, name in enumerate(VIEW_ORDER[1:], start=2):
+        page.click("#tool-views")
+        settle(page)
+        assert page.evaluate(view) == name
+        assert page.locator("#hint").inner_text().endswith(f"{i}/15")
+        assert page.locator(f"[data-view={name}]").get_attribute("aria-pressed") == "true"
+        poses.append(page.evaluate(POSE))
+    # No two of them look alike.
+    for a, b in itertools.combinations(poses, 2):
+        assert math.dist(a, b) > 1
+    page.click("#tool-views")
+    assert page.evaluate(view) == "overview"
+    page.click("#tool-views", modifiers=["Shift"])
+    assert page.evaluate(view) == "audio"
+    page.keyboard.press("Shift+V")
+    assert page.evaluate(view) == "buttons"
+    page.keyboard.press("v")
+    assert page.evaluate(view) == "audio"
+    # After a drag it goes on from the last view, not from the start.
+    page.keyboard.press("Shift+V")
+    settle(page)
+    page.mouse.move(400, 400)
+    drag(page)
+    assert page.evaluate(view) is None
+    page.keyboard.press("v")
+    assert page.evaluate(view) == "audio"
+
+
+@pytest.mark.still
+def test_views_list_opens_on_hover_and_skips_what_a_rig_lacks(page) -> None:
+    page.hover("#tool-views")
+    names = page.evaluate(
+        "[...document.querySelectorAll('#fly-views [data-view]')].map((b) => b.dataset.view)"
+    )
+    assert names == VIEW_ORDER
+    page.click("#fly-views [data-view=hub]")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.view") == "hub"
+    assert page.locator("#fly-views").is_visible()  # to try another one
+    use_rig(page, "foam")
+    assert page.locator("[data-view=underside]").get_attribute("aria-disabled") == "true"
+    seen = set()
+    for _ in range(14):
+        page.keyboard.press("v")
+        seen.add(page.evaluate("window.__AMH5__.state.view"))
+    assert seen == set(VIEW_ORDER) - {"underside"}
+
+
+@pytest.mark.still
+def test_a_view_brings_its_settings_and_gives_yours_back(page) -> None:
+    press(page, "[data-shell='0.3']")
+    page.keyboard.press("p")  # flat
+    mine = page.evaluate(OPTIONS)
+    assert mine["flat"] and mine["shell"] == 0.3
+    brings = {
+        "taptic": {"xray": True, "shell": 0},
+        "exploded": {"explode": 1},
+        "cut": {"cut": True},
+    }
+    for name, extra in brings.items():
+        press(page, f"[data-view={name}]")
+        settle(page)
+        assert page.evaluate(OPTIONS) == mine | extra, name
+    page.keyboard.press("1")
+    settle(page)
+    assert page.evaluate(OPTIONS) == mine
+    # Turning the camera keeps what the view switched on; a setting that you change yourself stays changed.
+    press(page, "[data-view=taptic]")
+    settle(page)
+    drag(page)
+    assert page.evaluate(OPTIONS)["xray"]
+    press(page, "[data-toggle=xrayMode]")
+    press(page, "[data-toggle=xrayMode]")
+    page.keyboard.press("1")
+    assert page.evaluate(OPTIONS) == mine | {"xray": True}
+    # The guide starts from your own settings too.
+    press(page, "[data-view=exploded]")
+    press(page, "#open-guide")
+    assert page.evaluate(OPTIONS)["explode"] == 0
+
+
+@pytest.mark.still
+def test_links_to_a_view_carry_the_view_and_not_its_settings(page) -> None:
+    press(page, "[data-toggle=xrayMode]")
+    press(page, "[data-view=cut]")
+    before = page.evaluate(OPTIONS)
+    reload(page)
+    assert "view=cut" in page.url and "section" not in page.url and "xray=1" in page.url
+    assert page.evaluate(OPTIONS) == before
+    page.keyboard.press("1")
+    assert page.evaluate(OPTIONS) == before | {"cut": False}
+    # Away from the named view, a link has to carry everything itself.
+    press(page, "[data-view=exploded]")
+    settle(page)
+    drag(page)
+    page.wait_for_function("location.search.includes('explode=100')")
+    for old in ("top", "front", "side", "electronics"):
+        page.goto(f"{page.url.split('?')[0]}?debug=1&view={old}")
+        page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+        assert page.evaluate("window.__AMH5__.state.view") == old
 
 
 # --- The section ---
@@ -2897,12 +3018,15 @@ def test_small_screen_menu_reaches_everything(page) -> None:
     assert page.locator("#menu-more").is_visible()
     page.keyboard.press("Escape")
     page.click("#tools-toggle")
-    for menu in ("menu-view", "menu-wiring", "menu-display"):
+    for menu in ("menu-wiring", "menu-display"):
         page.click(f"[aria-controls={menu}]")
         assert page.locator(f"#{menu}").is_visible()
         page.keyboard.press("Escape")
         assert page.evaluate("document.activeElement.getAttribute('aria-controls')") == menu
-    page.click("[aria-controls=menu-view]")
+    page.evaluate("document.getElementById('tools').classList.contains('open')") or page.click(
+        "#tools-toggle"
+    )
+    page.hover("#tool-views")
     page.click("[data-view=phone]")  # the tools make way for the view
     assert page.locator("#tool-strip").is_hidden()
     assert page.evaluate("document.activeElement.id") == "tools-toggle"

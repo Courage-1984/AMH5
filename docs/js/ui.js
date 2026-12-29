@@ -1,7 +1,7 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
-import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, familyOf, inSetup, inShell, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
+import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, familyOf, giveBack, inSetup, inShell, lend, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state, takeOver } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
@@ -17,16 +17,18 @@ import { espSeat } from './prints.js';
 import { addPoint, clearMeasure } from './measure.js';
 import { angles, onTurn, outdated, overPart, resetTurn, setAngle, showFace, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
+import { CRADLE_VIEWS, NUMBER_KEYS, SPOTLIGHTS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, viewsHere } from './views.js';
 import { onAxis } from './orb.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { drawingFor, openDiagram } from './diagrams.js';
-import { VIEW_NAMES, applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
+import { applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, chosen as textFor, missingAt } from './guide.js';
 import { writeUrl } from './url.js';
 
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
+const narrow = window.matchMedia('(max-width: 899px)');
 const press = (el, on) => el.setAttribute('aria-pressed', String(on));
 
 // --- One line of feedback above the dock ---
@@ -44,6 +46,18 @@ $('build-list').append(...Object.entries(rig.builds).map(([name, build]) => {
   line.textContent = build.line;
   button.append(build.title, line);
   return button;
+}));
+// --- The views, listed beside their button ---
+$('fly-views').append(...VIEW_GROUPS.map(([title, views]) => {
+  const column = document.createElement('div'), heading = document.createElement('p');
+  heading.className = 'caption'; heading.textContent = title;
+  column.append(heading, ...Object.entries(views).map(([name, label]) => {
+    const button = document.createElement('button');
+    button.dataset.view = name; button.textContent = label;
+    if (CRADLE_VIEWS.includes(name)) button.dataset.cradleOnly = '';
+    return button;
+  }));
+  return column;
 }));
 // --- Draw every control from the state ---
 const CRADLE_ONLY = 'Cradle rig only';
@@ -101,7 +115,9 @@ export function setRig(name) {
   if (state.selected && !partAvailable(state.selected)) closeCard();
   refocus();
   refresh();
-  if (state.selected || guideStep >= 0) frameFocus(); else goToView(state.view ?? 'overview');
+  if (state.selected || guideStep >= 0) { frameFocus(); return; }
+  enterView(viewsHere().includes(state.view) || !VIEW_LABELS[state.view] ? state.view ?? 'overview' : 'overview');
+  refresh();
 }
 export function setPath(path, on) {
   setPathState(path, on);
@@ -119,7 +135,7 @@ export function setBuild(name) {
   if (state.selected && !partAvailable(state.selected)) closeCard();
   if (state.selected) fillCard();
   refocus();
-  if (!sideOpen()) goToView('audio');
+  if (!sideOpen()) enterView('audio');
   refresh();
   if (!$('parts').hidden) fillParts();
 }
@@ -130,10 +146,10 @@ export function setAudio(name) {
   if (state.selected && !partAvailable(state.selected)) closeCard();
   if (state.selected) fillCard();
   refocus();
-  if (!sideOpen()) goToView('audio');
+  if (!sideOpen()) enterView('audio');
   refresh();
 }
-export function setOption(key, value) { state[key] = value; refresh(); }
+export function setOption(key, value) { takeOver(key); state[key] = value; refresh(); }
 const cycleRig = () => { const names = ['cradle', 'foam', 'desk']; setRig(names[(names.indexOf(state.rig) + 1) % 3]); };
 
 // --- Side panel: the part card, the build guide or the parts list, one at a time ---
@@ -147,7 +163,7 @@ function toggleTools(open) {
   $('tools-toggle').setAttribute('aria-expanded', String(open));
 }
 function showSide(name) {
-  closeFlyout();   // the tools move aside for a side panel
+  if (name) closeFlyout();   // the tools move aside for a side panel
   ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
   if (name) toggleTools(false);   // on a small screen both do not fit
@@ -196,7 +212,7 @@ function frameFocus() {
 export function select(id) {
   if (!sideOpen()) rememberPose();
   if (!partAvailable(id)) bringIn(id);   // chosen from the list: bring it into the scene first
-  if (state.shellOpacity === 0 && inShell(id)) state.shellOpacity = 1;
+  if (state.shellOpacity === 0 && inShell(id)) { takeOver('shellOpacity'); state.shellOpacity = 1; }
   state.selected = id;
   state.spotlight = null;
   refocus();
@@ -287,7 +303,7 @@ function setAside(aside) {
 }
 function showStep(index) {
   if (!sideOpen()) rememberPose();
-  if (guideStep < 0) { before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
+  if (guideStep < 0) { giveBack(); before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
   guideStep = index;
   const step = STEPS[index], stepRig = guideRig ?? 'cradle', chosen = (value) => textFor(value, state);
   state.selected = null;
@@ -494,18 +510,33 @@ const onPress = (selector, action) => all(selector).forEach((b) => b.addEventLis
   if (b.getAttribute('aria-disabled') === 'true') hint(b.title); else action(b);
 }));
 const leavePart = () => { state.selected = null; state.isolate = false; state.spotlight = null; endGuide(); refocus(); showSide(null); };
-// The sensors sit under the phone, so their view fades everything else.
-// The wiring view shows the wires alone, with the parts as ghosts.
-const SPOTLIGHTS = { sensors: ['mems', 'piezo'], wiring: 'wires' };
 function spotlight(view) { if (SPOTLIGHTS[view]) { state.spotlight = SPOTLIGHTS[view]; refocus(); } }
+// Goes to a view with the settings that belong to it. Those of the view before it are given back.
+function enterView(name, seconds) {
+  lend(VIEW_SETS[name]);
+  spotlight(name);
+  applyVisualState();   // a view that frames parts has to know which of them show
+  goToView(name, seconds);
+}
+let lastView = 'overview';   // from where the button goes on, also after the visitor has turned the camera
 export function showView(name, seconds) {
   leavePart();
-  spotlight(name);
-  goToView(name, seconds);
+  enterView(name, seconds);
+  lastView = name;
   refresh();
 }
+function cycleView(step) {
+  const names = viewsHere(), next = (names.indexOf(lastView) + step + names.length) % names.length;
+  showView(names[next]);
+  hint(`${VIEW_LABELS[names[next]]} · ${next + 1}/${names.length}`, 2.5);
+}
 onPress('[data-rig]', (b) => setRig(b.dataset.rig));
-onPress('[data-view]', (b) => { toggleTools(false); closeMenus(true); showView(b.dataset.view); });
+onPress('[data-view]', (b) => {
+  if (narrow.matches) { closeFlyout(); toggleTools(false); $('tools-toggle').focus(); }   // the tools make way for the view
+  showView(b.dataset.view);
+});
+$('tool-views').addEventListener('click', (e) => cycleView(e.shiftKey ? -1 : 1));
+flyout($('tool-views'), $('fly-views'));
 onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
 onPress('[data-build]', (b) => setBuild(b.dataset.build));
 onPress('[data-audio]', (b) => setAudio(b.dataset.audio));
@@ -559,6 +590,7 @@ function showCut() {
   $('cut-at').setAttribute('aria-valuetext', `${state.cutAt} millimetres ${NAMES_OF_AXIS[state.cutAxis]}`);
 }
 function cutAt(at, axis = state.cutAxis, flip = state.cutFlip) {
+  takeOver('sectionCut', 'cutAxis', 'cutAt', 'cutFlip');
   Object.assign(state, { sectionCut: true, cutAxis: axis, cutAt: at, cutFlip: flip });
   refresh();
 }
@@ -592,6 +624,7 @@ function cutThrough(name) {
 function toggleSection() {
   if (state.sectionCut && !$('panel-section').hidden) {
     closePanel();
+    takeOver('sectionCut', 'cutAxis', 'cutAt', 'cutFlip');
     state.sectionCut = false;
     if (beforeCut) flyBack(beforeCut);
     beforeCut = null;
@@ -639,7 +672,7 @@ onPress('#tool-out', () => zoomBy(1 / 0.75));
 onPress('#tool-fit', fit);
 // With a panel open only the camera goes back; otherwise a named view comes back as a whole.
 const back = () => {
-  if (goBack((view) => { if (sideOpen()) goToView(view); else showView(view); })) refresh(); else hint('Nothing to go back to');
+  if (goBack((view) => { if (sideOpen()) goToView(view); else showView(view); })) { if (!state.view) giveBack(); refresh(); } else hint('Nothing to go back to');
 };
 $('tool-back').addEventListener('click', back);
 onHistory.callback = (any) => $('tool-back').setAttribute('aria-disabled', String(!any));
@@ -685,14 +718,14 @@ const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
   e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => { if (state.turning) hint('Finish rotating first'); else setMeasuring(!state.measuring); }, o: () => { if (state.turning) closeTurn(); else openTurn(); }, d: () => openDiagram(),
   i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
-  z: back,
+  z: back, v: (e) => cycleView(e.shiftKey ? -1 : 1),
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
   x: () => setOption('xrayMode', !state.xrayMode), s: toggleSection,
   l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),
   r: reset, '?': () => $('shortcuts').showModal()
 };
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-VIEW_NAMES.forEach((name, i) => { KEYS[i + 1] = () => showView(name); });
+NUMBER_KEYS.forEach((name, i) => { KEYS[i + 1] = () => showView(name); });
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
@@ -720,7 +753,7 @@ window.addEventListener('keydown', (e) => {
     if (!e.target.closest('button, a, input, summary')) { e.preventDefault(); trigger('click'); }
     return;
   }
-  KEYS[e.key.toLowerCase()]?.();
+  KEYS[e.key.toLowerCase()]?.(e);
 });
 
 // --- Size changes ---

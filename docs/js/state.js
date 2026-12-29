@@ -31,6 +31,7 @@ export const state = {
   explodeCurrent: 0,
   selected: null,           // a part ID, or 'net:SCK' for one wire
   focus: null,              // { parts: Set, nets: Set } that stay solid while the rest fades
+  lent: {},                 // the visitor's own settings that a view has replaced for now
   spotlight: null,          // part IDs that the Sensors view keeps solid, or 'wires'
   isolate: false,           // true: hide everything but the selected part
   measuring: false,         // true: taps set measuring points
@@ -40,7 +41,18 @@ export const state = {
   lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle
   below: false              // true while the camera is under the desk
 };
-export const resetState = () => Object.assign(state, DEFAULTS, { isolate: false, measuring: false, aside: false, paths: defaultPaths() });
+// A view may switch settings on. The visitor's own ones are kept, and come back with the next view.
+export function giveBack() { Object.assign(state, state.lent); state.lent = {}; }
+export function lend(settings = {}) {
+  giveBack();
+  state.lent = Object.fromEntries(Object.keys(settings).map((key) => [key, state[key]]));
+  Object.assign(state, settings);
+}
+// A setting that the visitor changes during such a view is theirs from then on.
+export function takeOver(...keys) { keys.forEach((key) => { delete state.lent[key]; }); }
+// What belongs in a link: with a named view the visitor's own settings, for the view brings its own.
+export const linked = (key) => (state.view && Object.hasOwn(state.lent, key) ? state.lent[key] : state[key]);
+export const resetState = () => Object.assign(state, DEFAULTS, { lent: {}, isolate: false, measuring: false, aside: false, paths: defaultPaths() });
 
 // A build sets the audio box, the paths and the hub's board together. The key of the build that matches them now, or null.
 export const buildNow = () => Object.keys(rig.builds).find((name) => {

@@ -3,26 +3,21 @@ import * as THREE from 'three';
 import { MM } from './units.js';
 import { reducedMotion, state } from './state.js';
 import { camera, controls, invalidate, scene } from './stage.js';
+import { interactables, objectVisible } from './registry.js';
+import { VIEWS } from './views.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-// Target and radius in millimetres; *from* is the direction the camera looks from.
-const VIEWS = {
-  cradle: {
-    overview: [V(-125, 8, 35), V(0.22, 0.85, 0.8), 235], phone: [V(0, 20, 0), V(0.25, 0.9, 0.5), 88],
-    sensors: [V(0, 14, 45), V(-0.55, 0.65, 0.75), 48], electronics: [V(-124, 12, 30), V(-0.25, 0.9, 0.6), 78],
-    underside: [V(-125, 10, 30), V(-0.3, -0.85, 0.5), 225], audio: [V(-190, 10, 60), V(0.1, 0.9, 0.6), 240],
-    top: [V(-125, 8, 40), V(0, 1, 5e-4), 235], front: [V(-125, 16, 5), V(0, 0, 1), 215], side: [V(-52, 16, 40), V(1, 0, 0), 190],
-    buttons: [V(-160, 12, 205), V(-0.35, 0.9, 0.45), 58], wiring: [V(-100, 12, 40), V(-0.3, 0.9, 0.6), 125]
-  },
-  bench: {
-    overview: [V(5, 10, -30), V(0.25, 0.8, 0.75), 165], phone: [V(0, 28, 0), V(0.4, 0.9, 0.35), 88],
-    sensors: [V(0, 30, -45), V(0.35, 0.85, -0.5), 48], electronics: [V(-130, 12, -45), V(0.45, 0.85, 0.5), 90],
-    underside: [V(0, 20, 0), V(-0.35, -0.85, 0.5), 95], audio: [V(190, 10, -80), V(0.1, 0.9, 0.6), 250],
-    top: [V(-15, 10, -40), V(0, 1, 5e-4), 185], front: [V(-15, 16, -30), V(0, 0, 1), 150], side: [V(-15, 16, -30), V(-1, 0, 0), 120],
-    buttons: [V(-185, 8, 85), V(-0.35, 0.9, 0.45), 58], wiring: [V(-60, 10, -30), V(0.1, 0.9, 0.6), 160]
-  }
-};
-export const VIEW_NAMES = Object.keys(VIEWS.cradle);
+// A view as [target, from, radius]. One that names parts is measured now, because each build puts them elsewhere.
+const box = new THREE.Box3(), one = new THREE.Box3();
+function placeOf(name) {
+  const view = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name];
+  if (!view.parts) return view;
+  box.makeEmpty();
+  interactables.forEach((o) => { if (view.parts.includes(o.userData.compId) && objectVisible(o)) box.union(one.setFromObject(o)); });
+  if (box.isEmpty()) return VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'].overview;   // all of it is switched off
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  return [sphere.center.divideScalar(MM), view.from, sphere.radius / MM * view.room];
+}
 
 // Where the camera stood before each move, for 'Previous view'. A run of small steps counts as one.
 const history = [], KEPT = 40, ONE_RUN = 700;   // milliseconds
@@ -194,7 +189,7 @@ export function flyBack(place) {
 export function goToView(name, seconds = 0.7) {
   if (state.view !== name || !framing) note();
   state.view = name;
-  framing = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name];
+  framing = placeOf(name);
   flyTo(seconds);
 }
 // Frame a box given in millimetres from the side the camera is already on.
