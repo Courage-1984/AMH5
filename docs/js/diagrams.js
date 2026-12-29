@@ -24,10 +24,11 @@ function show(file) {
   $('diagram-file').href = `diagrams/${file}.svg`;
   tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.drawing === file)));
   $('diagram-frame').scrollTo(0, 0);
+  tabs.querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 export function openDiagram(file) {
-  show(file || current);
   if (!$('diagrams').open) $('diagrams').showModal();
+  show(file || current);
 }
 // The drawing that shows a part, or null when there is none.
 const PHONE_DRAWING = {

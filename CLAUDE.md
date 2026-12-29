@@ -181,6 +181,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
   bigger part in `PARENT` (`state.js`). `One box` / `Small box` is `state.audio`. The orb's axes
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
+  Views, wiring, labels, shell, keep-outs and all view modes live in the tool strip (`#tool-strip`);
+  the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:
+  30 px for a mouse, 40 px for fingers.
   Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
   The build guide (`js/guide.js`) stays on the cradle: each step lists the parts it adds, and until
   the phone is in, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`.

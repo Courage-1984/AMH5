@@ -375,19 +375,23 @@ onUserMove.callback = () => { all('[data-view]').forEach((b) => press(b, false))
 // --- Menus: one open at a time; bottom sheets on small screens ---
 const menuButtons = all('[aria-controls^="menu-"]');
 function closeMenus(returnFocus = false) {
+  const wasOpen = document.body.classList.contains('menu-open');
+  document.body.classList.remove('menu-open');
   menuButtons.forEach((button) => {
     if (button.getAttribute('aria-expanded') !== 'true') return;
     button.setAttribute('aria-expanded', 'false');
     $(button.getAttribute('aria-controls')).hidden = true;
-    if (returnFocus) button.focus();
+    if (returnFocus) (button.offsetParent ? button : $(button.closest('#tools') ? 'tools-toggle' : 'menu-main-button')).focus();
   });
-  if (document.body.classList.contains('menu-open')) { document.body.classList.remove('menu-open'); refit(); }   // on small screens a menu covers the scene
+  if (wasOpen) refit();   // on small screens a menu covers the scene
 }
 function openMenu(button) {
-  const menu = $(button.getAttribute('aria-controls'));
+  const menu = $(button.getAttribute('aria-controls')), at = button.getBoundingClientRect(), strip = button.closest('#tool-strip')?.getBoundingClientRect();
   button.setAttribute('aria-expanded', 'true');
   menu.hidden = false;
-  menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - button.getBoundingClientRect().right)}px`);
+  // Below its button in the bar, or beside the tool strip.
+  menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - (strip ? strip.left - 6 : at.right))}px`);
+  menu.style.setProperty('--from-top', `${strip ? Math.max(8, Math.min(at.top, window.innerHeight - menu.offsetHeight - 8)) : at.bottom + 6}px`);
   document.body.classList.add('menu-open');
   refit();
 }
@@ -417,7 +421,7 @@ export function showView(name, seconds) {
   refresh();
 }
 onPress('[data-rig]', (b) => setRig(b.dataset.rig));
-onPress('[data-view]', (b) => { closeMenus(true); showView(b.dataset.view); });
+onPress('[data-view]', (b) => { toggleTools(false); closeMenus(true); showView(b.dataset.view); });
 onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
 onPress('[data-audio]', (b) => setAudio(b.dataset.audio));
 onPress('[data-hub]', (b) => {

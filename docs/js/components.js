@@ -87,7 +87,7 @@ export const COMPONENT_DB = {
     path: 'mech', badge: 'Device Under Test',
     role: 'The capture target, measured bare so there is zero case damping between the Taptic Engine and the rear glass where the sensors sit. The LRA is assumed to oscillate laterally along the X-axis, across the width of the phone.',
     spec: `Size: ${PHONE_SIZE} mm | Mass: ${device.mass_g} g\nPort: ${device.port} | Front: ${device.front}\nRear: flat glass + internal MagSafe ring + top-left dual camera`,
-    safety: 'Use X-Ray in the View menu to see the Taptic Engine inside.'
+    safety: 'Use X-Ray in the tool strip to see the Taptic Engine inside.'
   },
   taptic: {
     name: 'Taptic Engine (LRA)',

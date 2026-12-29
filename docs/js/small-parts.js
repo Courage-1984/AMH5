@@ -67,7 +67,7 @@ export const SMALL_PARTS = {
     role: 'A flat tray on the volume-button edge. The capture does not use it.', spec: 'Sits level with the frame', safety: 'Keep the tray fully in: a loose one can rattle.'
   },
   magsafe: {
-    card: ['MagSafe ring', 'Magnets inside the phone, behind the glass.', ['Switch: Layers menu']], path: 'mech', name: 'MagSafe Magnet Ring',
+    card: ['MagSafe ring', 'Magnets inside the phone, behind the glass.', ['Switch: tool strip']], path: 'mech', name: 'MagSafe Magnet Ring',
     role: 'A ring of magnets under the rear glass. Steel or magnets near it would pull on the phone and disturb the measurement, so the sensors sit below it.',
     spec: "Drawn inside Apple's 57.5 mm keep-out circle", safety: 'Use nylon or brass screws near the phone, never steel.'
   },
@@ -75,7 +75,7 @@ export const SMALL_PARTS = {
     card: ['Keep-out zones', 'Areas where Apple allows no metal or magnets.', ['Red: no metal', 'Purple: no magnets']], path: 'mech', name: "Apple's Keep-Out Zones",
     role: 'Antennas, wireless charging and the compass sit behind these areas. The sensors and their wires stay outside every one.',
     spec: `Zones on the rear: ${rig.keep_outs.length}\nZone on the camera-side edge: ${rig.side_wall_keepout_y_mm.join('–')} mm from the top`,
-    safety: 'Turn on Keep-outs in the Layers menu before moving a sensor.'
+    safety: 'Turn on Keep-outs in the tool strip before moving a sensor.'
   },
   mount_tape: {
     card: ['Mounting tape', 'Thin tape that holds the sensors to the glass.', [`${rig.mount_layer_mm} mm thick`, 'Comes off cleanly']], path: 'mech', name: 'Removable Double-Sided Tape',

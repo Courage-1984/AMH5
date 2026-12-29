@@ -826,6 +826,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     clashes = """() => {
       const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #orb, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
+      const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
       rects.forEach(([a, r], i) => rects.slice(i + 1).forEach(([b, q]) => {
         const pair = [a, b].join();
@@ -835,7 +836,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
       }));
       document.querySelectorAll('button, summary, input[type=range]').forEach((b) => {
         const r = b.getBoundingClientRect();
-        if (r.width && (r.height < 40 || r.width < 40)) out.push(`small: ${b.id || b.textContent}`);
+        if (r.width && (r.height < least || r.width < least)) out.push(`small: ${b.id || b.textContent}`);
       });
       const bar = document.getElementById('top-bar'), dock = document.querySelector('.dock-row');
       if (bar.scrollWidth > bar.clientWidth || dock.scrollWidth > dock.clientWidth) out.push('bar overflows');
@@ -850,12 +851,17 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     page.evaluate("window.__AMH5__.select('pathc_circuit')")
     settle(page)
     assert page.evaluate(clashes) == []
-    for menu in ("menu-view", "menu-layers", "menu-more"):
-        if width < 900:  # one menu leads to the others
+    for menu in ("menu-view", "menu-wiring", "menu-display", "menu-more"):
+        if width < 900 and menu == "menu-more":  # one menu leads to the other
             page.click("#menu-main-button")
             assert page.evaluate(clashes) == [], "main menu"
             page.click(f"[data-menu={menu}]")
         else:
+            if width < 900:
+                if page.locator(".menu:visible").count():
+                    page.keyboard.press("Escape")
+                if page.locator("#tool-strip").is_hidden():
+                    page.click("#tools-toggle")
             page.click(f"[aria-controls={menu}]")
         assert page.evaluate(clashes) == [], menu
         open_menus = page.locator(".menu:visible").count()
@@ -1005,14 +1011,14 @@ def test_details_fit_the_screen_for_every_part(page, width) -> None:
     page.set_viewport_size({"width": width, "height": 700})
     problems = page.evaluate(
         """async () => {
-          const { COMPONENT_DB } = await import('./js/components.js'), out = [], box = document.getElementById('details');
+          const { COMPONENT_DB } = await import('./js/components.js'), out = [], least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30, box = document.getElementById('details');
           const ids = [...Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')), 'net:SCK', 'net:PHONE_GND_ONE'];
           for (const id of ids) {
             window.__AMH5__.select(id);
             document.getElementById('open-details').click();
             const r = box.getBoundingClientRect();
             if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || box.scrollWidth > box.clientWidth) out.push(id);
-            box.querySelectorAll('button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.width && (q.height < 40 || q.width < 40)) out.push(`${id} small`); });
+            box.querySelectorAll('button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.width && (q.height < least || q.width < least)) out.push(`${id} small`); });
             box.close();
           }
           return out;
@@ -1834,11 +1840,20 @@ def test_diagrams_open_on_the_page(page) -> None:
 
 def test_small_screen_menu_reaches_everything(page) -> None:
     page.set_viewport_size({"width": 390, "height": 800})
-    for menu in ("menu-view", "menu-layers", "menu-more"):
-        page.click("#menu-main-button")
-        page.click(f"[data-menu={menu}]")
+    page.click("#menu-main-button")
+    page.click("[data-menu=menu-more]")
+    assert page.locator("#menu-more").is_visible()
+    page.keyboard.press("Escape")
+    page.click("#tools-toggle")
+    for menu in ("menu-view", "menu-wiring", "menu-display"):
+        page.click(f"[aria-controls={menu}]")
         assert page.locator(f"#{menu}").is_visible()
         page.keyboard.press("Escape")
+        assert page.evaluate("document.activeElement.getAttribute('aria-controls')") == menu
+    page.click("[aria-controls=menu-view]")
+    page.click("[data-view=phone]")  # the tools make way for the view
+    assert page.locator("#tool-strip").is_hidden()
+    assert page.evaluate("document.activeElement.id") == "tools-toggle"
     for name, panel in (("guide", "#guide"), ("parts", "#parts"), ("diagrams", "#diagrams")):
         page.click("#menu-main-button")
         page.click(f"#menu-main [data-open={name}]")
