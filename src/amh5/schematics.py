@@ -1691,20 +1691,20 @@ def _overview() -> str:
             j = (i + 1) % len(loop)
             quad = [at(*a, low), at(*loop[j], low), at(*top[j], high), at(*top[i], high)]
             s.line(quad, side, 1.4, fill=side, close=True)
-        s.line([at(*a, low) for a in loop], INK, 1.2, close=True)
         for i, a in enumerate(loop):
             j = (i + 1) % len(loop)
             (ax, ay), (bx, by) = at(*a, low), at(*loop[j], low)
-            if bx < ax:  # this part of the wall faces the viewer, so it hides the outline
+            if bx < ax:  # this part of the wall faces the viewer, so it goes on top of the rest
                 quad = [(ax, ay), (bx, by), at(*top[j], high), at(*top[i], high)]
                 s.line(quad, side, 1.4, fill=side, close=True)
-        # Its lower edge as one line, from the right-most point round to the left-most.
+        # Its foot goes over every strip, so that no strip can break the line.
         foot, head = [at(*a, low) for a in loop], [at(*a, high) for a in top]
-        first = max(range(len(foot)), key=lambda i: foot[i][0])
-        foot, head = foot[first:] + foot[:first], head[first:] + head[:first]
-        last = min(range(len(foot)), key=lambda i: foot[i][0])
-        ends = ([head[0]], [head[last]]) if upper is None else ([], [])
-        s.line([*ends[0], *foot[: last + 1], *ends[1]], INK, 1.4, more=' stroke-linejoin="round"')
+        if upper is None:  # an upright wall hides its far side: only the near edge and both ends
+            first = foot.index(max(foot))
+            foot, head = foot[first:] + foot[:first], head[first:] + head[:first]
+            last = foot.index(min(foot))
+            foot = [head[0], *foot[: last + 1], head[last]]
+        s.line(foot, INK, 1.4, close=upper is not None, more=' stroke-linejoin="round"')
         s.line([at(*a, high) for a in top], INK, 1.4, fill=face, close=True)
 
     slab(BODY, 0.6, D - 0.6, "#b9c1cd", METAL)
@@ -1896,8 +1896,7 @@ def _rows() -> dict[str, list[Row]]:
             ("Rear microphone: centre", f"{p.rear_mic.x_mm:.2f}, {p.rear_mic.y_mm:.2f}",
              p.rear_mic.y_mm, "1, detail A"),
             one("Rear microphone: diameter", p.rear_mic.diameter_mm, "1, detail A"),
-            edges("Plateau: outer edge, X (width)", _o.x_min_mm, _o.x_max_mm, "wide"),
-            edges("Plateau: outer edge, Y (height)", _o.y_min_mm, _o.y_max_mm, "tall"),
+            edges("Plateau: outer edge, both ways", _o.x_min_mm, _o.x_max_mm, "each way"),
             edges("Plateau: inner edge, both ways", _i.x_min_mm, _i.x_max_mm,
                   "each way; the sloped edge is 2.60 on all four sides"),
             one("Rear glass to plateau", p.camera_plateau_height_mm, "1, side views"),

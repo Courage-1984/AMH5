@@ -82,8 +82,7 @@ of 21/09/2022, sheets 1 to 3. Apple's own artwork is not in this repo.
 | Flash: diameter | 6.28 | ±0.08 | 1, detail A |
 | Rear microphone: centre | 11.29, 26.56 | ±0.10 | 1, detail A |
 | Rear microphone: diameter | 2.10 | ±0.08 | 1, detail A |
-| Plateau: outer edge, X (width) | 1.28 to 36.57 (35.29 wide) | ±0.05 / ±0.10 | 1, detail A |
-| Plateau: outer edge, Y (height) | 1.28 to 36.57 (35.29 tall) | ±0.05 / ±0.10 | 1, detail A |
+| Plateau: outer edge, both ways | 1.28 to 36.57 (35.29 each way) | ±0.05 / ±0.10 | 1, detail A |
 | Plateau: inner edge, both ways | 3.88 to 33.97 (30.09 each way; the sloped edge is 2.60 on all four sides) | ±0.08 / ±0.10 | 1, detail A |
 | Rear glass to plateau | 1.85 | ±0.05 | 1, side views |
 | Rear glass to camera glass | 3.42 | ±0.08 | 1, side views |
