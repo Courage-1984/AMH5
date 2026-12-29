@@ -767,7 +767,7 @@
       ]
     }
   },
-  "default_audio_setup": "one_box",
+  "default_audio_setup": "small_box",
   "piezo_adc": {
     "adc_gpio": 4,
     "bias_resistor_ohms": 1000000.0,

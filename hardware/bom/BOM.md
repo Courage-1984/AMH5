@@ -8,9 +8,9 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | --- | --- | --- | --- |
 | Target device | Bare iPhone 14 Plus (no case) | 1 | 160.8 × 78.1 × 7.80 mm, 203 g, Lightning. |
 | MCU | ESP32-S3-N16R8 dev board, two USB-C | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. |
-| Capture host | Windows laptop/PC | 1 | Dual-stream logger; RTX 4080 for Phase 2. |
+| Capture host | Windows laptop/PC | 1 | Records motion and sound; RTX 4080 for Phase 2. |
 
-## Audio — choose one setup
+## Audio — small box by default
 
 > **Test this before ordering a box.** Plug wired headphones into the phone through the
 > Lightning-to-3.5 mm adapter, play a song that supports Music Haptics, and feel whether the
@@ -19,15 +19,15 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 Prices are what South African shops listed on 29/12/2026. Check them again before buying.
 
-| | One box | Small box |
+| | Small box (default) | One box |
 | --- | --- | --- |
-| Buy | Behringer UMC404HD | Behringer UCA222, plus the USB sound card, C1 and TRS plug under Path B |
-| Listed price | R2,720–R3,660 | R700–R899 |
-| Phone sound | Left and right | Mixed to one channel (R8, R9) |
-| Piezo | Whole haptic band: 1 MΩ instrument input | Onsets only |
-| Sync pulse | Input 4 | Right channel |
-| Clocks | One for all sound | Two: physical taps stay essential |
-| Drawing | [one box](../schematics/audio-one-box.svg) | [small box](../schematics/audio-small-box.svg) |
+| Buy | Behringer UCA222, plus the USB sound card, C1 and TRS plug under Path B | Behringer UMC404HD |
+| Listed price | R700–R899 | R2,720–R3,660 |
+| Phone sound | Mixed to one channel (R8, R9) | Left and right |
+| Piezo | Onsets only | Whole haptic band: 1 MΩ instrument input |
+| Sync pulse | Right channel | Input 4 |
+| Clocks | Two: physical taps stay essential | One for all sound |
+| Drawing | [small box](../schematics/audio-small-box.svg) | [one box](../schematics/audio-one-box.svg) |
 
 | Item | Spec | Qty | For |
 | --- | --- | --- | --- |

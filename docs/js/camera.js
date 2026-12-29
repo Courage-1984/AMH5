@@ -49,9 +49,10 @@ function applyOffset() {
   camera.setViewOffset(w, h, offset.x, offset.y, w, h);   // also updates the projection
 }
 function distanceFor(radius) {
-  const f = freeArea(), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // Worked out for the normal lens, then moved back for the flat one, so both show the same size.
+  const f = freeArea(), half = Math.tan(THREE.MathUtils.degToRad(LENS / 2));
   const reach = Math.min(half * f.h, half * f.w) / window.innerHeight;
-  return THREE.MathUtils.clamp(radius * MM / Math.sin(Math.atan(reach)), controls.minDistance, controls.maxDistance);
+  return THREE.MathUtils.clamp(radius * MM / Math.sin(Math.atan(reach)), limits.min, limits.max) * (camera.fov === LENS ? 1 : REACH);
 }
 
 function framedPose() {

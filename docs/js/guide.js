@@ -21,8 +21,8 @@ export const STEPS = [
   { title: 'Wire the piezo', text: both('Run two wires from the connector to the piezo board. R1 goes across them.', 'Run two wires from the connector to the piezo board. R1 goes across them, and C1 in line with the Tip.'),
     check: both('R1 reads 1 MΩ', 'R1 reads 1 MΩ and Ring is empty'), ids: ['passives_b', 'sensor_connector', 'trs_plug', 'net:PIEZO+', 'net:PIEZO-', 'net:MIC', 'net:PIEZO+_ONE', 'net:PIEZO-_ONE'],
     fits: ['passives_b', 'cap_1uf', 'trs_plug', 'soundcard', 'card_holder', ...wiresOf('B'), 'pathc_circuit', ...wiresOf('C')], drawing: both('audio-one-box', 'path-b-piezo-audio') },
-  { title: 'Test before fitting', text: 'Plug the socket marked USB into the laptop. Measure 3V3 at the connector: it must read 3.2 to 3.4 V. Then plug in the loose accelerometer and flash the firmware.',
-    check: 'The green light is on', ids: ['esp32', 'sensor_connector', 'control_board', 'net:3V3'], fits: ['usb_cable', 'laptop'] },
+  { title: 'Test before fitting', text: 'Plug the socket marked USB into the laptop. Measure 3V3 at the connector while no sensor is connected yet.',
+    check: 'It reads 3.2 to 3.4 V', ids: ['esp32', 'sensor_connector', 'control_board', 'net:3V3'], fits: ['usb_cable', 'laptop'] },
   { title: 'Fix the sensors', text: 'Unplug USB. Turn the phone over on a clean cloth. Press thin Prestik under the board corners and the brass rim, below the MagSafe ring.',
     check: 'No putty on the white ceramic', ids: ['phone', 'mems', 'piezo'], fits: ['phone', 'mems', 'piezo', 'putty'], aside: true, drawing: 'sensor-placement' },
   { title: 'Lower the phone', text: 'Lower the phone onto the pads, screen up. Join the sensor connector, then close the hatch underneath.',
@@ -30,8 +30,8 @@ export const STEPS = [
   { title: 'Connect the audio', text: both('Phone left and right go to inputs 1 and 2. The piezo goes to input 3, set to INST. Sync goes to input 4.', 'The mixed phone sound goes to the left input, and sync to the right. Plug in the sound card too.'),
     check: both('The 48 V switch is off', 'Windows lists both audio inputs'), ids: ['umc404hd', 'uca222', 'mixer_board', 'soundcard', 'lightning_adapter'],
     fits: ['usb_audio', 'umc404hd', 'jack_plugs', 'uca222', 'rca_plugs', 'mixer_board', 'phone_lead', 'wires_audio', 'sync_lead', 'lightning_adapter'], drawing: both('audio-one-box', 'audio-small-box') },
-  { title: 'Record the first take', text: 'Plug USB back in. Keep still for two seconds, tap the phone once, play the haptics, then tap once more.',
-    check: 'Both sync taps show on the trace', ids: ['phone', 'mems', 'piezo', 'laptop'], fits: [], demo: 'take' }
+  { title: 'Confirm the build', text: 'Compare the rig with this model and finish the bench checks. The trace shows what a take will look like: the recording code is written only after you approve the rig.',
+    check: 'The rig is built and confirmed', ids: ['phone', 'mems', 'piezo', 'laptop'], fits: [], demo: 'take' }
 ];
 // The parts that later steps will add. The first step shows the finished rig.
 export const missingAt = (index) => new Set(STEPS[index].finished ? [] : STEPS.slice(index + 1).flatMap((step) => step.fits));

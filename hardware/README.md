@@ -9,9 +9,9 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 - [`bom/`](bom/) — bill of materials ([`bom/BOM.md`](bom/BOM.md)).
 - [`schematics/`](schematics/) — pinouts and circuit references
   ([`schematics/PINOUT.md`](schematics/PINOUT.md)).
-- [`BENCH_CHECKS.md`](BENCH_CHECKS.md) — the measurements and gates to pass before
-  anything is printed.
-- [`cad/`](cad/) — print files for the cradle. Empty until gate 3 passes.
+- [`BENCH_CHECKS.md`](BENCH_CHECKS.md) — the measurements and gates to pass, and
+  the owner's approval that must come before any code.
+- [`cad/`](cad/) — print files for the cradle. Empty until gates 1 and 2 pass.
 - [`reference/`](reference/) — two illustrations (see below).
 
 ## Diagrams

@@ -1,9 +1,11 @@
 // Mutable view state shared between modules, and which signal path each part belongs to.
+import { rig } from './data.js';
+
 export const DEFAULTS = {
   rig: 'cradle',            // 'cradle', 'foam' or 'desk'
   view: 'overview',         // a camera view, or null once the visitor has moved the camera
   labels: 'off',            // 'off', 'main' or 'all'
-  audio: 'one_box',         // or 'small_box': how sound reaches the laptop
+  audio: rig.default_audio_setup,   // 'small_box' or 'one_box': how sound reaches the laptop
   xrayMode: false,
   sectionCut: false,
   showKeepOuts: false,

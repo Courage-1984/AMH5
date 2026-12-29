@@ -1,30 +1,18 @@
 [project]
 name = "amh5"
 version = "0.1.0"
-description = "Project AMH5 — smartphone haptics ground-truth capture and generative synthesis platform"
+description = "Project AMH5 — design of a rig that measures smartphone haptics"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Courage-1984" }]
-keywords = ["haptics", "taptic-engine", "core-haptics", "ahap", "dsp", "machine-learning"]
+keywords = ["haptics", "taptic-engine", "core-haptics", "hardware"]
 
-# Core dependencies — the DSP and dataset tooling must import cleanly with just these.
 dependencies = [
     "numpy>=1.26",
-    "scipy>=1.12",
 ]
 
 [project.optional-dependencies]
-# Phase 1 capture hardware I/O (ESP32-S3 USB-CDC + USB sound card).
-capture = [
-    "pyserial>=3.5",
-    "sounddevice>=0.4.6",
-    "soundfile>=0.12",
-]
-# Phase 2 generative model training (CUDA on the local RTX 4080).
-ml = [
-    "torch>=2.2",
-]
 # Local development, linting and testing.
 dev = [
     "pytest>=8.0",
@@ -34,9 +22,6 @@ dev = [
 e2e = [
     "playwright>=1.45",
 ]
-
-[project.scripts]
-amh5-verify = "amh5.cli:verify_env_entrypoint"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,7 +1,7 @@
 # AMH5 Pinouts & Circuit Reference
 
-Authoritative wiring for the three sensor paths, the buttons and the audio setups. Mirrors `src/amh5/config.py` and
-`firmware/esp32s3-mems-streamer/include/amh5_pins.h`. The diagrams are drawn from the
+Authoritative wiring for the three sensor paths, the buttons and the audio setups. Mirrors
+`src/amh5/config.py`. The diagrams are drawn from the
 netlist in `config.py` by `scripts/export_site_data.py`, which refuses to draw a wire
 that the netlist does not contain.
 
@@ -49,17 +49,19 @@ GPIO 10    ───────  purple ──► CS / NCS       (chip select, 
 | GND | J3-22 | both buttons and the LED |
 | GND | J3-21 | R7 and the SYNC socket's Sleeve |
 
-- A press is stored in the ESP32-S3's stream and sent as a 0.3 V pulse to the audio
+- A press will be stored in the ESP32-S3's stream and sent as a 0.3 V pulse to the audio
   recording: 10 ms for SYNC, 2 ms for MARK.
 - Physical Start and End taps stay required until the pulse passes its bench check.
 
 ## Audio setups
 
-Choose one. Prices and cables are in [`../bom/BOM.md`](../bom/BOM.md).
+Prices and cables are in [`../bom/BOM.md`](../bom/BOM.md).
 
-![One box](audio-one-box.svg)
+The small box is the default.
 
 ![Small box](audio-small-box.svg)
+
+![One box](audio-one-box.svg)
 
 The phone's sound comes from the Lightning-to-3.5 mm adapter at up to about 1 V, so it
 needs a line input. A microphone input would distort.

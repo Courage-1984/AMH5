@@ -1,17 +1,21 @@
 # Project AMH5
 
-**A two-phase smartphone haptics capture and generative synthesis platform.**
+**A rig that measures smartphone haptics, and later a model that recreates them.**
 
-AMH5 records synchronised, calibrated haptic responses from a **bare iPhone 14 Plus
-(no case)** and trains a model to synthesise equivalent or target haptic outputs
-(Core Haptics `.ahap`, LRA drive envelopes) from novel audio, video, typing or
-interactive inputs.
+> **Status: hardware design. There is no recording, firmware or machine-learning code.**
+> It will be written only once the whole rig is built, confirmed and approved by the owner.
+> The rule is in [`CLAUDE.md`](CLAUDE.md), and the approval line in
+> [`hardware/BENCH_CHECKS.md`](hardware/BENCH_CHECKS.md).
+
+The plan: record calibrated haptic responses from a **bare iPhone 14 Plus (no case)**, then
+train a model to produce equivalent haptics (Core Haptics `.ahap`, drive envelopes) from
+new audio, video, typing or interactive inputs.
 
 - **Phase 1 — Ground-Truth Capture & Dataset Pipeline:** dual-stream, calibrated,
   clock-drift-corrected capture of Apple Music Haptics, video/SFX, interactive
   typing and iOS UI events.
-- **Phase 2 — Generative Haptic Synthesis Engine:** a CUDA-trained model (local
-  RTX 4080) and a modular, input-agnostic inference engine.
+- **Phase 2 — Generative Haptic Synthesis Engine:** a model trained on a local
+  RTX 4080, and a modular, input-agnostic inference engine.
 
 ## Live 3D Workbench Visualiser
 
@@ -24,8 +28,9 @@ The page is served directly from `main` → `/docs` (no build step, no CI). It c
 be opened as a file; to view it locally, run
 `uv run python -m http.server -d docs` and open <http://localhost:8000>.
 
-Tap a part to see what it does and follow its wires. The **⋯** menu holds a build
-guide, a parts list and the keyboard shortcuts. The address keeps the current rig,
+Tap a part to see what it does and follow its wires. The top bar holds the build guide,
+the parts list and the circuit drawings. It opens on the printed cradle with the small
+audio box (UCA222); **Layers** switches to the one box (UMC404HD). The address keeps the current rig,
 layers and selected part, so you can share a link to them.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run
@@ -34,49 +39,31 @@ Its hardware numbers come from `src/amh5/config.py`. After changing one, run
 ## Repository map
 
 ```text
-CLAUDE.md                 Architecture guide, hardware pinouts, data-integrity rules
-docs/                     GitHub Pages root (3D visualiser + architecture docs)
-  index.html, css/, js/   Interactive 3D Workbench Visualiser
+CLAUDE.md                 Rules, hardware specification, data-integrity rules
+docs/                     The 3D page (GitHub Pages root)
+  index.html, css/, js/   Page source
   vendor/                 Three.js 0.160.0 and fonts, self-hosted with their licences
-  data/                   Generated from config.py; do not edit
-  architecture/           DATA_SCHEMA.md and design notes
-hardware/                 BOM, schematics, CAD placeholders, reference images
-firmware/                 ESP32-S3 MEMS streamer (PlatformIO)
-src/amh5/                 Python package
-  config.py               Verified hardware & physics constants (source of truth)
-  geometry.py             Frame conversion, clearances, visualiser data export
-  schema.py               Typed per-take metadata
-  capture/                Phase 1 dual-stream recorder interfaces
-  dsp/                     Sync-tap drift correction, stillness calibration, features
-  dataset/                Take loader, validator, split builder
-  training/               Phase 2 model interface + trainer skeleton (PyTorch)
-  engine/                 Phase 2 synthesis engine + input adapters
-  exporters/              Core Haptics .ahap exporter
-data/, models/            Capture payloads & weights (git-ignored)
-scripts/verify_env.py     Environment & hardware-port check
-tests/                    Unit tests (sync drift, DSP features, .ahap)
+  data/, diagrams/        Generated; do not edit
+hardware/                 Parts list, bench checks, circuit drawings, reference images
+src/amh5/                 What generates the page's data and the drawings
+  config.py               Every hardware constant (source of truth)
+  geometry.py             Positions, clearances, data for the page
+  schematics.py           Circuit drawings from the netlist
+  isolation.py            Foam pad calculation
+scripts/                  export_site_data.py
+tests/                    Unit tests, and browser checks in e2e/
 ```
 
 ## Setup (uv)
 
-This project targets **Python 3.12** and is managed with
-[`uv`](https://docs.astral.sh/uv/).
+**Python 3.12**, managed with [`uv`](https://docs.astral.sh/uv/).
 
 ```powershell
-# Core + development tools
 uv sync --extra dev
-
-# Add capture hardware I/O (pyserial, sounddevice) and/or the ML stack (PyTorch)
-uv sync --extra dev --extra capture --extra ml
-
-# Verify the environment and list likely ESP32-S3 serial ports
-uv run python scripts/verify_env.py
-
-# Run the test suite and linter
 uv run pytest
 uv run ruff check .
 
-# Browser checks of the visualiser (opt-in; install Chromium once)
+# Browser checks of the page (install Chromium once)
 uv sync --extra dev --extra e2e
 uv run playwright install chromium
 uv run pytest -m e2e
@@ -99,8 +86,7 @@ uv run pytest -m e2e
 Wiring diagrams are in [`hardware/schematics/`](hardware/schematics/PINOUT.md) and the
 checks to do before printing are in [`hardware/BENCH_CHECKS.md`](hardware/BENCH_CHECKS.md).
 Full pinouts, mounting modes and the five data-integrity rules are in
-[`CLAUDE.md`](CLAUDE.md); the canonical dataset layout is in
-[`docs/architecture/DATA_SCHEMA.md`](docs/architecture/DATA_SCHEMA.md).
+[`CLAUDE.md`](CLAUDE.md).
 
 ## Conventions
 

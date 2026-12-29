@@ -22,25 +22,6 @@ from pathlib import Path
 PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 
 
-@dataclass(frozen=True)
-class ProjectPaths:
-    """Canonical on-disk locations for AMH5 artefacts."""
-
-    root: Path = PROJECT_ROOT
-    data_raw: Path = PROJECT_ROOT / "data" / "raw"
-    data_processed: Path = PROJECT_ROOT / "data" / "processed"
-    datasets: Path = PROJECT_ROOT / "data" / "datasets"
-    models: Path = PROJECT_ROOT / "models"
-
-    def ensure(self) -> None:
-        """Create every data/model directory if it does not yet exist."""
-        for p in (self.data_raw, self.data_processed, self.datasets, self.models):
-            p.mkdir(parents=True, exist_ok=True)
-
-
-PATHS = ProjectPaths()
-
-
 # --------------------------------------------------------------------------- #
 # Target device — bare iPhone 14 Plus (no case)
 # --------------------------------------------------------------------------- #
@@ -110,7 +91,7 @@ class SensorModel(StrEnum):
 
 @dataclass(frozen=True)
 class SpiBusSpec:
-    """How to talk to a sensor over SPI. The firmware header repeats these values."""
+    """How to talk to a sensor over SPI."""
 
     mode: int  # clock polarity and phase, 0 to 3
     clock_hz: int
@@ -142,7 +123,7 @@ class MemsSensorSpec:
     :meth:`at_range` to pick another range.
 
     ``left_shift_bits`` is how far the sensor's registers left-justify a sample in
-    its 16-bit word. The firmware removes it: streamed frames always carry
+    its 16-bit word. Later firmware must remove it: streamed frames should always carry
     right-justified counts.
     """
 
@@ -156,7 +137,7 @@ class MemsSensorSpec:
     bandwidth_hz: float | None = None
     left_shift_bits: int = 0
     step_counts: int = 1  # smallest change the sensor can report, in counts
-    spi: SpiBusSpec | None = None  # None: no firmware driver yet
+    spi: SpiBusSpec | None = None  # None: settings not worked out yet
 
     def __post_init__(self) -> None:
         ranges = dict(self.mg_per_lsb_by_range)
@@ -399,7 +380,7 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         price_zar=(700, 899),
     ),
 }
-DEFAULT_AUDIO_SETUP = AudioSetupName.ONE_BOX
+DEFAULT_AUDIO_SETUP = AudioSetupName.SMALL_BOX
 
 
 ESP32_PINS = Esp32SpiPins()
@@ -489,22 +470,6 @@ MOUNTING_MODES: dict[MountingMode, MountingModeSpec] = {
 # --------------------------------------------------------------------------- #
 
 
-@dataclass(frozen=True)
-class TargetBands:
-    """Normalisation bands for the Phase 2 ML targets.
-
-    Intensity and Sharpness are mapped to the 0–1 Core Haptics ranges.
-    """
-
-    intensity_range: tuple[float, float] = (0.0, 1.0)
-    sharpness_range: tuple[float, float] = (0.0, 1.0)
-    #: Frequency band used to normalise spectral centroid into Sharpness.
-    sharpness_freq_min_hz: float = TAPTIC.core_haptics_min_hz
-    sharpness_freq_max_hz: float = TAPTIC.core_haptics_max_hz
-    stillness_baseline_s: float = 2.0
-
-
-TARGETS = TargetBands()
 DEFAULT_MEMS: MemsSensorSpec = MEMS_PRESETS[SensorModel.ADXL345]
 
 

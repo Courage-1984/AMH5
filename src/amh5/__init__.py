@@ -1,20 +1,9 @@
-"""Project AMH5 — smartphone haptics capture and generative synthesis.
+"""Project AMH5: the hardware design of the capture rig.
 
-Two phases:
-
-* **Phase 1** — ground-truth capture and dataset pipeline (``amh5.capture``,
-  ``amh5.dsp``, ``amh5.dataset``).
-* **Phase 2** — generative haptic synthesis (``amh5.training``, ``amh5.engine``,
-  ``amh5.exporters``).
-
-The verified hardware and physics constants live in :mod:`amh5.config`; the
-per-take metadata schema in :mod:`amh5.schema`.
+:mod:`amh5.config` holds every constant, :mod:`amh5.geometry` and :mod:`amh5.schematics`
+turn it into the 3D page and the circuit drawings, and :mod:`amh5.isolation` calculates the
+foam pads. There is no capture, firmware or machine-learning code: see "Build before code"
+in ``CLAUDE.md``.
 """
 
-from __future__ import annotations
-
 __version__ = "0.1.0"
-
-from . import config, schema  # noqa: E402  (re-export for convenience)
-
-__all__ = ["__version__", "config", "schema"]

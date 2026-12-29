@@ -16,7 +16,7 @@ export function readUrl() {
   if (q.has('paths')) ['A', 'B', 'C'].forEach((p) => setPathState(p, q.get('paths').toUpperCase().includes(p)));
   if ((q.get('hide') ?? '').includes('p')) state.paths.P = false;
   if ((q.get('hide') ?? '').includes('s')) state.paths.S = false;
-  if (q.get('audio') === 'small') state.audio = 'small_box';
+  if (['one', 'small'].includes(q.get('audio'))) state.audio = `${q.get('audio')}_box`;
   if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
   if (validPart(q.get('part') ?? '')) state.selected = q.get('part');
@@ -40,7 +40,7 @@ export function writeUrl() {
     if (paths !== 'AB') q.set('paths', paths.toLowerCase());
     const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
     if (hidden) q.set('hide', hidden.toLowerCase());
-    if (state.audio !== DEFAULTS.audio) q.set('audio', 'small');
+    if (state.audio !== DEFAULTS.audio) q.set('audio', state.audio.replace('_box', ''));
     if (state.labels !== 'off') q.set('labels', state.labels);
     if (state.selected) q.set('part', state.selected);
     if (state.shellOpacity !== 1) q.set('shell', String(state.shellOpacity * 100));

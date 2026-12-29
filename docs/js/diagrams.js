@@ -1,6 +1,6 @@
 // The circuit drawings, generated from the same netlist as the 3D wires.
 const DRAWINGS = [
-  ['path-a-mems-spi', 'Accelerometer'], ['audio-one-box', 'One box'], ['audio-small-box', 'Small box'], ['buttons-and-sync', 'Buttons'],
+  ['path-a-mems-spi', 'Accelerometer'], ['audio-small-box', 'Small box'], ['audio-one-box', 'One box'], ['buttons-and-sync', 'Buttons'],
   ['path-b-piezo-audio', 'Piezo'], ['path-c-piezo-adc', 'Path C'], ['sensor-placement', 'Sensor placement']
 ];
 import { COMPONENT_DB } from './components.js';

@@ -169,7 +169,7 @@ export const COMPONENT_DB = {
   usb_cable: {
     name: 'USB-C Data Cable (ESP32-S3 → Laptop)',
     path: 'A', badge: 'Path A: SPI',
-    role: 'Powers the ESP32-S3 and carries the high-speed USB-CDC acceleration stream to the Python logger.',
+    role: 'Powers the ESP32-S3 and carries the high-speed USB-CDC acceleration stream to the laptop.',
     spec: 'Port: ESP32-S3 native "USB" → laptop USB\nRequirement: data-capable USB-C cable',
     safety: 'Avoid charge-only cables — the board powers up but no COM port appears.'
   },
@@ -261,7 +261,7 @@ export const COMPONENT_DB = {
     name: 'Windows Laptop (Dual-Stream Data Logger)',
     path: 'mech', badge: 'Data Logger',
     role: `Logs the ${khz(sensors[rig.default_sensor].odr_hz)} calibrated MEMS SPI stream and the 48 kHz piezo audio track together, corrected for clock drift via the Start and End sync taps.`,
-    spec: 'Stream 1: Python SPI logger (USB-CDC)\nStream 2: Python / Audacity audio (48 kHz)\nSync: sharp tap at start AND end of every take',
+    spec: 'Stream 1: motion, over USB\nStream 2: sound at 48 kHz\nSync: sharp tap at start AND end of every take',
     safety: 'Verify both the ESP32 COM port and the USB microphone appear in Windows before mounting the phone.'
   }
 };

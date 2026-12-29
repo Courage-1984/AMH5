@@ -983,10 +983,11 @@ def test_audio_switch_swaps_the_boxes(page) -> None:
         "card_holder",
     ]
     settle(page)
+    assert page.evaluate(SHOWN, one + small) == small  # the default
+    use_audio(page, "one_box")
     assert page.evaluate(SHOWN, one + small) == one
-    use_audio(page, "small_box")
-    assert page.evaluate(SHOWN, one + small) == small
     assert page.evaluate("window.__AMH5__.state.view") == "audio"
+    use_audio(page, "small_box")
     page.evaluate("window.__AMH5__.select('umc404hd')")  # choosing a part brings its setup back
     settle(page)
     assert page.evaluate(SHOWN, one + small) == one
@@ -1091,7 +1092,7 @@ def test_address_restores_the_view(page) -> None:
     use_rig(page, "foam")
     press(page, "[data-path=C]")
     press(page, "[data-path=S]")
-    press(page, "[data-audio=small_box]")
+    press(page, "[data-audio=one_box]")
     press(page, "[data-labels=all]")
     press(page, "[data-toggle=showKeepOuts]")
     set_explode(page, 40)
@@ -1103,7 +1104,7 @@ def test_address_restores_the_view(page) -> None:
     state = page.evaluate("window.__AMH5__.state")
     assert (state["rig"], state["selected"], state["explodeTarget"]) == ("foam", "net:ADC", 0.4)
     assert state["paths"] == {"A": True, "B": False, "C": True, "P": True, "S": False}
-    assert (state["audio"], state["labels"]) == ("small_box", "all")
+    assert (state["audio"], state["labels"]) == ("one_box", "all")
     assert state["showKeepOuts"] and state["dockOpen"]
     assert page.locator("#card-name").inner_text() == "ADC wire"
     press(page, "#reset")
@@ -1221,6 +1222,7 @@ def test_sensor_wires_end_at_the_connector_until_the_phone_is_in(page) -> None:
 
 
 def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
+    use_audio(page, "one_box")
     press(page, "#open-guide")
     assert page.locator("#guide-drawing").is_hidden()
     for _ in range(9):
@@ -1679,7 +1681,7 @@ def test_show_only_hides_everything_else(page) -> None:
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
     use_rig(page, rig)
-    subject = {"audio": "umc404hd", "buttons": "control_board", "electronics": "esp32"}
+    subject = {"audio": "uca222", "buttons": "control_board", "electronics": "esp32"}
     names = page.evaluate(
         "[...document.querySelectorAll('[data-view]')].map((b) => b.dataset.view)"
     )

@@ -5,6 +5,21 @@ haptics capture and generative synthesis platform. This file is the human-readab
 companion to `src/amh5/config.py`, which is the machine source of truth for every
 constant below — **keep the two in step**.
 
+## Build before code (non-negotiable)
+
+**No code is written for the rig until the owner has built it, confirmed it and approved
+coding in so many words.** Decided by the owner on 29/12/2026.
+
+- **Not allowed yet:** firmware, capture or recording, signal processing, datasets, training,
+  synthesis, `.ahap` export, and any tool or stub that prepares for them. Do not offer to
+  start. If a task seems to need one, stop and ask.
+- **Allowed:** the 3D page, circuit drawings, parts list, bench checks and other hardware
+  documents, with the small amount of Python that generates them.
+- **Approval** is the owner's signature line in `hardware/BENCH_CHECKS.md`. A finished
+  checklist is not approval by itself. `tests/test_build_before_code.py` guards the rule.
+- The first version of that code was removed on 29/12/2026. It never ran on hardware.
+  Commit `e01bbd4` is the last one that holds it; do not restore it without approval.
+
 ## Conventions & style (non-negotiable)
 
 - **UK English** everywhere — docs, comments, UI copy, code identifiers:
@@ -17,6 +32,8 @@ constant below — **keep the two in step**.
   confirm `docs/index.html` has zero JS/asset errors.
 
 ## Project overview
+
+Both phases are plans. Now: choose, buy, build and confirm the hardware.
 
 - **Phase 1 — Ground-Truth Capture & Dataset Pipeline:** record synchronised,
   calibrated haptic responses from a bare iPhone 14 Plus across Apple Music
@@ -82,13 +99,14 @@ constant below — **keep the two in step**.
 - **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
   *line* input. Two supported setups (`AUDIO_SETUPS`), and the netlist marks which nets
   belong to which:
-  - **One box** (default): Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST`
-    input (no C1, no sound card, not onset-only), sync pulse. One clock. `48 V` stays off.
-  - **Small box:** Behringer UCA222. Phone mixed to the left (`R8`/`R9`), sync pulse on the
-    right; the piezo keeps its own sound card and clock.
+  - **Small box** (default, with the cradle): Behringer UCA222. Phone mixed to the left
+    (`R8`/`R9`), sync pulse on the right; the piezo keeps its own sound card and clock, and
+    is onset-only.
+  - **One box:** Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST` input (no C1,
+    no sound card, not onset-only), sync pulse. One clock. `48 V` stays off.
 - **Buttons** on the electronics bay: SYNC `GPIO 5`, MARK `GPIO 6`, LED `GPIO 7`, sync
-  pulse `GPIO 15` (`0.3 V` after `10 kΩ`/`1 kΩ`; `10 ms` SYNC, `2 ms` MARK). A press is an
-  `AMH5Event` in the stream and a pulse in the audio. Rule 2's physical taps stay required
+  pulse `GPIO 15` (`0.3 V` after `10 kΩ`/`1 kΩ`; `10 ms` SYNC, `2 ms` MARK). A press
+  will be an event in the motion stream and a pulse in the audio. Rule 2's physical taps stay required
   until the pulse passes its bench check.
 
 ### Mechanical mounting modes (bare phone)
@@ -128,22 +146,11 @@ constant below — **keep the two in step**.
 - `src/amh5/config.py` — constants above, as typed dataclasses/enums (SoT).
 - `src/amh5/geometry.py` — frame conversion, clearances, export to `docs/data/`.
 - `src/amh5/isolation.py` — how the phone swings on its foam pads.
-- `src/amh5/schema.py` — `TakeMetadata`, `SyncTaps` (writes `meta.json`).
-- `src/amh5/dsp/` — `sync.py` (drift correction), `calibration.py` (stillness),
-  `features.py` (envelope/sharpness/onset). **Working core maths.**
-- `src/amh5/capture/` — `mems_reader.py`, `audio_reader.py`, `session.py`.
-- `src/amh5/dataset/manifest.py` — validation + split building. In a take, `None` means
-  unknown and is refused where a rule depends on it; never default it to a good answer.
-- `src/amh5/training/` — `model.py` (`HapticSynthesizerBase`), `trainer.py`.
-- `src/amh5/engine/` — `synthesizer.py` + `adapters/` (audio/video/typing/UI).
-- `src/amh5/exporters/ahap.py` — Core Haptics `.ahap` exporter. **Working.**
 - `src/amh5/schematics.py` — draws `hardware/schematics/*.svg` from the netlist and
   refuses a drawing that joins anything the netlist does not (never edit by hand).
-- `firmware/esp32s3-mems-streamer/` — PlatformIO project (native USB-CDC). The
-  ADXL345's FIFO sets the pace; use `measure_timing()` for the true sample rate.
 - `docs/` — GitHub Pages: `index.html` + `css/` + `js/` modules (visualiser), with
-  Three.js and the fonts self-hosted in `vendor/` (no CDN), generated
-  `data/*.json` (never edit by hand), and `architecture/` notes. Parts are built in millimetres; every wire
+  Three.js and the fonts self-hosted in `vendor/` (no CDN), and generated
+  `data/*.json` (never edit by hand). Parts are built in millimetres; every wire
   is drawn from the netlist, so change `NETLIST` in `config.py`, not the page; its path is
   in `js/routes.js` (wires bend at 4 mm or more, cables at 10 mm, clear of no-metal zones). Controls change `js/state.js`,
   then `refresh()` redraws them; frames are drawn only on `invalidate()`.
@@ -160,7 +167,7 @@ constant below — **keep the two in step**.
 ## Common commands
 
 ```powershell
-uv sync --extra dev                 # install core + dev tools
+uv sync --extra dev                 # install the tools
 uv run pytest                       # run the test suite
 uv run python scripts/export_site_data.py  # after changing config.py
 uv run python -m http.server -d docs       # view at http://localhost:8000
@@ -168,14 +175,9 @@ uv sync --extra dev --extra e2e     # add the browser checks, then once:
 uv run playwright install chromium
 uv run pytest -m e2e                # browser checks of docs/index.html
 uv run ruff check . ; uv run ruff format .
-uv run python scripts/verify_env.py # environment & serial-port check
 ```
 
 ## Working agreements
 
 - Treat `config.py` as the source of truth; if a constant here changes, change it
   there (and vice versa) in the same commit, and re-export the visualiser data.
-- The DSP core (`sync`, `calibration`, `features`) and the `.ahap` exporter carry
-  real, tested maths — keep them covered by `tests/` when you extend them.
-- Capture, training and engine modules are typed interfaces with working
-  offline parts; hardware/torch paths raise clear errors until wired in.

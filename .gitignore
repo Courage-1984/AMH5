@@ -1,60 +1,25 @@
 # ---- Python ----
 __pycache__/
 *.py[cod]
-*$py.class
 *.egg-info/
-.eggs/
 build/
 dist/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
 
 # ---- uv / virtual environments ----
 .venv/
-venv/
-env/
 .python-version
 # uv.lock IS committed for reproducible installs
 
-# ---- PlatformIO (firmware) ----
-.pio/
-.pioenvs/
-.piolibdeps/
-firmware/**/.vscode/
-
-# ---- Captured data payloads (never commit raw/processed takes) ----
-data/raw/**
-data/processed/**
-data/datasets/**
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-!data/datasets/.gitkeep
-
-# Loose capture artefacts
+# ---- Recordings (never commit) ----
 *.wav
-*.parquet
-*.bin
-*.npy
-*.npz
+*.aup3
 
-# ---- Model weights ----
-models/**
-!models/.gitkeep
-*.pt
-*.pth
-*.onnx
-*.ckpt
-*.safetensors
-
-# ---- OS cruft ----
+# ---- OS and editor clutter ----
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# ---- Editor / IDE ----
 .idea/
 .vscode/
 *.swp

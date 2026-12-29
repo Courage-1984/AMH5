@@ -43,7 +43,7 @@ def test_bumpers_are_what_holds_the_phone_sideways() -> None:
 
 
 def test_pads_barely_change_the_level_in_the_haptic_band() -> None:
-    assert level_error_db(CRADLE.pad_resonance_hz[1], 80) < 1.0  # gate 5 allows 1.5 dB
+    assert level_error_db(CRADLE.pad_resonance_hz[1], 80) < 1.0  # gate 7 allows 1.5 dB
     with pytest.raises(ValueError):
         level_error_db(100, 80)
 
