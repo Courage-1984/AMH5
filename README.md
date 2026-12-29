@@ -32,8 +32,13 @@ Tap a part to see what it does and follow its wires. **Rotate** on its card turn
 or a box on its own, to look at it from every side. The top bar holds the build guide,
 the parts list and the circuit drawings. It opens on the printed cradle with build 1 (UMC202HD);
 **Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
-current one. The address keeps the current rig, build,
-layers and selected part, so you can share a link to them.
+current one.
+
+At the right, **Next view** goes through fifteen views (hover over it to pick one). **Phone** and **Prints** open
+panels: X-Ray, keep-outs and dimensions for the phone, and each print alone in the middle of the screen or on the
+printer's bed. **Section** cuts the rig anywhere and fills the cut faces. At the left are the signal colours, the
+steps of the build guide, or a list of prints to tick off. **Copy link** shares exactly what is on the screen, and
+the `⋯` menu lists the keyboard shortcuts.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run
 `uv run python scripts/export_site_data.py`.

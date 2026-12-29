@@ -82,7 +82,7 @@ export function refresh() {
   all('[data-cradle-only]').forEach((b) => {
     const off = state.rig !== 'cradle';
     b.setAttribute('aria-disabled', String(off));
-    b.title = off ? CRADLE_ONLY : b.dataset.tip ?? '';
+    b.title = off ? CRADLE_ONLY : '';
   });
   $('explode').value = Math.round(state.explodeTarget * 100);
   $('explode-value').textContent = `${$('explode').value}%`;

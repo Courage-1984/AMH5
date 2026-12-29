@@ -217,7 +217,16 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
   bigger part in `PARENT` (`state.js`). `UMC202HD` / `UCA222` / `UMC404HD` is `state.audio` (`two_input` / `small_box` / `one_box`; stored names, never rename them). The orb's axes
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
-  Views, wiring, labels, shell, keep-outs and all view modes live in the tool strip (`#tool-strip`);
+  Zoom, Fit all, Flat view and Previous view sit under the orbit ball (`#camera-tools`). All other tools live in the
+  tool strip (`#tool-strip`). A tool opens one of three things: a menu that closes when you click elsewhere (`.menu`:
+  Wiring), a flyout to its left on hover, keyboard focus or tap (`.fly`, `js/flyout.js`: Views, Labels, Explode), or a
+  panel that stays open while you work in the scene (`.panel`, one at a time, `PANELS` in `ui.js`: Phone, Prints, Section).
+  The views are data in `js/views.js`. A view may bring settings (`VIEW_SETS`): `lend()` keeps the visitor's own and
+  `giveBack()` returns them with the next view, so change a setting through `setOption()` or call `takeOver()` first.
+  The section (`js/cut.js`) cuts everything but the desk and the laptop, and works out the filled faces from the meshes.
+  The print viewer (`showPrint()` in `js/turn.js`) hides the whole `world` and shows copies of one print.
+  The left side (`js/rail.js`) shows signal colours, guide steps or the print checklist; its ticks are kept in
+  `localStorage`. Whatever covers the scene must be left out by `freeArea()` (`js/camera.js`).
   the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.
   Rotate (`js/turn.js`, key `O`) turns a temporary copy of the selected phone, print, board or box about its
