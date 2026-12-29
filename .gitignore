@@ -23,3 +23,6 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
+
+# ---- Private reference PDFs (never commit) ----
+hardware/reference/DON't_COMMIT/
