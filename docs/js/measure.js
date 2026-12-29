@@ -48,7 +48,7 @@ export function addPoint(point) {
   return points.length;
 }
 const middle = new THREE.Vector3();
-// Keeps the dots the same size on the screen, and the figure beside the middle of the line.
+// Keeps the dots the same size on the screen, and the figure near the line but clear of both points.
 export function drawMeasure(free) {
   if (!points.length) return;
   dots.forEach((dot) => {
@@ -56,10 +56,17 @@ export function drawMeasure(free) {
     dot.scale.setScalar(Math.max(0.05, distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.012 / MM));
   });
   if (points.length < 2) return;
+  const { clientWidth: w, clientHeight: h } = renderer.domElement, clamp = THREE.MathUtils.clamp;
+  const onScreen = (v) => ({ x: (v.x * 0.5 + 0.5) * w, y: (v.y * -0.5 + 0.5) * h });
+  const ends = points.map((p) => onScreen(middle.copy(p).multiplyScalar(MM).project(camera)));
   middle.copy(points[0]).add(points[1]).multiplyScalar(0.5 * MM).project(camera);
   readout.hidden = middle.z > 1;
   if (readout.hidden) return;
-  const { clientWidth: w, clientHeight: h } = renderer.domElement, clamp = THREE.MathUtils.clamp;
-  const x = (middle.x * 0.5 + 0.5) * w + 14, y = (middle.y * -0.5 + 0.5) * h + 14;
-  readout.style.transform = `translate(${Math.round(clamp(x, free.x + 4, free.x + free.w - readout.offsetWidth - 4))}px, ${Math.round(clamp(y, free.y + 4, free.y + free.h - readout.offsetHeight - 4))}px)`;
+  const at = onScreen(middle), wide = readout.offsetWidth, high = readout.offsetHeight, CLEAR = 14;
+  const place = (x, y) => [clamp(x, free.x + 4, free.x + free.w - wide - 4), clamp(y, free.y + 4, free.y + free.h - high - 4)];
+  const covers = ([x, y]) => ends.some((p) => p.x > x - CLEAR && p.x < x + wide + CLEAR && p.y > y - CLEAR && p.y < y + high + CLEAR);
+  const [low, top, left, right] = [Math.max(...ends.map((p) => p.y)), Math.min(...ends.map((p) => p.y)), Math.min(...ends.map((p) => p.x)), Math.max(...ends.map((p) => p.x))];
+  const places = [[at.x + 14, at.y + 14], [at.x - wide / 2, low + CLEAR + 2], [at.x - wide / 2, top - high - CLEAR - 2], [right + CLEAR + 2, at.y], [left - wide - CLEAR - 2, at.y]].map((p) => place(...p));
+  const [x, y] = places.find((p) => !covers(p)) ?? places[0];
+  readout.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }

@@ -28,6 +28,7 @@ __all__ = [
     "modulus_for_kpa",
     "mount_resonance_hz",
     "press_dip_mm",
+    "rest_tilt_mm",
 ]
 
 GRAVITY = 9.80665
@@ -187,6 +188,18 @@ def press_dip_mm(
     move = np.linalg.solve(_stiffness(springs) * modulus_kpa, _load(at, force_n))
     unit = _load(at, 1.0)
     return float(move @ unit) * 1000
+
+
+def rest_tilt_mm(modulus_kpa: float, cradle: CradleSpec = CRADLE) -> tuple[float, float]:
+    """How much lower the phone's bottom edge, and its right edge, rest than the opposite one.
+
+    The phone's weight is taken to act at its centre, which Apple does not state.
+    """
+    springs = _pad_springs(cradle.pads, cradle.cavity_depth_mm) + _bumper_springs(cradle)
+    weight = (DEVICE.mass_g + cradle.sensor_mass_g) / 1000 * GRAVITY
+    centre = (PHONE.width_mm / 2, PHONE.length_mm / 2)
+    move = np.linalg.solve(_stiffness(springs) * modulus_kpa, _load(centre, weight))
+    return float(-move[3] * PHONE.length_mm), float(move[4] * PHONE.width_mm)
 
 
 def lift_off_force_n(

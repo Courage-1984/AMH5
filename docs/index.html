@@ -37,8 +37,8 @@
   <div id="notes">
     <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
     <ul id="keepout-legend" class="surface" aria-label="Keep-out colours" hidden>
-      <li class="no-metal">No metal</li>
-      <li class="no-magnets">No magnets</li>
+      <li class="no-metal">No metal or conductors</li>
+      <li class="no-magnets">No magnets or steel</li>
       <li class="keep-open">Keep open</li>
     </ul>
   </div>
@@ -67,15 +67,16 @@
     <button class="switch" data-path="C" title="Replaces Path B">Path C</button>
     <button class="switch" data-path="S">Buttons</button>
     <button class="switch" data-path="P">Phone audio</button>
-    <div class="segments wide" role="group" aria-label="Audio setup">
-      <button data-audio="small_box">Small box</button>
-      <button data-audio="one_box">One box</button>
+    <hr />
+    <p class="caption" id="audio-caption">Audio</p>
+    <div class="segments wide" role="group" aria-labelledby="audio-caption">
+      <button data-audio="small_box" title="Small box">UCA222</button>
+      <button data-audio="one_box" title="One box">UMC404HD</button>
     </div>
-    <div class="row">Hub
-      <div class="segments" role="group" aria-label="Sensor hub">
-        <button data-hub="soldered">Soldered</button>
-        <button data-hub="breadboard">Breadboard</button>
-      </div>
+    <p class="caption" id="hub-caption">Sensor board</p>
+    <div class="segments wide" role="group" aria-labelledby="hub-caption">
+      <button data-hub="soldered">Soldered</button>
+      <button data-hub="breadboard">Breadboard</button>
     </div>
   </div>
 

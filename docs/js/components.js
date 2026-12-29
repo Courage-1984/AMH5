@@ -37,9 +37,9 @@ const parts = rig.parts;
 const SHORT = {
   phone: ['iPhone 14 Plus', 'The phone being measured, without a case.', [`${PHONE_SIZE} mm`, `${device.mass_g} g`]],
   taptic: ['Taptic Engine', 'Makes the vibration you feel.', ['Lower right from rear', `~${lra.x_max_mm - lra.x_min_mm} × ${lra.y_max_mm - lra.y_min_mm} mm`]],
-  cradle_shell: ['Phone cradle', 'Holds the phone screen-up without hard contact.', ['Module 1 of 4', 'Soft pads', 'Not print-ready']],
+  cradle_shell: ['Phone cradle', 'Holds the phone screen-up without hard contact.', ['Stands alone', 'Soft pads', 'Not print-ready']],
   cradle_pads: ['Pads', 'Stop vibration reaching the shell.', [`Target ${rig.cradle.pad_resonance_hz.join('–')} Hz`]],
-  cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', [`${rig.cradle.min_clearance_mm} mm clearance`]],
+  cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', ['Slide catch', `${rig.cradle.min_clearance_mm} mm clearance`]],
   sensor_connector: ['Sensor plugs', 'Unplug the sensors so the phone lifts out.', ['6-way and 2-way', 'Keyed', 'JST XH']],
   foam: ['Foam block', 'Reference mount for comparison.', [`${FOAM_MM} mm`, 'Open-cell']],
   cloth: ['Microfibre cloth', 'Protects the screen when face-down.', ['Foam rig only']],
@@ -209,30 +209,30 @@ export const COMPONENT_DB = {
     safety: 'Bare piezo drops can hit 20–50 V. Diode leakage shifts the 1.65 V midpoint, so measure it before settling on a diode.'
   },
   cradle_shell: {
-    name: 'Module 1: Phone Cradle',
+    name: 'Phone Cradle',
     path: 'mech', badge: 'Main Rig',
-    role: 'Holds the phone screen-up and usable. The phone floats on soft pads and never touches hard plastic, which would damp it and add rattle. It is a separate print from the other three modules, so that a change to one does not mean printing everything again.',
-    spec: `Phone bay: ${rig.cradle.bay_outside_mm.map((v) => v.toFixed(0)).join(' × ')} mm outside | Height: ${rig.cradle.height_mm.toFixed(1)} mm\nGap to phone: ${rig.cradle.wall_gap_mm} mm | Wall and floor: ${rig.cradle.wall_mm} mm\nCavity under the rear glass: ${rig.cradle.cavity_depth_mm} mm`,
+    role: 'Holds the phone screen-up and usable. The phone floats on soft pads and never touches hard plastic, which would damp it and add rattle. Nothing else touches it. The slot for the sensor wires is open at the top, so the phone lifts out with its plugs still on.',
+    spec: `Phone bay: ${rig.cradle.bay_outside_mm.map((v) => v.toFixed(0)).join(' × ')} mm outside | Height: ${rig.cradle.height_mm.toFixed(1)} mm\nWalls end ${rig.cradle.wall_drop_mm} mm lower than the model's glass: the real phone settles into its foam\nGap to phone: ${rig.cradle.wall_gap_mm} mm | Wall and floor: ${rig.cradle.wall_mm} mm\nCavity under the rear glass: ${rig.cradle.cavity_depth_mm} mm`,
     safety: 'Starting dimensions, not print-ready. Lock and measure the parts first. Use nylon or brass fasteners near the phone, never steel or magnets.'
   },
   cradle_pads: {
     name: 'Printed Cradle: Soft Pads',
     path: 'mech', badge: 'Main Rig',
-    role: 'Replaceable open-cell foam strips that carry the phone near its perimeter, clear of the camera, the ports and the sensor cavity. Soft bumpers at all four corners and on both long edges stop it sliding, also while the Lightning plug goes in.',
+    role: 'Replaceable open-cell foam strips that carry the phone near its perimeter, clear of the camera, the ports and the sensor cavity. The one in the middle of the bottom edge steadies the phone while you type. Soft bumpers at all four corners and on both long edges stop it sliding, also while the Lightning plug goes in.',
     spec: `Target resonance of phone on pads: ${rig.cradle.pad_resonance_hz.join('–')} Hz`,
-    safety: 'Check the resonance with a tap test. Printed TPU is not a proven isolator.'
+    safety: 'Avoid the top right corner of the screen, above the camera: about half a newton, a normal light tap, starts to lift the phone there. Check the resonance with a tap test.'
   },
   cradle_hatch: {
     name: 'Printed Cradle: Sensor Hatch',
     path: 'mech', badge: 'Main Rig',
-    role: 'A removable plate under the sensors, so they can be reached without lifting the phone out.',
-    spec: `Clearance around sensors and wires: at least ${rig.cradle.min_clearance_mm} mm`,
+    role: 'A removable plate under the sensors, so they can be reached without lifting the phone out. It rests against a ledge, two tongues hold one end, and a slide catch holds the other.',
+    spec: `Ledge: ${rig.cradle.hatch_ledge_mm} mm all round\nClearance around sensors and wires: at least ${rig.cradle.min_clearance_mm} mm`,
     safety: 'Nothing on the phone may touch the hatch: it would become part of the measurement.'
   },
   sensor_connector: {
     name: 'Keyed Plugs: Sensors to Hub',
     path: 'mech', badge: 'Sensor hub',
-    role: 'The accelerometer has a 6-way plug and the piezo its own 2-way plug, so neither can go into the other\'s socket or in backwards. Pull both and the phone lifts out with its sensors still on.',
+    role: 'The accelerometer has a 6-way plug and the piezo its own 2-way plug, so neither can go into the other\'s socket or in backwards. Pull both, open the tie on the rail, and the phone lifts out with its sensors still on.',
     spec: `JST XH, ${parts.sensor_connector.notes}\n6-way, pins 1 to 6: GND, SDO, SCL, SDA, CS, VIN\n2-way, pins 1 and 2: ceramic, brass`,
     safety: 'Unplug USB before joining or parting the 6-way plug. Check each pin against the drawing: ready-made leads differ in colour order.'
   },
@@ -274,7 +274,7 @@ Object.entries(SMALL_PARTS).forEach(([id, { card: [title, line = '', facts = [],
 });
 
 // The part that owns a wire end, such as 'mems.SCL'.
-const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', mixer: 'mixer_board', mixer_in: 'mixer_jack', mixer_plug: 'phone_lead', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
+const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', mixer: 'mixer_board', mixer_in: 'mixer_jack', mixer_plug: 'phone_lead', base: 'control_board', pod: 'pod_plug', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
   sw1: 'button_sync', sw2: 'button_mark', led1: 'status_led', umc: 'umc404hd', uca: 'uca222' };
 export const partOfEnd = (end) => OWNERS[end.split('.')[0]] ?? end.split('.')[0];
 // The inspector entry of a net's wires.
@@ -292,8 +292,8 @@ export const netAvailable = (net) => net.ends.slice(1).some((to, i) => wireShown
 const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve',
   'phone.lightning': 'Lightning port', 'lightning_adapter.plug': 'Adapter', 'led1.anode': 'Light long leg', 'led1.cathode': 'Light short leg',
   'hub.mic': 'Hub signal out', 'hub.inst': 'Hub signal out', 'hub.shield': 'Hub shield out', 'mixer.gnd': 'Mixer GND', 'uca.left': 'Left centre', 'uca.left_gnd': 'Left ring', 'uca.right': 'Right centre', 'uca.right_gnd': 'Right ring' };
-const OWNER_NAMES = { hub: 'Hub GND', sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
-const PLUG_NAMES = { mixer_plug: 'Mixer plug', mixer_in: 'Mixer socket', hub_a: '6-way pin', hub_b: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
+const OWNER_NAMES = { base: 'Base GND', hub: 'Hub GND', sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
+const PLUG_NAMES = { pod: 'Pod pin', mixer_plug: 'Mixer plug', mixer_in: 'Mixer socket', hub_a: '6-way pin', hub_b: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
 function endName(end) {
   if (END_NAMES[end]) return END_NAMES[end];
   const [owner, contact] = end.split('.');
@@ -307,8 +307,8 @@ export const netTitle = (name) => `${name.replace(/^BTN_(\w+)_S$/, '$1 button').
 export function netCard(name) {
   const net = netlist.nets.find((n) => n.name === name);
   const warn = name.startsWith('3V3') ? `${pins.logic_voltage} V only.` : name === 'ADC' ? SHORT.pathc_circuit[3] : '';
-  // A card has little room, so it leaves out the hole where the signal leaves the hub.
-  const ends = net.ends.filter((end) => !/^hub\.(mic|inst|shield)$/.test(end));
+  // A card has little room, so it leaves out the joints between a board and its lead.
+  const ends = net.ends.filter((end) => !/^(hub\.(mic|inst|shield)|base\.gnd)$/.test(end));
   return { ...COMPONENT_DB[partOfNet(net)], name: netTitle(name), line: ends.map(endName).join(' → '), facts: [], warn };
 }
 // Card text for any selection: a part ID, or 'net:SCK' for one wire.

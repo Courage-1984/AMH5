@@ -98,7 +98,7 @@ The small box is the default.
 
 With the small box, the phone's sound goes: Lightning adapter, shielded 3.5 mm lead, mixer
 socket, R8 (left) and R9 (right), then the UCA222's white input. The mixer sits in its own small
-box in the audio dock:
+board in the audio tray:
 
 | Mixer socket | Goes to |
 | --- | --- |

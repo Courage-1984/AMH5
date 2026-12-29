@@ -6,6 +6,8 @@ import { VIEW_NAMES } from './camera.js';
 
 const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
 const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', ...Object.keys(FLAGS)];
+// Prints that were renamed or merged, so that old links still open the right part.
+const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'audio_tray', dovetails: 'electronics_base', mixer_box: 'audio_tray' };
 const validPart = (id) => Object.hasOwn(COMPONENT_DB, id) || netlist.nets.some((n) => `net:${n.name}` === id);
 
 // Reads the address into the state. Unknown values are ignored. Returns whether there were any settings.
@@ -20,7 +22,8 @@ export function readUrl() {
   if (q.get('hub') === 'breadboard') state.hubBuild = 'breadboard';
   if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
-  if (validPart(q.get('part') ?? '')) state.selected = q.get('part');
+  const part = q.get('part') ?? '', known = Object.hasOwn(RENAMED, part) ? RENAMED[part] : part;
+  if (validPart(known)) state.selected = known;
   if (['30', '0'].includes(q.get('shell'))) state.shellOpacity = Number(q.get('shell')) / 100;
   const explode = Number(q.get('explode'));
   if (explode > 0 && explode <= 100) state.explodeTarget = state.explodeCurrent = explode / 100;

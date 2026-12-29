@@ -11,7 +11,8 @@ import * as bench from './bench.js';
 import * as cradle from './cradle.js';
 import * as phoneParts from './phone.js';
 import { applyLayout, cloth, fingerGroup, foam1, placeMovingParts } from './rig.js';
-import { movePulses, updateWiring, wires } from './wiring.js';
+import { printOf } from './prints.js';
+import { cableLength, movePulses, updateWiring, wires } from './wiring.js';
 import { drawScopes, isActive, recorder, stepSimulation, triggerPulse } from './scope.js';
 import * as signals from './signals.js';
 import { applyVisualState } from './visual.js';
@@ -61,7 +62,7 @@ function frame(now) {
 const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
-    THREE, MM, toScene, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
+    THREE, MM, toScene, cableLength, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
     foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }

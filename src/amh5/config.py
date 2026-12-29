@@ -298,7 +298,8 @@ class ControlSpec:
     #: Divider that brings the 3.3 V pulse down to line level.
     pulse_series_ohms: float = 10_000.0
     pulse_shunt_ohms: float = 1_000.0
-    #: Pressing a button shakes the cradle: ignore haptic data this close to a press.
+    #: Ignore haptic data this close to a press. The buttons are in a pod of their own, so a
+    #: press may no longer reach the phone: keep this until the bench check has measured it.
     press_blank_s: float = 0.25
 
     @property
@@ -758,6 +759,9 @@ PARTS: dict[str, PartSpec] = {
         (12.0, 12.0, 7.3),
         notes="Silent or soft type: a click would be recorded. Size without the cap.",
     ),
+    "pod_connector": PartSpec(
+        "JST XH plug with side-entry header, 4-way", (12.4, 14.5, 6.1), notes="2.5 pitch"
+    ),
     "led": PartSpec("3 mm green LED", (3.0, 3.0, 5.0)),
     "sync_socket": PartSpec("3.5 mm panel socket", None),
     "umc404hd": PartSpec("Behringer UMC404HD", (292.0, 130.0, 46.0), 1200.0),
@@ -817,15 +821,28 @@ class CradleSpec:
     sensor_cavity: Rect = Rect(10.5, 106.5, 68.5, 143.5)
     button_scallop_y_mm: tuple[float, float] = (26.0, 68.0)  # edge x = 78.07
     side_button_scallop_y_mm: tuple[float, float] = (40.0, 65.0)  # edge x = 0
-    #: The rig is four separate prints side by side. Each width includes the joint on its
-    #: phone side. Dovetails lock them; a strip of thin foam tape fills each joint, so that a
-    #: press on a button shakes the phone less.
-    joint_mm: float = 1.5
-    hub_width_mm: float = 56.0  # beside the phone
-    electronics_bay_width_mm: float = 36.0  # and the button strip beyond it
-    audio_dock_width_mm: float = 183.0  # small box only
-    side_module_length_mm: float = 118.4
-    audio_dock_length_mm: float = 128.4
+    #: The cradle stands alone. No other print may come this near, so that a press or a tug
+    #: elsewhere cannot reach the phone through plastic.
+    cradle_gap_mm: float = 20.0
+    #: The phone settles 0.75 to 1.5 mm into its foam, so the walls end this far below the glass.
+    wall_drop_mm: float = 1.5
+    #: The electronics base is one plate with two trays that lift out, so a board of another size
+    #: costs one small reprint. The sync board lies in the strip beyond the ESP32-S3's tray.
+    electronics_base_mm: tuple[float, float] = (118.4, 114.5)  # along, across
+    hub_tray_mm: tuple[float, float] = (61.0, 51.0)
+    esp32_tray_mm: tuple[float, float] = (111.0, 34.0)
+    tray_floor_mm: float = 1.6
+    sync_strip_width_mm: float = 24.0
+    button_pod_mm: tuple[float, float] = (46.0, 62.0)
+    button_pod_lead_mm: tuple[float, float] = (300.0, 500.0)  # shortest and longest
+    audio_tray_mm: tuple[float, float] = (96.0, 88.0)  # small box only: mixer and sound card
+    foam_tape_mm: float = 1.5  # under the sync board and the mixer
+    #: Fits over the bottom corner of the phone while the sensors go on, then comes off.
+    jig_mm: tuple[float, float] = (45.0, 72.0)
+    jig_gap_mm: float = 0.2  # play around each sensor
+    hatch_ledge_mm: float = 2.0
+    hatch_catch_mm: tuple[float, float] = (12.0, 24.0)
+    esp32_post_mm: float = 2.4  # hook posts; thinner ones snap across the printed layers
     #: Soft corner bumpers follow Apple's corner profile between these two of its points.
     #: They stop the phone sliding any way, and stay clear of the ports.
     corner_bumper_points: tuple[int, int] = (2, 5)
@@ -837,9 +854,9 @@ class CradleSpec:
     vent_slot_mm: tuple[float, float] = (44.0, 3.0)  # across, along
     vent_y_mm: tuple[float, ...] = (20.4, 32.4, 44.4, 56.4, 68.4, 80.4)
     hub_first_row_y_mm: float = 112.4  # Apple y of the hub's row 1, the first sensor wire
-    #: Strip along the outer edge of the electronics bay for the buttons and the light.
-    button_shelf_width_mm: float = 24.0
-    cable_holder_mm: float = 33.0  # reaches out in front, for the Lightning cable
+    cable_holder_mm: float = 45.0  # reaches out in front and grips the Lightning cable
+    cable_holder_x_mm: float = 38.0  # beside the port, so that the cable has to make a loose bend
+    lightning_loop_mm: float = 60.0  # least free cable between the plug and the grip
     #: Every way the phone can swing on its pads should fall in this band.
     pad_resonance_hz: tuple[float, float] = (10.0, 25.0)
     #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
@@ -852,6 +869,7 @@ class CradleSpec:
         Rect(3.0, 44.0, 15.0, 79.0),
         Rect(3.0, 145.0, 19.0, 157.0),
         Rect(62.0, 145.0, 75.0, 157.0),
+        Rect(30.0, 147.0, 50.0, 157.0),  # under the space bar: typing lifts the phone less
     )
 
     @property
@@ -864,18 +882,29 @@ class CradleSpec:
     def modules_mm(self) -> dict[str, tuple[float, float]]:
         """Outside (length, width) of each printed module, for the printer's bed."""
         length, width = self.bay_outside_mm
-        bay = self.electronics_bay_width_mm + self.button_shelf_width_mm
+        hatch = 2 * self.hatch_ledge_mm - 0.6
+        cavity = self.sensor_cavity
         return {
             "phone_cradle": (length + self.cable_holder_mm, width),
-            "sensor_hub": (self.side_module_length_mm, self.hub_width_mm - self.joint_mm),
-            "electronics_bay": (self.side_module_length_mm, bay - self.joint_mm),
-            "audio_dock": (self.audio_dock_length_mm, self.audio_dock_width_mm - self.joint_mm),
+            "sensor_hatch": (
+                cavity.y_max_mm - cavity.y_min_mm + hatch,
+                cavity.x_max_mm - cavity.x_min_mm + hatch,
+            ),
+            "hatch_catch": self.hatch_catch_mm,
+            "electronics_base": self.electronics_base_mm,
+            "hub_tray": self.hub_tray_mm,
+            "esp32_tray": self.esp32_tray_mm,
+            "button_pod": self.button_pod_mm,
+            "audio_tray": self.audio_tray_mm,
+            "sensor_jig": self.jig_mm,
         }
 
     @property
     def height_mm(self) -> float:
-        """Overall height with the walls level with the front glass."""
-        return self.foot_mm + self.floor_mm + self.cavity_depth_mm + PHONE.depth_mm
+        """Overall height of the walls, a little below the front glass."""
+        return (
+            self.foot_mm + self.floor_mm + self.cavity_depth_mm + PHONE.depth_mm - self.wall_drop_mm
+        )
 
 
 CRADLE = CradleSpec()
@@ -1014,16 +1043,22 @@ NETLIST: tuple[Net, ...] = (
     Net("PHONE_MIX", "audio", ("r8.2", "r9.2", "uca.left"), "green", _SMALL),
     Net("MIX_GND", "audio", ("mixer_in.sleeve", "mixer.gnd", "uca.left_gnd"), "black", _SMALL),
     Net("USB_UCA", "audio", ("uca.USB", "laptop.USB_3"), "cable", _SMALL),
-    # Buttons, light and sync pulse. *sync* is the socket on the cradle's bay.
+    # Buttons, light and sync pulse. *sync* is the socket on the electronics base; *pod* is the
+    # 4-way plug of the button pod. Its resistors stay on the base, next to the pins they protect.
     Net("BTN_SYNC", "sync", ("esp32.J1-5", "r14.1"), "yellow"),
-    Net("BTN_SYNC_S", "sync", ("r14.2", "sw1.1"), "yellow"),
+    Net("BTN_SYNC_S", "sync", ("r14.2", "pod.2", "sw1.1"), "yellow"),
     Net("BTN_MARK", "sync", ("esp32.J1-6", "r15.1"), "blue"),
-    Net("BTN_MARK_S", "sync", ("r15.2", "sw2.1"), "blue"),
+    Net("BTN_MARK_S", "sync", ("r15.2", "pod.3", "sw2.1"), "blue"),
     Net("LED", "sync", ("esp32.J1-7", "r5.1"), "green"),
-    Net("LED_A", "sync", ("r5.2", "led1.anode"), "green"),
+    Net("LED_A", "sync", ("r5.2", "pod.4", "led1.anode"), "green"),
     Net("PULSE", "sync", ("esp32.J1-8", "r6.1"), "orange"),
     Net("SYNC", "sync", ("r6.2", "r7.1", "sync.tip"), "purple"),
-    Net("GND_BTN", "sync", ("esp32.J3-22", "led1.cathode", "sw2.2", "sw1.2"), "black"),
+    Net(
+        "GND_BTN",
+        "sync",
+        ("esp32.J3-22", "base.gnd", "pod.1", "led1.cathode", "sw2.2", "sw1.2"),
+        "black",
+    ),
     Net("GND_SYNC", "sync", ("esp32.J3-21", "r7.2", "sync.sleeve"), "black"),
     Net("SYNC_ONE", "sync", ("sync_plug.tip", "umc.in4_tip"), "purple", _ONE),
     Net("SYNC_GND_ONE", "sync", ("sync_plug.sleeve", "umc.in4_sleeve"), "black", _ONE),

@@ -492,6 +492,7 @@
       "path": "sync",
       "ends": [
         "r14.2",
+        "pod.2",
         "sw1.1"
       ],
       "colour": "yellow",
@@ -514,6 +515,7 @@
       "path": "sync",
       "ends": [
         "r15.2",
+        "pod.3",
         "sw2.1"
       ],
       "colour": "blue",
@@ -536,6 +538,7 @@
       "path": "sync",
       "ends": [
         "r5.2",
+        "pod.4",
         "led1.anode"
       ],
       "colour": "green",
@@ -570,6 +573,8 @@
       "path": "sync",
       "ends": [
         "esp32.J3-22",
+        "base.gnd",
+        "pod.1",
         "led1.cathode",
         "sw2.2",
         "sw1.2"

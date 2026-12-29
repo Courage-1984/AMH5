@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { state } from './state.js';
 import { esp, pathCBoard } from './bench.js';
-import { controlBoard } from './controls.js';
-import { anchorZ, bayFloorY, lanes, usbX } from './cradle.js';
+import { controlBoard, podBoard } from './controls.js';
+import { cradle, floorTop, grip, outerX } from './cradle.js';
+import { hubSeat, lanes } from './prints.js';
 import { PLUG, hub } from './hub.js';
 import { mixer } from './audio.js';
+import { pinPosition } from './parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -45,7 +47,7 @@ function arch(a, b, height) {
   return new THREE.CubicBezierCurve3(a, V(a.x, top, a.z), V(b.x, top, b.z), b).getPoints(48);
 }
 
-const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(r[2-4]|d[12])\./, pathCBoard], [/^(r[89]|mixer|mixer_in)\./, mixer], [/^(r[5-7]|r1[45]|sw\d|led1|sync)\./, controlBoard]];
+const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(r[2-4]|d[12])\./, pathCBoard], [/^(r[89]|mixer|mixer_in)\./, mixer], [/^(r[5-7]|r1[45]|sync|base|pod)\./, controlBoard], [/^(sw\d|led1)\./, podBoard]];
 export const boardOf = (end) => BOARDS.find(([pattern]) => pattern.test(end))?.[1] ?? null;
 export const isSensor = (end) => /^(mems|piezo)\./.test(end);
 
@@ -56,15 +58,16 @@ const pastCorner = (end) => (end === 'piezo.brass' ? 49.1 : 46.5);
 const cavityStart = (end, s, level, z) => (end.startsWith('piezo')
   ? [s, V(s.x - 0.5, level, s.z), V(-22, level, pastCorner(end)), V(-41, level, pastCorner(end))]
   : [s, V(s.x - 1, level, s.z - 0.6), V(-44, level, z)]);
-// Out of the sensor, across the cavity and through the plug to its contact on the hub.
+// Out of the sensor, across the cavity, over the rail outside the slot, then in a loose loop to the plug on the hub.
 function throughCavity(end, s, contact) {
-  const y = contact.y + PLUG.rise, back = contact.x + PLUG.back, z = contact.z;
-  return [[...cavityStart(end, s, bayFloorY + 7.8 + (CAVITY_LEVEL[end] ?? 1.35), z), V(back + 1, y, z), V(contact.x + 6, y, z), contact], 5];
+  const y = contact.y + PLUG.rise, back = contact.x + PLUG.back, z = contact.z, level = cradle.position.y + floorTop + 7.8 + (CAVITY_LEVEL[end] ?? 1.35);
+  const over = Math.max(level, y - 2) + 8;
+  return [[...cavityStart(end, s, level, z), V(-outerX - 4, level, z), V(-outerX - 10, over, z), V(back + 7, over, z), V(back + 1.5, y, z), V(contact.x + 6, y, z), contact], 5];
 }
 // On Path C the piezo's wires pass over the hub to their own board, the brass one above the other.
 function overHub(end, s, pin) {
-  const brass = end === 'piezo.brass', z = hub.position.z + (brass ? 2.6 : 0), y = brass ? 29 : 26;
-  return [[...cavityStart(end, s, 12.4, z), V(-49, 12.4, z), V(-66, y, z), V(-98, y, z), V(pin.x, y, pin.z), pin], 5];
+  const brass = end === 'piezo.brass', z = hub.position.z + (brass ? 2.6 : 0), y = hub.position.y + (brass ? 21.4 : 18.4), level = cradle.position.y + 12.4;
+  return [[...cavityStart(end, s, level, z), V(-52, level, z), V(hub.position.x + 16, y, z), V(hub.position.x - 16, y, z), V(pin.x, y, pin.z), pin], 5];
 }
 // From a sensor on the upturned phone, over its edge and down to the hub. Each wire crosses the phone at its own height.
 const OVER_LEVEL = { 'mems.GND': 0, 'mems.SDO': 1, 'mems.SCL': 2, 'mems.SDA': 3, 'mems.CS': 4, 'mems.VIN': 5 };
@@ -89,85 +92,133 @@ function overPhoneC(end, s, pin) {
 const HUB_LANE = { GND: 0, MISO: 1, SCK: 2, MOSI: 3, CS: 4 };
 function toHub(name, a, b, cradled) {
   const y = a.y + ({ GND: 9.2, '3V3': 3.4 }[name] ?? 6.2), up = V(a.x, y, a.z), down = V(b.x, y, b.z);
+  if (name === '3V3' && !cradled) return [[a, up, V(b.x - 16, y, b.z), down, b], 5];   // round the piezo's way out
   if (!cradled || !(name in HUB_LANE)) return [[a, up, down, b], 5];
-  const x = lanes.x - HUB_LANE[name] * lanes.pitch;
+  const x = lanes.x + (hub.position.x - hubSeat.x) - HUB_LANE[name] * lanes.pitch;
   return [[a, up, V(x, y, a.z + 11), V(x, y, b.z - (name === 'GND' ? 11 : 0)), down, b], 5];
 }
 
-// From the ESP32-S3 over its board to the button strip. Each wire has its own height, so none touch.
+// From the ESP32-S3 over its board to the sync board. Each wire has its own height, so none touch.
 const BUTTON_LEVEL = { GND_BTN: 0, GND_SYNC: 1, PULSE: 0, LED: 1, BTN_MARK: 2, BTN_SYNC: 3 };
 function toButtons(name, a, b) {
   const y = esp.position.y + 6.8 + 1.5 * BUTTON_LEVEL[name];
-  if (name === 'GND_SYNC') return [[a, V(a.x, y, a.z), V(b.x, y, b.z), b], 5];
-  const knee = name === 'GND_BTN' ? b.x : b.x + 5;
-  // Past both buttons, low enough to leave them in sight.
-  if (name === 'BTN_SYNC') return [[a, V(a.x - 1.5, y, a.z), V(knee, y, a.z), V(knee, b.y + 8, a.z + 24), V(knee, b.y + 8, b.z - 6), V(b.x, b.y + 8, b.z), b], 4.2];
-  return [[a, V(a.x - 1.5, y, a.z), V(knee, y, a.z), V(b.x, y, b.z), b], 5];
+  if (name.startsWith('GND')) return [[a, V(a.x, y, a.z), V(b.x, y, name === 'GND_BTN' ? a.z : b.z), V(b.x, y, b.z), b], 5];
+  return [[a, V(a.x - 1.5, y, a.z), V(b.x + 5, y, a.z), V(b.x, y, b.z), b], 5];
 }
+
+// --- Cables with a jacket ---
+// One conductor beside the middle line of its cable: *across* to the side and *up*, in millimetres.
+function strand(middle, across, up) {
+  const Y = V(0, 1, 0), way = middle.slice(1).map((p, i) => p.clone().sub(middle[i]).normalize());
+  let last = V(1, 0, 0);
+  const sides = way.map((d) => { const side = d.clone().cross(Y); if (side.length() > 0.2) last = side.normalize(); return last; });
+  const ups = way.map((d, i) => sides[i].clone().cross(d));
+  const between = (list, i) => {
+    const [p, q] = [list[Math.max(0, i - 1)], list[Math.min(list.length - 1, i)]], m = p.clone().add(q).normalize();
+    return m.divideScalar(Math.max(0.4, m.dot(q)));
+  };
+  return middle.map((p, i) => p.clone().addScaledVector(between(sides, i), across).addScaledVector(between(ups, i), up));
+}
+// The pod's lead: over the front of the base, down to the desk and round to the left side of the pod, with length to spare.
+// In this order no two wires cross at either end.
+const POD_WIRES = { 1: [0.6, 0.6], 2: [0.6, -0.6], 3: [-0.6, 0.6], 4: [-0.6, -0.6] };
+function podMiddle(cradled) {
+  const { x, y, z } = controlBoard.position, end = podBoard.position, level = y + 7.8, desk = 2.3;
+  const into = [V(end.x - 40, end.y + 13, end.z - 13), V(end.x - 24, end.y + 13, end.z - 13)];
+  if (cradled) {
+    const left = end.x - 112;
+    return [V(x, level, z + 47), V(x, level, z + 78), V(x, desk, z + 98), V(x, desk, 134), V(left, desk, 134), V(left, desk, into[0].z), V(end.x - 60, desk, into[0].z), ...into];
+  }
+  const left = end.x - 48;
+  return [V(x, level, z + 47), V(x, level, z + 50), V(x, desk, z + 66), V(left, desk, z + 66), V(left, desk + 1, into[0].z), ...into];
+}
+function podLead(w, a, b, cradled) {
+  const [across, up] = POD_WIRES[w.from.at(-1)], path = strand(podMiddle(cradled), across, up), end = path.at(-1);
+  return [[a, V(a.x, a.y + 3.2, a.z), V(a.x, path[0].y, a.z + 13), ...path, V(b.x, end.y, end.z), b], 10];
+}
+// The recorded piezo signal leaves the hub in one shielded cable, on the side away from the button pod.
+function piezoMiddle(w, cradled) {
+  const { x, y, z } = hub.position, toBox = w.to.startsWith('umc'), end = pinPosition(w.to);
+  if (cradled) {
+    const level = Math.max(y + 15.4, pinPosition(w.from).y + 12), edge = controlBoard.position.x - 24, start = [V(x - 27, level, z + 9.7), V(edge, level, z + 9.7)];
+    if (toBox) return [...start, V(edge - 44, 2.3, z + 34), V(end.x, 2.3, z + 34), V(end.x, end.y, end.z + 16)];
+    return [...start, V(edge, level, end.z), V(edge - 16, level, end.z)];
+  }
+  // Round the front of the phone, along the desk.
+  const turn = toBox ? 150 : 106, far = x - 10.5;
+  const last = toBox ? [V(turn, 2.3, end.z), V(end.x - 16, end.y, end.z)] : [V(turn, 2.3, -48), V(128, 16, -48)];
+  const level = Math.max(y + 14, pinPosition(w.from).y + 12);
+  return [V(far, level, z + 23), V(far, level, z + 34), V(far, 2.3, z + 62), V(far, 2.3, 112), V(turn, 2.3, 112), ...last];
+}
+function piezoOut(w, a, b, cradled) {
+  const ground = w.from === 'hub.shield', toBox = w.to.startsWith('umc');
+  const path = strand(piezoMiddle(w, cradled), 0, (ground ? -0.6 : 0.6) * (!toBox && cradled ? -1 : 1)), first = path[0], end = path.at(-1);
+  const out = [V(a.x, first.y, a.z)];
+  const into = toBox ? [cradled ? V(b.x, b.y, b.z + 12) : V(b.x - 12, b.y, b.z)] : [V(b.x, end.y, b.z)];
+  return [[a, ...out, ...path, ...into, b], 10];
+}
+export const SHEATHS = [
+  { part: 'pod_lead', colour: 0x45475a, radius: 2, holds: (w) => boardOf(w.from) === controlBoard && boardOf(w.to) === podBoard, centre: () => fillet(podMiddle(state.rig === 'cradle'), 10) },
+  { part: 'piezo_lead', colour: 0x3b4a63, radius: 1.5, holds: (w) => boardOf(w.from) === hub && /^(trs|umc)\./.test(w.to), centre: (w) => fillet(piezoMiddle(w, state.rig === 'cradle'), 10) }
+];
+
 // The two conductors of a lead run one above the other: signal on top, ground below.
 const levelOf = (end) => (/sleeve|gnd/.test(end) ? 1 : 3.4);
 // Phone sound, from the 3.5 mm plug to the audio box (or by way of the mixer board).
 function phoneLead(w, a, b, cradled) {
-  const y = levelOf(w.to), toBox = cradled ? 1 : -1, end = [V(b.x + toBox * 12, b.y, b.z), b];
+  const y = levelOf(w.to);
   if (w.to.startsWith('umc')) {
-    const second = w.to.includes('in2'), z = a.z + toBox * (second ? 9 : 17);
-    const x = toBox * (cradled ? (second ? -173 : -193) : (second ? 135 : 155) * -1) + (cradled ? 0 : 10);
-    return [[a, V(a.x, y, z), V(x, y, z), V(x, y, b.z), ...end], 8];
+    const second = w.to.includes('in2');
+    if (cradled) return [[a, V(a.x, y, a.z + (second ? 9 : 17)), V(b.x, y, a.z + (second ? 9 : 17)), V(b.x, y, b.z + 45), V(b.x, b.y, b.z + 12), b], 8];
+    const z = a.z - (second ? 9 : 17), x = (second ? 135 : 155) + 10;
+    return [[a, V(a.x, y, z), V(x, y, z), V(x, y, b.z), V(b.x - 12, b.y, b.z), b], 8];
   }
   if (w.to.startsWith('mixer_plug')) {   // the three conductors stay side by side all the way
     if (!cradled) return [[a, V(a.x, a.y, b.z), b], 8];
-    const run = 215 + a.x;
-    return [[a, V(a.x, y, run), V(b.x, y, run), V(b.x, y, 116), V(b.x, b.y, 98), b], 8];
+    const run = 215 + a.x, x = b.x - 30 - (a.x - 30);
+    return [[a, V(a.x, y, run), V(x, y, run), V(x, y, b.z), V(b.x - 8, b.y, b.z), b], 8];
   }
-  // From the mixer to the small box: over the mixer's low wall.
-  if (cradled) return [[a, V(a.x, b.y, a.z), V(b.x + 10, b.y, b.z), b], 4.2];
+  // From the mixer to the small box: over the low side of the tray.
+  if (cradled) {
+    const over = a.y + (y > 2 ? 7 : 3.5);
+    return [[a, V(a.x, over, a.z), V(a.x, over, 24), V(b.x, b.y, b.z + 14), b], 5];
+  }
   const over = y > 2 ? 12.5 : 9.5;
-  return [[a, V(a.x, over, a.z), V(a.x, over, -264), V(128, over, -264), V(128, y, -225), V(128, y, b.z), ...end], 5];
+  return [[a, V(a.x, over, a.z), V(a.x, over, -264), V(128, over, -264), V(128, y, -225), V(128, y, b.z), V(b.x - 12, b.y, b.z), b], 5];
 }
 function syncLead(w, a, b, cradled) {
-  if (cradled) return [[a, V(a.x - 12, a.y, a.z), V(b.x + 14, b.y, b.z), b], 8];
+  if (cradled && w.to.startsWith('uca')) return [[a, V(b.x, a.y, a.z), V(b.x, b.y, a.z - 8), b], 8];
+  if (cradled) return [[a, V(a.x - 20, a.y, a.z), V(a.x - 36, b.y, 48), V(b.x, b.y, 48), b], 8];
   const y = levelOf(w.to), x = a.x - 20;   // round the front of the phone
   return [[a, V(x, a.y, a.z), V(x, y, a.z + 50), V(x, y, 130), V(170, y, 130), V(170, y, b.z), V(b.x - 12, b.y, b.z), b], 8];
 }
-// The recorded piezo signal leaves the hub over the electronics bay and between the two buttons, where no finger goes.
-function piezoOut(w, a, b, cradled) {
-  const ground = w.from === 'hub.shield', toBox = w.to.startsWith('umc');
-  if (cradled) {
-    const y = ground === toBox ? 22 : 24.4, z = ground ? 61.2 : 59;
-    const out = [V(-135, y, z), V(-166, y, z)];
-    if (toBox) out.push(V(-208, y - 11, 50), V(b.x + 12, b.y, b.z)); else out.push(V(b.x, b.y + 9, b.z));
-    return [[a, V(-106, y, a.z + (z - a.z) / 2), ...out, b], 5];
-  }
-  // Round the front of the phone, along the desk.
-  const y = levelOf(w.to), x = ground ? -108 : -113, turn = toBox ? 150 : 118;
-  const end = toBox ? [V(turn, y, b.z), V(b.x - 12, b.y, b.z)] : [V(turn, y, b.z), V(b.x - 13, b.y + 9, b.z), V(b.x, b.y + 9, b.z)];
-  const rise = ground ? 9 : 13;   // the signal passes over the ground's hole
-  return [[a, V(a.x, rise, a.z), V(x, rise, 0), V(x, y, 16), V(x, y, 112), V(turn, y, 112), ...end, b], 4.2];
-}
-const USB_RUN = { cradle: { USB_UMC: -463, USB_AUDIO: -390, USB_UCA: -372 }, bench: { USB_UMC: 435, USB_AUDIO: 275, USB_UCA: 330 } };
+const USB_RUN = { USB_UMC: 435, USB_AUDIO: 275, USB_UCA: 330 };   // on the bench
 
 // Points of the wire from pin a to pin b in the current rig, already rounded.
 export function route(w, a, b) {
   const cradled = state.rig === 'cradle', { name } = w.net;
-  if (name === 'USB_DATA') {
-    const start = cradled ? V(usbX, a.y, -44) : V(a.x, a.y, -152);   // clear the board before dropping to the desk
-    return fillet([a, start, V(a.x, 2.3, start.z - 32), V(-135, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
+  if (w.net.colour === 'cable' && name !== 'AUDIO_OUT') {
+    // In the cradle rig every USB socket faces the laptop: straight back, then in from its left side.
+    if (cradled) return fillet([a, V(a.x, a.y, a.z - 24), V(a.x, 2.3, a.z - 54), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
+    if (name === 'USB_DATA') return fillet([a, V(a.x, a.y, -152), V(a.x, 2.3, -184), V(-135, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
+    const run = USB_RUN[name];
+    return fillet([a, V(run, a.y, a.z), V(run, 2.3, a.z - 60), V(run, 2.3, b.z), V(b.x + 14, b.y, b.z), b], 14);
   }
-  const run = USB_RUN[cradled ? 'cradle' : 'bench'][name];
-  if (run) return fillet([a, V(run, a.y, a.z), V(run, 2.3, a.z - 60), V(run, 2.3, b.z), V(b.x + Math.sign(run) * 14, b.y, b.z), b], 14);
   if (name === 'AUDIO_OUT') {
-    const out = Math.sign(a.z);
-    if (cradled) return fillet([a, V(a.x, a.y, a.z + 12), V(a.x, 10, anchorZ - 4), V(a.x, 8, anchorZ + 10), V(b.x, b.y, anchorZ + 36), b], 12);
+    const out = Math.sign(a.z), y = grip.y + cradle.position.y;
+    // A loose bend to the grip beside the port, so that a tug on the cable never reaches the phone.
+    if (cradled) return fillet([a, V(a.x, a.y, a.z + 15), V(grip.x, y, a.z + 15), V(grip.x, y, grip.z + 8), V(b.x, b.y, grip.z + 36), b], 11);
     return fillet([a, V(a.x, a.y, a.z + out * 14), V(a.x + 6, 3, a.z + out * 42), V(b.x, b.y, b.z - out * 20), b], 14);
   }
   // Joints on the same board are linked on its solder side.
   const board = boardOf(w.from);
   if (board && board === boardOf(w.to)) {
-    const under = name === 'GND' ? 3.9 : 2.6;   // the hub's ground passes below its other links
+    const under = /^GND/.test(name) ? 3.9 : 2.6;   // ground passes below the other links
     return fillet([a, V(a.x, a.y - under, a.z), V(b.x, b.y - under, b.z), b], 1);
   }
   if (w.from.startsWith('esp32') && boardOf(w.to) === hub) return fillet(...toHub(name, a, b, cradled));
   if (w.from.startsWith('esp32') && boardOf(w.to) === controlBoard) return fillet(...toButtons(name, a, b));
+  if (boardOf(w.to) === podBoard) return fillet(...podLead(w, a, b, cradled));
   if (w.net.path === 'audio') return fillet(...phoneLead(w, a, b, cradled));
   if (w.from.startsWith('sync_plug')) return fillet(...syncLead(w, a, b, cradled));
   if (board === hub && !isSensor(w.to)) return fillet(...piezoOut(w, a, b, cradled));

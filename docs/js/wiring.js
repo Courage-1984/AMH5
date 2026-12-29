@@ -6,7 +6,7 @@ import { partOfNet, wireShown } from './components.js';
 import { world } from './units.js';
 import { group, mat, pinPosition } from './parts.js';
 import { registerComp, signalPulses } from './registry.js';
-import { boardOf, route } from './routes.js';
+import { SHEATHS, boardOf, route } from './routes.js';
 
 const COLOURS = { red: 0xf38ba8, black: 0x3a3b4d, orange: 0xfab387, blue: 0x89b4fa, green: 0xa6e3a1, purple: 0xcba6f7, white: 0xe6e9ef, yellow: 0xf9e2af, cable: 0x2a2b3a };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -55,6 +55,15 @@ netlist.nets.forEach((net) => {
   }
 });
 
+// The outer jacket of a cable whose conductors are wires of the netlist. They show where they leave it at each end.
+const sheaths = SHEATHS.map(({ part, colour, radius, holds, centre }) => {
+  const curve = new Path(), mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, radius, 10, false), mat(colour, 0.6));
+  wireGroup.add(mesh);
+  registerComp(mesh, part);
+  return { mesh, curve, centre, wires: wires.filter(holds) };
+});
+export const cableLength = (part) => sheaths.find((s) => s.mesh.userData.compId === part).curve.len.at(-1);
+
 // Rewrite an existing TubeGeometry in place so it follows *curve*.
 const tubePoint = new THREE.Vector3(), tubeNormal = new THREE.Vector3();
 function updateTube(geometry, curve) {
@@ -89,6 +98,13 @@ export function updateWiring() {
     w.a.copy(a); w.b.copy(b); w.rig = state.rig; changed = true;
     w.curve.set(route(w, a, b));
     updateTube(w.mesh.geometry, w.curve);
+  });
+  sheaths.forEach((s) => {
+    const inside = s.wires.filter((w) => w.mesh.visible);
+    s.mesh.visible = inside.length > 0;
+    if (!s.mesh.visible || !changed) return;
+    s.curve.set(s.centre(inside[0]));
+    updateTube(s.mesh.geometry, s.curve);
   });
   return changed;
 }

@@ -119,31 +119,41 @@ export const SMALL_PARTS = {
   r4: resistor('R4', '10 kΩ', 'Limits the current into the input pin.', 'Sits between the piezo and GPIO 4, so a voltage spike cannot push much current into the pin.', 'brown, black, orange', 'C'),
   d1: diode('D1', 'Sends spikes above 3.3 V to the supply.', 'When a knock drives the signal above 3.3 V, this diode opens and carries the spike away from the pin.', 'The band faces 3V3.'),
   d2: diode('D2', 'Sends spikes below zero to ground.', 'When a knock drives the signal below 0 V, this diode opens and protects the pin.', 'The band faces the GPIO 4 side, not ground.'),
-  // The other three modules, and what joins them
-  hub_module: {
-    card: ['Hub module', 'Holds the sensor hub beside the phone.', ['Module 2 of 4', 'Breadboard or soldered']], path: 'mech', name: 'Module 2: Sensor Hub Holder',
-    role: 'Four tabs hold the hub board by its ends. The 170-point breadboard and the soldered board have the same outline, so either drops into the same place.',
-    spec: `Size: ${sizeOf('sensor_hub')}\nHeight of the walls: 15 mm`, buy: PRINTED, safety: 'Trim a breadboard\'s side lugs if it has any: they would not fit between the tabs.'
+  // The other prints
+  electronics_base: {
+    card: ['Electronics base', 'Holds two swappable trays and the sync board.', ['Clear of the cradle', 'Two trays']], path: 'mech', name: 'Electronics Base',
+    role: 'One plate for all the electronics. It never touches the phone cradle, so a tug or a knock here cannot reach the phone through plastic. The two trays lift out, so a board of another size costs one small reprint.',
+    spec: `Size: ${sizeOf('electronics_base')}\nLeast gap to the cradle: ${cradle.cradle_gap_mm} mm`, buy: PRINTED, safety: 'Keep the gap to the cradle open. Only the loose sensor wires may cross it.'
   },
-  bay_module: {
-    card: ['Electronics bay', 'Holds the ESP32-S3 and both buttons.', ['Module 3 of 4']], path: 'mech', name: 'Module 3: Electronics Bay',
-    role: 'The ESP32-S3 clips in under three hooks, and the button board lies in the outer strip. Being a separate piece on foam-taped joints, it passes less of a button press on to the phone.',
-    spec: `Size: ${sizeOf('electronics_bay')}`, buy: PRINTED, safety: 'Measure your own board first: sizes differ between makers.'
+  hub_tray: {
+    card: ['Hub tray', 'Holds the sensor hub beside the phone.', ['Lifts out', 'Breadboard or soldered']], path: 'mech', name: 'Hub Tray',
+    role: 'Four tabs hold the hub board by its ends. The 170-point breadboard and the soldered board have the same outline, so either drops into the same place. The tray sits on two pegs and one nylon screw holds it.',
+    spec: `Size: ${sizeOf('hub_tray')}`, buy: PRINTED, safety: 'Trim a breadboard\'s side lugs if it has any: they would not fit between the tabs.'
   },
-  audio_dock: {
-    card: ['Audio dock', 'Holds the audio box, mixer and sound card.', ['Module 4 of 4', 'Small box only']], path: 'mech', name: 'Module 4: Audio Dock',
-    role: 'Keeps the UCA222, the mixer box and the piezo\'s sound card in one place, with short, tidy leads between them. The larger UMC404HD does not fit: it stands on the desk in its place.',
-    spec: `Size: ${sizeOf('audio_dock')}\nWalls are low where a cable leaves`, buy: PRINTED, safety: 'Tie each cable to its gap in the wall, so that a tug never reaches a plug.'
+  esp32_tray: {
+    card: ['ESP32 tray', 'Holds the ESP32-S3 under three hooks.', ['Lifts out']], path: 'mech', name: 'ESP32-S3 Tray',
+    role: 'A small print of its own, because makers cut these boards to different sizes. It sits on two pegs and one nylon screw holds it.',
+    spec: `Size: ${sizeOf('esp32_tray')}`, buy: PRINTED, safety: 'Measure your own board first, and change only this tray if it does not fit.'
   },
-  dovetails: {
-    card: ['Dovetails', 'Lock the modules together. They drop in from above.', ['Two per joint']], path: 'mech', name: 'Dovetail Joints',
-    role: 'A tail on one module slides down between two jaws on the next. Lift a module straight up to take it out: no screws, and nothing magnetic near the phone.',
-    spec: 'Starting gap: 0.3 mm on each side\nTwo on each joint, three joints', buy: PRINTED, safety: 'Print one joint as a test piece first. Never force it with the phone in place.'
+  button_pod: {
+    card: ['Button pod', 'Keeps button presses away from the phone.', ['Stands on its own', `Lead ${cradle.button_pod_lead_mm.join('–')} mm`]], path: 'S', name: 'Button Pod',
+    role: 'A small box on the desk with SYNC, MARK and the light. Only its soft lead joins it to the rig, so a press should hardly reach the phone. The bench check measures how much still does.',
+    spec: `Size: ${sizeOf('button_pod')}`, buy: PRINTED, safety: 'Put it where your hand rests, and never lean it against the cradle.'
+  },
+  audio_tray: {
+    card: ['Audio tray', 'Holds the mixer and the sound card.', ['Small box only', 'Clear lid']], path: 'mech', name: 'Audio Tray',
+    role: 'Keeps the mixer and the piezo\'s sound card in place, with their USB and sound cables leaving towards the laptop and the UCA222. The UCA222 stands on the desk beside it. With the one box you do not need this print.',
+    spec: `Size: ${sizeOf('audio_tray')}\nLow at the back, where the cables leave`, buy: `${PRINTED}. The lid can be any clear plastic`, safety: 'Do not print it before the Music Haptics test: you may not need it.'
+  },
+  sensor_jig: {
+    card: ['Sensor jig', 'Sets both sensors in the same place every time.', ['Off before a take', `${cradle.jig_gap_mm} mm play`]], path: 'mech', name: 'Sensor Placement Jig',
+    role: 'Hooks over the bottom and volume-side edges of the phone while it lies face down. Two windows show where the sensors go. The accelerometer sits only half a millimetre from a no-metal corner, which is too close to place by eye.',
+    spec: `Size: ${sizeOf('sensor_jig')}\nWindows open towards the top edge, so it slides off past the wires`, buy: PRINTED, safety: 'Unplug the Lightning adapter first, wipe the jig clean, and take it off before the phone goes into the cradle.'
   },
   module_foam: {
-    card: ['Foam tape', 'Fills the joints and lies under the UCA222.', [`${cradle.joint_mm} mm thick`]], path: 'mech', name: 'Thin Foam Tape',
-    role: 'Takes up the play in the joints, so that they do not rattle, and keeps some of a button press away from the phone. It is far too firm to go under the phone.',
-    spec: `Thickness: ${cradle.joint_mm} mm once pressed`, buy: 'One roll of thin single-sided foam tape, 1.5 to 2 mm, about 10 mm wide', safety: 'Never use it as a phone pad: it would pass vibration straight through.'
+    card: ['Foam tape', 'Lies under the sync board and the mixer.', [`${cradle.foam_tape_mm} mm thick`]], path: 'mech', name: 'Thin Foam Tape',
+    role: 'Stops the two loose boards sliding and buzzing. It is far too firm to go under the phone.',
+    spec: `Thickness: ${cradle.foam_tape_mm} mm once pressed`, buy: 'One roll of thin single-sided foam tape, 1.5 to 2 mm, about 10 mm wide', safety: 'Never use it as a phone pad: it would pass vibration straight through.'
   },
   hub_breadboard: {
     card: ['Mini breadboard', 'For trying the hub before you solder it.', ['170 points', 'Trial only']], path: 'mech', name: '170-Point Mini Breadboard',
@@ -168,29 +178,49 @@ export const SMALL_PARTS = {
     spec: `Slots: ${cradle.vent_y_mm.length}, each ${mm(cradle.vent_slot_mm)}`, safety: 'Do not stand the cradle on a cloth: it blocks the air.'
   },
   cradle_feet: {
-    card: ['Rubber feet', 'Stop sliding and let air in underneath.', [`${cradle.foot_mm} mm high`, 'Four per module']], path: 'mech', name: 'Rubber Feet',
-    role: 'Lift every module off the desk for air, stop it creeping, and keep some desk vibration out.', spec: `Quantity: 16, or 12 without the audio dock\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
+    card: ['Rubber feet', 'Stop sliding and let air in underneath.', [`${cradle.foot_mm} mm high`, 'Four per print']], path: 'mech', name: 'Rubber Feet',
+    role: 'Lift every standing print off the desk for air, stop it creeping, and keep some desk vibration out. The arm for the Lightning cable has one of its own.', spec: `Quantity: 17, or 13 without the audio tray\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
     buy: `One sheet of at least 20 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
   },
   board_hooks: {
     card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Three hooks', 'Two rests']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
-    role: 'The board stands on two rests and clips under three small hooks, clear of its antenna and USB sockets.', spec: 'Printed with the electronics bay', safety: 'Measure your own board first: sizes differ between makers.'
+    role: 'The board stands on two rests and clips under three small hooks, clear of its antenna and USB sockets.', spec: `Printed with the ESP32 tray\nPosts: ${cradle.esp32_post_mm} mm thick, wider at the root`, safety: 'Measure your own board first: sizes differ between makers.'
   },
   cable_clips: {
-    card: ['Cable clips', 'Take the strain off wires and cables.', ['Sensor wires', 'USB and Lightning']], path: 'mech', name: 'Printed Cable Clips',
-    role: 'A tugged cable would move the phone and spoil the take. The clips hold the sensor wires, the USB cable and the Lightning cable.',
-    spec: 'Printed with the modules\nSensor wires, USB cable, Lightning cable', safety: 'Leave a loose curve of cable between the clip and the phone.'
+    card: ['Cable clips', 'Take the strain off wires and cables.', ['ESP32 wires', 'USB and Lightning', 'Sensor wires']], path: 'mech', name: 'Printed Cable Clips',
+    role: 'A tugged cable would move the phone and spoil the take. Each cable is held once, by the print it leaves: the sensor wires on the rail outside the cradle, the Lightning cable on its arm, and the ESP32 wires, USB cable and pod lead on the electronics base. A slot beside each clip takes a hook-and-loop tie.',
+    spec: `Printed with the cradle and the base\nFree Lightning cable before its grip: at least ${cradle.lightning_loop_mm} mm`, safety: 'Leave loose curves on both sides of the phone: a tight cable acts as a spring.'
   },
   card_holder: {
-    card: ['Card holder', 'Keeps the sound card still in the dock.', ['Small box only']], path: 'B', name: 'Sound Card Holder',
-    role: 'Two clips on the floor of the audio dock, so the piezo lead cannot drag the sound card about.', spec: 'Printed with the audio dock', safety: 'Measure the sound card before printing it.'
+    card: ['Card holder', 'Keeps the sound card still in its tray.', ['Small box only']], path: 'B', name: 'Sound Card Holder',
+    role: 'Two clips on the floor of the audio tray, so the piezo lead cannot drag the sound card about.', spec: 'Printed with the audio tray', safety: 'Measure the sound card before printing it.'
   },
   // Buttons and sync
   control_board: {
-    card: ['Button board', 'Carries the buttons, light and sync circuit.', ['On the electronics bay', '3.3 V']], path: 'S', name: 'Button and Sync Board',
-    role: 'A strip of perfboard along the outer edge of the electronics bay. It holds both buttons, the light and the small circuit that makes the sync pulse.',
-    spec: `Strip width: ${cradle.button_shelf_width_mm} mm\nPins: GPIO ${controls.sync_gpio}, ${controls.mark_gpio}, ${controls.led_gpio} and ${controls.pulse_gpio}`,
+    card: ['Sync board', 'Makes the sync pulse and guards the pins.', ['On the base', '3.3 V']], path: 'S', name: 'Sync Board',
+    role: 'A strip of perfboard on the electronics base. It holds the circuit that makes the sync pulse, its socket, the socket for the button pod, and the three resistors that protect the pins.',
+    spec: `Strip width: ${cradle.sync_strip_width_mm} mm\nPins: GPIO ${controls.sync_gpio}, ${controls.mark_gpio}, ${controls.led_gpio} and ${controls.pulse_gpio}`,
     buy: 'Perfboard with 2.54 mm holes, cut to fit', safety: 'With USB unplugged, each button must join its pin to GND only while pressed.'
+  },
+  pod_plug: {
+    card: ['Pod plug', 'Joins the button pod to the sync board.', ['4-way', 'Keyed', 'JST XH']], path: 'S', name: 'Keyed Plug: Pod to Sync Board',
+    role: 'A 4-way plug fits neither the 6-way nor the 2-way socket of the hub, so nothing can go in the wrong place.', spec: 'JST XH, 2.5 mm pitch\nPins 1 to 4: GND, SYNC, MARK, light',
+    buy: 'One 4-way JST XH set: side-entry header, housing and crimped leads', safety: 'Unplug USB before joining or parting it.'
+  },
+  pod_board: {
+    card: ['Pod board', 'Carries the two buttons and the light.', ['In the pod']], path: 'S', name: 'Pod Board',
+    role: 'A small piece of perfboard inside the button pod. It has no resistors: those stay on the base, next to the pins they protect.', spec: 'Size: 54 × 36 mm', buy: 'Perfboard with 2.54 mm holes, cut to fit',
+    safety: 'Use soft or silent buttons: a click would be recorded.'
+  },
+  pod_lead: {
+    card: ['Pod lead', 'Soft lead from the base to the buttons.', ['4 wires', `${cradle.button_pod_lead_mm.join('–')} mm`]], path: 'S', name: 'Button Pod Lead',
+    role: 'Long and soft, so that a press or a nudge of the pod does not travel back to the rig.', spec: `Length: ${cradle.button_pod_lead_mm.join(' to ')} mm\nFour wires: ground, SYNC, MARK, light`, buy: 'Flexible 4-core cable, 26–28 AWG, or four silicone wires in a sleeve',
+    safety: 'Tie it at the base, and keep it away from the piezo cable.'
+  },
+  piezo_lead: {
+    card: ['Piezo cable', "Carries the piezo's weak signal to its input.", ['Shielded', 'Under 1 m']], path: 'B', name: 'Shielded Piezo Cable',
+    role: 'One cable with the signal inside and the ground around it. It leaves the base on the side away from the button pod, so that a finger never comes near it. With the one box the signal is easily disturbed, which makes the shield matter most there.',
+    spec: 'Inner wire: signal\nShield: piezo ground\nEnds: the 3.5 mm plug (small box) or input 3 (one box)', buy: 'Thin shielded audio cable, single core, under 1 m', safety: 'Join the shield to the piezo ground only, never to the ESP32-S3 ground.'
   },
   button_sync: {
     card: ['Sync button', 'Press at the start and end of a take.', [`GPIO ${controls.sync_gpio}`, `${controls.sync_pulse_ms} ms pulse`]], path: 'S', name: 'SYNC Button',
@@ -202,7 +232,7 @@ export const SMALL_PARTS = {
     card: ['Mark button', 'Press when something worth finding happens.', [`GPIO ${controls.mark_gpio}`, `${controls.mark_pulse_ms} ms pulse`]], path: 'S', name: 'MARK Button',
     role: 'Leaves a bookmark in the recording, for example at the start of a new sound. Its pulse is shorter, so software can tell it from SYNC.',
     spec: `Size: ${mm(parts.button.size_mm)}, without cap\nPulse: ${controls.mark_pulse_ms} ms`, buy: 'One 12 × 12 mm tactile switch with cap, soft or silent',
-    safety: `Pressing shakes the cradle a little: the software ignores ${controls.press_blank_s * 1000} ms around each press.`
+    safety: `Press gently. Until the bench check shows that presses do not reach the phone, ${controls.press_blank_s * 1000} ms around each one is ignored.`
   },
   status_led: {
     card: ['Status light', 'Lit while the accelerometer is sending data.', [`GPIO ${controls.led_gpio}`, 'Green']], path: 'S', name: 'Status Light',
@@ -223,7 +253,7 @@ export const SMALL_PARTS = {
     buy: 'One shielded cable, 1–2 m, to suit the box you choose', safety: 'Use a mono plug: a stereo one can leave the box input floating.'
   },
   wires_sync: {
-    card: ['Button wires'], path: 'S', name: 'Button and Sync Wires', role: 'Join the ESP32-S3 to the buttons, the light and the sync circuit.', spec: '28–30 AWG silicone wire', buy: 'The same wire as for the accelerometer', safety: 'Wire with USB unplugged.'
+    card: ['Button wires'], path: 'S', name: 'Button and Sync Wires', role: 'Join the ESP32-S3 to the sync board, and the sync board to the button pod.', spec: '28–30 AWG silicone wire', buy: 'The same wire as for the accelerometer', safety: 'Wire with USB unplugged.'
   },
   // Audio
   phone_lead: {
@@ -256,11 +286,6 @@ export const SMALL_PARTS = {
     role: 'Two equal resistors add the phone\'s left and right together, which leaves the second channel free for the sync pulse. The phone\'s lead plugs into its socket, and a short lead goes on to the white input of the UCA222.', spec: `R8 and R9: ${kilo(1000)} each`, buy: 'A small piece of perfboard, 32 × 28 mm',
     safety: 'Never twist left and right together without the resistors.'
   },
-  mixer_box: {
-    card: ['Mixer box', 'Protects the mixer board and holds its socket.', ['Clear lid']], path: 'P', name: 'Mixer Box',
-    role: 'Keeps fingers and loose wires off the bare joints, and takes the pull of the phone\'s cable.', spec: 'Size: 40 × 38 × 17 mm\nOne low side, where the lead to the UCA222 leaves', buy: 'Printed with the audio dock. The lid can be any clear plastic',
-    safety: 'If you hear hum, line the box with copper tape joined to the mixer\'s ground.'
-  },
   mixer_jack: {
     card: ['Mixer socket', "Takes the phone's audio cable.", ['3.5 mm stereo']], path: 'P', name: 'Mixer Input Socket',
     role: 'A proper socket instead of bare wire ends, so the phone\'s lead can be unplugged and never pulls on a soldered joint.', spec: 'Tip: left | Ring: right | Sleeve: ground', buy: 'One 3.5 mm stereo socket for perfboard',
@@ -282,8 +307,8 @@ export const BUY = {
   phone: 'Your own phone, without its case',
   taptic: 'Built into the phone',
   cradle_shell: 'Printed: no print files yet. Nylon or brass M2–M3 screws',
-  cradle_pads: 'Very soft open-cell foam, 17–34 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
-  cradle_hatch: 'Printed with the cradle',
+  cradle_pads: 'Very soft open-cell foam, 16–32 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
+  cradle_hatch: 'Printed, with its catch as a separate small piece',
   sensor_connector: 'JST XH: one 6-way and one 2-way set, each with a side-entry header, housing and crimped leads. Buy ready-crimped leads unless you own the crimping tool',
   foam: 'Open-cell acoustic foam, 20–30 mm thick',
   cloth: 'One clean, lint-free microfibre cloth',
@@ -297,7 +322,7 @@ export const BUY = {
   trs_plug: 'One 3.5 mm TRS plug with screw terminals',
   soundcard: 'One USB sound card with a microphone input that records at 48 kHz',
   pathc_circuit: 'Two 1 MΩ resistors, one 10 kΩ resistor, two diodes and perfboard',
-  lightning_adapter: "Apple's own Lightning to 3.5 mm headphone adapter",
+  lightning_adapter: "Apple's own Lightning to 3.5 mm headphone adapter. It appears to be discontinued, so check stock early",
   usb_cable: 'One USB-C cable that carries data, not only power',
   laptop: 'Your own Windows laptop',
   wire: '28–30 AWG silicone wire, stranded, in several colours. JST XH contacts take 30 AWG at the thinnest'

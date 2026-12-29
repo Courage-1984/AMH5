@@ -105,6 +105,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 
 - All eight sensor wires land on one small board laid out as a 170-point breadboard (trial
   first, soldered copy later). JST XH plugs: 6-way (GND, SDO, SCL, SDA, CS, VIN) and 2-way piezo.
+- The hub sits on its own tray, on the electronics base.
 - **Safety parts:** `F1` resettable fuse (`50 mA` hold) and `C2`/`C3` on the sensor's `3.3 V`,
   `220 Ω` in each SPI wire (`R10`–`R13`), two `1N4148` across the piezo (`D3`/`D4`), `1 kΩ` in
   series with each button (`R14`/`R15`), a cap on the `5V` pin. Nets ending in `_S` are the
@@ -119,11 +120,12 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   *line* input. Two supported setups (`AUDIO_SETUPS`), and the netlist marks which nets
   belong to which:
   - **Small box** (default, with the cradle): Behringer UCA222. Phone mixed to the left
-    (`R8`/`R9`, on a small boxed board with its own 3.5 mm socket), sync pulse on the right; the piezo keeps its own sound card and clock, and
+    (`R8`/`R9`, on a small board in the audio tray, with its own 3.5 mm socket), sync pulse on the right; the piezo keeps its own sound card and clock, and
     is onset-only.
   - **One box:** Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST` input (no C1,
     no sound card, not onset-only), sync pulse. One clock. `48 V` stays off.
-- **Buttons** on the electronics bay: SYNC `GPIO 5`, MARK `GPIO 6`, LED `GPIO 7`, sync
+- **Buttons** in a pod of their own on the desk, joined to the sync board by a soft 300–500 mm
+  lead with a keyed 4-way plug (`R14`/`R15`/`R5` stay on the sync board): SYNC `GPIO 5`, MARK `GPIO 6`, LED `GPIO 7`, sync
   pulse `GPIO 15` (`0.3 V` after `10 kΩ`/`1 kΩ`; `10 ms` SYNC, `2 ms` MARK). A press
   will be an event in the motion stream and a pulse in the audio. Rule 2's physical taps stay required
   until the pulse passes its bench check.
@@ -137,15 +139,19 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Printed cradle — planned main rig** (`printed_cradle`): four separate prints (`modules_mm`),
-  each within the Bambu Lab A1's bed: phone cradle, sensor hub, electronics bay, audio dock (small
-  box only). Dovetails lock them, thin foam tape fills the `1.5 mm` joints, and each stands on four
-  rubber feet. PETG first, PLA+ second. Module 1 is a shell
-  holding the phone screen-up on soft pads and corner bumpers with no hard contact;
-  a keyed connector lets the phone lift out with its sensors on. Starting
+- **Printed cradle — planned main rig** (`printed_cradle`): nine separate prints (`modules_mm`),
+  each within the Bambu Lab A1's bed. **The phone cradle stands alone:** nothing hard touches it, and
+  only loose sensor wires cross the `20 mm` gap to the electronics base, which carries a hub tray, an
+  ESP32 tray and the sync board. The button pod and the audio tray (small box only) stand apart; both
+  audio boxes stand on the desk. No dovetails. PETG first, PLA+ second. The cradle is a shell
+  holding the phone screen-up on six soft pads and corner bumpers with no hard contact. Its slot for
+  the sensor wires is open at the top, so the phone lifts out with its sensors on; the hatch rests on
+  a `2 mm` ledge with a slide catch. A sensor jig sets both sensors, and comes off before a take. Starting
   parameters are `CradleSpec` in `config.py`; no print files yet. Its foam must be very soft
-  (`17–34 kPa`), so that all six swings of the phone fall in `10–25 Hz` (`isolation.py`). It is the
-  visualiser's default rig.
+  (`16–32 kPa`), so that all six swings of the phone fall in `10–25 Hz` (`isolation.py`). It is the
+  visualiser's default rig. A tap of about `0.5 N` at the
+  screen's top right corner (above the camera) starts to lift the phone, by calculation: keep touch
+  events there (such as Control Centre) out of cradle takes.
 - **Mode 2 — Face-Up on Split-Foam Cradle** (superseded, kept for old takes): phone face-up across two `25–30 mm`
   open-cell foam blocks (top and bottom edges) leaving an open air-gap recess
   under the lower rear glass so rear-mounted sensors hang freely while the
@@ -170,7 +176,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 
 - `src/amh5/config.py` — constants above, as typed dataclasses/enums (SoT).
 - `src/amh5/geometry.py` — frame conversion, clearances, the phone's curves, export to `docs/data/`.
-- `src/amh5/isolation.py` — how the phone swings on its foam pads.
+- `src/amh5/isolation.py` — how the phone swings, tilts and rocks on its foam pads.
 - `src/amh5/schematics.py` — draws `hardware/schematics/*.svg` from the netlist and
   refuses a drawing that joins anything the netlist does not (never edit by hand).
 - `docs/` — GitHub Pages: `index.html` + `css/` + `js/` modules (visualiser), with
@@ -181,14 +187,15 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   then `refresh()` redraws them; frames are drawn only on `invalidate()`.
   Every visible mesh needs `registerComp()` and a full entry in `components.js` or `small-parts.js`
   (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
-  bigger part in `PARENT` (`state.js`). `One box` / `Small box` is `state.audio`. The orb's axes
+  bigger part in `PARENT` (`state.js`). `UCA222` / `UMC404HD` is `state.audio` (`small_box` / `one_box`). The orb's axes
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
   Views, wiring, labels, shell, keep-outs and all view modes live in the tool strip (`#tool-strip`);
   the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.
   Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
   The build guide (`js/guide.js`) stays on the cradle: each step lists the parts it adds, and until
-  the phone is in, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`.
+  the phone is in, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`, the cradle
+  `js/cradle.js`, every other print `js/prints.js`. Cables with a jacket are in `SHEATHS` (`routes.js`).
   `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 

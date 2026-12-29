@@ -62,7 +62,9 @@ WIRE_COLLISIONS = """() => {
     return Array.from({ length: n + 1 }, (_, i) => ({ p: w.curve.getPoint(i / n), end: Math.min(i, n - i) * length / n }));
   });
   const flat = ['PlaneGeometry', 'RingGeometry', 'CircleGeometry'];
-  const solids = A.interactables.filter((o) => shown(o) && !own.has(o) && !o.isInstancedMesh && o.parent.type !== 'ArrowHelper'
+  // A cable's jacket is drawn around its own conductors, which are tested as wires.
+  const jackets = ['pod_lead', 'piezo_lead'];
+  const solids = A.interactables.filter((o) => shown(o) && !own.has(o) && !jackets.includes(o.userData.compId) && !o.isInstancedMesh && o.parent.type !== 'ArrowHelper'
     && !flat.includes(o.geometry.type)).map((o) => {
     o.geometry.computeBoundingBox();
     return { part: o.userData.compId, box: o.geometry.boundingBox, inverse: o.matrixWorld.clone().invert() };
@@ -75,6 +77,7 @@ WIRE_COLLISIONS = """() => {
       solids.forEach((s) => {
         // The sensor wires run through their own plug.
         if (s.part === 'sensor_connector' && /hub_[ab]/.test(w.from + w.to)) return;
+        if (s.part === 'pod_plug' && w.from.startsWith('pod.')) return;
         const q = p.clone().multiplyScalar(A.MM).applyMatrix4(s.inverse);
         if (s.box.distanceToPoint(q) - w.radius < -0.05) bad.push(`${w.net.name} (${w.from} to ${w.to}) in ${s.part}`);
       });
@@ -317,8 +320,8 @@ def test_keep_out_overlay_stays_on_the_phone_and_has_a_legend(page) -> None:
     assert page.locator("#keepout-legend").is_hidden()
     press(page, "[data-toggle=showKeepOuts]")
     assert page.locator("#keepout-legend li").all_inner_texts() == [
-        "No metal",
-        "No magnets",
+        "No metal or conductors",
+        "No magnets or steel",
         "Keep open",
     ]
     # How far each zone reaches past the outline: negative area side of any outline edge.
@@ -994,7 +997,7 @@ def test_all_labels_name_every_visible_part_without_overlap(page) -> None:
     labels = page.evaluate(LABELS)
     texts = [label["text"] for label in labels]
     assert len(labels) > 20 and len(set(texts)) == len(texts)
-    assert {"Sync button", "Mark button", "Status light", "Resistor R5", "ESP32-S3"} <= set(texts)
+    assert {"Sync board", "Pod plug", "Sensor plugs", "Resistor R5", "ESP32-S3"} <= set(texts)
     for i, a in enumerate(labels):
         for b in labels[i + 1 :]:
             assert a["r"] <= b["x"] or b["r"] <= a["x"] or a["b"] <= b["y"] or b["b"] <= a["y"]
@@ -1016,6 +1019,15 @@ def test_all_labels_name_every_visible_part_without_overlap(page) -> None:
     assert missing == []
     page.keyboard.press("l")
     assert page.evaluate("window.__AMH5__.state.labels") == "off"
+
+
+def test_all_labels_leave_small_parts_out_from_far_away(page) -> None:
+    press(page, "[data-labels=all]")
+    page.keyboard.press("1")
+    settle(page)
+    texts = {label["text"] for label in page.evaluate(LABELS)}
+    assert {"Phone cradle", "Electronics base", "Button pod"} <= texts
+    assert not {"Resistor R5", "Fuse F1", "Vents"} & texts
 
 
 def build_hub(page, build) -> set[str]:
@@ -1043,27 +1055,142 @@ def test_hub_can_be_a_breadboard_or_a_soldered_board(page, rig, setup) -> None:
     assert trial <= set(page.evaluate(IN_SCENE)["parts"])
 
 
-def test_modules_stand_apart_and_on_their_own_feet(page) -> None:
-    """Only dovetails and foam tape join the four prints; each stands on four feet."""
-    seen = page.evaluate(
+PRINT_BOXES = """() => {
+  const A = window.__AMH5__, V = new A.THREE.Vector3(), feet = {}, box = {}, one = new A.THREE.Box3();
+  A.world.updateMatrixWorld(true);
+  const scale = A.world.getWorldScale(V).x;
+  // A small part counts with the print it belongs to.
+  const NAMES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'button_pod', 'audio_tray', 'sensor_jig'];
+  A.interactables.forEach((o) => {
+    let owner = o; while (owner && !A.printOf.has(owner)) owner = owner.parent;
+    if (!owner || !['ExtrudeGeometry', 'BoxGeometry', 'CylinderGeometry'].includes(o.geometry.type)) return;
+    const id = A.printOf.get(owner);
+    if (o.userData.compId === 'cradle_feet') feet[id] = (feet[id] ?? 0) + 1;
+    one.setFromObject(o); one.min.divideScalar(scale); one.max.divideScalar(scale);
+    (box[id] ??= new A.THREE.Box3()).union(one);
+  });
+  return { feet, box: Object.fromEntries(NAMES.map((n) => [n, [box[n].min.toArray(), box[n].max.toArray()]])) };
+}"""
+
+
+def gap_between(a, b) -> float:
+    """Distance between two boxes given as [min, max]."""
+    return math.hypot(*(max(b[0][k] - a[1][k], a[0][k] - b[1][k], 0) for k in range(3)))
+
+
+def test_every_print_stands_clear_of_the_cradle_on_its_own_feet(page) -> None:
+    seen = page.evaluate(PRINT_BOXES)
+    assert seen["feet"] == {
+        "cradle_shell": 5,
+        "electronics_base": 4,
+        "button_pod": 4,
+        "audio_tray": 4,
+    }
+    boxes = seen["box"]
+    for name in ("electronics_base", "hub_tray", "esp32_tray", "button_pod", "audio_tray"):
+        assert gap_between(boxes["cradle_shell"], boxes[name]) >= 10, name
+    base = gap_between(boxes["cradle_shell"], boxes["electronics_base"])
+    assert base == pytest.approx(CRADLE.cradle_gap_mm - 5, abs=0.05)  # less the rail for the wires
+    # Each print is drawn at the size the parts list and the print bed check use.
+    names = {"electronics_base": 0, "button_pod": 0, "audio_tray": 0, "sensor_jig": 0.6}
+    for name, slack in names.items():
+        low, high = boxes[name]
+        long, wide = CRADLE.modules_mm[name]
+        assert [high[2] - low[2], high[0] - low[0]] == pytest.approx([long, wide], abs=slack + 0.05)
+    arm = boxes["cradle_shell"][1][2] - boxes["cradle_shell"][0][2]
+    assert arm == pytest.approx(CRADLE.modules_mm["phone_cradle"][0], abs=0.05)
+
+
+def test_explode_moves_every_print_apart(page) -> None:
+    before = page.evaluate(PRINT_BOXES)["box"]
+    set_explode(page, 100)
+    after = page.evaluate(PRINT_BOXES)["box"]
+    for name, (low, _) in before.items():
+        assert math.dist(low, after[name][0]) > 10, name
+    names = list(after)
+    for i, a in enumerate(names):
+        for b in names[i + 1 :]:
+            assert gap_between(after[a], after[b]) > 3, (a, b)
+    set_explode(page, 0)
+    for name, ends in page.evaluate(PRINT_BOXES)["box"].items():
+        for end, start in zip(ends, before[name], strict=True):
+            assert end == pytest.approx(start, abs=0.2), name
+
+
+def test_nothing_of_the_sound_card_stays_behind_with_the_one_box(page) -> None:
+    use_audio(page, "one_box")
+    left_over = """() => { const A = window.__AMH5__; return A.interactables.filter((o) => {
+      let inCard = false, shown = true;
+      for (let p = o; p; p = p.parent) { shown &&= p.visible; inCard ||= p.children.some((c) => c.userData.compId === 'soundcard'); if (p.parent === A.world) break; }
+      return inCard && shown; }).length; }"""
+    assert page.evaluate(left_over) == 0
+
+
+def test_shell_off_hides_every_print(page) -> None:
+    use_audio(page, "small_box")
+    prints = "() => [...window.__AMH5__.printOf.keys()].filter((g) => g.visible).length"
+    assert page.evaluate(prints) == 8
+    press(page, "[data-shell='0']")
+    settle(page)
+    assert page.evaluate(prints) == 0
+
+
+def test_hatch_rests_on_its_ledge_and_the_slot_is_open(page) -> None:
+    found = page.evaluate(
         """() => {
-          const A = window.__AMH5__, V = new A.THREE.Vector3(), feet = {}, box = {};
-          const NAMES = ['cradle_shell', 'hub_module', 'bay_module', 'audio_dock'];
-          A.world.updateMatrixWorld(true);
-          const scale = A.world.getWorldScale(V).x;
-          A.interactables.forEach((o) => {
-            const id = o.userData.compId, b = new A.THREE.Box3().setFromObject(o);
-            if (id === 'cradle_feet') { const key = o.parent.uuid; feet[key] = (feet[key] ?? 0) + 1; }
-            if (!NAMES.includes(id)) return;
-            const x = [b.min.x / scale, b.max.x / scale];
-            box[id] = box[id] ? [Math.min(box[id][0], x[0]), Math.max(box[id][1], x[1])] : x;
-          });
-          return { feet: Object.values(feet), box: NAMES.map((n) => box[n]) };
+          const A = window.__AMH5__, { solids, channel, rearGlassY, outerX } = A.cradle;
+          const boxes = (name) => solids.filter((s) => s.name === name).map((s) => [s.box.min.toArray(), s.box.max.toArray()]);
+          const middle = (channel.zMin + channel.zMax) / 2;
+          // Anything of the shell in the slot, from the top of the rail upwards.
+          const inSlot = solids.filter(({ box: b }) => b.min.x < -outerX + 1 && b.max.x > -outerX - 6 && b.max.y > A.cradle.railTop + 0.01 && b.min.z < channel.zMax - 0.1 && b.max.z > channel.zMin + 0.1);
+          return { hatch: boxes('hatch'), floor: boxes('floor'), inSlot: inSlot.length, middle, rearGlassY };
         }"""
     )
-    assert seen["feet"] == [4, 4, 4, 4]
-    for near, far in zip(seen["box"], seen["box"][1:], strict=False):
-        assert near[0] - far[1] == pytest.approx(CRADLE.joint_mm, abs=0.05)
+    assert found["inSlot"] == 0
+    overlap = lambda a, b: [min(a[1][k], b[1][k]) - max(a[0][k], b[0][k]) for k in range(3)]  # noqa: E731
+    flange, _, *tongues, catch = found["hatch"]
+    # Up: the flange meets the step in the floor. Down: tongues above the floor, catch below it.
+    above = [f for f in found["floor"] if 0 <= f[0][1] - flange[1][1] < 0.2]
+    assert any(min(overlap(flange, f)[0], overlap(flange, f)[2]) > 1.5 for f in above)
+    for tongue in tongues:
+        assert any(
+            0 <= tongue[0][1] - f[1][1] < 0.2 and overlap(tongue, f)[2] > 2 for f in found["floor"]
+        )
+    assert any(
+        0 <= f[0][1] - catch[1][1] < 0.2 and overlap(catch, f)[2] > 2 for f in found["floor"]
+    )
+    assert catch[0][1] > 0.5  # clear of the desk
+
+
+def test_cables_are_loose_at_the_phone_and_far_from_the_buttons(page) -> None:
+    for setup in ("small_box", "one_box"):
+        use_audio(page, setup)
+        found = page.evaluate(
+            """() => {
+              const A = window.__AMH5__, V = A.THREE.Vector3, at = (o) => A.world.worldToLocal(o.getWorldPosition(new V()));
+              A.scene.updateMatrixWorld(true);
+              const caps = A.interactables.filter((o) => /^button_(sync|mark)$/.test(o.userData.compId)).map(at);
+              const piezo = A.wires.filter((w) => w.mesh.visible && /^(PIEZO|MIC)/.test(w.net.name));
+              let near = Infinity;
+              piezo.forEach((w) => { for (let i = 0; i <= 300; i++) { const p = w.curve.getPoint(i / 300); caps.forEach((c) => { near = Math.min(near, p.distanceTo(c)); }); } });
+              const cable = A.wires.find((w) => w.net.name === 'AUDIO_OUT').curve;
+              let free = 0;
+              while (free < cable.len.at(-1) && cable.getPoint(free / cable.len.at(-1)).z < A.cradle.grip.z - 4) free += 0.5;
+              return { near, free, lead: A.cableLength('pod_lead') };
+            }"""
+        )
+        assert found["near"] - 6 >= 20, setup  # from the edge of the cap
+        assert found["free"] >= CRADLE.lightning_loop_mm
+        low, high = CRADLE.button_pod_lead_mm
+        assert low <= found["lead"] <= high
+
+
+def test_old_links_open_the_prints_that_replaced_them(page) -> None:
+    address = page.url
+    for old, new in (("bay_module", "electronics_base"), ("mixer_box", "audio_tray")):
+        page.goto(f"{address}&part={old}")
+        page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+        assert page.evaluate("window.__AMH5__.state.selected") == new
 
 
 def test_everything_visible_has_an_explanation(page) -> None:
@@ -1100,14 +1227,14 @@ def test_details_window_shows_wiring_and_leads_to_related_parts(page) -> None:
     page.click("#open-details")
     assert page.locator("#details").is_visible()
     wiring = page.locator("#details-wires").inner_text()
-    assert "R14 → SYNC button" in wiring
+    assert "R14 → Pod pin 2 → SYNC button" in wiring
     for part in ("#details-role", "#details-spec", "#details-buy", "#details-check"):
         assert page.locator(part).inner_text()
     page.keyboard.press("5")  # shortcuts do nothing behind the window
     assert page.evaluate("window.__AMH5__.state.selected") == "button_sync"
-    page.click("#details-links [data-part=control_board]")
+    page.click("#details-links [data-part=pod_board]")
     assert page.locator("#details").is_hidden()
-    assert page.locator("#card-name").inner_text() == "Button board"
+    assert page.locator("#card-name").inner_text() == "Pod board"
     page.click("#open-details")
     page.keyboard.press("Escape")
     assert page.locator("#details").is_hidden() and page.locator("#card").is_visible()
@@ -1284,14 +1411,14 @@ def test_bad_address_values_are_ignored(page) -> None:
 def test_build_guide_walks_through_every_step(page) -> None:
     page.click("#open-guide")
     titles = []
-    for step in range(1, 13):
-        assert page.locator("#guide-count").inner_text() == f"Step {step} of 12"
+    for step in range(1, 15):
+        assert page.locator("#guide-count").inner_text() == f"Step {step} of 14"
         titles.append(page.locator("#guide-title").inner_text())
         assert page.locator("#guide-check").inner_text()
         assert page.evaluate("window.__AMH5__.state.focus.parts.size") > 0
         page.locator("#guide-done").check()
         page.click("#guide-next")
-    assert len(set(titles)) == 12
+    assert len(set(titles)) == 14
     assert page.locator("#guide").is_hidden()
     assert page.evaluate("window.__AMH5__.state.focus") is None
     # A part opened during the guide gives way to the guide again.
@@ -1315,21 +1442,23 @@ IN_SCENE = """() => {
 
 # What each step of the guide adds, from step 2 on. Step 1 shows the finished rig.
 GUIDE_ADDS = [
-    {"cradle_shell", "cradle_feet", "hub_module", "bay_module", "dovetails", "module_foam"},
+    {"cradle_shell", "cradle_feet", "electronics_base", "hub_tray", "esp32_tray", "module_foam"},
     {"cradle_pads", "cradle_bumpers"},
-    {"esp32", "control_board", "button_sync"},
+    {"esp32", "control_board", "sync_socket"},
     {"wires_sync"},
+    {"button_pod", "pod_board", "button_sync", "pod_lead"},
     {"sensor_hub", "sensor_connector", "f1", "r10", "c2", "wire_3v3", "wire_sck"},
     {"r1", "d3", "d4", "wires_b"},
     {"usb_cable", "laptop"},
-    {"phone", "mems", "piezo", "mount_tape"},
+    {"phone", "sensor_jig"},
+    {"mems", "piezo", "mount_tape"},
     {"cradle_hatch"},
     {"phone_lead", "lightning_adapter", "sync_lead", "usb_audio", "wires_audio"},
     set(),
 ]
 GUIDE_AUDIO = {
-    "one_box": {"umc404hd", "jack_plugs"},
-    "small_box": {"uca222", "rca_plugs", "mixer_board", "mixer_box", "mixer_jack"},
+    "one_box": {"umc404hd", "jack_plugs", "piezo_lead"},
+    "small_box": {"uca222", "rca_plugs", "mixer_board", "mixer_jack"},
 }
 
 
@@ -1337,10 +1466,10 @@ GUIDE_AUDIO = {
 def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
     use_audio(page, setup)
     adds = [set(parts) for parts in GUIDE_ADDS]
-    adds[9] |= GUIDE_AUDIO[setup]
+    adds[11] |= GUIDE_AUDIO[setup]
     if setup == "small_box":  # the piezo's own sound card
-        adds[0] |= {"audio_dock"}
-        adds[5] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder"}
+        adds[0] |= {"audio_tray"}
+        adds[6] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder", "piezo_lead"}
     everything = set().union(*adds)
     press(page, "#open-guide")
     settle(page)
@@ -1354,7 +1483,7 @@ def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
         assert fitted <= set(scene["parts"]), step
         assert not (everything - fitted) & set(scene["parts"]), step
         assert scene["rig"] == "cradle", step
-        assert scene["faceDown"] == (step == 9), step
+        assert scene["faceDown"] == (step in (10, 11)), step
         faded = page.evaluate(
             "window.__AMH5__.interactables.filter((o) => o.material.opacity < 0.5 && !o.material.userData.baseTransparent && !['taptic', 'magsafe', 'keep_outs'].includes(o.userData.compId)).length"
         )
@@ -1367,16 +1496,16 @@ def test_sensor_wires_come_with_the_sensors(page) -> None:
     drawn = """() => window.__AMH5__.wires.filter((w) => w.mesh.visible
       && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).length"""
     press(page, "#open-guide")
-    for _ in range(6):
+    for _ in range(7):
         press(page, "#guide-next")
-    settle(page)  # step 7: the hub is wired, its sockets are still empty
+    settle(page)  # step 8: the hub is wired, its sockets are still empty
     assert page.evaluate(drawn) == 0
-    for _ in range(2):
+    for _ in range(3):
         press(page, "#guide-next")
-    settle(page)  # step 9: the sensors are on the phone, beside the cradle
+    settle(page)  # step 11: the sensors are on the phone, beside the cradle
     assert page.evaluate(drawn) == 0
     press(page, "#guide-next")
-    settle(page)  # step 10: six for the accelerometer, two for the piezo
+    settle(page)  # step 12: six for the accelerometer, two for the piezo
     assert page.evaluate(drawn) == 8
     assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
 
@@ -1385,7 +1514,7 @@ def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
     use_audio(page, "one_box")
     press(page, "#open-guide")
     assert page.locator("#guide-drawing").is_hidden()
-    for _ in range(10):
+    for _ in range(12):
         press(page, "#guide-next")
     assert "input 3" in page.locator("#guide-text").inner_text()
     page.click("#guide-drawing")
@@ -1413,7 +1542,7 @@ def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     use_rig(page, "desk")
     page.evaluate("window.__AMH5__.setPath('C', true)")
     press(page, "#open-guide")
-    for _ in range(8):
+    for _ in range(10):
         press(page, "#guide-next")
     settle(page)
     heights = page.evaluate(
@@ -1628,7 +1757,7 @@ def test_piezo_card_names_the_path_in_use(page) -> None:
 
 def test_last_guide_step_shows_a_whole_take(page) -> None:
     press(page, "#open-guide")
-    for _ in range(11):
+    for _ in range(13):
         press(page, "#guide-next")
     assert page.locator("#event-name").text_content() == "Tap, haptics, tap"
     settle(page)
@@ -1661,16 +1790,16 @@ def test_slow_machine_still_moves_the_camera_in_time(browser, page_url) -> None:
     took = page.evaluate(
         """async () => {
           const A = window.__AMH5__, next = () => new Promise(requestAnimationFrame);
-          const goal = A.controls.target.clone();
+          const from = A.camera.position.clone();
           const start = performance.now();
           window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
           let last = null, t = start;
           for (let same = 0; same < 4;) {
             await next();
-            if (last && A.controls.target.distanceTo(last) < 1e-6) same++; else { same = 0; t = performance.now(); }
-            last = A.controls.target.clone();
+            if (last && A.camera.position.distanceTo(last) < 1e-6) same++; else { same = 0; t = performance.now(); }
+            last = A.camera.position.clone();
           }
-          return { ms: t - start, moved: last.distanceTo(goal) };
+          return { ms: t - start, moved: last.distanceTo(from) };
         }"""
     )
     assert took["moved"] > 1
@@ -1789,6 +1918,7 @@ def test_measuring_gives_the_real_distance(page, flat) -> None:
     page.keyboard.press("n")
     settle(page)
     # Two points on the glass, 40 mm apart across the phone and 100 mm along it.
+    clicked = []
     for across, along in ((-20, -50), (20, 50)):
         x, y = page.evaluate(
             """([across, along]) => {
@@ -1801,12 +1931,18 @@ def test_measuring_gives_the_real_distance(page, flat) -> None:
             [across, along],
         )
         page.mouse.click(x, y)
+        clicked.append((x, y))
     m = page.evaluate("window.__AMH5__.measured()")
     assert (abs(m["x"]), abs(m["y"])) == pytest.approx((40, 100), abs=0.6)
     assert abs(m["z"]) < 0.6
     assert m["total"] == pytest.approx(math.hypot(40, 100), abs=0.6)
     settle(page)
     assert f"{m['total']:.1f} mm" in page.locator("#measure-readout").inner_text()
+    box = page.locator("#measure-readout").bounding_box()
+    for x, y in clicked:  # the figure never covers the points it belongs to
+        beside = max(box["x"] - x, x - box["x"] - box["width"])
+        above = max(box["y"] - y, y - box["y"] - box["height"])
+        assert max(beside, above) > 10
     assert page.locator("#card").is_hidden()  # a tap measures, and selects nothing
     page.keyboard.press("Escape")
     settle(page)
@@ -1842,7 +1978,7 @@ def test_show_only_hides_everything_else(page) -> None:
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
     use_rig(page, rig)
-    subject = {"audio": "uca222", "buttons": "control_board", "electronics": "esp32"}
+    subject = {"audio": "uca222", "buttons": "button_sync", "electronics": "esp32"}
     names = page.evaluate(
         "[...document.querySelectorAll('[data-view]')].map((b) => b.dataset.view)"
     )

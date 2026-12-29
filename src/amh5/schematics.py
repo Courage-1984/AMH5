@@ -541,12 +541,15 @@ def _terminals(sheet: Sheet, x: float, side: str, pins: dict[str, tuple[float, s
         sheet.shapes.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
 
 
+POD_PINS = {2: 150, 3: 210, 4: 270, 1: 310}  # pin of the 4-way plug: its height on the sheet
+
+
 def _controls() -> str:
     spec = config.CONTROLS
     sheet = Sheet(
         "Buttons, status light and sync pulse",
-        "The same in both audio setups. All parts sit on the edge of the electronics bay.",
-        980, 680,
+        "The same in both audio setups. The pod stands on its own.",
+        980, 705,
     )  # fmt: skip
     ground, pulse_ground = 440, 500
     sheet.box(60, 90, 200, 440, "ESP32-S3 dev board")
@@ -558,43 +561,48 @@ def _controls() -> str:
         "esp32.J3-22": (ground, "J3-22  GND"),
         "esp32.J3-21": (pulse_ground, "J3-21  GND"),
     })  # fmt: skip
+    sheet.box(450, 68, 290, 257, "Button pod", "4-way plug, on its own lead")
+    _terminals(sheet, 450, "right", {f"pod.{n}": (y, "") for n, y in POD_PINS.items()})
+    for number, y in POD_PINS.items():
+        sheet.text(462, y - 7, f"pin {number}", size=11)  # above its wire
     for name, y, title in (("sw1", 150, "SYNC button"), ("sw2", 210, "MARK button")):
         sheet.shapes.append(
-            f'<path d="M400 {y}h30M430 {y}l36 -14M470 {y}h30" fill="none" stroke="{INK}" '
-            f'stroke-width="2.5"/><circle cx="430" cy="{y}" r="3.5" fill="{INK}"/>'
-            f'<circle cx="470" cy="{y}" r="3.5" fill="{INK}"/>'
+            f'<path d="M540 {y}h30M570 {y}l36 -14M610 {y}h30" fill="none" stroke="{INK}" '
+            f'stroke-width="2.5"/><circle cx="570" cy="{y}" r="3.5" fill="{INK}"/>'
+            f'<circle cx="610" cy="{y}" r="3.5" fill="{INK}"/>'
         )
-        sheet.pins |= {f"{name}.1": (400, y), f"{name}.2": (500, y)}
+        sheet.pins |= {f"{name}.1": (540, y), f"{name}.2": (640, y)}
         series = {"sw1": "r14", "sw2": "r15"}[name]
         sheet.resistor(series, spec.button_series_ohms, (320, y), vertical=False)
-        sheet.text(450, y - 20, title, anchor="middle", bold=True)
+        sheet.text(590, y - 18, title, anchor="middle", bold=True)
     sheet.resistor("r5", spec.led_resistor_ohms, (370, 270), vertical=False)
     sheet.shapes.append(
-        f'<path d="M460 270h60" stroke="{INK}" stroke-width="2"/>'
-        f'<path d="M479 258v24l22 -12z" fill="#2e8b3d"/>'
-        f'<path d="M501 257v26" stroke="{INK}" stroke-width="3"/>'
+        f'<path d="M560 270h60" stroke="{INK}" stroke-width="2"/>'
+        f'<path d="M579 258v24l22 -12z" fill="#2e8b3d"/>'
+        f'<path d="M601 257v26" stroke="{INK}" stroke-width="3"/>'
     )
-    sheet.pins |= {"led1.anode": (460, 270), "led1.cathode": (520, 270)}
-    sheet.text(490, 248, "Green LED", anchor="middle", bold=True)
+    sheet.pins |= {"led1.anode": (560, 270), "led1.cathode": (620, 270)}
+    sheet.text(590, 250, "Green LED", anchor="middle", bold=True)
     sheet.resistor("r6", spec.pulse_series_ohms, (370, 340), vertical=False)
     sheet.resistor("r7", spec.pulse_shunt_ohms, (660, 420), vertical=True)
-    sheet.box(780, 265, 160, 275, "SYNC socket", "3.5 mm, on the cradle")
+    sheet.box(780, 265, 160, 275, "SYNC socket", "3.5 mm, on the base")
+    sheet.pins["base.gnd"] = (420, ground)
     _terminals(sheet, 780, "right", {
         "sync.tip": (340, "Tip"), "sync.sleeve": (pulse_ground, "Sleeve"),
     })  # fmt: skip
     sheet.routes = {
         "BTN_SYNC": [[(260, 150), (280, 150)]],
-        "BTN_SYNC_S": [[(360, 150), (400, 150)]],
+        "BTN_SYNC_S": [[(360, 150), (540, 150)]],
         "BTN_MARK": [[(260, 210), (280, 210)]],
-        "BTN_MARK_S": [[(360, 210), (400, 210)]],
+        "BTN_MARK_S": [[(360, 210), (540, 210)]],
         "LED": [[(260, 270), (330, 270)]],
-        "LED_A": [[(410, 270), (460, 270)]],
+        "LED_A": [[(410, 270), (560, 270)]],
         "PULSE": [[(260, 340), (330, 340)]],
         "SYNC": [[(410, 340), (780, 340)], [(660, 340), (660, 380)]],
         "GND_BTN": [
-            [(500, 150), (580, 150), (580, ground), (260, ground)],
-            [(500, 210), (580, 210)],
-            [(520, 270), (580, 270)],
+            [(640, 150), (700, 150), (700, 310), (420, 310), (420, ground), (260, ground)],
+            [(640, 210), (700, 210)],
+            [(620, 270), (700, 270)],
         ],
         "GND_SYNC": [[(260, pulse_ground), (780, pulse_ground)], [(660, 460), (660, pulse_ground)]],
     }
@@ -605,6 +613,8 @@ def _controls() -> str:
         f"{spec.mark_pulse_ms} ms for MARK. R6 and R7 bring it down to line level.",
         f"R5, R7, R14 and R15 bands: {'-'.join(resistor_bands(spec.pulse_shunt_ohms))}. "
         f"R6 bands: {'-'.join(resistor_bands(spec.pulse_series_ohms))}.",
+        "All five resistors stay on the electronics base. Unplug USB before joining or parting "
+        "the pod's plug.",
         "! Never join SYNC to a microphone input: some supply 48 V.",
     ])  # fmt: skip
     return sheet.svg(_nets("sync"))

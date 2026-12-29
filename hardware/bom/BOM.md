@@ -31,7 +31,7 @@ Prices are what South African shops listed on 29/12/2026. Check them again befor
 
 | Item | Spec | Qty | For |
 | --- | --- | --- | --- |
-| Lightning-to-3.5 mm adapter | Apple genuine, about 1 V at full volume | 1 | both |
+| Lightning-to-3.5 mm adapter | Apple genuine, about 1 V at full volume. **Appears discontinued: check stock first** ([MacRumors, November 2024](https://www.macrumors.com/2024/11/17/lightning-to-headphone-jack-adapter-sold-out/)) | 1 | both |
 | Y-cable, 3.5 mm stereo to 2 × 6.35 mm mono | 1–2 m, shielded | 1 | one box |
 | Cable, 3.5 mm mono to 6.35 mm mono | 1–2 m, shielded | 1 | one box, sync |
 | Cable, 6.35 mm mono plug to bare ends | under 1 m, shielded | 1 | one box, piezo |
@@ -47,13 +47,16 @@ Prices are what South African shops listed on 29/12/2026. Check them again befor
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Resistor | 1 kΩ | 2 | R14 and R15, one in series with each button. |
+| Resistor | 1 kΩ | 2 | R14 and R15, one in series with each button. They stay on the sync board, next to the pins they protect. |
 | Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | 2 | SYNC and MARK. A clicking type would be recorded. |
 | LED | 3 mm, green | 1 | Lit while samples flow. |
 | Resistor | 1 kΩ | 2 | R5 for the LED, R7 for the pulse. |
 | Resistor | 10 kΩ | 1 | R6. |
-| Panel socket | 3.5 mm mono or stereo | 1 | SYNC socket on the cradle. |
-| Perfboard | 2.54 mm pitch, cut to fit | 1 | Holds all of the above. |
+| Panel socket | 3.5 mm mono or stereo | 1 | SYNC socket on the sync board. |
+| Perfboard | 2.54 mm pitch, 77 × 18 mm | 1 | The sync board: the resistors, the socket and the pod's plug. |
+| Perfboard | 2.54 mm pitch, 54 × 36 mm | 1 | The pod board: both buttons and the LED. |
+| Plug and socket, 4-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | The pod's lead to the sync board. It fits neither of the hub's sockets. Buy a spare set. |
+| Lead for the button pod | 4 wires, 26–28 AWG, soft: silicone wires in a sleeve, or flexible 4-core cable | 0.5 m | 300–500 mm long, so a press does not travel back to the rig. |
 
 ## Sensor hub
 
@@ -109,57 +112,69 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 | Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; needs an SOT-23 adapter board. |
 | Breadboard + jumpers | — | 1 | Feeds ADC1 on GPIO 4. |
 
-## Printed modules
+## Printed parts
 
-Four separate prints that lock together with dovetails. Sizes are starting values: there are no
-print files yet. All of them fit the Bambu Lab A1's 256 mm bed.
+Nine separate prints. Nothing joins them to the phone cradle, so a knock or a tug on one does not
+reach the phone through plastic. Sizes are starting values: there are no print files yet. All of
+them fit the Bambu Lab A1's 256 mm bed.
 
-| Module | Size (W × L) | Holds |
+| Print | Size (W × L) | Holds |
 | --- | --- | --- |
-| 1. Phone cradle | 94 × 210 mm | The phone, on foam |
-| 2. Sensor hub | 55 × 118 mm | The breadboard, later the soldered board |
-| 3. Electronics bay | 59 × 118 mm | ESP32-S3, SYNC and MARK buttons |
-| 4. Audio dock, small box only | 182 × 128 mm | UCA222, mixer box, USB sound card |
+| Phone cradle | 94 × 222 mm | The phone, on foam. The slot for the sensor wires is open at the top |
+| Sensor hatch | 61 × 40 mm | Closes the opening under the sensors |
+| Hatch catch | 24 × 12 mm | Slides under the floor to hold the hatch |
+| Electronics base | 114 × 118 mm | Both trays and the sync board |
+| Hub tray | 51 × 61 mm | The breadboard, later the soldered board |
+| ESP32 tray | 34 × 111 mm | The ESP32-S3 |
+| Button pod | 62 × 46 mm | SYNC, MARK and the light. Stands on its own |
+| Audio tray, small box only | 88 × 96 mm | The mixer and the USB sound card |
+| Sensor jig | 72 × 45 mm | Nothing: it sets both sensors in place, and comes off before a take |
 
-The one box (UMC404HD) is too large for the dock and stands on the desk beside module 3.
+Leave 20 mm between the cradle's wall and the electronics base (15 mm at the wire rail). Either audio box stands on the desk by itself.
+Do not print the audio tray before the Music Haptics test in the [bench checks](../BENCH_CHECKS.md).
+
+**Sync between the phone's sound and the piezo.** In the small box these two have separate clocks, so
+the physical taps stay essential. Two ways round it already exist: Path C, which records the piezo with the
+accelerometer, or the one box, which records everything on one clock. No extra circuit is planned.
 
 Buy these with the rig, so that the design uses their real sizes.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Foam for pads and bumpers | open-cell polyurethane, very soft: 17–34 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
-| Soft foam pads | cut to size, 15 mm tall | 5 | Under the rear glass. The phone touches only these and the bumpers. |
+| Foam for pads and bumpers | open-cell polyurethane, very soft: 16–32 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
+| Soft foam pads | cut to size, 15 mm tall | 6 | Under the rear glass. The phone touches only these and the bumpers. |
 | Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
-| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 16 | Four per module, or 12 without the dock. Buy 20. They stop sliding and let air reach the vents. |
-| Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | In the three joints and under the UCA222. |
-| Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One where each cable leaves a module. |
-| Adhesive cable-tie mounts | about 20 × 20 mm | 5 | Anchors for those ties. |
-| Fasteners | Nylon or brass, M2–M3 | — | Only if a part needs one. Non-magnetic. |
+| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 17 | Four under each print that stands on the desk, and one under the cable arm; 13 without the audio tray. Buy 20. They stop sliding and let air reach the vents. |
+| Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
+| Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One at each tie slot, where a cable leaves a print. |
+| Screws | Nylon, M3 × 6 mm | 2 | One holds each tray to the electronics base. Buy 10. Non-magnetic. |
+| Clear lid | 1 mm clear plastic, about 38 × 44 mm | 1 | Over the mixer, small box only. |
 
 ### What holds each part
 
 | Part | Held by |
 | --- | --- |
-| Phone | Five foam pads and six foam bumpers. Nothing hard touches it. |
+| Phone | Six foam pads and six foam bumpers. Nothing hard touches it. |
 | Sensors | Thin removable double-sided tape |
-| Hub board | Four printed tabs |
-| ESP32-S3 | Two rests and three printed hooks |
-| Button board | Lies in its strip. Add a strip of foam tape underneath if it moves. |
-| UCA222 | Two printed rails, foam tape underneath |
+| Hub board | Four printed tabs on its tray |
+| ESP32-S3 | Two rests and three printed hooks on its tray |
+| Both trays | Two pegs and one nylon screw each |
+| Sync board | Foam tape, in its strip of the electronics base |
+| Hatch | A 2 mm ledge, two tongues and a slide catch |
+| UCA222, UMC404HD | Their own weight, on the desk |
 | USB sound card | Two printed clips |
-| Mixer | Its own small box, stuck down with foam tape |
-| Cables | Printed clips and cable ties at each exit |
+| Mixer | Foam tape, in the audio tray |
+| Cables | One printed clip and one tie each, on the print the cable leaves |
 
 ### Where foam tape helps, and where it does harm
 
 | Place | Foam tape? |
 | --- | --- |
-| Inside the joints between modules | **Yes.** It stops rattles and passes less of a button press on. |
-| Under the UCA222, mixer and button board | **Yes.** It stops them sliding and buzzing. |
-| Under the phone | **No.** It is far firmer than the 17–34 kPa the pads need. |
+| Under the mixer and the sync board | **Yes.** It stops them sliding and buzzing. |
+| Under the phone | **No.** It is far firmer than the 16–32 kPa the pads need. |
 | Between a sensor and the glass | **No.** It is made to absorb the vibration we want to measure. |
 
-There are five pads and six bumpers. None of them covers Apple's three patches on the rear or the
+There are six pads and six bumpers. None of them covers Apple's three patches on the rear or the
 window in the side wall, where even plastic and foam should have the same thickness everywhere. The
 foam's softness matters most: do the weight test in the [bench checks](../BENCH_CHECKS.md).
 
@@ -167,14 +182,14 @@ foam's softness matters most: do the weight test in the [bench checks](../BENCH_
 
 | Choice | Use it for | Why |
 | --- | --- | --- |
-| **PETG**, first choice | All four modules | Tough, slightly springy, so hooks and dovetails do not snap. Softens at about 65–75 °C. |
-| **PLA+**, second choice | Test pieces, or all modules if PETG gives trouble | Easiest to print, stiff and accurate. Softens at about 52–55 °C and can sag slowly under a steady load, so keep it out of the sun and a hot car. |
+| **PETG**, first choice | All prints | Tough, slightly springy, so hooks and catches do not snap. Softens at about 65–75 °C. |
+| **PLA+**, second choice | Test pieces and the sensor jig, or everything if PETG gives trouble | Easiest to print, stiff and accurate. Softens at about 52–55 °C and can sag slowly under a steady load, so keep it out of the sun and a hot car. |
 | **TPU 95A**, small parts only | Cable grips and liners | Rubbery. **Not** for phone pads: it is much too firm. |
 
 ASA stands the most heat, but the A1 has an open frame and ASA warps without a closed one. The
 rig stays indoors, so it is not needed. Brands differ: follow the temperatures on the spool.
 
-One 1 kg spool is planned for all four modules; the slicer will show the real weight once the
+One 1 kg spool is planned for all of them; the slicer will show the real weight once the
 print files exist. South African shops listed PETG at about R250–R350 per kilogram on 29/12/2026.
 
 ## Mechanical / isolation
@@ -197,6 +212,7 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 | Piezo → hub | The disc's own leads, or 30 AWG silicone, twisted together | ~12 cm | Twisting keeps hum out. |
 | Hub → ESP32-S3 | 6 silicone wires, 26–28 AWG | ~8 cm | Short wires keep the fast clock clean. |
 | Hub → sound card, or input 3 | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
+| Sync board → button pod | Soft 4-wire lead, keyed plug | 300–500 mm | A stiff or short lead would carry each press back to the rig. |
 | Phone adapter → mixer (small box) | Shielded, 3.5 mm **stereo** plug at both ends | 0.5–1 m | Unplugs at both ends, so a tug never reaches a soldered joint. |
 | Mixer → UCA222, white input | Shielded RCA lead, cut short | ~10 cm | Its screen goes to the mixer's ground. |
 | Phone adapter → UMC404HD (one box) | Shielded Y-cable | 1–2 m | |
@@ -204,7 +220,8 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 | ESP32-S3 → laptop | USB-C cable that carries **data** | 1 m or less | A charge-only cable gives power but no COM port. |
 | Audio box → laptop | The cable that comes with it | — | |
 
-Tie each cable to its module where it leaves, and leave a loose curve before the phone.
+Tie each cable to the print it leaves, and leave a loose curve before the phone: at least 60 mm of free
+Lightning cable. Keep the piezo cable at least 20 mm away from the buttons.
 
 **Only if you hear hum** in the phone-sound check: a 3.5 mm ground-loop isolator in the phone's
 audio cable. South African shops listed them at R215–R377 on 29/12/2026. Small ones can weaken

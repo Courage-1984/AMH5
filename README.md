@@ -30,7 +30,7 @@ be opened as a file; to view it locally, run
 
 Tap a part to see what it does and follow its wires. The top bar holds the build guide,
 the parts list and the circuit drawings. It opens on the printed cradle with the small
-audio box (UCA222); **Wiring** in the tool strip switches to the one box (UMC404HD). The address keeps the current rig,
+audio box (UCA222); **Wiring** in the tool strip switches to the UMC404HD. The address keeps the current rig,
 layers and selected part, so you can share a link to them.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run

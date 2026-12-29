@@ -7,10 +7,11 @@ import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
-import { bayCentreX, bayFloorY, cardSeat, mixerSeat, ucaSeat, cradle, cradlePhoneY, espSeat, hubSeat, padGroup, pads, strip } from './cradle.js';
+import { cradle, cradlePhoneY, hatch, hatchCatch, padGroup, pads } from './cradle.js';
+import { POD_FLOOR, audioTray, base, cardSeat, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc } from './audio.js';
-import { controlBoard } from './controls.js';
+import { controlBoard, podBoard } from './controls.js';
 import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
 
 const CLOTH = 0.8;
@@ -40,18 +41,18 @@ const bench = {
   boardC: [-90, 0, 24], boardCTurn: -Math.PI / 2,
   soundcard: [190, 0, -43], soundcardTurn: 0, audioSide: 1,
   socket: [35, 0, -185], socketTurn: Math.PI,
-  controls: [-195, 0, -19.8], umc: [330, 0, 0], uca: [260, 0, 40], boxTurn: -Math.PI / 2, mixer: [100, 0, -238], mixerTurn: Math.PI / 2
+  controls: [-195, 0, -35.5], pod: [-185, 0, 85], umc: [330, 0, 0], uca: [260, 0, 40], boxTurn: -Math.PI / 2, mixer: [100, 0, -238], mixerTurn: Math.PI / 2
 };
-const inBay = [bayCentreX, bayFloorY, 69];
+const inBay = [espSeat.x, trayTop, 69];
 const LAYOUTS = {
   cradle: {
     phoneY: cradlePhoneY, flip: 0, phoneLift: 60,
     esp: [espSeat.x, espSeat.y, espSeat.z],
     hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: inBay, boardCTurn: -Math.PI / 2,
-    soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], soundcardTurn: Math.PI, audioSide: -1,
+    soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], soundcardTurn: Math.PI / 2, audioSide: -1,
     socket: [30, 0, 190], socketTurn: 0,
-    // The one box stands on the desk where the audio dock would be.
-    controls: [strip.x, strip.y, strip.z], umc: [-358, 0, 0], uca: [ucaSeat.x, ucaSeat.y, ucaSeat.z], boxTurn: Math.PI / 2, mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI
+    // Either audio box stands on the desk with its inputs towards you and its USB cable towards the laptop.
+    controls: [strip.x, strip.y, strip.z], pod: [-160, 0, 205], umc: [-335, 0, -90], uca: [-262, 0, -80], boxTurn: 0, mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI / 2
   },
   foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
@@ -74,21 +75,41 @@ export function applyLayout() {
   setAudioPortSide(L.audioSide);
   adapterSocket.position.set(...L.socket); adapterSocket.rotation.y = L.socketTurn;
   controlBoard.position.set(...L.controls);
+  podBoard.position.set(...L.pod);
+  [cradle, hatch, base, hubTray, espTray, pod, audioTray].forEach((print) => { print.position.set(0, 0, 0); });
+  podBoard.position.y += cradled ? POD_FLOOR : 0;
+  if (cradled) pod.position.set(...L.pod);
   umc.position.set(...L.umc); umc.rotation.y = L.boxTurn;
   uca.position.set(...L.uca); uca.rotation.y = L.boxTurn;
   mixer.position.set(...L.mixer); mixer.rotation.y = L.mixerTurn;
+  rest = new Map([...SPREAD.keys()].map((o) => [o, o.position.clone()]));
   phoneAssembly.rotation.set(L.flip, 0, phoneAside() ? Math.PI : 0);
   setFingerHeight(30);
   placeMovingParts({ x: 0, y: 0, z: 0 });
 }
 
+// Exploded view of the cradle rig: how far each print moves, with whatever stands on it.
+const V = (...at) => new THREE.Vector3(...at);
+export const CRADLE_LIFT = 26;
+const SPREAD = new Map([
+  [hatch, V(0, 14 - CRADLE_LIFT, 0)], [base, V(-45, 0, 0)], [controlBoard, V(-45, 14, 0)],
+  ...[hubTray, hub].map((o) => [o, V(-45, 34, 0)]), ...[espTray, esp, pathCBoard].map((o) => [o, V(-75, 34, 0)]),
+  [pod, V(20, 0, 0)], [podBoard, V(20, 26, 0)], [audioTray, V(-105, 0, 0)], ...[mixer, soundcard].map((o) => [o, V(-105, 24, 0)]),
+  [uca, V(-120, 0, 0)], [umc, V(-85, 0, 0)]
+]);
+let rest = new Map();
 const padRest = pads.map((pad) => pad.position.clone());
 
 // Exploded view and vibration.
 export function placeMovingParts(shake) {
-  const L = layoutNow(), e = state.explodeCurrent;
+  const L = layoutNow(), e = state.explodeCurrent, cradled = state.rig === 'cradle', lift = cradled ? e * CRADLE_LIFT : 0;
+  SPREAD.forEach((away, o) => { if (cradled) o.position.copy(rest.get(o)).addScaledVector(away, e); });
+  cradle.position.y = lift;
+  hatchCatch.position.z = -16 * e;
+  // The jig lies on the phone while the guide sets the sensors, and beside the cradle otherwise.
+  if (phoneAside()) { jig.position.set(L.phoneX, L.phoneY, 0); jig.rotation.z = Math.PI; } else { jig.position.set(jigRest.x + 40 * e, jigRest.y, jigRest.z); jig.rotation.z = 0; }
   const lowered = state.lowering ** 2 * (3 - 2 * state.lowering);   // starts and lands gently
-  phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + Math.max(e, lowered) * L.phoneLift + shake.y, shake.z);
+  phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + lift + Math.max(e, lowered) * L.phoneLift + shake.y, shake.z);
   sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
   padGroup.position.y = e * PAD_LIFT;
   // The pads give a little: their tops follow the phone, their undersides stay put.

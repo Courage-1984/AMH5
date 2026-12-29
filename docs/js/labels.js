@@ -4,7 +4,7 @@ import { COMPONENT_DB, netCard, partOfEnd } from './components.js';
 import { netlist } from './data.js';
 import { MM } from './units.js';
 import { OVERLAYS, PARENT, partShown, state } from './state.js';
-import { camera, renderer } from './stage.js';
+import { camera, controls, renderer } from './stage.js';
 import { anchors, interactables, objectVisible } from './registry.js';
 import { freeArea, isMoving } from './camera.js';
 import { cutAway, isFaded } from './visual.js';
@@ -13,8 +13,8 @@ import { visibleSpots } from './spots.js';
 
 export const MAX_LABELS = 5;
 const MAX_ALL = 60;
-const MAIN_PARTS = ['phone', 'mems', 'piezo', 'esp32', 'control_board', 'umc404hd', 'uca222', 'soundcard', 'pathc_circuit', 'cradle_pads', 'foam', 'laptop'];
-// 'All' names every part, the biggest first. Wires are named when pointed at.
+const MAIN_PARTS = ['phone', 'mems', 'piezo', 'esp32', 'button_pod', 'umc404hd', 'uca222', 'soundcard', 'pathc_circuit', 'cradle_pads', 'foam', 'laptop'];
+// 'All' names every part that shows, the biggest first. Wires are named when pointed at.
 const ALL_PARTS = Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')).sort((a, b) => (a in PARENT) - (b in PARENT));
 const layer = document.getElementById('label-layer'), lines = document.getElementById('label-lines');
 export const hover = { id: null, point: new THREE.Vector3() };
@@ -44,6 +44,12 @@ function anchorOf(id, out) {
   return mesh ? box.setFromObject(mesh).getCenter(out) : null;
 }
 
+// Small parts are named once the view is close enough to tell them apart: pixels for each millimetre at the target.
+const CLOSE = 2.4;
+const closeUp = () => {
+  const distance = camera.position.distanceTo(controls.target) / MM;
+  return renderer.domElement.clientHeight / (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) > CLOSE;
+};
 function wanted() {
   const ids = [];
   if (hover.id && hover.id !== state.selected) ids.push(hover.id);
@@ -53,7 +59,7 @@ function wanted() {
     const ends = state.selected.startsWith('net:') ? netlist.nets.find((n) => `net:${n.name}` === state.selected).ends : [];
     if (!state.isolate) ids.push(...ends.map(partOfEnd));
   } else if (state.labels === 'main') ids.push(...MAIN_PARTS);
-  else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id)));
+  else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id) && (!(id in PARENT) || closeUp())));
   return [...new Set(ids)];
 }
 

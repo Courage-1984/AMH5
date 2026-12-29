@@ -9,7 +9,7 @@ Until then use a multimeter, callipers and free recording software such as Audac
 | --- | --- | --- | --- |
 | 1. Parts locked | no | Every part below is bought, measured and entered in `config.py` | |
 | 2. Circuits checked | no | Every no-code check below passes | |
-| 3. Fit coupons | no | Small prints fit: a phone corner, the Lightning slot, a button scallop, a board standoff, one dovetail joint | |
+| 3. Fit coupons | no | Small prints fit: see [the coupons](#gate-3-fit-coupons) | |
 | 4. Rig built | no | All steps of the build guide are done, and only soft parts touch the phone | |
 | **Owner's approval** | | **The rig is built and confirmed. Coding may start.** Signed: ____ | |
 | 5. Circuits proven | yes | Every chosen path records a clean take | |
@@ -111,7 +111,8 @@ minutes for the fuse to cool.
 
 ### Buttons
 
-With USB unplugged, each button must join its pin to GND only while pressed, through 1 kΩ.
+With USB unplugged, each button must join its pin to GND only while pressed, through 1 kΩ. Check it
+with the pod's lead plugged in, and again while you bend the lead at both ends.
 
 ### Phone sound
 
@@ -130,23 +131,40 @@ foam must be neither too firm nor too soft. This is calculated in `amh5.isolatio
 
 | Foam firmness | Slowest and fastest swing | Verdict |
 | --- | --- | --- |
-| 20 kPa | 11 and 19 Hz | good |
-| 30 kPa | 13 and 23 Hz | good |
-| 40 kPa | 15 and 27 Hz | just too firm |
-| 100 kPa | 24 and 42 Hz | too firm |
-| 300 kPa | 42 and 73 Hz | disturbs the haptic band |
+| 16 kPa | 10 and 18 Hz | softest that passes |
+| 20 kPa | 11 and 20 Hz | good |
+| 30 kPa | 14 and 24 Hz | good |
+| 40 kPa | 16 and 28 Hz | just too firm |
+| 100 kPa | 25 and 44 Hz | too firm |
+| 300 kPa | 43 and 76 Hz | disturbs the haptic band |
 
 Firm packing foam is often above 100 kPa. Sorbothane is firmer still: a published figure for
 its hardest grade is about 830 kPa. Its softest grade was not found, so it is not
 recommended here.
 
 1. **Weight test.** Cut a block 50 × 50 mm and 15 mm tall. Rest a 1 kg weight on it (a
-   full 1-litre bottle on a flat plate). It should sink between 1.7 and 3.4 mm.
+   full 1-litre bottle on a flat plate). It should sink between 1.8 and 3.7 mm.
 2. Repeat it after a week. Foam slackens, so replace pads that have changed clearly.
 
 The tap test in gate 5 confirms the result once the accelerometer can be read.
 
 At 25 Hz the pads raise the level at 80 Hz by about 0.9 dB, inside gate 7's 1.5 dB.
+
+The phone is not fixed to its pads, so a hard enough press near an edge makes it rock. These are
+calculated figures, for a phone resting on six pads:
+
+| Press here | Force that starts to lift the phone |
+| --- | --- |
+| Letter Q | 3.9 N |
+| Letter P | 2.7 N |
+| Space bar | 7.5 N |
+| Bottom corners of the screen | 1.7 N |
+| Top right corner of the screen, above the camera | **0.5 N: avoid** |
+
+A light tap is about 0.5 N, so a tap or swipe at the top right corner may rock the phone and spoil
+the take. Leave actions that start there, such as opening Control Centre, out of the cradle
+recordings. For vibrations that need no touch, Mode 1 also works. The top edge rests 0.4 to 0.8 mm lower than the bottom edge, which the
+stillness baseline before each take measures.
 
 ### Path C: which diode?
 
@@ -172,6 +190,25 @@ Leave GPIO 4 disconnected and let the readings settle.
   limits and put a second 10 kΩ resistor between node B and GPIO 4.
 - Record the choice in `PiezoAdcSpec.clamp_diodes`.
 
+## Gate 3: fit coupons
+
+Small test prints, in the final material. Each one replaces a guess before a big print is made.
+
+| Coupon | Passes when | Best clearance |
+| --- | --- | --- |
+| A phone corner, with its foam | The phone sits in the foam and touches no plastic | |
+| The Lightning slot | The adapter's plug goes in without touching the edge | |
+| A button scallop | Each side button can be pressed | |
+| 30 mm of the open slot, with its rail | Both plugs pass through, and the floor beside it does not flex | |
+| The hatch ledge and slide catch | The hatch stays shut when shaken, and opens with one finger | |
+| One ESP32-S3 hook on a piece of tray | The board clicks in and out ten times without a crack | |
+| One tray corner with its peg | The tray drops on by hand and does not rattle | |
+| The sensor jig, whole | It slides on and off without scratching, and the sensor windows fit your own parts | |
+| The Lightning grip | The cable cannot slide when pulled gently, and is not squashed | |
+
+**Never clip, screw or glue anything to the phone.** Take the jig off before the phone goes into the
+cradle.
+
 ## Gate 5: prove the circuits, after approval
 
 ### Accelerometer
@@ -193,8 +230,9 @@ Leave GPIO 4 disconnected and let the readings settle.
 4. Compare: record a take with physical taps **and** a SYNC press at each end. The two
    ways must agree within 1 ms. Until they do, the physical taps stay required.
 5. With the phone in the cradle, press both buttons during a stillness recording. Write
-   down how long the shaking lasts: ____ ms. If it is over 250 ms, raise
-   `press_blank_s` in `config.py`.
+   down how long the shaking lasts: ____ ms, and its peak: ____ g. Do it once with the pod on
+   the desk beside the rig, and once with the pod in your hand. If it lasts over 250 ms, raise
+   `press_blank_s` in `config.py`. If nothing can be seen above the noise, it may be shortened.
 
 ## Gate 6: prove the placement
 
@@ -215,5 +253,5 @@ the resonance is between 110 and 170 Hz.
 
 `hardware/cad/` gets the parametric source, STEP, STL and 3MF files, and a one-page
 print sheet: material, orientation, layer height, walls, infill, supports and quantities.
-One file per module, for a Bambu Lab A1. Start with PETG and 0.2–0.4 mm of clearance per side,
+One file per print, for a Bambu Lab A1. Start with PETG and 0.2–0.4 mm of clearance per side,
 then adjust from the gate 3 coupons. Materials are compared in the [parts list](bom/BOM.md).

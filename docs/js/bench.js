@@ -9,7 +9,7 @@ import { addAnchor, registerComp } from './registry.js';
 const PITCH = rig.breadboard_pitch_mm;
 
 // --- Desk ---
-export const deskSize = [980, 14, 840];
+export const deskSize = [1140, 14, 840];
 export const desk = box(world, ...deskSize, mat(0xffffff, 0.9, 0, { envMapIntensity: 0.15, map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -120);
 registerComp(desk, 'desk');
 
@@ -144,8 +144,6 @@ const audioPort = pin('laptop.USB_2', laptop, -160, 8, 20);
 const thirdPort = pin('laptop.USB_3', laptop, -160, 8, -5);
 export function setAudioPortSide(side) {
   audioPort.position.x = thirdPort.position.x = side * 160;
-  audioPort.position.z = 7.5 + 12.5 * side;    // so that the two audio cables never cross
-  thirdPort.position.z = 7.5 - 12.5 * side;
 }
 registerComp(laptop, 'laptop');
 addAnchor('laptop', lidBack);

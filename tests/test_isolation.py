@@ -14,6 +14,7 @@ from amh5.isolation import (
     modulus_for_kpa,
     mount_resonance_hz,
     press_dip_mm,
+    rest_tilt_mm,
 )
 
 #: One big pad centred under the phone, so that its swings are known in closed form.
@@ -67,6 +68,22 @@ def test_typing_does_not_rock_the_phone() -> None:
     for key in ((8, 110), (70, 110), (39, 125), (8, 140), (70, 140)):
         assert lift_off_force_n(key) > 1.0  # a light tap is about half a newton
         assert press_dip_mm(30, key, 0.5) < 1.0
+
+
+def test_the_middle_pad_steadies_typing_and_the_camera_corner_stays_weak() -> None:
+    q, p, space = (lift_off_force_n(at) for at in ((8, 110), (70, 110), (39, 140)))
+    assert q > 3.5 and p > 2.5 and space > 7
+    before = lift_off_force_n((39, 140), pads=CRADLE.pads[:-1])
+    assert space > 1.8 * before
+    assert 0.4 < lift_off_force_n((5, 5)) < 0.6  # the page warns not to press here
+
+
+def test_the_phone_rests_almost_level() -> None:
+    # The pads lie a little towards the bottom edge, so the top edge sinks slightly further.
+    for modulus in (16, 32):
+        assert all(abs(tilt) < 1.0 for tilt in rest_tilt_mm(modulus))
+    along, _ = rest_tilt_mm(16)
+    assert abs(along) / PHONE.length_mm < 0.01  # under 1 % of 1 g leaks into Y, and is constant
 
 
 def test_pads_carry_the_whole_phone() -> None:

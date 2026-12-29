@@ -68,8 +68,8 @@ export const phonePlug = group(adapterSocket, 0, 3.5, 13);
 plug35(phonePlug, 'phone_plug', 'phone_lead', [['tip', 1.5, PAIR], ['ring', -1.5, PAIR], ['sleeve', 0, -PAIR]]);
 addAnchor('phone_lead', phonePlug, 0, 3, 8);
 
-// R8 and R9 mix the phone's left and right into one channel, in a small box of their own.
-// The phone's lead plugs in on the -Z side; the mixed sound leaves over the low wall on the +X side.
+// R8 and R9 mix the phone's left and right into one channel, on a small board that lies in the audio tray.
+// The phone's lead plugs in on the -Z side; the mixed sound leaves on the +X side.
 export const mixer = group(world);
 perfboard(mixer);
 const onMixer = group(mixer, 0, BOARD_TOP, 0);
@@ -84,16 +84,8 @@ facing(cylinder(mixerJack, 3.6, 1.4, metal(0xc0c5ce), 0, 4.5, -5.5, 20));
 registerComp(mixerJack, 'mixer_jack');
 leg('mixer_in.tip', mixer, -7.62, -12.7); leg('mixer_in.ring', mixer, -10.16, -10.16); leg('mixer_in.sleeve', mixer, 7.62, -12.7);
 leg('mixer.gnd', mixer, 10.16, 10.16);
-const mixerBox = group(mixer), plastic = mat(0x7086b8, 0.75);
-box(mixerBox, 40, 0.8, 38, plastic, 0, 0.4, 0);
-box(mixerBox, 2, 15, 38, plastic, -19, 8.3, 0); box(mixerBox, 36, 15, 2, plastic, 0, 8.3, 18);
-box(mixerBox, 2, 3, 38, plastic, 19, 2.3, 0);
-[-1, 1].forEach((side) => box(mixerBox, 12, 15, 2, plastic, side * 12, 8.3, -18));
-box(mixerBox, 40, 1.2, 38, mat(0xcdd6f4, 0.2, 0, { transparent: true, opacity: 0.18, depthWrite: false }), 0, 16.4, 0);   // clear lid
-registerComp(mixerBox, 'mixer_box');
 registerComp(mixer, 'mixer_board');
 addAnchor('mixer_board', onMixer, 0, 3, 5);
-addAnchor('mixer_box', mixerBox, -14, 17, 14);
 
 const mixerPlug = group(mixer, 0, BOARD_TOP + 4.5, -20.4);
 mixerPlug.rotation.y = Math.PI;
