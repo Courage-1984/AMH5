@@ -2,27 +2,28 @@
 import * as THREE from 'three';
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
-import { box, group, label, mat } from './parts.js';
+import { add, box, cylinder, group, label, mat } from './parts.js';
+import { cornerProfile, plate } from './outline.js';
 import { addAnchor, registerComp } from './registry.js';
 
 const c = rig.cradle;
-const gap = c.wall_gap_mm, wall = c.wall_mm;
-const floorTop = c.floor_mm;
+const gap = c.wall_gap_mm, wall = c.wall_mm, foot = c.foot_mm;
+const floorTop = foot + c.floor_mm;
 export const rearGlassY = floorTop + c.cavity_depth_mm;
 export const cradlePhoneY = rearGlassY + PD / 2;
 const wallTop = c.height_mm;
 const innerX = PW / 2 + gap, outerX = innerX + wall, innerZ = PL / 2 + gap, outerZ = innerZ + wall;
 const cavity = c.sensor_cavity;
 // The wire channel through the volume-button wall sits level with the sensor cavity.
-export const channel = { x: -outerX, zMin: az(cavity.y_min_mm), zMax: az(cavity.y_max_mm) };
-const bayOuterX = -outerX - c.electronics_bay_width_mm, bayZ = [-30, outerZ], bayWall = 15;
+const channel = { zMin: az(cavity.y_min_mm), zMax: az(cavity.y_max_mm) };
+const bayOuterX = -outerX - c.electronics_bay_width_mm, bayZ = [-30, outerZ], bayWall = foot + 15;
 
 export const cradle = group(world);
 export const shell = group(cradle);
 export const padGroup = group(cradle);
 export const hatch = group(cradle);
-const shellMat = mat(0x7086b8, 0.7, 0.02);
-const padMat = mat(0x7f849c, 0.98, 0);
+const shellMat = mat(0x7086b8, 0.75, 0.02, { envMapIntensity: 0.4 });
+const padMat = mat(0x7f849c, 0.98, 0, { envMapIntensity: 0.4 });
 export const solids = [];   // axis-aligned boxes that nothing but the phone may come near
 
 // A box given by its extents; it is also recorded for the clearance check.
@@ -31,22 +32,27 @@ function block(parent, material, x0, x1, y0, y1, z0, z1, name) {
   solids.push({ name, mesh, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)) });
   return mesh;
 }
+const wallBlock = (...extents) => block(shell, shellMat, ...extents, 'wall');
+const floorBlock = (x0, x1, z0, z1) => block(shell, shellMat, x0, x1, foot, floorTop, z0, z1, 'floor');
 
 // Floor, open under the sensor cavity; the hatch closes it.
 const hx0 = ax(cavity.x_max_mm), hx1 = ax(cavity.x_min_mm), hz0 = az(cavity.y_min_mm), hz1 = az(cavity.y_max_mm);
-block(shell, shellMat, -outerX, outerX, 0, floorTop, -outerZ, hz0, 'floor');
-block(shell, shellMat, -outerX, outerX, 0, floorTop, hz1, outerZ, 'floor');
-block(shell, shellMat, -outerX, hx0, 0, floorTop, hz0, hz1, 'floor');
-block(shell, shellMat, hx1, outerX, 0, floorTop, hz0, hz1, 'floor');
-block(hatch, mat(0x585b70, 0.7), hx0 + 0.3, hx1 - 0.3, 0, floorTop, hz0 + 0.3, hz1 - 0.3, 'hatch');
-// Vent slots in the floor.
-for (let z = -60; z <= 0; z += 12) box(shell, 44, 0.2, 3, mat(0x11111b), 0, floorTop + 0.05, z);
+floorBlock(-outerX, outerX, hz1, outerZ);
+floorBlock(-outerX, hx0, hz0, hz1);
+floorBlock(hx1, outerX, hz0, hz1);
+block(hatch, mat(0x585b70, 0.7), hx0 + 0.3, hx1 - 0.3, foot, floorTop, hz0 + 0.3, hz1 - 0.3, 'hatch');
+// Vents: real slots, left open between ribs.
+const [ventW, ventL] = c.vent_slot_mm;
+floorBlock(-outerX, -ventW / 2, -outerZ, hz0);
+floorBlock(ventW / 2, outerX, -outerZ, hz0);
+export const vents = c.vent_y_mm.map(az);
+[-outerZ, ...vents.map((z) => z + ventL / 2)].forEach((from, i) => floorBlock(-ventW / 2, ventW / 2, from, i < vents.length ? vents[i] - ventL / 2 : hz0));
 
 // Side walls as runs of [z from, z to, bottom, top]: scallops for buttons, thumb notches, channel.
 const [vol0, vol1] = c.button_scallop_y_mm.map(az);
 const [side0, side1] = c.side_button_scallop_y_mm.map(az);
 const scallop = rearGlassY - 3, thumb = rearGlassY;
-const runs = (list, x0, x1) => list.forEach(([z0, z1, y0, y1]) => block(shell, shellMat, x0, x1, y0, y1, z0, z1, 'wall'));
+const runs = (list, x0, x1) => list.forEach(([z0, z1, y0, y1]) => wallBlock(x0, x1, y0, y1, z0, z1));
 runs([[-outerZ, vol0, floorTop, wallTop], [vol0, vol1, floorTop, scallop], [vol1, -2, floorTop, wallTop], [-2, 14, floorTop, thumb],
   [14, channel.zMin, floorTop, wallTop], [channel.zMin, channel.zMax, rearGlassY, wallTop], [channel.zMax, outerZ, floorTop, wallTop]], -outerX, -innerX);
 runs([[-outerZ, side0, floorTop, wallTop], [side0, side1, floorTop, scallop], [side1, -2, floorTop, wallTop], [-2, 14, floorTop, thumb],
@@ -54,41 +60,116 @@ runs([[-outerZ, side0, floorTop, wallTop], [side0, side1, floorTop, scallop], [s
 // Top wall, and the bottom wall with the Lightning opening.
 const [lightW] = rig.phone.lightning_keepout_mm;
 const opening = lightW / 2 + 1.5;
-block(shell, shellMat, -innerX, innerX, floorTop, wallTop, -outerZ, -innerZ, 'wall');
-block(shell, shellMat, -innerX, -opening, floorTop, wallTop, innerZ, outerZ, 'wall');
-block(shell, shellMat, opening, innerX, floorTop, wallTop, innerZ, outerZ, 'wall');
-block(shell, shellMat, -opening, opening, floorTop, rearGlassY - 3, innerZ, outerZ, 'wall');
+wallBlock(-innerX, innerX, floorTop, wallTop, -outerZ, -innerZ);
+wallBlock(-innerX, -opening, floorTop, wallTop, innerZ, outerZ);
+wallBlock(opening, innerX, floorTop, wallTop, innerZ, outerZ);
+wallBlock(-opening, opening, floorTop, rearGlassY - 3, innerZ, outerZ);
 
 // Electronics bay on the volume-button side.
-block(shell, shellMat, bayOuterX, -outerX, 0, floorTop, bayZ[0], bayZ[1], 'bay floor');
-block(shell, shellMat, bayOuterX, bayOuterX + wall, floorTop, bayWall, bayZ[0], bayZ[1], 'bay wall');
-block(shell, shellMat, bayOuterX + wall, -outerX, floorTop, bayWall, bayZ[1] - wall, bayZ[1], 'bay wall');
+const bay = (...extents) => block(shell, shellMat, ...extents, 'bay');
+bay(bayOuterX, -outerX, foot, floorTop, ...bayZ);
+bay(bayOuterX, bayOuterX + wall, floorTop, bayWall, ...bayZ);
+bay(bayOuterX + wall, -outerX, floorTop, bayWall, bayZ[1] - wall, bayZ[1]);
 export const bayCentreX = (bayOuterX + wall - outerX) / 2;
 export const bayFloorY = floorTop;
 
-// Standoffs under both ends of the ESP32-S3 board.
-export const espSeat = { x: bayCentreX - 4.5, y: floorTop + 10.3, z: 19 };
+// The ESP32-S3 stands on two bars, held down by a hook at the antenna end and two beside the USB sockets.
+const [espL, espW, espT] = rig.parts.esp32.size_mm;
+export const espSeat = { x: bayOuterX + wall + 2 + espW / 2, y: floorTop + 10.3, z: 19 };
+const boardTop = espSeat.y + espT / 2, antennaEnd = espSeat.z + espL / 2, usbEnd = espSeat.z - espL / 2;
 [-29, 29].forEach((dz) => box(shell, 12, 9.5, 3, shellMat, espSeat.x, floorTop + 4.75, espSeat.z + dz));
+export const hooks = [];
+function hook(x0, x1, z0, z1, lip) {   // a post beside the board, and a lip over its edge
+  bay(x0, x1, floorTop, boardTop + 1.6, z0, z1);
+  hooks.push(bay(lip[0], lip[1], boardTop + 0.1, boardTop + 1.6, lip[2], lip[3]));
+}
+hook(espSeat.x - 4, espSeat.x + 4, antennaEnd + 0.3, antennaEnd + 2.3, [espSeat.x - 4, espSeat.x + 4, antennaEnd - 1, antennaEnd + 0.3]);
+[-1, 1].forEach((side) => {
+  const edge = espSeat.x + side * espW / 2, span = (a, b) => [Math.min(a, b), Math.max(a, b)];
+  hook(...span(edge + side * 0.3, edge + side * 1.9), usbEnd + 0.2, usbEnd + 2.4, [...span(edge - side, edge + side * 0.3), usbEnd + 0.2, usbEnd + 2.4]);
+});
 
-// Foam pads under the rear glass, and small side bumpers.
+// Keyed connector between the sensors and the bay, so that the phone can be lifted out.
+// Each wire has a place in it. The order keeps the bay free of crossings: ESP32-S3 wires first, piezo last.
+const [plugL, plugW, plugH] = rig.parts.sensor_connector.size_mm;
+const PLUG_ORDER = ['mems.GND', 'mems.SDO', 'mems.SCL', 'mems.SDA', 'mems.CS', 'mems.VIN', 'piezo.ceramic', 'piezo.brass'];
+const firstZ = az(c.connector_first_y_mm), lastZ = firstZ + (PLUG_ORDER.length - 1) * c.connector_pitch_mm;
+export const plug = {
+  xIn: -outerX - 2, xOut: -outerX - 2 - plugL, y: rearGlassY - 8.2,
+  z: Object.fromEntries(PLUG_ORDER.map((end, i) => [end, firstZ + i * c.connector_pitch_mm]))
+};
+export const connector = group(cradle, (plug.xIn + plug.xOut) / 2, plug.y, (firstZ + lastZ) / 2);
+box(connector, plugL * 0.55, plugH, plugW, mat(0xeceff4, 0.5), plugL * 0.225, 0, 0);
+box(connector, plugL * 0.45 - 0.2, plugH - 1.2, plugW - 1.2, mat(0xbac2de, 0.5), -plugL * 0.275, 0, 0);
+box(connector, plugL * 0.5, 0.9, 3, mat(0xf9e2af, 0.5), plugL * 0.1, plugH / 2 + 0.4, 4);   // the key
+bay(plug.xOut + 1, plug.xIn - 1, floorTop, plug.y - plugH / 2, firstZ - 1, lastZ + 1);                   // its seat
+
+// Strain relief: an open clip that holds the ESP32-S3 wires, and posts for the two cables.
+export const lanes = { x: plug.xOut - 5.2, pitch: 1.5, y: espSeat.y + 7 };
+const clipZ = 19;
+bay(lanes.x + 1, lanes.x + 2.6, floorTop, lanes.y + 2.6, clipZ - 1.5, clipZ + 1.5);
+[-2.6, 1].forEach((dy) => bay(lanes.x - 4 * lanes.pitch - 0.6, lanes.x + 1, lanes.y + dy, lanes.y + dy + 1.6, clipZ - 1.5, clipZ + 1.5));
+export const usbX = espSeat.x - 6.5;
+[-1, 1].forEach((side) => bay(usbX + side * 4 - 1, usbX + side * 4 + 1, floorTop, boardTop + 4, bayZ[0], bayZ[0] + 4));
+export const anchorZ = outerZ + 30;
+wallBlock(-6, 6, foot, floorTop, outerZ, anchorZ + 3);
+[-1, 1].forEach((side) => wallBlock(side * 3.3 - 1.2, side * 3.3 + 1.2, floorTop, rearGlassY - 2, anchorZ - 3, anchorZ + 3));
+
+// A separate printed clip keeps the sound card in place on the desk.
+export const cardSeat = { x: -182, y: 2, z: 69 };
+box(shell, 30, 2, 29, shellMat, cardSeat.x, 1, cardSeat.z);
+[-1, 1].forEach((side) => {
+  box(shell, 16, 11, 1.8, shellMat, cardSeat.x, 7.5, cardSeat.z + side * 13.2);
+  box(shell, 16, 1.4, 2.6, shellMat, cardSeat.x, 14.8, cardSeat.z + side * 12.6);
+});
+
+// Rubber feet.
+[[-outerX + 6, -outerZ + 6], [outerX - 6, -outerZ + 6], [outerX - 6, outerZ - 6], [bayOuterX + 6, outerZ - 6], [bayOuterX + 6, bayZ[0] + 6]]
+  .forEach(([x, z]) => cylinder(shell, 4, foot, mat(0x313244, 0.95), x, foot / 2, z));
+
+// Foam pads under the rear glass, soft bumpers around all four corners, and one on each long edge.
 export const pads = c.pads.map((p) => block(padGroup, padMat, ax(p.x_max_mm), ax(p.x_min_mm), floorTop, rearGlassY, az(p.y_min_mm), az(p.y_max_mm), 'pad'));
-[-70, 20, 72].forEach((z) => [[-innerX, -PW / 2], [PW / 2, innerX]].forEach(([x0, x1]) =>
-  box(padGroup, x1 - x0, 5, 8, padMat, (x0 + x1) / 2, rearGlassY + 3.5, z)));
+const BUMPER = 5, bumperY = rearGlassY + 3.5;
+export const bumpers = [[-innerX, -PW / 2], [PW / 2, innerX]].map(([x0, x1]) =>
+  box(padGroup, x1 - x0, BUMPER, 8, padMat, (x0 + x1) / 2, bumperY, az(c.side_bumper_y_mm)));
+const [fromPoint, toPoint] = c.corner_bumper_points.map((i) => rig.phone.corner_profile_mm[i]);
+const hug = cornerProfile.filter(([x]) => x >= fromPoint[0] && x <= toPoint[0]);
+[[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
+  const loop = [...hug, [toPoint[0], -gap], [-gap, -gap], [-gap, fromPoint[1]]].map(([x, z]) => [sx * (PW / 2 - x), sz * (PL / 2 - z)]);
+  bumpers.push(add(padGroup, plate(sx * sz > 0 ? loop.reverse() : loop, BUMPER), padMat, 0, bumperY, 0));
+});
 label(shell, 'AMH5 CRADLE (not print-ready)', 60, 5, 0, floorTop + 0.2, -74, '#a6adc8');
 
 registerComp(shell, 'cradle_shell');
 registerComp(padGroup, 'cradle_pads');
 registerComp(hatch, 'cradle_hatch');
-addAnchor('cradle_shell', shell.children[0], innerX + wall / 2, wallTop - floorTop / 2, 20);
+registerComp(connector, 'sensor_connector');
+addAnchor('cradle_shell', group(shell, innerX + wall / 2, wallTop, 20));
 addAnchor('cradle_pads', pads[2]);
 addAnchor('cradle_hatch', hatch.children[0]);
+addAnchor('sensor_connector', connector);
+
+// The space around the camera that no pad or shell part may enter: down to 5 mm below the lenses.
+const [pocketX, pocketY] = c.camera_pocket_mm;
+export const cameraPocket = new THREE.Box3(
+  new THREE.Vector3(ax(pocketX), rearGlassY - rig.phone.camera_lens_height_mm - c.min_clearance_mm, az(0)),
+  new THREE.Vector3(ax(0), rearGlassY, az(pocketY)));
+
+// Apple's no-metal zone on the side wall at x = 0: no wire or sensor may sit beside it.
+const [sideFrom, sideTo] = rig.side_wall_keepout_y_mm;
+export const sideWallZone = new THREE.Box3(new THREE.Vector3(PW / 2, rearGlassY, az(sideFrom)), new THREE.Vector3(outerX, rearGlassY + PD, az(sideTo)));
 
 // Smallest gap between the given items and any solid. An item is {name, box} or {name, point, radius}.
 export function clearances(items) {
   const limit = c.min_clearance_mm;
   let min = Infinity;
   const contacts = new Set();
-  items.forEach((item) => solids.forEach((solid) => {
+  // The connector and clips in the electronics bay hold the wires on purpose.
+  const near = solids.filter((solid) => solid.name !== 'bay');
+  items.forEach((item) => {
+    if (item.point ? sideWallZone.distanceToPoint(item.point) < item.radius : sideWallZone.intersectsBox(item.box)) contacts.add(`${item.name} / side wall zone`);
+  });
+  items.forEach((item) => near.forEach((solid) => {
     let d;
     if (item.point) d = solid.box.distanceToPoint(item.point) - item.radius;
     else {
@@ -98,5 +179,6 @@ export function clearances(items) {
     min = Math.min(min, d);
     if (d < limit) contacts.add(`${item.name} / ${solid.name}`);
   }));
+  solids.forEach((solid) => { if (solid.box.intersectsBox(cameraPocket)) contacts.add(`camera pocket / ${solid.name}`); });
   return { min, limit, contacts: [...contacts] };
 }

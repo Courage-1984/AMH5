@@ -39,6 +39,7 @@ const SHORT = {
   cradle_shell: ['Cradle', 'Holds the phone screen-up without hard contact.', ['Printed shell', 'Soft pads', 'Not print-ready']],
   cradle_pads: ['Pads', 'Stop vibration reaching the shell.', [`Target ${rig.cradle.pad_resonance_hz.join('–')} Hz`]],
   cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', [`${rig.cradle.min_clearance_mm} mm clearance`]],
+  sensor_connector: ['Sensor connector', 'Unplugs the sensors so the phone lifts out.', ['8-way, keyed', 'Not chosen yet']],
   foam: ['Foam block', 'Reference mount for comparison.', [`${FOAM_MM} mm`, 'Open-cell']],
   cloth: ['Microfibre cloth', 'Protects the screen when face-down.', ['Foam rig only']],
   desk: ['Desk', 'Hard surface. Distorts readings.', ['Comparison only']],
@@ -216,7 +217,7 @@ export const COMPONENT_DB = {
   cradle_pads: {
     name: 'Printed Cradle: Soft Pads',
     path: 'mech', badge: 'Main Rig',
-    role: 'Replaceable open-cell foam strips that carry the phone near its perimeter, clear of the camera, the ports and the sensor cavity. Small side bumpers stop it sliding while you type.',
+    role: 'Replaceable open-cell foam strips that carry the phone near its perimeter, clear of the camera, the ports and the sensor cavity. Soft bumpers at all four corners and on both long edges stop it sliding, also while the Lightning plug goes in.',
     spec: `Target resonance of phone on pads: ${rig.cradle.pad_resonance_hz.join('–')} Hz`,
     safety: 'Check the resonance with a tap test. Printed TPU is not a proven isolator.'
   },
@@ -226,6 +227,13 @@ export const COMPONENT_DB = {
     role: 'A removable plate under the sensors, so they can be reached without lifting the phone out.',
     spec: `Clearance around sensors and wires: at least ${rig.cradle.min_clearance_mm} mm`,
     safety: 'Nothing on the phone may touch the hatch: it would become part of the measurement.'
+  },
+  sensor_connector: {
+    name: 'Keyed Connector: Sensors to Electronics Bay',
+    path: 'mech', badge: 'Main Rig',
+    role: 'Carries the six accelerometer wires and the two piezo wires straight through, so the phone can be lifted out with its sensors attached.',
+    spec: `8-way or more, for 28–30 AWG wire\nAssumed size: ${rig.parts.sensor_connector.size_mm.join(' × ')} mm, ${rig.cradle.connector_pitch_mm} mm pin spacing`,
+    safety: 'Choose one that cannot be plugged in backwards: 3.3 V would reach the wrong pin.'
   },
   passives_b: {
     name: 'Path B Board: 1 MΩ Load + 1 µF DC Block',

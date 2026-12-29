@@ -1,4 +1,5 @@
 // Entry point: draws a frame when something changes, and starts the page.
+import { phoneLoop } from './outline.js';
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM, toScene, world } from './units.js';
@@ -54,7 +55,7 @@ const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
     THREE, MM, toScene, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
-    foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, bench, cradle, ...phoneParts,
+    foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
   };

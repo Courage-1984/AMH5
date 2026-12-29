@@ -459,6 +459,19 @@ class PhoneGeometry:
     glass_mm: tuple[float, float] = (75.97, 158.74)
     display_mm: tuple[float, float] = (71.13, 153.90)
     bezel_mm: float = 3.47
+    #: One corner as distances in from the side edge and from the end edge (detail D).
+    corner_profile_mm: tuple[tuple[float, float], ...] = (
+        (0.0, 15.96),
+        (0.17, 11.32),
+        (1.35, 6.85),
+        (4.10, 3.14),
+        (8.10, 0.85),
+        (12.67, 0.07),
+        (17.32, 0.0),
+    )
+    edge_round_mm: float = 0.91  # between the side wall and the glass (detail B)
+    display_cutout_mm: tuple[float, float] = (26.83, 5.60)  # camera housing: width, height
+    display_cutout_radii_mm: tuple[float, float] = (0.83, 3.71)  # at the edge, at the bottom
     camera_plateau: Rect = Rect(1.28, 1.28, 36.57, 36.57)
     camera_plateau_height_mm: float = 1.85  # above the rear glass
     camera_lens_height_mm: float = 3.42  # above the rear glass
@@ -557,6 +570,11 @@ PARTS: dict[str, PartSpec] = {
     "trs_plug": PartSpec("3.5 mm TRS screw-terminal plug", None),
     "soundcard": PartSpec("USB sound card", None),
     "lightning_adapter": PartSpec("Lightning to 3.5 mm adapter", None),
+    "sensor_connector": PartSpec(
+        "8-way keyed in-line connector pair",
+        (9.0, 18.0, 6.0),
+        notes="Not chosen yet. Size and 2.0 pin spacing are assumptions.",
+    ),
     "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
 
@@ -600,23 +618,34 @@ class CradleSpec:
     wall_gap_mm: float = 5.0  # phone frame to wall, filled by soft pads
     wall_mm: float = 3.0
     floor_mm: float = 3.0
+    foot_mm: float = 3.0  # rubber feet: they grip the desk and let air reach the vents
     cavity_depth_mm: float = 15.0  # below the rear glass
     min_clearance_mm: float = 5.0  # sensors and wires to shell and pads
+    #: Kept free of pads and shell from the top camera-side corner (Apple frame).
     camera_pocket_mm: tuple[float, float] = (38.0, 38.0)
     #: 5 mm clear of Placement A on every side.
     sensor_cavity: Rect = Rect(10.5, 106.5, 68.5, 143.5)
     button_scallop_y_mm: tuple[float, float] = (26.0, 68.0)  # edge x = 78.07
     side_button_scallop_y_mm: tuple[float, float] = (40.0, 65.0)  # edge x = 0
-    electronics_bay_width_mm: float = 41.0
+    electronics_bay_width_mm: float = 54.0
+    #: Soft corner bumpers follow Apple's corner profile between these two of its points.
+    #: They stop the phone sliding any way, and stay clear of the ports.
+    corner_bumper_points: tuple[int, int] = (2, 5)
+    side_bumper_y_mm: float = 100.4  # one more on each long edge
+    vent_slot_mm: tuple[float, float] = (44.0, 3.0)  # across, along
+    vent_y_mm: tuple[float, ...] = (20.4, 32.4, 44.4, 56.4, 68.4, 80.4)
+    connector_pitch_mm: float = 2.0
+    connector_first_y_mm: float = 112.9  # Apple y of the first of the 8 sensor wires
     pad_resonance_hz: tuple[float, float] = (15.0, 25.0)
     #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
-    #: camera block, the sensor cavity and the wire channel.
+    #: camera pocket, the sensor cavity and the wire channel. Their lengths put the
+    #: centre of support under the middle of the phone, so that it sits level.
     pads: tuple[Rect, ...] = (
         Rect(39.0, 3.0, 73.0, 9.0),
-        Rect(71.0, 26.0, 76.5, 96.0),
-        Rect(1.5, 48.0, 7.0, 96.0),
+        Rect(71.07, 42.8, 76.57, 86.8),
+        Rect(1.5, 42.0, 7.0, 104.0),
         Rect(3.0, 150.0, 24.0, 157.0),
-        Rect(54.0, 150.0, 75.0, 157.0),
+        Rect(54.07, 150.0, 75.07, 157.0),
     )
 
     @property
@@ -628,10 +657,14 @@ class CradleSpec:
     @property
     def height_mm(self) -> float:
         """Overall height with the walls level with the front glass."""
-        return self.floor_mm + self.cavity_depth_mm + PHONE.depth_mm
+        return self.foot_mm + self.floor_mm + self.cavity_depth_mm + PHONE.depth_mm
 
 
 CRADLE = CradleSpec()
+
+#: Tightest bend allowed in the drawn wires and cables, away from soldered joints.
+MIN_WIRE_BEND_MM: float = 4.0
+MIN_CABLE_BEND_MM: float = 10.0
 
 
 @dataclass(frozen=True)

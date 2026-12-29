@@ -49,7 +49,9 @@ Buy these with the rig, so that the design uses their real sizes.
 | Keyed connector pair | 8-way or more, for 28–30 AWG wire | 1 | Between sensors and electronics bay. Cannot be plugged in backwards. |
 | Cable clips / anchors | — | 3 | Sound card, USB cable, Lightning adapter. |
 | Fasteners | Nylon or brass, M2–M3 | — | Non-magnetic. |
-| Soft foam pads | open-cell, cut to size | 5 | The phone touches only these. |
+| Soft foam pads | open-cell, cut to size | 5 | Under the rear glass. The phone touches only these and the bumpers. |
+| Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
+| Rubber feet | 3 mm high, self-adhesive | 5 | Let air reach the vents. |
 
 ## Mechanical / isolation
 

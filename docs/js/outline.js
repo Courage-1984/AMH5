@@ -1,0 +1,91 @@
+// Plates with the phone's real outline: Apple's corner profile, insets of it, and the display cut-out.
+import * as THREE from 'three';
+import { rig } from './data.js';
+import { PL, PW } from './units.js';
+
+// A loop is a closed run of [x, z] points in mm, turning from +X towards +Z.
+// Apple gives seven points per corner, measured in from the two straight edges.
+export const cornerProfile = new THREE.CatmullRomCurve3(rig.phone.corner_profile_mm.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
+  .getPoints(36).map((p) => [p.x, p.y]);
+// Lay one corner's points, given as distances in from the edges, into all four corners.
+function fourCorners(points, width, length) {
+  const at = (sx, sz, list) => list.map(([x, z]) => [sx * (width / 2 - x), sz * (length / 2 - z)]);
+  const back = [...points].reverse();
+  return [...at(1, 1, points), ...at(-1, 1, back), ...at(-1, -1, points), ...at(1, -1, back)];
+}
+export const phoneLoop = fourCorners(cornerProfile, PW, PL);
+export const roundRect = (width, length, r) =>
+  fourCorners(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI / 2; return [r - r * Math.cos(a), r - r * Math.sin(a)]; }), width, length);
+
+function normals(loop) {
+  return loop.map((_, i) => {
+    const [ax, az] = loop.at(i - 1), [bx, bz] = loop[(i + 1) % loop.length];
+    const length = Math.hypot(bx - ax, bz - az);
+    return [(bz - az) / length, -(bx - ax) / length];
+  });
+}
+export function inset(loop, by) {
+  const n = normals(loop);
+  return loop.map(([x, z], i) => [x - n[i][0] * by, z - n[i][1] * by]);
+}
+
+// The part of the convex loop *zone* that lies inside the convex loop *inside*; both turn from +X towards +Z.
+export function clipTo(zone, inside) {
+  let out = zone;
+  inside.forEach((a, i) => {
+    const b = inside[(i + 1) % inside.length];
+    const side = ([x, z]) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    const from = out;
+    out = [];
+    from.forEach((p, k) => {
+      const q = from[(k + 1) % from.length], sp = side(p), sq = side(q);
+      if (sp >= 0) out.push(p);
+      if ((sp > 0 && sq < 0) || (sp < 0 && sq > 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    });
+  });
+  return out;
+}
+
+// Cut Apple's camera housing out of the top (−Z) edge of a display loop.
+export function withCutout(loop) {
+  const [w, h] = rig.phone.display_cutout_mm, [outer, inner] = rig.phone.display_cutout_radii_mm;
+  const top = Math.min(...loop.map(([, z]) => z)), left = [];
+  for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; left.push([-w / 2 - outer + outer * Math.sin(a), top + outer - outer * Math.cos(a)]); }
+  for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; left.push([-w / 2 + inner - inner * Math.cos(a), top + h - inner + inner * Math.sin(a)]); }
+  const cut = [...left, ...left.map(([x, z]) => [-x, z]).reverse()];
+  const after = loop.length - loop.length / 4;   // the top edge runs from the third corner to the fourth
+  return [...loop.slice(0, after), ...cut, ...loop.slice(after)];
+}
+
+// A plate *thickness* high, centred on y = 0, whose top and bottom edges are rounded by *round*.
+export function plate(loop, thickness, round = 0) {
+  const n = normals(loop), count = loop.length, position = [], normal = [], uv = [], index = [];
+  const xs = loop.map((p) => p[0]), zs = loop.map((p) => p[1]);
+  const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, l = Math.max(...zs) - z0;
+  const vertex = (i, by, y, nr, ny) => {
+    const x = loop[i][0] - n[i][0] * by, z = loop[i][1] - n[i][1] * by;
+    position.push(x, y, z); normal.push(n[i][0] * nr, ny, n[i][1] * nr); uv.push((x - x0) / w, 1 - (z - z0) / l);
+  };
+  const steps = round > 0 ? 5 : 0, rings = [];   // [inset, y, outward part of the normal, upward part]
+  for (const side of [-1, 1]) for (let k = 0; k <= steps; k++) {
+    const a = steps ? (side < 0 ? 1 - k / steps : k / steps) * Math.PI / 2 : 0;
+    rings.push([round * (1 - Math.cos(a)), side * (thickness / 2 - round + round * Math.sin(a)), Math.cos(a), side * Math.sin(a)]);
+  }
+  rings.forEach((ring) => { for (let i = 0; i < count; i++) vertex(i, ...ring); });
+  for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < count; i++) {
+    const a = r * count + i, b = r * count + (i + 1) % count;
+    index.push(a, a + count, b, b, a + count, b + count);
+  }
+  const faces = THREE.ShapeUtils.triangulateShape(loop.map(([x, z]) => new THREE.Vector2(x, z)), []);
+  [-1, 1].forEach((side) => {
+    const first = position.length / 3;
+    for (let i = 0; i < count; i++) vertex(i, round, side * thickness / 2, 0, side);
+    faces.forEach(([a, b, c]) => index.push(...(side < 0 ? [a, b, c] : [a, c, b]).map((v) => first + v)));
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  return geometry;
+}

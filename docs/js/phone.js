@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
 import { add, box, cylinder, group, label, mat, metal, pin, rounded } from './parts.js';
+import { clipTo, inset, phoneLoop, plate, roundRect, withCutout } from './outline.js';
 import { addAnchor, registerComp } from './registry.js';
 
 const spec = rig.phone;
@@ -13,15 +14,18 @@ const rear = -PD / 2;
 export const phoneAssembly = group(world);
 export const phone = group(phoneAssembly);
 
-export const frame = rounded(phone, PW, PD, PL, 3.6, mat(0x3a3d4a, 0.3, 0.85));
-export const rearGlass = rounded(phone, spec.glass_mm[0], 0.5, spec.glass_mm[1], 0.2, mat(0x20222e, 0.25, 0.5), 0, rear + 0.1, 0);
-export const frontScreen = rounded(phone, spec.glass_mm[0], 0.5, spec.glass_mm[1], 0.2, mat(0x0d0e15, 0.12, 0.2), 0, PD / 2 - 0.15, 0);
+export const frame = add(phone, plate(phoneLoop, PD, spec.edge_round_mm), mat(0xaab2c5, 0.34, 0.9));
+const glassLoop = inset(phoneLoop, (PW - spec.glass_mm[0]) / 2);
+export const rearGlass = add(phone, plate(glassLoop, 0.4, 0.1), mat(0x46547a, 0.16, 0.25), 0, rear + 0.17, 0);
+export const frontScreen = add(phone, plate(glassLoop, 0.4, 0.1), mat(0x0d0e15, 0.12, 0.2), 0, PD / 2 - 0.1, 0);
 
 // A lit home screen with a keyboard, so typing has something to hit.
 function screenTexture() {
   const c = document.createElement('canvas'); c.width = 360; c.height = 778;
   const g = c.getContext('2d');
   g.fillStyle = '#181825'; g.fillRect(0, 0, 360, 778);
+  g.fillStyle = '#cdd6f4'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText('9:41', 62, 25);   // status bar, beside the cut-out
+  g.fillRect(288, 12, 26, 13); g.fillRect(315, 16, 2, 5); g.textAlign = 'left';
   g.fillStyle = '#313244'; g.fillRect(20, 90, 300, 56); g.fillRect(70, 170, 270, 56);
   g.fillStyle = '#cdd6f4'; g.font = '20px sans-serif';
   g.fillText('AMH5 typing capture', 34, 125); g.fillText('tap, tap, tap…', 84, 205);
@@ -35,29 +39,33 @@ function screenTexture() {
   g.fillStyle = '#585b70'; g.fillRect(84, 690, 190, 42);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-export const display = add(phone, new THREE.PlaneGeometry(...spec.display_mm),
+export const display = add(phone, plate(withCutout(inset(phoneLoop, spec.bezel_mm)), 0.02),
   new THREE.MeshBasicMaterial({ map: screenTexture() }), 0, PD / 2 + 0.12, 0);
-display.rotation.x = -Math.PI / 2;
 // Where the typing finger lands (the "H" key), in phone coordinates.
 export const keyPoint = new THREE.Vector3(spec.display_mm[0] * (18 + 17 + 5 * 36 - 180) / 360,
   PD / 2 + 0.12, spec.display_mm[1] * (594 - 389) / 778);
 
 // Buttons, switch and SIM tray on the long edges.
-const buttonMat = mat(0x4a4d5e, 0.3, 0.8);
+const buttonMat = mat(0x8f97ab, 0.3, 0.9);
 export const edgeFeatures = {};
 spec.edge_features.forEach((f) => {
   const proud = f.name === 'sim_tray' ? 0.1 : 0.45;
-  edgeFeatures[f.name] = box(phone, proud * 2, 2.6, f.length_mm, buttonMat, ax(f.x_mm) + (f.x_mm === 0 ? 1 : -1) * 0.02, 0, az(f.y_mm));
+  edgeFeatures[f.name] = rounded(phone, proud * 2, 3.3, f.length_mm, proud * 0.95, buttonMat, ax(f.x_mm) + (f.x_mm === 0 ? 1 : -1) * 0.02, 0, az(f.y_mm));
 });
 
 // Camera plateau, both lenses, flash and rear microphone.
 const plateau = spec.camera_plateau;
 const plateauHeight = spec.camera_plateau_height_mm;
-export const camBump = rounded(phone, plateau.x_max_mm - plateau.x_min_mm, plateauHeight, plateau.y_max_mm - plateau.y_min_mm, 0.8,
-  mat(0x2a2c38, 0.35, 0.7), ax((plateau.x_min_mm + plateau.x_max_mm) / 2), rear - plateauHeight / 2,
+export const camBump = add(phone, plate(roundRect(plateau.x_max_mm - plateau.x_min_mm, plateau.y_max_mm - plateau.y_min_mm, 9), plateauHeight, 0.8),
+  mat(0x52618a, 0.3, 0.3), ax((plateau.x_min_mm + plateau.x_max_mm) / 2), rear - plateauHeight / 2,
   az((plateau.y_min_mm + plateau.y_max_mm) / 2));
 export const lenses = spec.cameras.map((c) => cylinder(phone, c.diameter_mm / 2, spec.camera_lens_height_mm,
   mat(0x0b0b12, 0.2, 0.6), ax(c.x_mm), rear - spec.camera_lens_height_mm / 2, az(c.y_mm), 32));
+// A metal ring around each lens.
+spec.cameras.forEach((c) => {
+  const ring = add(phone, new THREE.TorusGeometry(c.diameter_mm / 2, 0.6, 12, 40), metal(0xaab2c5), ax(c.x_mm), rear - spec.camera_lens_height_mm + 0.6, az(c.y_mm));
+  ring.rotation.x = Math.PI / 2;
+});
 [[spec.flash, 0xf9e2af], [spec.rear_mic, 0x0b0b12]].forEach(([c, colour]) =>
   cylinder(phone, c.diameter_mm / 2, 0.4, mat(colour), ax(c.x_mm), rear - plateauHeight - 0.1, az(c.y_mm)));
 
@@ -145,20 +153,32 @@ for (let i = 0; i < 6; i++) {
 registerComp(piezoGroup, 'piezo');
 addAnchor('piezo', brassDisc);
 
-// Apple's keep-out zones, drawn on the rear glass. Off by default.
+// Apple's keep-out zones, drawn on the rear glass and cut to the phone's outline. Off by default.
 export const keepOutGroup = group(phone, 0, rear - 0.25, 0);
-rig.keep_outs.forEach((zone, i) => {
-  const s = zone.shape, colour = zone.forbids.includes('metal') ? 0xf38ba8 : 0xcba6f7;
-  const material = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
-  const circle = 'diameter_mm' in s;
-  // The surround is a ring outside the inner circle.
-  const geometry = circle
-    ? (zone.name === 'magsafe_surround' ? new THREE.RingGeometry(28.75, s.diameter_mm / 2, 72, 1) : new THREE.CircleGeometry(s.diameter_mm / 2, 48))
-    : new THREE.PlaneGeometry(s.x_max_mm - s.x_min_mm, s.y_max_mm - s.y_min_mm);
-  const mesh = add(keepOutGroup, geometry, material,
-    ax(circle ? s.x_mm : (s.x_min_mm + s.x_max_mm) / 2), -0.01 * i, az(circle ? s.y_mm : (s.y_min_mm + s.y_max_mm) / 2));
-  mesh.rotation.x = Math.PI / 2;
-  mesh.name = zone.name;
-  mesh.renderOrder = 5;   // seen through the phone, whichever way up it is
+const NO_METAL = 0xf38ba8, NO_MAGNETS = 0xcba6f7;   // the same two colours as the legend in index.html
+const circle = (s) => Array.from({ length: 96 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, r = s.diameter_mm / 2;
+  return [ax(s.x_mm) + r * Math.cos(a), az(s.y_mm) + r * Math.sin(a)];
 });
+const rectangle = (s) => [[ax(s.x_min_mm), az(s.y_min_mm)], [ax(s.x_min_mm), az(s.y_max_mm)], [ax(s.x_max_mm), az(s.y_max_mm)], [ax(s.x_max_mm), az(s.y_min_mm)]];
+const zoneLoop = (s) => clipTo('diameter_mm' in s ? circle(s) : rectangle(s), phoneLoop);
+const flat = (loop) => loop.map(([x, z]) => new THREE.Vector2(x, z));
+function overlay(geometry, colour, name) {
+  const mesh = add(keepOutGroup, geometry, new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+  mesh.name = name;
+  mesh.renderOrder = 5;   // seen through the phone, whichever way up it is
+  return mesh;
+}
+rig.keep_outs.forEach((zone, i) => {
+  const shape = new THREE.Shape(flat(zoneLoop(zone.shape)));
+  // The surround is a ring outside the inner circle.
+  if (zone.name === 'magsafe_surround') shape.holes.push(new THREE.Path(flat(zoneLoop(rig.keep_outs.find((z) => z.name === 'magsafe_inner').shape))));
+  const mesh = overlay(new THREE.ShapeGeometry(shape), zone.forbids.includes('metal') ? NO_METAL : NO_MAGNETS, zone.name);
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.y = -0.01 * i;
+});
+const [wallFrom, wallTo] = rig.side_wall_keepout_y_mm;
+const sideWall = overlay(new THREE.PlaneGeometry(wallTo - wallFrom, PD), NO_METAL, 'side_wall');
+sideWall.rotation.y = Math.PI / 2;
+sideWall.position.set(ax(0) + 0.25, 0.25 - rear, az((wallFrom + wallTo) / 2));
 keepOutGroup.visible = false;

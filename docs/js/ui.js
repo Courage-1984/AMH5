@@ -45,6 +45,7 @@ export function refresh() {
   $('explode').value = Math.round(state.explodeTarget * 100);
   $('explode-value').textContent = `${$('explode').value}%`;
   $('desk-warning').hidden = state.rig !== 'desk';
+  $('keepout-legend').hidden = !state.showKeepOuts;
   $('dock-more').hidden = !state.dockOpen;
   $('dock-toggle').setAttribute('aria-expanded', String(state.dockOpen));
   press($('sound'), sound.on);
@@ -85,7 +86,7 @@ function showSide(name) {
 }
 
 const partOfSelection = (id) => (id.startsWith('net:') ? wires.find((w) => w.net.name === id.slice(4)).mesh.userData.compId : id);
-const RIG_PARTS = { cradle_shell: 'cradle', cradle_pads: 'cradle', cradle_hatch: 'cradle', foam: 'foam', cloth: 'foam' };
+const RIG_PARTS = { cradle_shell: 'cradle', cradle_pads: 'cradle', cradle_hatch: 'cradle', sensor_connector: 'cradle', foam: 'foam', cloth: 'foam' };
 function partAvailable(id) {
   const part = partOfSelection(id);
   return partShown(part) && (RIG_PARTS[part] ?? state.rig) === state.rig && !(part === 'breadboard' && state.rig === 'cradle');

@@ -84,7 +84,8 @@ constant below — **keep the two in step**.
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
 - **Printed cradle — planned main rig** (`printed_cradle`): 3D-printed shell
-  holding the phone screen-up on soft pads with no hard contact. Starting
+  holding the phone screen-up on soft pads and corner bumpers with no hard contact;
+  a keyed connector lets the phone lift out with its sensors on. Starting
   parameters are `CradleSpec` in `config.py`; no print files yet. It is the
   visualiser's default rig.
 - **Mode 2 — Face-Up on Split-Foam Cradle** (superseded, kept for old takes): phone face-up across two `25–30 mm`
@@ -127,7 +128,8 @@ constant below — **keep the two in step**.
 - `docs/` — GitHub Pages: `index.html` + `css/` + `js/` modules (visualiser), with
   Three.js and the fonts self-hosted in `vendor/` (no CDN), generated
   `data/*.json` (never edit by hand), and `architecture/` notes. Parts are built in millimetres; every wire
-  is drawn from the netlist, so change `NETLIST` in `config.py`, not the page. Controls change `js/state.js`,
+  is drawn from the netlist, so change `NETLIST` in `config.py`, not the page; its path is
+  in `js/routes.js` (wires bend at 4 mm or more, cables at 10 mm, clear of no-metal zones). Controls change `js/state.js`,
   then `refresh()` redraws them; frames are drawn only on `invalidate()`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 

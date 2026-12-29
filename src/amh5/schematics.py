@@ -420,11 +420,27 @@ def _placement() -> str:
         for i, line in enumerate(lines):
             sheet.text(444, y + 25 + i * 18, line, ink=MUTED)
 
-    body = Rect(0, 0, PHONE.width_mm, PHONE.length_mm)
-    outline(body, f'fill="{PANEL}" stroke="{INK}" stroke-width="2"', 44)
-    sheet.shapes.append('<clipPath id="body">')
-    outline(body, "", 44)
-    sheet.shapes.append('</clipPath><g clip-path="url(#body)">')
+    # The phone's outline: a smooth curve through Apple's points in each corner, straight between.
+    w, h, corner = PHONE.width_mm, PHONE.length_mm, PHONE.corner_profile_mm
+    body = ""
+    for points in (
+        [(x, y) for x, y in corner],
+        [(w - x, y) for x, y in reversed(corner)],
+        [(w - x, h - y) for x, y in corner],
+        [(x, h - y) for x, y in reversed(corner)],
+    ):
+        p = [(left + x * scale, top + y * scale) for x, y in points]
+        p = [p[0], *p, p[-1]]
+        body += f"{'L' if body else 'M'}{p[1][0]:g} {p[1][1]:g}"
+        for a, b, c, d in zip(p, p[1:], p[2:], p[3:], strict=False):
+            body += (
+                f"C{b[0] + (c[0] - a[0]) / 6:.1f} {b[1] + (c[1] - a[1]) / 6:.1f} "
+                f"{c[0] - (d[0] - b[0]) / 6:.1f} {c[1] - (d[1] - b[1]) / 6:.1f} {c[0]:g} {c[1]:g}"
+            )
+    body = f'<path d="{body}Z"'
+    sheet.shapes.append(f'{body} fill="{PANEL}" stroke="{INK}" stroke-width="2"/>')
+    sheet.shapes.append(f'<clipPath id="body">{body}/></clipPath>')
+    sheet.shapes.append('<g clip-path="url(#body)">')
     for zone in config.KEEP_OUTS:
         if Material.METAL in zone.forbids:
             outline(zone.shape, 'fill="#d32f2f" fill-opacity="0.13"')

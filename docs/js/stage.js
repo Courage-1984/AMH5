@@ -20,8 +20,8 @@ renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.autoUpdate = false;   // redrawn only when something moves
 renderer.localClippingEnabled = true;
 container.appendChild(renderer.domElement);
-// A restored graphics context starts without shadows, so draw them again.
-renderer.domElement.addEventListener('webglcontextrestored', () => invalidate());
+// A restored graphics context starts without reflections or shadows, so draw them again.
+renderer.domElement.addEventListener('webglcontextrestored', () => { lightRoom(); invalidate(); });
 
 export const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -30,7 +30,23 @@ controls.maxPolarAngle = Math.PI / 2 - 0.03;
 controls.minDistance = 2;
 controls.maxDistance = 75;
 
-const hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x1e1e2e, 0.85);
+// A plain room with soft light panels, for metal and glass to reflect. Drawn here, so there is no image to load.
+const room = new THREE.Scene();
+const panel = (w, h, brightness, x, y, z) => {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(brightness), side: THREE.DoubleSide }));
+  mesh.position.set(x, y, z); mesh.lookAt(0, 0, 0); room.add(mesh);
+};
+room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: 0x3a4156, side: THREE.BackSide })));
+panel(16, 8, 5, 0, 14, 4); panel(5, 12, 3, -13, 6, -5); panel(5, 10, 2.2, 13, 5, 7); panel(24, 3, 1.6, 0, 3, -16);
+
+function lightRoom() {
+  const generator = new THREE.PMREMGenerator(renderer);
+  scene.environment = generator.fromScene(room, 0.03).texture;
+  generator.dispose();
+}
+lightRoom();
+
+const hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x1e1e2e, 0.4);
 scene.add(hemiLight);
 
 const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.8);

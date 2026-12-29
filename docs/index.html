@@ -32,7 +32,13 @@
     <button aria-expanded="false" aria-controls="menu-layers">Layers<span class="caret" aria-hidden="true">▾</span></button>
     <button id="menu-more-button" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
   </header>
-  <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
+  <div id="notes">
+    <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
+    <ul id="keepout-legend" class="surface" aria-label="Keep-out colours" hidden>
+      <li class="no-metal">No metal</li>
+      <li class="no-magnets">No magnets</li>
+    </ul>
+  </div>
 
   <div id="menu-view" class="menu surface" role="group" aria-label="View" hidden>
     <button data-view="overview">Overview</button>

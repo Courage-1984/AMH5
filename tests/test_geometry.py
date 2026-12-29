@@ -82,6 +82,19 @@ def test_sensor_cavity_leaves_the_minimum_clearance() -> None:
         assert min(gaps) >= CRADLE.min_clearance_mm
 
 
+def test_cradle_pads_are_balanced_under_the_phone() -> None:
+    areas = [(p.x_max_mm - p.x_min_mm) * (p.y_max_mm - p.y_min_mm) for p in CRADLE.pads]
+    x = sum(a * (p.x_min_mm + p.x_max_mm) / 2 for a, p in zip(areas, CRADLE.pads, strict=True))
+    y = sum(a * (p.y_min_mm + p.y_max_mm) / 2 for a, p in zip(areas, CRADLE.pads, strict=True))
+    centre = (x / sum(areas), y / sum(areas))
+    assert centre == pytest.approx((PHONE.width_mm / 2, PHONE.length_mm / 2), abs=1.0)
+
+
+def test_cradle_pads_leave_the_camera_pocket_free() -> None:
+    pocket = Rect(0, 0, *CRADLE.camera_pocket_mm)
+    assert all(clearance_mm(pocket, p) >= 0 for p in CRADLE.pads)
+
+
 def test_keep_outs_lie_on_the_phone() -> None:
     for zone in KEEP_OUTS:
         if isinstance(zone.shape, Rect):

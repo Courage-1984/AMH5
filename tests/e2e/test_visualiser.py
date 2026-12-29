@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from amh5.config import (
@@ -9,7 +11,10 @@ from amh5.config import (
     DEFAULT_MEMS,
     DEVICE,
     ESP32_PINS,
+    KEEP_OUTS,
     MEMS_PRESETS,
+    MIN_CABLE_BEND_MM,
+    MIN_WIRE_BEND_MM,
     NETLIST,
     PARTS,
     PHONE,
@@ -61,6 +66,8 @@ WIRE_COLLISIONS = """() => {
       if (p.y - w.radius < -0.01) bad.push(`${w.net.name} below the desk`);
       if (end < 3) return;
       solids.forEach((s) => {
+        // The sensor wires run through their own connector.
+        if (s.part === 'sensor_connector' && /mems|piezo/.test(w.from + w.to)) return;
         const q = p.clone().multiplyScalar(A.MM).applyMatrix4(s.inverse);
         if (s.box.distanceToPoint(q) - w.radius < -0.05) bad.push(`${w.net.name} (${w.from} to ${w.to}) in ${s.part}`);
       });
@@ -229,6 +236,90 @@ def test_wires_clear_every_part_and_each_other(page, rig) -> None:
         assert result["bad"] == [], f"path {'C' if path_c else 'B'}"
 
 
+# Wires that bend tighter than allowed, away from the 5 mm next to a joint. The radius is
+# that of the circle through three points on the drawn path.
+TIGHT_BENDS = """([wire, cable]) => {
+  const A = window.__AMH5__, bad = [];
+  A.wires.filter((w) => w.mesh.visible).forEach((w) => {
+    const length = w.curve.len.at(-1), limit = w.radius > 1 ? cable : wire, h = w.radius > 1 ? 2 : 1;
+    let least = Infinity;
+    for (let d = 5; d <= length - 5; d += 0.5) {
+      const [a, b, c] = [d - h, d, d + h].map((x) => w.curve.getPoint(x / length));
+      const twiceArea = b.clone().sub(a).cross(c.clone().sub(a)).length();
+      if (twiceArea > 1e-6) least = Math.min(least, a.distanceTo(b) * b.distanceTo(c) * a.distanceTo(c) / (2 * twiceArea));
+    }
+    if (least < limit) bad.push(`${w.net.name} (${w.from} to ${w.to}): ${least.toFixed(1)} mm`);
+  });
+  return bad;
+}"""
+
+# Sensor wires over one of Apple's no-metal zones, or beside the no-metal side wall.
+WIRES_IN_KEEP_OUTS = """() => {
+  const A = window.__AMH5__, P = A.rig.phone, bad = new Set();
+  A.scene.updateMatrixWorld(true);
+  A.wires.filter((w) => w.mesh.visible && /mems|piezo/.test(w.from + w.to)).forEach((w) => {
+    for (let k = 0; k <= 400; k++) {
+      const q = A.phone.worldToLocal(A.world.localToWorld(w.curve.getPoint(k / 400)));
+      const x = P.width_mm / 2 - q.x, y = q.z + P.length_mm / 2;
+      const [from, to] = A.rig.side_wall_keepout_y_mm;
+      if (y > from && y < to && Math.abs(q.y) < P.depth_mm / 2 && Math.abs(x) < 3) bad.add(`${w.net.name} side wall`);
+      if (x < 0 || y < 0 || x > P.width_mm || y > P.length_mm) continue;
+      A.rig.keep_outs.filter((z) => z.forbids.includes('metal')).forEach(({ name, shape: s }) => {
+        const gap = 'diameter_mm' in s ? Math.hypot(x - s.x_mm, y - s.y_mm) - s.diameter_mm / 2
+          : Math.hypot(Math.max(s.x_min_mm - x, x - s.x_max_mm, 0), Math.max(s.y_min_mm - y, y - s.y_max_mm, 0));
+        if (gap < w.radius) bad.add(`${w.net.name} ${name}`);
+      });
+    }
+  });
+  return [...bad];
+}"""
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_wires_bend_gently_and_avoid_apples_no_metal_zones(page, rig) -> None:
+    use_rig(page, rig)
+    for path_c in (False, True):
+        show_path_c(page, path_c)
+        assert page.evaluate(TIGHT_BENDS, [MIN_WIRE_BEND_MM, MIN_CABLE_BEND_MM]) == []
+        assert page.evaluate(WIRES_IN_KEEP_OUTS) == []
+
+
+def test_bend_and_keep_out_checks_notice_a_bad_wire(page) -> None:
+    page.evaluate(
+        """() => {
+          const A = window.__AMH5__, V = A.THREE.Vector3, w = A.wires.find((x) => x.net.name === 'SCK');
+          const y = A.wires.find((x) => x.net.name === 'MOSI').curve.getPoint(0.2).y;
+          w.curve.set([new V(-20, y, 40), new V(-30, y, 70), new V(-31, y, 40)]);   // over the far-side corner
+        }"""
+    )
+    tight = page.evaluate(TIGHT_BENDS, [MIN_WIRE_BEND_MM, MIN_CABLE_BEND_MM])
+    assert [t for t in tight if t.startswith("SCK")]
+    assert "SCK bottom_corner_far_side" in page.evaluate(WIRES_IN_KEEP_OUTS)
+
+
+def test_keep_out_overlay_stays_on_the_phone_and_has_a_legend(page) -> None:
+    assert page.locator("#keepout-legend").is_hidden()
+    press(page, "[data-toggle=showKeepOuts]")
+    assert page.locator("#keepout-legend li").all_inner_texts() == ["No metal", "No magnets"]
+    # How far each zone reaches past the outline: negative area side of any outline edge.
+    zones = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, V = A.THREE.Vector3;
+          A.scene.updateMatrixWorld(true);
+          return Object.fromEntries(A.keepOutGroup.children.map((m) => [m.name, Math.max(...Array.from({ length: m.geometry.attributes.position.count }, (_, i) => {
+            const p = A.phone.worldToLocal(m.localToWorld(new V().fromBufferAttribute(m.geometry.attributes.position, i)));
+            return Math.max(...A.phoneLoop.map(([x, z], k) => {
+              const [u, w] = A.phoneLoop[(k + 1) % A.phoneLoop.length], length = Math.hypot(u - x, w - z);
+              return -((u - x) * (p.z - z) - (w - z) * (p.x - x)) / length;
+            }));
+          }))]));
+        }"""
+    )
+    assert set(zones) == {z.name for z in KEEP_OUTS} | {"side_wall"}
+    assert zones.pop("side_wall") == pytest.approx(0.25, abs=0.01)
+    assert max(zones.values()) < 0.01
+
+
 def test_collision_check_notices_a_bad_wire(page) -> None:
     page.evaluate(
         """() => {
@@ -286,6 +377,32 @@ def test_cradle_touches_the_phone_with_pads_only(page) -> None:
     )
     assert gaps["hard"] >= CRADLE.wall_gap_mm - 0.05
     assert gaps["pads"] == pytest.approx(0, abs=0.1)
+
+
+def test_phone_is_held_on_every_side(page) -> None:
+    """Soft parts under the phone and against all four edges, clear of the ports."""
+    held = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, P = A.rig.phone, V = A.THREE.Vector3, sides = new Set(), ports = [];
+          A.scene.updateMatrixWorld(true);
+          const half = [P.width_mm / 2, P.length_mm / 2];
+          A.cradle.bumpers.forEach((m) => {
+            const pos = m.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              const p = A.world.worldToLocal(m.localToWorld(new V().fromBufferAttribute(pos, i)));
+              // Touching a straight or curved edge: within 0.1 mm of the outline.
+              if (Math.abs(Math.abs(p.x) - half[0]) < 0.1 && Math.abs(p.z) < half[1]) sides.add(p.x > 0 ? 'side button' : 'volume');
+              const near = Math.min(...A.phoneLoop.map(([x, z]) => Math.hypot(x - p.x, z - p.z)));
+              if (near < 0.1 && Math.abs(p.z) > half[1] - 5) sides.add(p.z > 0 ? 'bottom' : 'top');
+              if (p.z > half[1] - 1) ports.push(P.width_mm / 2 - p.x);
+            }
+          });
+          return { sides: [...sides].sort(), ports };
+        }"""
+    )
+    assert held["sides"] == ["bottom", "side button", "top", "volume"]
+    first = PHONE.bottom_ports_mic_x_mm[:2] + PHONE.bottom_ports_speaker_x_mm[:2]
+    assert not [x for x in held["ports"] if min(first) - 1 < x < max(first) + 1]
 
 
 def test_clearance_check_reports_a_sensor_that_is_too_low(page) -> None:
@@ -450,6 +567,26 @@ def test_phone_is_modelled_at_its_configured_size(page) -> None:
     assert [size["piezo"][0], size["piezo"][2]] == pytest.approx(piezo[:2], abs=0.2)
     assert size["esp"] == pytest.approx([esp[1], esp[2], esp[0]], abs=0.2)
     assert size["breadboard"] == pytest.approx([bb[1], bb[2], bb[0]], abs=0.2)
+
+
+def test_phone_outline_matches_apples_corner_points(page) -> None:
+    loops = page.evaluate("window.__AMH5__.phoneLoop")
+    for sx in (1, -1):
+        for sz in (1, -1):
+            for x, y in PHONE.corner_profile_mm:
+                point = (sx * (PHONE.width_mm / 2 - x), sz * (PHONE.length_mm / 2 - y))
+                gap = min(
+                    _to_segment(point, a, b)
+                    for a, b in zip(loops, loops[1:] + loops[:1], strict=True)
+                )
+                assert gap < 0.3, (x, y)
+
+
+def _to_segment(p, a, b) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    size = dx * dx + dy * dy
+    t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / size)) if size else 0
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
 
 
 def test_phone_features_are_where_apple_puts_them(page) -> None:
@@ -641,8 +778,10 @@ def test_labels_never_overlap_and_at_most_five_show(page) -> None:
 @pytest.mark.parametrize("width", [390, 820, 1114, 1366, 1920])
 def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     page.set_viewport_size({"width": width, "height": 800})
+    press(page, "[data-toggle=showKeepOuts]")
+    use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #dock, #hint')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
       rects.forEach(([a, r], i) => rects.slice(i + 1).forEach(([b, q]) => {

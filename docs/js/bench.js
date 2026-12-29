@@ -10,7 +10,7 @@ const PITCH = rig.breadboard_pitch_mm;
 
 // --- Desk ---
 export const deskSize = [900, 14, 760];
-export const desk = box(world, ...deskSize, mat(0xffffff, 0.78, 0.12, { map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -80);
+export const desk = box(world, ...deskSize, mat(0xffffff, 0.9, 0, { envMapIntensity: 0.15, map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -80);
 registerComp(desk, 'desk');
 
 // --- 830-point breadboard: 63 rows, a–j either side of a 7.62 mm gap, four rails ---
@@ -148,7 +148,7 @@ addAnchor('pathc_circuit', d1);
 
 // --- USB sound card with the screw-terminal plug pushed into its pink jack (−X end) ---
 export const soundcard = group(world);
-export const scBody = rounded(soundcard, 52, 12, 24, 3, mat(0x1e1e2e, 0.5, 0.2), 0, 6, 0);
+export const scBody = rounded(soundcard, 52, 12, 24, 3, mat(0x363a52, 0.5, 0.1), 0, 6, 0);
 const jack = (z, colour) => { cylinder(soundcard, 4, 1.5, mat(colour, 0.4), -26.4, 6, z, 20).rotation.z = Math.PI / 2; };
 jack(-5, 0xf38ba8); jack(6, 0xa6e3a1);
 registerComp(soundcard, 'soundcard');
@@ -171,9 +171,9 @@ addAnchor('soundcard', scBody, 0, 6, 0);
 // --- Laptop ---
 export const laptop = group(world, 80, 0, -310);
 laptop.rotation.y = -0.2;
-const shell = mat(0x262838, 0.35, 0.7);
+const shell = mat(0x8a91a5, 0.42, 0.75);
 rounded(laptop, 320, 16, 220, 5, shell, 0, 8, 0);
-box(laptop, 280, 0.6, 105, mat(0x161722, 0.8), 0, 16.2, -28);
+box(laptop, 280, 0.6, 105, mat(0x2b2e3d, 0.7), 0, 16.2, -28);
 const lid = group(laptop, 0, 16, -108); lid.rotation.x = -0.22;
 export const lidBack = rounded(lid, 320, 200, 7, 3, shell, 0, 100, 0);
 add(lid, new THREE.PlaneGeometry(300, 180), new THREE.MeshBasicMaterial({ map: laptopScreenTex }), 0, 100, 3.7);

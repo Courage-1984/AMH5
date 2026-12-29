@@ -6,8 +6,7 @@ import { partOfNet } from './components.js';
 import { world } from './units.js';
 import { group, mat, pinPosition } from './parts.js';
 import { registerComp, signalPulses } from './registry.js';
-import { pathBBoard, pathCBoard } from './bench.js';
-import { channel } from './cradle.js';
+import { boardOf, route } from './routes.js';
 
 const COLOURS = { red: 0xf38ba8, black: 0x3a3b4d, orange: 0xfab387, blue: 0x89b4fa, green: 0xa6e3a1, purple: 0xcba6f7, white: 0xe6e9ef, yellow: 0xf9e2af, cable: 0x2a2b3a };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -29,65 +28,6 @@ class Path extends THREE.Curve {
   getUtoTmapping(u) { return u; }
 }
 
-// Round the corners of a polyline.
-function fillet(corners, radius) {
-  const c = corners.filter((p, i) => i === 0 || p.distanceTo(corners[i - 1]) > 0.01);
-  const out = [c[0]];
-  for (let i = 1; i < c.length - 1; i++) {
-    const back = c[i - 1].clone().sub(c[i]), on = c[i + 1].clone().sub(c[i]);
-    const r = Math.min(radius, back.length() / 2, on.length() / 2);
-    const a = c[i].clone().addScaledVector(back.normalize(), r), b = c[i].clone().addScaledVector(on.normalize(), r);
-    for (let k = 0; k <= 8; k++) {
-      const t = k / 8;
-      const p = a.clone().multiplyScalar((1 - t) ** 2).addScaledVector(c[i], 2 * t * (1 - t)).addScaledVector(b, t * t);
-      if (p.distanceTo(out.at(-1)) > 1e-4) out.push(p);
-    }
-  }
-  out.push(c.at(-1));
-  return out;
-}
-
-const boardOf = (end) => (/^[rcd]\d\./.test(end) ? (/^(r1|c1)\./.test(end) ? pathBBoard : pathCBoard) : null);
-const isSensor = (end) => /^(mems|piezo)\./.test(end);
-const PIEZO_EXIT_Z = { 'piezo.ceramic': 56.5, 'piezo.brass': 54 };
-
-// Corner points and bend radius of the wire from pin a to pin b in the current rig.
-function route(w, a, b) {
-  const cradled = state.rig === 'cradle';
-  if (w.net.name === 'USB_DATA') {
-    const over = cradled ? a.z - 10 : -148;   // clear the breadboard before dropping to the desk
-    return [[a, V(a.x, a.y, over), V(a.x, 2.3, over - 25), V(-125, 2.3, b.z + 60), V(-125, 2.3, b.z), V(-105, b.y, b.z), b], 14];
-  }
-  if (w.net.name === 'USB_AUDIO') {
-    const side = Math.sign(a.x), x = a.x + side * 30;
-    return [[a, V(x, a.y, a.z), V(x, 2.3, a.z - 30), V(x, 2.3, b.z), V(b.x + side * 20, b.y, b.z), b], 14];
-  }
-  if (w.net.name === 'AUDIO_OUT') {
-    const out = Math.sign(a.z);
-    return [[a, V(a.x, a.y, a.z + out * 12), V(b.x, b.y, a.z + out * 24), b], 8];
-  }
-  // Joints on the same board are linked on its solder side.
-  const board = boardOf(w.from);
-  if (board && board === boardOf(w.to)) return [[a, V(a.x, a.y - 2.6, a.z), V(b.x, b.y - 2.6, b.z), b], 1];
-  // C1 covers its own pads, so its output leaves underneath and comes up beside the board.
-  if (w.from === 'c1.2') {
-    const x = board.position.x + Math.sign(b.x - a.x) * 17, h = 22;
-    return [[a, V(a.x, a.y - 2.6, a.z), V(x, a.y - 2.6, a.z), V(x, h, a.z), V(b.x, h, b.z), b], 4];
-  }
-  const sensor = isSensor(w.from) ? a : isSensor(w.to) ? b : null;
-  if (cradled && sensor) {
-    // Down into the cavity, out through the wall channel, along the bay in its own lane, then over to the pin.
-    const other = sensor === a ? b : a, low = 10, lane = 15, over = 20;
-    const z = PIEZO_EXIT_Z[sensor === a ? w.from : w.to] ?? sensor.z;
-    const x = channel.x - 1.6 - w.lane * 1.15;
-    const points = [sensor, V(sensor.x, low, sensor.z), V(sensor.x, low, z), V(x, low, z), V(x, lane, z), V(x, lane, other.z),
-      V(x, over, other.z), V(other.x, over, other.z), other];
-    return [sensor === a ? points : points.reverse(), 3];
-  }
-  const h = Math.max(a.y, b.y, cradled ? 14 : 0) + 9 + w.lane * 2.4;
-  return [[a, V(a.x, h, a.z), V(b.x, h, b.z), b], cradled ? 4 : 22];
-}
-
 export const wires = [];
 const laneCount = {};
 netlist.nets.forEach((net) => {
@@ -96,14 +36,13 @@ netlist.nets.forEach((net) => {
     const [from, to] = [net.ends[i - 1], net.ends[i]];
     const curve = new Path();
     const radius = net.name === 'AUDIO_OUT' ? 1.3 : cable ? 2.2 : 0.4;   // 30 AWG silicone is about 0.8 mm across
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable ? 160 : 140, radius, 8, false), mat(COLOURS[net.colour], 0.55));
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable ? 200 : 180, radius, 8, false), mat(COLOURS[net.colour], 0.55));
     wireGroup.add(mesh);
     registerComp(mesh, partOfNet(net));
     mesh.userData.net = net.name;
     const wire = { net, from, to, curve, mesh, radius, a: V(Infinity, 0, 0), b: V(Infinity, 0, 0), lane: 0 };
-    // SPI wires take lanes 2 to 7; piezo and board wires reuse 0 and 1 and upwards on their own path.
     if (!cable && !(boardOf(from) && boardOf(from) === boardOf(to))) {
-      laneCount[net.path] = (laneCount[net.path] ?? (net.path === 'A' ? 2 : 0)) + 1;
+      laneCount[net.path] = (laneCount[net.path] ?? 0) + 1;
       wire.lane = laneCount[net.path] - 1;
     }
     wires.push(wire);
@@ -147,7 +86,7 @@ export function updateWiring() {
     const a = pinPosition(w.from), b = pinPosition(w.to);
     if (w.rig === state.rig && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
     w.a.copy(a); w.b.copy(b); w.rig = state.rig; changed = true;
-    w.curve.set(fillet(...route(w, a, b)));
+    w.curve.set(route(w, a, b));
     updateTube(w.mesh.geometry, w.curve);
   });
   return changed;
