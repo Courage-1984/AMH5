@@ -158,7 +158,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   towards the laptop. No dovetails. PETG first, PLA+ second. The cradle is a shell
   holding the phone screen-up on six soft pads and corner bumpers with no hard contact. Its slot for
   the sensor wires is open at the top, so the phone lifts out with its sensors on; the hatch rests on
-  a `2 mm` ledge with a slide catch. A sensor jig sets both sensors, and comes off before a take. Starting
+  a `2 mm` ledge, held by two turn-buttons on countersunk nylon screws (in the gaps between the bottom pads,
+  `1 mm` above the desk, still attached when open). A sensor jig sets both sensors by their outer edges, and
+  comes off before a take. Starting
   parameters are `CradleSpec` in `config.py`; no print files yet. Its foam must be very soft
   (`16–32 kPa`), so that all six swings of the phone fall in `10–25 Hz` (`isolation.py`). It is the
   visualiser's default rig. A tap of about `0.5 N` at the
@@ -217,7 +219,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   and a SYNC press together.
   The build guide (`js/guide.js`) stays on the cradle: each step lists the parts it adds, and until
   the phone is in, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`, the cradle
-  `js/cradle.js`, every other print `js/prints.js`. Cables with a jacket are in `SHEATHS` (`routes.js`).
+  `js/cradle.js`, every other print `js/prints.js`. The jig shows only in its guide steps, when selected
+  and when exploded. Cables with a jacket are in `SHEATHS` (`routes.js`).
   `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 

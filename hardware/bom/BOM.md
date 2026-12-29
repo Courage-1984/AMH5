@@ -171,7 +171,7 @@ them fit the Bambu Lab A1's 256 mm bed.
 | Phone cradle | 94 × 193 mm | all | The phone, on foam. The slot for the sensor wires is open at the top |
 | Cradle arm | 30 × 120 mm | all | The Lightning adapter in a foam saddle, and the audio lead at its end. In one piece with the cradle it would not fit the bed |
 | Sensor hatch | 61 × 40 mm | all | Closes the opening under the sensors |
-| Hatch catch | 24 × 12 mm | all | Slides under the floor to hold the hatch |
+| Hatch button, print two | 8 × 16 mm | all | Turns over the hatch to hold it shut |
 | Electronics base | 114 × 118 mm | all | Its trays and the sync board |
 | Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board |
 | ESP32 tray | 34 × 84 mm | all | The ESP32-S3 |
@@ -200,6 +200,7 @@ Buy these with the rig, so that the design uses their real sizes.
 | Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
 | Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One at each tie slot, where a cable leaves a print. |
 | Screws | Nylon, M3 × 6 mm | 3 or 4 | One holds each tray to the electronics base, and one the arm to the cradle. Buy 10. Non-magnetic. |
+| Screws, countersunk | Nylon, M3 × 8 mm | 2 | One for each hatch button. They cut their own thread in a hole of about 2.6 mm. Buy 10. |
 | Clear lid | 1 mm clear plastic, about 38 × 44 mm | 1 | Over the mixer. |
 
 ### What holds each part
@@ -214,7 +215,8 @@ Buy these with the rig, so that the design uses their real sizes.
 | ESP32-S3 | Two rests and three printed hooks on its tray |
 | Trays on the base | Two pegs and one nylon screw each |
 | Sync board | Foam tape, in its strip of the electronics base |
-| Hatch | A 2 mm ledge, two tongues and a slide catch |
+| Hatch | A 2 mm ledge, two tongues and two turn-buttons |
+| Hatch buttons | A nylon screw each, up into a boss inside the cradle. They stay on when open |
 | UMC202HD, UCA222, UMC404HD | Their own weight, on the desk |
 | USB sound card | Two printed clips |
 | Mixer | Foam tape, in its own tray |

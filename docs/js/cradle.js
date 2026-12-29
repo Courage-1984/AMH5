@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
 import { add, box, cylinder, group, label, mat } from './parts.js';
-import { cornerProfile, plate } from './outline.js';
+import { cornerProfile, plate, roundRect } from './outline.js';
 import { addAnchor, registerComp } from './registry.js';
 
 const c = rig.cradle;
@@ -43,14 +43,26 @@ const hx0 = ax(cavity.x_max_mm), hx1 = ax(cavity.x_min_mm), hz0 = az(cavity.y_mi
   floorBlock(hx1 + grow, outerX, hz0 - grow, hz1 + grow, y0, y1);
   if (!grow) floorBlock(-outerX, outerX, hz0 - ledge, hz0, y0, y1);
 });
-// The hatch goes in from below. Two tongues rest on the floor at one end; at the other a catch slides under it.
+// The hatch goes in from below. Two tongues rest on the floor at one end; at the other two buttons turn under it.
 const hatchMat = mat(0x585b70, 0.7), hatchPart = (...extents) => block(hatch, hatchMat, ...extents, 'hatch');
 hatchPart(hx0 - ledge + 0.3, hx1 + ledge - 0.3, foot, step - 0.1, hz0 - ledge + 0.3, hz1 + ledge - 0.3);
 hatchPart(hx0 + 0.3, hx1 - 0.3, step - 0.1, floorTop, hz0 + 0.3, hz1 - 0.3);
 [-18, 18].forEach((x) => hatchPart(x - 5, x + 5, floorTop + 0.1, floorTop + 1.6, hz0 - 3, hz0 + 4));
-export const hatchCatch = group(hatch);
-const [catchLong, catchWide] = c.hatch_catch_mm;
-block(hatchCatch, mat(0xf9e2af, 0.6), -catchWide / 2, catchWide / 2, foot - 1.4, foot - 0.1, hz1 + ledge - 6, hz1 + ledge - 6 + catchLong, 'hatch');
+// Each button turns on a countersunk nylon screw, up into a boss on the inside of the floor. It belongs to the cradle and stays on it when open.
+const [buttonLong, buttonWide, buttonThick] = c.hatch_button_mm, [bossWide, bossHigh] = c.hatch_boss_mm, [, headWide, headHigh] = c.hatch_screw_mm;
+export const BUTTON_GAP = foot - 0.1 - buttonThick;   // to the desk
+export const hatchButtons = c.hatch_button_at_mm.map(([x, y]) => {
+  const boss = cylinder(shell, bossWide / 2, bossHigh, shellMat, ax(x), floorTop + bossHigh / 2, az(y), 24), half = bossWide / 2;
+  solids.push({ name: 'floor', mesh: boss, box: new THREE.Box3(new THREE.Vector3(ax(x) - half, floorTop, az(y) - half), new THREE.Vector3(ax(x) + half, floorTop + bossHigh, az(y) + half)) });
+  const turn = group(shell, ax(x), BUTTON_GAP, az(y));
+  add(turn, plate(roundRect(buttonWide, buttonLong, buttonWide / 2 - 0.01), buttonThick), mat(0xf9e2af, 0.6), 0, buttonThick / 2, buttonWide / 2 - buttonLong / 2);
+  cylinder(turn, headWide / 2, headHigh, mat(0xe6e9ef, 0.5), 0, headHigh / 2 - 0.01, 0, 24);
+  box(turn, headWide * 0.7, 0.1, 0.8, mat(0x45475a), 0, -0.02, 0);
+  registerComp(turn, 'hatch_buttons');
+  return turn;
+});
+// *open* runs from 0, across the hatch, to 1, turned outwards and clear of it.
+export const turnButtons = (open) => hatchButtons.forEach((turn) => { turn.rotation.y = -Math.sign(turn.position.x) * open * Math.PI / 2; });
 // Vents: real slots, left open between ribs.
 const vented = group(shell);
 const [ventW, ventL] = c.vent_slot_mm;
@@ -120,6 +132,7 @@ registerComp(hatch, 'cradle_hatch');
 addAnchor('cradle_shell', group(shell, innerX + wall / 2, wallTop, 20));
 addAnchor('cradle_pads', pads[2]);
 addAnchor('cradle_hatch', hatch.children[0]);
+addAnchor('hatch_buttons', hatchButtons[1]);
 addAnchor('cable_clips', group(clipGroup, -outerX - 2.5, railTop, (channel.zMin + channel.zMax) / 2));
 
 // The space around the camera that no pad or shell part may enter: down to 5 mm below the lenses.

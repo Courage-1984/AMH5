@@ -60,7 +60,7 @@ export const PARENT = {
   r8: 'mixer_board', r9: 'mixer_board', mixer_jack: 'mixer_board', mixer_sync_jack: 'mixer_board',
   hub_breadboard: 'sensor_hub', hub_jumpers: 'sensor_hub',
   button_sync: 'pod_board', button_mark: 'pod_board', status_led: 'pod_board', pod_plug: 'control_board', r5: 'control_board', r6: 'control_board', r7: 'control_board', r14: 'control_board', r15: 'control_board', sync_socket: 'control_board',
-  adapter_saddle: 'cradle_arm', arm_foot: 'cradle_arm', cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'esp32_tray', module_foam: 'electronics_base', cable_clips: 'cradle_shell'
+  adapter_saddle: 'cradle_arm', arm_foot: 'cradle_arm', cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', hatch_buttons: 'cradle_shell', board_hooks: 'esp32_tray', module_foam: 'electronics_base', cable_clips: 'cradle_shell'
 };
 // Every print. They fade and hide together.
 export const MODULES = ['cradle_shell', 'cradle_hatch', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];

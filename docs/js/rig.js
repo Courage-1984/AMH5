@@ -8,7 +8,7 @@ import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
-import { cradle, cradlePhoneY, hatch, hatchCatch, padGroup, pads } from './cradle.js';
+import { cradle, cradlePhoneY, hatch, padGroup, pads, turnButtons } from './cradle.js';
 import { POD_FLOOR, arm, base, cardSeat, cardTray, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
@@ -110,7 +110,7 @@ export function placeMovingParts(shake) {
   const L = layoutNow(), e = state.explodeCurrent, cradled = state.rig === 'cradle', lift = cradled ? e * CRADLE_LIFT : 0;
   SPREAD.forEach((away, o) => { if (cradled) o.position.copy(rest.get(o)).addScaledVector(away, e); });
   cradle.position.y = lift;
-  hatchCatch.position.z = -16 * e;
+  turnButtons(state.missing?.has('cradle_hatch') ? 1 : e);   // open while the hatch is out
   // The jig lies on the phone while the guide sets the sensors, and beside the cradle otherwise.
   if (phoneAside()) { jig.position.set(L.phoneX, L.phoneY, 0); jig.rotation.z = Math.PI; } else { jig.position.set(jigRest.x + 40 * e, jigRest.y, jigRest.z); jig.rotation.z = 0; }
   const lowered = state.lowering ** 2 * (3 - 2 * state.lowering);   // starts and lands gently

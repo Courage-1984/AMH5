@@ -1417,18 +1417,36 @@ def test_hatch_rests_on_its_ledge_and_the_slot_is_open(page) -> None:
     )
     assert found["inSlot"] == 0
     overlap = lambda a, b: [min(a[1][k], b[1][k]) - max(a[0][k], b[0][k]) for k in range(3)]  # noqa: E731
-    flange, _, *tongues, catch = found["hatch"]
-    # Up: the flange meets the step in the floor. Down: tongues above the floor, catch below it.
+    flange, _, *tongues = found["hatch"]
+    # Up: the flange meets the step in the floor. Down: tongues above the floor at one end.
     above = [f for f in found["floor"] if 0 <= f[0][1] - flange[1][1] < 0.2]
     assert any(min(overlap(flange, f)[0], overlap(flange, f)[2]) > 1.5 for f in above)
     for tongue in tongues:
         assert any(
             0 <= tongue[0][1] - f[1][1] < 0.2 and overlap(tongue, f)[2] > 2 for f in found["floor"]
         )
-    assert any(
-        0 <= f[0][1] - catch[1][1] < 0.2 and overlap(catch, f)[2] > 2 for f in found["floor"]
-    )
-    assert catch[0][1] > 0.5  # clear of the desk
+    # At the other end the two buttons, each held by its own screw to the cradle and not to the hatch.
+    buttons = """(open) => {
+      const A = window.__AMH5__, V = A.THREE.Vector3;
+      A.cradle.turnButtons(open); A.scene.updateMatrixWorld(true);
+      return A.cradle.hatchButtons.map((turn) => {
+        const b = new A.THREE.Box3().setFromObject(turn, true), onShell = turn.parent === A.cradle.shell;
+        return { min: b.min.divideScalar(A.MM).toArray(), max: b.max.divideScalar(A.MM).toArray(), onShell, x: turn.position.x };
+      });
+    }"""
+    shut, turned = page.evaluate(buttons, 0), page.evaluate(buttons, 1)
+    assert len(shut) == 2 and shut[0]["x"] * shut[1]["x"] < 0
+    for closed, opened in zip(shut, turned, strict=True):
+        assert closed["onShell"]
+        assert min(closed["min"][1], opened["min"][1]) >= 0.9  # clear of the desk
+        assert 0 <= flange[0][1] - closed["max"][1] < 0.2
+        assert flange[1][2] - closed["min"][2] > 5  # well under the hatch
+        assert opened["min"][2] > flange[1][2] + 0.5  # and quite clear of it
+        # Open or shut, each stays under the cradle and away from its rubber feet.
+        for b in (closed, opened):
+            assert (
+                b["max"][2] < PHONE.length_mm / 2 and max(map(abs, (b["min"][0], b["max"][0]))) < 34
+            )
 
 
 @pytest.mark.still

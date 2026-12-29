@@ -218,6 +218,40 @@ def test_the_adapter_adds_up_and_its_saddle_takes_every_length() -> None:
     assert CRADLE.bay_outside_mm[0] + CRADLE.arm_mm[0] > PRINT_BED_MM
 
 
+def test_the_hatch_buttons_clear_the_desk_the_pads_the_phone_and_the_sensors() -> None:
+    long, wide, thick = CRADLE.hatch_button_mm
+    across, high = CRADLE.hatch_boss_mm
+    screw, _, head = CRADLE.hatch_screw_mm
+    gap = CRADLE.foot_mm - 0.1 - thick
+    assert gap >= 1.0 - 1e-9 and head < thick  # the countersunk head sits inside the button
+    # The screw ends inside its closed boss, with at least twice its own width of thread.
+    tip, top = gap + screw, CRADLE.foot_mm + CRADLE.floor_mm + high
+    assert tip <= top - 0.8 and tip - CRADLE.foot_mm >= 6
+    # The phone cannot reach the boss: settled as far as it goes, and pressed by another millimetre.
+    glass = CRADLE.foot_mm + CRADLE.floor_mm + CRADLE.cavity_depth_mm
+    assert glass - max(CRADLE.settle_mm) - 1 - top >= 8
+    edge = CRADLE.sensor_cavity.y_max_mm + CRADLE.hatch_ledge_mm
+    for x, y in CRADLE.hatch_button_at_mm:
+        boss = Circle(x, y, across)
+        assert min(clearance_mm(boss, pad) for pad in CRADLE.pads) >= 1.5
+        for sensor in (PLACEMENT_A.mems, PLACEMENT_A.piezo):
+            assert clearance_mm(boss, sensor) >= CRADLE.min_clearance_mm
+        # Shut, it reaches well under the hatch. Turned aside, it is clear of the opening.
+        assert y - (long - wide / 2) < edge - 5 and y - wide / 2 > edge + 1
+    # The hatch's weight lies between the two.
+    xs = [x for x, _ in CRADLE.hatch_button_at_mm]
+    middle = (CRADLE.sensor_cavity.x_min_mm + CRADLE.sensor_cavity.x_max_mm) / 2
+    assert min(xs) < middle < max(xs)
+
+
+def test_the_jigs_stub_is_sturdy_and_misses_the_disc() -> None:
+    piezo, mems, play = PLACEMENT_A.piezo, PLACEMENT_A.mems, CRADLE.jig_gap_mm
+    reach = piezo.diameter_mm / 2 + play
+    down = reach - CRADLE.jig_stub_mm
+    width = mems.x_min_mm - play - (piezo.x_mm + math.sqrt(reach**2 - down**2))
+    assert width >= 4 and CRADLE.jig_stub_mm / width < 1.2
+
+
 def test_the_corner_feet_always_carry_the_cradle() -> None:
     """The foam foot pushes up at the arm's end. Even an empty shell of no weight must stay down."""
     across, along, tall = CRADLE.arm_foot_mm

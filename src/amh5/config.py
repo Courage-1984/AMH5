@@ -969,8 +969,17 @@ class CradleSpec:
     #: Fits over the bottom corner of the phone while the sensors go on, then comes off.
     jig_mm: tuple[float, float] = (45.0, 72.0)
     jig_gap_mm: float = 0.2  # play around each sensor
+    #: Length of the stub between the two sensors. They nearly touch where the disc is widest, so a
+    #: longer one would be 1.6 mm thin. Their outer edges and the bar below them set the place.
+    jig_stub_mm: float = 4.7
     hatch_ledge_mm: float = 2.0
-    hatch_catch_mm: tuple[float, float] = (12.0, 24.0)
+    #: Two turn-buttons hold the hatch: along, across, thick. Each turns on a nylon M3 × 8 mm
+    #: countersunk screw, driven up into a boss on the inside of the floor, and stays on it when open.
+    hatch_button_mm: tuple[float, float, float] = (16.0, 8.0, 1.9)
+    #: Where they turn (Apple frame): in the two gaps between the bottom pads.
+    hatch_button_at_mm: tuple[tuple[float, float], ...] = ((24.5, 151.0), (56.0, 151.0))
+    hatch_boss_mm: tuple[float, float] = (8.0, 4.0)  # across, height above the floor
+    hatch_screw_mm: tuple[float, float, float] = (8.0, 5.5, 1.65)  # length, head across, head high
     esp32_post_mm: float = 2.4  # hook posts; thinner ones snap across the printed layers
     #: Soft corner bumpers follow Apple's corner profile between these two of its points.
     #: They stop the phone sliding any way, and stay clear of the ports.
@@ -1034,7 +1043,7 @@ class CradleSpec:
                 cavity.y_max_mm - cavity.y_min_mm + hatch,
                 cavity.x_max_mm - cavity.x_min_mm + hatch,
             ),
-            "hatch_catch": self.hatch_catch_mm,
+            "hatch_button": self.hatch_button_mm[:2],
             "electronics_base": self.electronics_base_mm,
             "hub_tray": self.hub_tray_mm,
             "esp32_tray": self.esp32_tray_mm,

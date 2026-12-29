@@ -183,7 +183,7 @@ export const SMALL_PARTS = {
   },
   sensor_jig: {
     card: ['Sensor jig', 'Sets both sensors in the same place every time.', ['Off before a take', `${cradle.jig_gap_mm} mm play`]], path: 'mech', name: 'Sensor Placement Jig',
-    role: 'Hooks over the bottom and volume-side edges of the phone while it lies face down. Two windows show where the sensors go. The accelerometer sits only half a millimetre from a no-metal corner, which is too close to place by eye.',
+    role: 'Hooks over the bottom and volume-side edges of the phone while it lies face down. Push each sensor against its outer finger and the bar below it. A short stub keeps the two apart. The accelerometer sits only half a millimetre from a no-metal corner, which is too close to place by eye.',
     spec: `Size: ${sizeOf('sensor_jig')}\nWindows open towards the top edge, so it slides off past the wires`, buy: PRINTED, safety: 'Unplug the Lightning adapter first, wipe the jig clean, and take it off before the phone goes into the cradle.'
   },
   module_foam: {
@@ -207,6 +207,12 @@ export const SMALL_PARTS = {
     card: ['Bumpers', 'Stop the phone sliding sideways.', ['Four corners', 'Two long edges']], path: 'mech', name: 'Printed Cradle: Soft Bumpers',
     role: 'Six soft pieces hold the phone on every side, also while the Lightning plug is pushed in. They leave the ports and buttons free.',
     spec: `Height: ${cradle.bumper_height_mm} mm\nDepth: ${cradle.wall_gap_mm} mm, the gap between phone and wall`, buy: 'Cut from the same soft foam as the pads', safety: 'They should just touch the phone, not squeeze it.'
+  },
+  hatch_buttons: {
+    card: ['Hatch buttons', 'Turn over the hatch to hold it shut.', ['Two', 'No tool needed', 'Stay on when open']], path: 'mech', name: 'Turn-Buttons for the Hatch',
+    role: 'Each button turns on a countersunk nylon screw that goes up into a boss inside the cradle, in a gap between two foam pads. The screw holds the button for good, so it cannot fall out, open or shut. One on each side keeps the hatch from tilting.',
+    spec: `Size: ${mm(cradle.hatch_button_mm)}, two of them\nGap to the desk: ${(cradle.foot_mm - 0.1 - cradle.hatch_button_mm[2]).toFixed(1)} mm\nBoss: ${cradle.hatch_boss_mm[1]} mm high inside, at least 8 mm below the phone\nPilot hole: about 2.6 mm, so the screw cuts its own thread`,
+    buy: `${PRINTED}\nTwo nylon M3 × ${cradle.hatch_screw_mm[0]} mm countersunk screws`, safety: 'Tighten each screw until the button just drags. Its head must sit level with the button or below: nothing may touch the desk.'
   },
   cradle_vents: {
     card: ['Vents', 'Slots that let heat out under the phone.', [`${cradle.vent_y_mm.length} slots`]], path: 'mech', name: 'Printed Cradle: Vents',
@@ -355,7 +361,7 @@ export const BUY = {
   taptic: 'Built into the phone',
   cradle_shell: 'Printed: no print files yet. Nylon or brass M2–M3 screws',
   cradle_pads: 'Very soft open-cell foam, 16–32 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
-  cradle_hatch: 'Printed, with its catch as a separate small piece',
+  cradle_hatch: 'Printed. Its two turn-buttons are listed under their own name',
   sensor_connector: 'JST XH: one 6-way and one 2-way set, each with a side-entry header, housing and crimped leads. Buy ready-crimped leads unless you own the crimping tool',
   foam: 'Open-cell acoustic foam, 20–30 mm thick',
   cloth: 'One clean, lint-free microfibre cloth',

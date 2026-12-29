@@ -195,7 +195,10 @@ const r = piezo.diameter_mm / 2, left = [piezo.x_mm - r - play, piezo.x_mm + r +
 const barTop = piezo.y_mm + r + play, reach = PL + 2.5, fingers = reach - c.jig_mm[0];
 jigBar(9, PW + 2.5, barTop, reach);
 jigBar(...right, mems.y_max_mm + play, barTop);
-jigBar(9, left[0], fingers, barTop); jigBar(left[1], right[0], fingers, barTop); jigBar(right[1], PW + 2.5, fingers, barTop);
+jigBar(9, left[0], fingers, barTop); jigBar(right[1], PW + 2.5, fingers, barTop);
+// Between the sensors only a stub, where the disc has curved away far enough for it to be sturdy.
+const stubTop = barTop - c.jig_stub_mm, stubFrom = piezo.x_mm + Math.sqrt((r + play) ** 2 - (stubTop - piezo.y_mm) ** 2);
+jigBar(stubFrom, right[0], stubTop, barTop);
 [[14, 27], [51, 64]].forEach(([xa, xb]) => part(jig)(ax(xb), ax(xa), under, 0, PL / 2 + 0.2, PL / 2 + 2.5));
 part(jig)(-PW / 2 - 2.5, -PW / 2 - 0.2, under, 0, az(122), az(142));
 export const jigRest = { x: 118, y: -plateY[0], z: -60 };   // on the desk when it is not in use

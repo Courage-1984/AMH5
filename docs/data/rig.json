@@ -1216,10 +1216,31 @@
       72.0
     ],
     "jig_gap_mm": 0.2,
+    "jig_stub_mm": 4.7,
     "hatch_ledge_mm": 2.0,
-    "hatch_catch_mm": [
-      12.0,
-      24.0
+    "hatch_button_mm": [
+      16.0,
+      8.0,
+      1.9
+    ],
+    "hatch_button_at_mm": [
+      [
+        24.5,
+        151.0
+      ],
+      [
+        56.0,
+        151.0
+      ]
+    ],
+    "hatch_boss_mm": [
+      8.0,
+      4.0
+    ],
+    "hatch_screw_mm": [
+      8.0,
+      5.5,
+      1.65
     ],
     "esp32_post_mm": 2.4,
     "corner_bumper_points": [
@@ -1323,9 +1344,9 @@
         40.4,
         61.4
       ],
-      "hatch_catch": [
-        12.0,
-        24.0
+      "hatch_button": [
+        16.0,
+        8.0
       ],
       "electronics_base": [
         118.4,
@@ -1564,7 +1585,7 @@
         "phone_cradle",
         "cradle_arm",
         "sensor_hatch",
-        "hatch_catch",
+        "hatch_button",
         "electronics_base",
         "hub_tray",
         "esp32_tray",
@@ -1590,7 +1611,7 @@
         "phone_cradle",
         "cradle_arm",
         "sensor_hatch",
-        "hatch_catch",
+        "hatch_button",
         "electronics_base",
         "hub_tray",
         "esp32_tray",
@@ -1618,7 +1639,7 @@
         "phone_cradle",
         "cradle_arm",
         "sensor_hatch",
-        "hatch_catch",
+        "hatch_button",
         "electronics_base",
         "hub_tray",
         "esp32_tray",
@@ -1646,7 +1667,7 @@
         "phone_cradle",
         "cradle_arm",
         "sensor_hatch",
-        "hatch_catch",
+        "hatch_button",
         "electronics_base",
         "hub_tray",
         "esp32_tray",

@@ -39,7 +39,7 @@ const SHORT = {
   taptic: ['Taptic Engine', 'Makes the vibration you feel.', ['Lower right from rear', `~${lra.x_max_mm - lra.x_min_mm} × ${lra.y_max_mm - lra.y_min_mm} mm`]],
   cradle_shell: ['Phone cradle', 'Holds the phone screen-up without hard contact.', ['Stands alone', 'Soft pads', 'Not print-ready']],
   cradle_pads: ['Pads', 'Stop vibration reaching the shell.', [`Target ${rig.cradle.pad_resonance_hz.join('–')} Hz`]],
-  cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', ['Slide catch', `${rig.cradle.min_clearance_mm} mm clearance`]],
+  cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', ['Two turn-buttons', `${rig.cradle.min_clearance_mm} mm clearance`]],
   sensor_connector: ['Sensor plugs', 'Unplug the sensors so the phone lifts out.', ['6-way and 2-way', 'Keyed', 'JST XH']],
   foam: ['Foam block', 'Reference mount for comparison.', [`${FOAM_MM} mm`, 'Open-cell']],
   cloth: ['Microfibre cloth', 'Protects the screen when face-down.', ['Foam rig only']],
@@ -225,7 +225,7 @@ export const COMPONENT_DB = {
   cradle_hatch: {
     name: 'Printed Cradle: Sensor Hatch',
     path: 'mech', badge: 'Main Rig',
-    role: 'A removable plate under the sensors, so they can be reached without lifting the phone out. It rests against a ledge, two tongues hold one end, and a slide catch holds the other.',
+    role: 'A removable plate under the sensors, so they can be reached without lifting the phone out. It rests against a ledge, two tongues hold one end, and two turn-buttons hold the other. Turn them outwards with a finger and the plate drops out.',
     spec: `Ledge: ${rig.cradle.hatch_ledge_mm} mm all round\nClearance around sensors and wires: at least ${rig.cradle.min_clearance_mm} mm`,
     safety: 'Nothing on the phone may touch the hatch: it would become part of the measurement.'
   },
