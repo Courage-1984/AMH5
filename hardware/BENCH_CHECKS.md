@@ -40,6 +40,9 @@ After entering new sizes, run `uv run python scripts/export_site_data.py`.
 6. Compare the axis arrows printed on the board with Placement A: X across the phone, Y
    towards the bottom edge, Z away from the glass. If they differ, change
    `sensor_to_phone` in `config.py`. Software cannot notice X and Y being swapped.
+7. Tilt test, with the sensor fitted and the phone screen-up: raise the phone's top edge.
+   Y must change clearly while X stays almost the same. If X changes instead, the two are
+   swapped, so correct `sensor_to_phone`.
 
 ### Path B
 
