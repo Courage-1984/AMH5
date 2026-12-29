@@ -2,7 +2,7 @@
 // card: [title of at most 3 words, line of at most 12 words, at most 3 facts, warning only for real risk].
 import { rig } from './data.js';
 
-const { controls, parts, cradle, phone, audio_setups: setups } = rig;
+const { controls, hub, parts, cradle, phone, audio_setups: setups } = rig;
 const mm = (size) => `${size.join(' × ')} mm`;
 const rand = ([low, high]) => `R${low.toLocaleString('en-GB')}–R${high.toLocaleString('en-GB')} (checked 29/12/2026)`;
 const kilo = (ohms) => `${ohms / 1000} kΩ`;
@@ -15,6 +15,16 @@ const resistor = (name, value, line, role, bands, path, safety = 'Measure it wit
 const diode = (name, line, role, safety) => ({
   card: [`Diode ${name}`, line, ['1N5819', 'Not final']], path: 'C', name: `${name}: Schottky Clamp Diode`, role,
   spec: 'Type: 1N5819\nThe light band marks the cathode\nAlternatives: BAT54S, or BAV199 for low leakage', buy: 'One 1N5819. Buy a BAV199 too, to compare on the bench', safety
+});
+
+const capacitor = (name, value, line, role) => ({
+  card: [`Capacitor ${name}`, line, [value, 'Ceramic']], path: 'A', name: `${name}: ${value} Ceramic Capacitor`, role,
+  spec: `Value: ${value}, 10 V or more\nEither way round is correct`, buy: `One ${value} ceramic capacitor, 10 V or more`, safety: 'Do not use an electrolytic: it fails if it is fitted backwards.'
+});
+const clamp = (name, way) => ({
+  card: [`Diode ${name}`, 'Holds piezo spikes to about one volt.', [hub.piezo_clamp_diode]], path: 'B', name: `${name}: Spike Clamp Diode`,
+  role: 'A knock on a piezo can make 20–50 V. D3 and D4 sit across it in opposite directions, so a spike either way is carried off before the audio input sees it. Normal signals are far below their opening voltage.',
+  spec: `Type: ${hub.piezo_clamp_diode}\nThis one: ${way}\nThe black band marks the cathode`, buy: `One ${hub.piezo_clamp_diode}`, safety: 'The two bands must point opposite ways. The same way round would clip half of every spike only.'
 });
 
 export const SMALL_PARTS = {
@@ -38,10 +48,10 @@ export const SMALL_PARTS = {
     safety: 'Record once with haptics off. The piezo trace must stay flat.'
   },
   phone_mics: {
-    card: ['Microphones', 'Keep pads and putty off these holes.', ['Bottom and rear']], path: 'mech', name: 'Phone Microphones',
+    card: ['Microphones', 'Keep pads and tape off these holes.', ['Bottom and rear']], path: 'mech', name: 'Phone Microphones',
     role: 'Small holes at the bottom edge and beside the cameras. They are not used for the capture, but they must not be blocked.',
     spec: `Bottom holes: ${phone.bottom_ports_mic_x_mm[2]}, each ${phone.bottom_port_diameter_mm} mm wide\nRear hole: ${phone.rear_mic.diameter_mm} mm wide`,
-    safety: 'No foam, putty or tape over the holes.'
+    safety: 'No foam or tape over the holes.'
   },
   phone_buttons: {
     card: ['Phone buttons', 'The cradle wall dips so you can press them.', ['Volume, mute, side']], path: 'mech', name: 'Side, Volume and Mute Controls',
@@ -64,11 +74,12 @@ export const SMALL_PARTS = {
     spec: `Zones on the rear: ${rig.keep_outs.length}\nZone on the camera-side edge: ${rig.side_wall_keepout_y_mm.join('–')} mm from the top`,
     safety: 'Turn on Keep-outs in the Layers menu before moving a sensor.'
   },
-  putty: {
-    card: ['Prestik dabs', 'Thin putty that holds the sensors.', [`${rig.mount_layer_mm} mm thick`]], path: 'mech', name: 'Prestik Mounting Putty',
-    role: 'Small thin dabs hold each sensor to the glass and come off cleanly. A thick layer acts as a spring and dulls the reading.',
-    spec: `Thickness: about ${rig.mount_layer_mm} mm\nAccelerometer: four corners\nPiezo: six dabs under the brass rim`, buy: 'One pack of Prestik or a similar white-tack putty',
-    safety: 'Press down firmly. Never put putty under the white ceramic centre.'
+  mount_tape: {
+    card: ['Mounting tape', 'Thin tape that holds the sensors to the glass.', [`${rig.mount_layer_mm} mm thick`, 'Comes off cleanly']], path: 'mech', name: 'Removable Double-Sided Tape',
+    role: 'A thin, even layer passes vibration to the sensor. Thick, soft layers such as putty or foam tape act as a spring, so Prestik is for quick trials only.',
+    spec: `Thickness: about ${rig.mount_layer_mm} mm\nUnder the whole accelerometer board, over its insulating film\nUnder the whole brass side of the piezo`,
+    buy: '3M 9425 or another thin, clear, removable double-sided tape. Not foam tape',
+    safety: 'Removable side on the phone. Test it on spare glass for a day first. To take it off, slide thread or dental floss behind the sensor: never lever against the glass.'
   },
   // On the ESP32-S3
   esp32_usb: {
@@ -82,12 +93,24 @@ export const SMALL_PARTS = {
     spec: 'Type: USB-C\nNot used while recording', safety: 'If no data arrives, check that the cable is not in this socket.'
   },
   esp32_5v: {
-    card: ['5V pin', 'Leave it empty. It sits right beside GND.', ['J1-21'], 'Would destroy the accelerometer.'], path: 'A', name: '5V Pin: Do Not Use',
+    card: ['5V pin', 'Capped, because it sits right beside GND.', ['J1-21', 'Never connect'], 'Would destroy the accelerometer.'], path: 'A', name: '5V Pin: Do Not Use',
     role: 'Carries 5 V from the USB cable. The accelerometer and every signal here run at 3.3 V.', spec: 'Position: J1-21, between GPIO 14 and GND',
-    safety: 'Cover it with a dot of tape before wiring.'
+    buy: 'A piece of heat-shrink or an empty jumper housing', safety: 'Fit the cap before you wire anything else.'
   },
   // Path B and C components
   r1: resistor('R1', '1 MΩ', 'Lets charge drain away from the piezo.', 'Sits across the two piezo leads. Without it, charge builds up on the disc and the signal drifts.', 'brown, black, green', 'B'),
+  f1: {
+    card: ['Fuse F1', 'Cuts the accelerometer supply if something shorts.', [`Trips at ${hub.fuse_trip_ma} mA`, 'Resets itself']], path: 'A', name: 'F1: Resettable Fuse',
+    role: 'Sits in the red 3.3 V wire. A short makes it hot, and its resistance shoots up until the power is off and it has cooled. The accelerometer needs far less than 1 mA, so it never trips in normal use.',
+    spec: `Holds: ${hub.fuse_hold_ma} mA\nTrips: ${hub.fuse_trip_ma} mA, within seconds\nResistance: ${hub.fuse_min_ohms}–${hub.fuse_max_ohms} Ω\nEither way round is correct`,
+    buy: `One ${hub.fuse_model}, with wire legs`, safety: 'It takes seconds to act, so it limits damage and does not replace the checks before first power.'
+  },
+  ...Object.fromEntries([['r10', 'SCK', 'clock'], ['r11', 'MOSI', 'command'], ['r12', 'MISO', 'data'], ['r13', 'CS', 'select']].map(([id, net, what]) => [id,
+    resistor(id.toUpperCase(), `${hub.signal_series_ohms} Ω`, `Protects the ${what} wire if it is shorted.`, `Sits in the ${net} wire. If that wire touches ground or 3.3 V, the ESP32-S3 pin carries about ${Math.round(3300 / hub.signal_series_ohms)} mA, which it can take. It also calms the sharp edges of the signal.`, 'red, red, brown', 'A')])),
+  c2: capacitor('C2', '10 µF', 'Steadies the accelerometer supply.', 'Holds a small reserve, so slow dips in the 3.3 V do not reach the accelerometer.'),
+  c3: capacitor('C3', '100 nF', 'Removes fast noise from the supply.', 'Works beside C2 and catches the fast noise that C2 is too slow for.'),
+  d3: clamp('D3', 'anode towards the ceramic wire'),
+  d4: clamp('D4', 'cathode towards the ceramic wire'),
   r2: resistor('R2', '1 MΩ', 'Pulls the piezo signal up towards 3.3 V.', 'With R3 it holds the signal halfway, at 1.65 V, so the input can see both directions of movement.', 'brown, black, green', 'C'),
   r3: resistor('R3', '1 MΩ', 'Pulls the piezo signal down towards ground.', 'With R2 it holds the signal halfway, at 1.65 V.', 'brown, black, green', 'C', 'Do not add a third 1 MΩ across the piezo: the midpoint would fall to 1.10 V.'),
   r4: resistor('R4', '10 kΩ', 'Limits the current into the input pin.', 'Sits between the piezo and GPIO 4, so a voltage spike cannot push much current into the pin.', 'brown, black, orange', 'C'),
@@ -147,6 +170,8 @@ export const SMALL_PARTS = {
   r5: resistor('R5', kilo(controls.led_resistor_ohms), 'Limits the current through the status light.', 'Keeps the light dim and the pin safe.', 'brown, black, red', 'S'),
   r6: resistor('R6', kilo(controls.pulse_series_ohms), 'With R7, shrinks the sync pulse.', 'The pin gives 3.3 V, far too loud for an audio input. R6 and R7 divide it down to about 0.3 V.', 'brown, black, orange', 'S'),
   r7: resistor('R7', kilo(controls.pulse_shunt_ohms), 'With R6, shrinks the sync pulse.', 'The lower half of the divider: the pulse is taken across it.', 'brown, black, red', 'S', 'Swapping R6 and R7 gives 3 V instead of 0.3 V. Check the colour bands.'),
+  r14: resistor('R14', kilo(controls.button_series_ohms), 'Keeps a SYNC press safe for the pin.', 'Sits between GPIO 5 and the button. If a program drove that pin high by mistake, a press would draw 3 mA instead of a short circuit.', 'brown, black, red', 'S'),
+  r15: resistor('R15', kilo(controls.button_series_ohms), 'Keeps a MARK press safe for the pin.', 'Does for GPIO 6 what R14 does for GPIO 5.', 'brown, black, red', 'S'),
   sync_socket: {
     card: ['Sync socket', 'Sends the pulse to the audio box.', ['3.5 mm', 'About 0.3 V']], path: 'S', name: 'SYNC OUT Socket',
     role: 'Takes the cable that carries the sync pulse to its own channel on the audio box.', spec: 'Type: 3.5 mm, mono or stereo\nTip: pulse | Sleeve: ground', buy: 'One 3.5 mm socket', safety: 'Never plug headphones or the phone in here.'
@@ -208,15 +233,15 @@ export const BUY = {
   cradle_shell: 'Printed: no print files yet. Nylon or brass M2–M3 screws',
   cradle_pads: 'Very soft open-cell foam, 17–38 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
   cradle_hatch: 'Printed with the cradle',
-  sensor_connector: 'One keyed connector pair, 8-way or more, for 28–30 AWG wire',
+  sensor_connector: 'JST XH: one 6-way and one 2-way set, each with a side-entry header, housing and crimped leads. Buy ready-crimped leads unless you own the crimping tool',
   foam: 'Open-cell acoustic foam, 20–30 mm thick',
   cloth: 'One clean, lint-free microfibre cloth',
   desk: 'Any steady desk',
-  mems: 'One ADXL345 breakout board. Avoid boards marked 5 V only',
+  mems: 'One ADXL345 breakout board. Avoid boards marked 5 V only. Also a piece of polyimide (Kapton) tape to insulate its underside',
   piezo: 'One passive 27 mm brass piezo disc with leads. Buy a spare: the ceramic cracks easily',
   esp32: 'One ESP32-S3-N16R8 development board with two USB-C sockets',
   breadboard: 'One 830-point breadboard',
-  passives_b: 'A small piece of perfboard and one 1 MΩ resistor. The small box also needs C1',
+  sensor_hub: 'One 170-point mini breadboard to try it, then perfboard of the same size. The fuse, resistors, capacitors and diodes are listed under their own names',
   cap_1uf: 'One 1 µF film capacitor, non-polarised',
   trs_plug: 'One 3.5 mm TRS plug with screw terminals',
   soundcard: 'One USB sound card with a microphone input that records at 48 kHz',
@@ -224,5 +249,5 @@ export const BUY = {
   lightning_adapter: "Apple's own Lightning to 3.5 mm headphone adapter",
   usb_cable: 'One USB-C cable that carries data, not only power',
   laptop: 'Your own Windows laptop',
-  wire: '28–30 AWG silicone wire, stranded, in several colours'
+  wire: '28–30 AWG silicone wire, stranded, in several colours. JST XH contacts take 30 AWG at the thinnest'
 };

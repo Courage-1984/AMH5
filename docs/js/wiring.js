@@ -1,14 +1,12 @@
 // Every wire and cable, drawn from the netlist between named pins. Millimetres throughout.
 import * as THREE from 'three';
 import { netlist } from './data.js';
-import { sensorsAway, state } from './state.js';
+import { state } from './state.js';
 import { partOfNet, wireShown } from './components.js';
 import { world } from './units.js';
 import { group, mat, pinPosition } from './parts.js';
 import { registerComp, signalPulses } from './registry.js';
-import { boardOf, isSensor, route } from './routes.js';
-import { cradlePhoneY, plug } from './cradle.js';
-import { phoneAssembly } from './phone.js';
+import { boardOf, route } from './routes.js';
 
 const COLOURS = { red: 0xf38ba8, black: 0x3a3b4d, orange: 0xfab387, blue: 0x89b4fa, green: 0xa6e3a1, purple: 0xcba6f7, white: 0xe6e9ef, yellow: 0xf9e2af, cable: 0x2a2b3a };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -79,21 +77,6 @@ function updateTube(geometry, curve) {
   geometry.computeBoundingSphere();   // used for picking and culling
 }
 
-// Where a sensor's pin will be once the phone lies in the cradle.
-const pinInCradle = (end) => {
-  const p = phoneAssembly.worldToLocal(world.localToWorld(pinPosition(end)));
-  p.y += cradlePhoneY;
-  return p;
-};
-// The bay's side of a sensor wire, up to where the connector parts.
-function bayPart(points, fromSensor) {
-  const out = fromSensor ? points : [...points].reverse();
-  const i = out.findLastIndex((p) => p.x > plug.xSplit);
-  const cut = out[i].clone().lerp(out[i + 1], (out[i].x - plug.xSplit) / (out[i].x - out[i + 1].x));
-  const rest = [cut, ...out.slice(i + 1)];
-  return fromSensor ? rest : rest.reverse();
-}
-
 // Redraw the wires whose ends moved. Returns whether any did.
 export function updateWiring() {
   world.updateWorldMatrix(true, true);
@@ -101,13 +84,10 @@ export function updateWiring() {
   wires.forEach((w) => {
     w.mesh.visible = wireShown(w);
     if (!w.mesh.visible) return;
-    const cut = sensorsAway() && (isSensor(w.from) || isSensor(w.to));
-    const at = (end) => (cut && isSensor(end) ? pinInCradle(end) : pinPosition(end));
-    const a = at(w.from), b = at(w.to);
-    if (w.rig === state.rig && w.cut === cut && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
-    w.a.copy(a); w.b.copy(b); w.rig = state.rig; w.cut = cut; changed = true;
-    const points = route(w, a, b);
-    w.curve.set(cut ? bayPart(points, isSensor(w.from)) : points);
+    const a = pinPosition(w.from), b = pinPosition(w.to);
+    if (w.rig === state.rig && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
+    w.a.copy(a); w.b.copy(b); w.rig = state.rig; changed = true;
+    w.curve.set(route(w, a, b));
     updateTube(w.mesh.geometry, w.curve);
   });
   return changed;

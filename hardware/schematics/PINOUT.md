@@ -14,19 +14,19 @@ that the netlist does not contain.
 
 ![Path A wiring](path-a-mems-spi.svg)
 
-```text
-ESP32-S3            Wire       MEMS breakout (ADXL345 / LIS3DH)
---------            ----       --------------------------------
-3V3        ───────  red    ──► 3V3 / VIN     (3.3 V ONLY — never 5 V)
-GND        ───────  black  ──► GND
-GPIO 12    ───────  orange ──► SCL / SCK      (SPI clock)
-GPIO 11    ───────  blue   ──► SDA / SDI      (MOSI)
-GPIO 13    ───────  green  ──◄ SDO / SA0      (MISO)
-GPIO 10    ───────  purple ──► CS / NCS       (chip select, LOW for SPI)
-                               INT1 / INT2    (N/C — leave floating)
-```
+| ESP32-S3 | On the sensor hub | 6-way plug | Wire | Accelerometer |
+| --- | --- | --- | --- | --- |
+| 3V3 (J1-1) | fuse F1, then C2 and C3 to GND | pin 6 | red | VIN / 3V3, **3.3 V only** |
+| GPIO 10 (J1-16) | R13, 220 Ω | pin 5 | purple | CS / NCS |
+| GPIO 11 (J1-17) | R11, 220 Ω | pin 4 | blue | SDA / SDI (MOSI) |
+| GPIO 12 (J1-18) | R10, 220 Ω | pin 3 | orange | SCL / SCK (clock) |
+| GPIO 13 (J1-19) | R12, 220 Ω | pin 2 | green | SDO / SA0 (MISO) |
+| GND (J1-22) | straight through | pin 1 | black | GND |
+| — | — | — | — | INT1, INT2: leave open |
 
-- Bus: default **SPI2**. Wires: 28–30 AWG slack silicone, ~25 cm, cut to fit.
+Ready-made XH leads use their own colour order. Follow the pin numbers, not the colours.
+
+- Bus: default **SPI2**. Wires and lengths are in [`../bom/BOM.md`](../bom/BOM.md).
 - **LIS3DH:** 1.344 kHz ODR, 12-bit High-Resolution (1–2 mg/LSB). Bandwidth
   is only ODR/9 ≈ 149 Hz, inside the 80–300 Hz target band. Do **not** use the
   5.376 kHz 8-bit Low-Power mode.
@@ -36,14 +36,43 @@ GPIO 10    ───────  purple ──► CS / NCS       (chip select, 
 - **MPU-6500:** up to 4 kHz via SPI with `ACCEL_FCHOICE_B = 1`.
 - Host link: native **USB-CDC** over USB-C to the laptop.
 
+## Sensor hub: what protects what
+
+| Part | Protects against | Limit |
+| --- | --- | --- |
+| Cap on the 5V pin | 5 V reaching the accelerometer, which survives 3.9 V at most | — |
+| F1, resettable fuse | A short in the sensor's supply | holds 50 mA, trips at 100 mA within seconds |
+| R10–R13 | A shorted or wrongly driven signal wire | 15 mA. The ESP32-S3 pin can typically supply 40 mA and sink 28 mA |
+| C2, C3 | Dips and noise on the supply | — |
+| D3, D4 | Piezo spikes of 20–50 V reaching the audio input | about 1 V |
+| R14, R15 | A button press while its pin is driven high by mistake | 3.3 mA |
+| Two different keyed plugs | Swapped or reversed sensors | — |
+
+- **The phone has no wire to any of this.** Its only electrical link is Apple's own audio
+  adapter. The sensors touch glass, through tape and insulating film.
+- The accelerometer's ground and the piezo's ground are **not** joined on the hub. They meet
+  only in the laptop, which keeps hum out of the piezo.
+- These parts limit damage. They do not make it impossible, so do the checks before first
+  power every time the wiring changes.
+
+Layout, on 17 rows of five holes either side of the middle gap. Columns a–e face the phone:
+
+| Rows | Use |
+| --- | --- |
+| 1 | GND |
+| 2, 3, 4, 5 | MISO, SCK, MOSI, CS. Each resistor crosses the gap, from e to g |
+| 6 | 3.3 V. F1 crosses the gap, C2 and C3 go from row 6 to row 7 |
+| 7 | GND, joined to row 1 |
+| 9 to 14 | Piezo: plug in rows 9 and 10; R1, D3 and D4 from row 9 to row 14; C1 from row 9 to row 11 |
+
 ## Buttons, status light and sync pulse
 
 ![Buttons and sync](buttons-and-sync.svg)
 
 | ESP32-S3 | Pin | Goes to |
 | --- | --- | --- |
-| GPIO 5 | J1-5 | SYNC button, other side to GND |
-| GPIO 6 | J1-6 | MARK button, other side to GND |
+| GPIO 5 | J1-5 | R14 (1 kΩ), then the SYNC button to GND |
+| GPIO 6 | J1-6 | R15 (1 kΩ), then the MARK button to GND |
 | GPIO 7 | J1-7 | R5 (1 kΩ), then the green LED to GND |
 | GPIO 15 | J1-8 | R6 (10 kΩ), then the SYNC socket's Tip; R7 (1 kΩ) from there to GND |
 | GND | J3-22 | both buttons and the LED |
@@ -71,11 +100,11 @@ needs a line input. A microphone input would distort.
 ![Path B wiring](path-b-piezo-audio.svg)
 
 ```text
-Piezo(+) red ──┬────[ 1 µF film ]──── TIP    (signal)
-               │
-           [ 1 MΩ ]                   RING   (N/C — do not short)
-               │
-Piezo(−) blk ──┴───────────────────── SLEEVE (ground)
+Piezo(+) red ──┬────────┬───────┬───[ 1 µF film ]──── TIP    (signal)
+               │        │       │
+           [ 1 MΩ ]   [ D3 ▼ ] [ D4 ▲ ]               RING   (N/C — do not short)
+               │        │       │
+Piezo(−) blk ──┴────────┴───────┴──────────────────── SLEEVE (ground)
                             │
                             └► USB sound card dongle (~2.2 kΩ mic in) ─► laptop
 ```
@@ -83,6 +112,8 @@ Piezo(−) blk ──┴──────────────────�
 - The **1 µF non-polarised** series capacitor blocks the 2.5–4.5 V electret mic
   bias present on cheap USB sound cards.
 - The 1 MΩ load sits **across** the piezo, never in series with the signal.
+- D3 and D4 (1N4148) face opposite ways across the piezo and hold a knock to about 1 V.
+- With the one box the same hub parts are used, without C1.
 - Role: 48 kHz transient / onset contact microphone. **Onset-only without a
   buffer:** a ~20 nF disc into the ~2.2 kΩ input is a high-pass near 3.7 kHz
   (about −28 dB at 150 Hz).
@@ -111,7 +142,8 @@ Piezo(−) ─┴────────────────────┴
 - R4 (10 kΩ) is series pin protection.
 - Board pins: 3V3 from **J1-2**, GND from **J3-1**, GPIO 4 is **J1-4**. The MEMS already
   uses J1-1 and J1-22, and a breadboard leaves one free hole beside each pin.
-- Never connect Path B and Path C to the same piezo at once.
+- Never connect Path B and Path C to the same piezo at once. For Path C, the piezo's 2-way plug
+  moves from the hub to a socket on the Path C board.
 - D1/D2 clamp spikes to about 0.3 V outside the rails. Piezos can emit 20–50 V spikes
   if tapped/dropped.
 - The diode part is **not settled**. The bias source is 500 kΩ, so 1 µA of leakage

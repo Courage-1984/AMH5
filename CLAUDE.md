@@ -94,6 +94,15 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   diode leakage moves it `0.5 V`: the part stays open until measured, with
   **BAV199** as the low-leakage alternative (`hardware/BENCH_CHECKS.md`).
 
+### Sensor hub (`HUB`)
+
+- All eight sensor wires land on one small board laid out as a 170-point breadboard (trial
+  first, soldered copy later). JST XH plugs: 6-way (GND, SDO, SCL, SDA, CS, VIN) and 2-way piezo.
+- **Safety parts:** `F1` resettable fuse (`50 mA` hold) and `C2`/`C3` on the sensor's `3.3 V`,
+  `220 Ω` in each SPI wire (`R10`–`R13`), two `1N4148` across the piezo (`D3`/`D4`), `1 kΩ` in
+  series with each button (`R14`/`R15`), a cap on the `5V` pin. Nets ending in `_S` are the
+  sensor's side. The piezo's ground is never joined to the ESP32-S3's on the hub.
+
 ### Audio setups and the Sync/Mark buttons
 
 - **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
@@ -110,6 +119,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   until the pulse passes its bench check.
 
 ### Mechanical mounting modes (bare phone)
+
+- **Sensors are held by thin removable double-sided tape** (`MOUNT_LAYER_MM`, `0.15 mm`), over
+  insulating film. Prestik is for quick trials only: a thick soft layer can swing near `300 Hz`.
 
 - **Mode 1 — Face-Down on Foam:** screen down on a clean microfibre cloth over
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
@@ -160,7 +172,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
   Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
   The build guide (`js/guide.js`) stays on the cradle: each step lists the parts it adds, and until
-  the phone is in, sensor wires end at the connector (`sensorsAway()`).
+  the phone is in, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`.
   `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 

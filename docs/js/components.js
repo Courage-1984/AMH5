@@ -27,7 +27,7 @@ function espPinName(end) {
 }
 function describeNet(name, memsLabel) {
   const end = netlist.nets.find((n) => n.name === name).ends.find((e) => e.startsWith('esp32.'));
-  return `ESP32-S3 [${espPinName(end)}, ${end.split('.')[1]}]  <-->  MEMS [${memsLabel}]`;
+  return `ESP32-S3 [${espPinName(end)}, ${end.split('.')[1]}]  <-->  hub  <-->  MEMS [${memsLabel}]`;
 }
 
 // Short text for the part card and the labels. A label is the card's title: at most three words.
@@ -40,7 +40,7 @@ const SHORT = {
   cradle_shell: ['Cradle', 'Holds the phone screen-up without hard contact.', ['Printed shell', 'Soft pads', 'Not print-ready']],
   cradle_pads: ['Pads', 'Stop vibration reaching the shell.', [`Target ${rig.cradle.pad_resonance_hz.join('–')} Hz`]],
   cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', [`${rig.cradle.min_clearance_mm} mm clearance`]],
-  sensor_connector: ['Sensor connector', 'Unplugs the sensors so the phone lifts out.', ['8-way, keyed', 'Not chosen yet']],
+  sensor_connector: ['Sensor plugs', 'Unplug the sensors so the phone lifts out.', ['6-way and 2-way', 'Keyed', 'JST XH']],
   foam: ['Foam block', 'Reference mount for comparison.', [`${FOAM_MM} mm`, 'Open-cell']],
   cloth: ['Microfibre cloth', 'Protects the screen when face-down.', ['Foam rig only']],
   desk: ['Desk', 'Hard surface. Distorts readings.', ['Comparison only']],
@@ -48,7 +48,7 @@ const SHORT = {
   piezo: ['Piezo disc', 'Picks up fast surface vibration.', ['Path B', `Ø${parts.piezo.size_mm[0]} mm`]],
   esp32: ['ESP32-S3', 'Reads the accelerometer and streams to the laptop.', [`GPIO ${pins.cs}–${pins.miso}`, 'USB'], 'Do not use the 5V pin.'],
   breadboard: ['Breadboard', 'Holds the prototype circuit.', ['830 points']],
-  passives_b: ['Piezo board', 'Steadies the piezo signal before it is recorded.', [`${rig.piezo_audio.parallel_load_ohms / 1e6} MΩ load`]],
+  sensor_hub: ['Sensor hub', 'Joins the sensor wires and protects both ends.', ['Fuse', 'Series resistors', 'Spike clamps']],
   cap_1uf: ['Capacitor C1', 'Blocks DC from the sound card.', [`${rig.piezo_audio.dc_block_uf} µF film`, 'Non-polarised']],
   trs_plug: ['TRS plug', 'Connects the piezo to the sound card.', ['Tip signal', 'Ring empty']],
   soundcard: ['Sound card', 'Records the piezo.', [khz(rig.piezo_audio.sample_rate_hz), `${rig.piezo_audio.bit_depth}-bit`]],
@@ -106,7 +106,7 @@ export const COMPONENT_DB = {
   mems: {
     name: `${rig.default_sensor} 3-Axis MEMS Accelerometer`,
     path: 'A', badge: 'Path A: SPI',
-    role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass close to the Taptic Engine, via thin Prestik. Separates lateral X Taptic pulses from vertical Z finger strikes.',
+    role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass close to the Taptic Engine, on thin double-sided tape. Separates lateral X Taptic pulses from vertical Z finger strikes.',
     spec: ['ADXL345', 'LIS3DH', 'MPU-6500'].map(describeSensor).join('\n'),
     safety: '3.3 V ONLY — 5 V exceeds the absolute maximum of both sensors (LIS3DH 4.8 V, ADXL345 3.9 V). LIS3DH High-Res rolls off inside the haptic band, so prefer the ADXL345 for ground truth. Never use the 8-bit Low-Power mode.'
   },
@@ -176,9 +176,9 @@ export const COMPONENT_DB = {
   piezo: {
     name: 'Passive Piezo Disc (27 mm)',
     path: 'B', badge: 'Path B: Piezo',
-    role: 'Ultra-fast contact microphone on the lower rear glass (brass rim on Prestik), generating an analogue voltage proportional to surface flexing for 48 kHz transient/onset capture. Without a high-impedance buffer it is not a measure of the haptic band.',
+    role: 'Ultra-fast contact microphone on the lower rear glass (taped by its flat brass side), generating an analogue voltage proportional to surface flexing for 48 kHz transient/onset capture. Without a high-impedance buffer it is not a measure of the haptic band.',
     spec: 'Type: passive flat brass + ceramic\nRed: ceramic centre (signal)\nBlack: outer brass rim (ground)\nUse 27 mm: a 35 mm disc does not fit beside the MEMS board',
-    safety: 'Prestik on the BRASS RIM ONLY — never press the ceramic centre (it cracks). Never buy an active DC buzzer.'
+    safety: 'Tape goes on the flat brass side. Press on the brass rim only: the ceramic cracks. Never buy an active DC buzzer.'
   },
   trs_plug: {
     name: '3.5 mm TRS Screw-Terminal Plug',
@@ -230,25 +230,25 @@ export const COMPONENT_DB = {
     safety: 'Nothing on the phone may touch the hatch: it would become part of the measurement.'
   },
   sensor_connector: {
-    name: 'Keyed Connector: Sensors to Electronics Bay',
-    path: 'mech', badge: 'Main Rig',
-    role: 'Carries the six accelerometer wires and the two piezo wires straight through, so the phone can be lifted out with its sensors attached.',
-    spec: `8-way or more, for 28–30 AWG wire\nAssumed size: ${rig.parts.sensor_connector.size_mm.join(' × ')} mm, ${rig.cradle.connector_pitch_mm} mm pin spacing`,
-    safety: 'Choose one that cannot be plugged in backwards: 3.3 V would reach the wrong pin.'
+    name: 'Keyed Plugs: Sensors to Hub',
+    path: 'mech', badge: 'Sensor hub',
+    role: 'The accelerometer has a 6-way plug and the piezo its own 2-way plug, so neither can go into the other\'s socket or in backwards. Pull both and the phone lifts out with its sensors still on.',
+    spec: `JST XH, ${parts.sensor_connector.notes}\n6-way, pins 1 to 6: GND, SDO, SCL, SDA, CS, VIN\n2-way, pins 1 and 2: ceramic, brass`,
+    safety: 'Unplug USB before joining or parting the 6-way plug. Check each pin against the drawing: ready-made leads differ in colour order.'
   },
-  passives_b: {
-    name: 'Path B Board: Piezo Load',
-    path: 'B', badge: 'Path B: Piezo',
-    role: 'R1 sits across the piezo to bleed static charge. With the one box, that is all it needs. With the small box, C1 also sits in series with the TRS Tip to block the microphone bias, and the path is for onsets only.',
-    spec: 'R1 = 1 MΩ, brown-black-green\nC1 = 1 µF film, non-polarised (small box only)',
-    safety: 'Never connect Path B and Path C to the same piezo at once.'
+  sensor_hub: {
+    name: 'Sensor Hub: Fuse, Resistors and Clamps',
+    path: 'A', badge: 'Sensor hub',
+    role: 'All eight sensor wires land here. One half carries the accelerometer: a resettable fuse and two capacitors on its 3.3 V, and a resistor in each signal wire. The other half carries the piezo: R1 and two diodes that hold down spikes. The two halves do not share a ground. Try it on a 170-point breadboard first, then solder it in the same places.',
+    spec: `Size: ${rig.hub.board_mm.join(' × ')} mm, 17 rows of holes\nFuse: holds ${rig.hub.fuse_hold_ma} mA, trips at ${rig.hub.fuse_trip_ma} mA\nWorst signal fault: ${(pins.logic_voltage / rig.hub.signal_series_ohms * 1000).toFixed(0)} mA`,
+    safety: 'Do the checks before first power, in the bench list, every time you change a wire. They catch mistakes that a fuse cannot.'
   },
   wires_b: {
     name: 'Path B Wires',
     path: 'B', badge: 'Path B: Piezo',
-    role: 'Piezo leads to the load resistor, then signal and ground to the audio box or the 3.5 mm plug.',
+    role: 'Piezo leads to the hub, then signal and ground to the audio box or the 3.5 mm plug.',
     spec: 'Red: piezo ceramic (signal)\nBlack: piezo brass (ground)\nWhite: C1 → Tip, small box only',
-    safety: 'Keep these wires short: they pick up hum.'
+    safety: 'Use thin shielded cable from the hub to the audio input: plain wire picks up hum.'
   },
   wires_c: {
     name: 'Path C Wires',
@@ -274,23 +274,23 @@ Object.entries(SMALL_PARTS).forEach(([id, { card: [title, line = '', facts = [],
 });
 
 // The part that owns a wire end, such as 'mems.SCL'.
-const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
+const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
   sw1: 'button_sync', sw2: 'button_mark', led1: 'status_led', umc: 'umc404hd', uca: 'uca222' };
 export const partOfEnd = (end) => OWNERS[end.split('.')[0]] ?? end.split('.')[0];
 // The inspector entry of a net's wires.
 export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'usb_audio', USB_UMC: 'usb_audio', USB_UCA: 'usb_audio', AUDIO_OUT: 'lightning_adapter' })[net.name]
-  ?? (net.path === 'A' ? `wire_${net.name.toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
-const endShown = (end) => partShown(partOfEnd(end)) || (sensorsAway() && /^(mems|piezo)\./.test(end) && partShown('sensor_connector'));
+  ?? (net.path === 'A' ? `wire_${net.name.replace(/_S$/, '').toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
 // A wire is drawn when it, and the parts at both its ends, are in the scene.
 export const wireShown = ({ net, from, to }) => (!net.setup || net.setup === state.audio)
-  && partShown(partOfNet(net)) && endShown(from) && endShown(to);
+  && partShown(partOfNet(net)) && partShown(partOfEnd(from)) && partShown(partOfEnd(to))
+  && !(sensorsAway() && [from, to].some((end) => /^(mems|piezo)\./.test(end)));
 export const netAvailable = (net) => net.ends.slice(1).some((to, i) => wireShown({ net, from: net.ends[net.star ? 0 : i], to }));
 
 const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve',
   'phone.lightning': 'Lightning port', 'lightning_adapter.plug': 'Adapter', 'led1.anode': 'Light long leg', 'led1.cathode': 'Light short leg',
   'uca.left': 'Left centre', 'uca.left_gnd': 'Left ring', 'uca.right': 'Right centre', 'uca.right_gnd': 'Right ring' };
-const OWNER_NAMES = { sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
-const PLUG_NAMES = { phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
+const OWNER_NAMES = { hub: 'Hub GND', sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
+const PLUG_NAMES = { hub_a: '6-way pin', hub_b: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
 function endName(end) {
   if (END_NAMES[end]) return END_NAMES[end];
   const [owner, contact] = end.split('.');
@@ -299,7 +299,7 @@ function endName(end) {
   if (contact.startsWith('USB')) return `${OWNER_NAMES[owner]} USB`;
   return owner === 'esp32' ? espPinName(end) : owner === 'mems' ? contact : OWNER_NAMES[owner] ?? owner.toUpperCase();
 }
-export const netTitle = (name) => `${name.replace(/_(C|ONE|SMALL)$/, '').replaceAll('_', ' ')} wire`;
+export const netTitle = (name) => `${name.replace(/^BTN_(\w+)_S$/, '$1 button').replace(/_S$/, ' sensor').replace(/_(C|ONE|SMALL)$/, '').replaceAll('_', ' ')} wire`;
 // Card text for one wire: its net name and the pins it joins.
 export function netCard(name) {
   const net = netlist.nets.find((n) => n.name === name);
@@ -315,7 +315,7 @@ export function cardFor(id) {
 }
 // The long text of a part. The piezo feeds either the sound card or the ESP32-S3.
 export const detailsFor = (id) => (id === 'piezo' && state.paths.C ? { ...COMPONENT_DB.piezo, role: PIEZO_ON_PATH_C } : COMPONENT_DB[id]);
-const PIEZO_ON_PATH_C = `Contact microphone on the lower rear glass (brass rim on Prestik). On Path C the ESP32-S3 reads it on GPIO ${rig.piezo_adc.adc_gpio}, through the bias and clamp circuit.`;
+const PIEZO_ON_PATH_C = `Contact microphone on the lower rear glass (taped by its flat brass side). On Path C the ESP32-S3 reads it on GPIO ${rig.piezo_adc.adc_gpio}, through the bias and clamp circuit.`;
 
 // --- The full window: wiring with pin names, and the parts it joins ---
 const inUse = (net) => (!net.setup || net.setup === state.audio) && (net.path !== 'B' || !state.paths.C) && (net.path !== 'C' || state.paths.C);

@@ -29,9 +29,9 @@ add(led, new THREE.SphereGeometry(1.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), g
 [-1.27, 1.27].forEach((x) => cylinder(led, 0.25, 1.4, metal(0xc0c5ce), x * 0.8, 0.6, 0, 8));
 registerComp(led, 'status_led');
 leg('led1.cathode', controlBoard, -8.4, 6); leg('led1.anode', controlBoard, -4.86, 6);
-[['r5', 6, 2, 1], ['r6', -8, 3, 1], ['r7', -14, 2, 2]].forEach(([name, z, zeros, outer]) => {
+[['r14', 50.5, 2, 1], ['r15', 11.5, 2, 1], ['r5', 6, 2, 1], ['r6', -8, 3, 1], ['r7', -14, 2, 2]].forEach(([name, z, zeros, outer]) => {
   registerComp(resistor(on, -2.54, 7.62, z, zeros), name);
-  label(on, name.toUpperCase(), 4, 2, 2.54, 0.1, z + 2.6);
+  label(on, name.toUpperCase(), 4, 2, 2.54, 0.1, z + (name === 'r5' ? -2.6 : 2.4));
   leg(`${name}.${outer}`, controlBoard, 7.62, z); leg(`${name}.${3 - outer}`, controlBoard, -2.54, z);
 });
 // r7.1 is the end that joins R6; r7.2 goes to GND.

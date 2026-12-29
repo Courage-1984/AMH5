@@ -5,6 +5,7 @@ import { PD, PL, PW, ax, az, world } from './units.js';
 import { add, box, cylinder, group, label, mat } from './parts.js';
 import { cornerProfile, plate } from './outline.js';
 import { addAnchor, registerComp } from './registry.js';
+import { rowZ } from './hub.js';
 
 const c = rig.cradle;
 const gap = c.wall_gap_mm, wall = c.wall_mm, foot = c.foot_mm;
@@ -16,7 +17,8 @@ const innerX = PW / 2 + gap, outerX = innerX + wall, innerZ = PL / 2 + gap, oute
 const cavity = c.sensor_cavity;
 // The wire channel through the volume-button wall sits level with the sensor cavity.
 const channel = { zMin: az(cavity.y_min_mm), zMax: az(cavity.y_max_mm) };
-const bayOuterX = -outerX - c.electronics_bay_width_mm, stripOuterX = bayOuterX - c.button_shelf_width_mm, bayZ = [-30, outerZ], bayWall = foot + 15;
+// Beside the phone, from right to left: the sensor hub, the electronics bay and the button strip.
+const hubOuterX = -outerX - c.hub_width_mm, bayOuterX = hubOuterX - c.electronics_bay_width_mm, stripOuterX = bayOuterX - c.button_shelf_width_mm, bayZ = [-30, outerZ], bayWall = foot + 15;
 
 export const cradle = group(world);
 export const shell = group(cradle);
@@ -76,8 +78,10 @@ export const strip = { x: (stripOuterX + wall + bayOuterX) / 2, y: floorTop, z: 
 bay(stripOuterX, bayOuterX, foot, floorTop, ...bayZ);
 [[bayZ[0], -7, bayWall], [-7, 7, floorTop + 3.5], [7, bayZ[1], bayWall]].forEach(([z0, z1, top]) => bay(stripOuterX, stripOuterX + wall, floorTop, top, z0, z1));
 [bayZ[0], bayZ[1] - wall].forEach((z) => bay(stripOuterX + wall, bayOuterX, floorTop, bayWall, z, z + wall));
-export const bayCentreX = (bayOuterX + wall - outerX) / 2;
+export const bayCentreX = (bayOuterX + wall + hubOuterX) / 2;
 export const bayFloorY = floorTop;
+// Row 1 of the hub lies where the first sensor wire leaves the cavity.
+export const hubSeat = { x: -outerX - 35, y: floorTop, z: az(c.hub_first_row_y_mm) - rowZ(1) };
 
 // The ESP32-S3 stands on two bars, held down by a hook at the antenna end and two beside the USB sockets.
 const [espL, espW, espT] = rig.parts.esp32.size_mm;
@@ -97,26 +101,8 @@ hook(espSeat.x - 4, espSeat.x + 4, antennaEnd + 0.3, antennaEnd + 2.3, [espSeat.
   hook(...span(edge + side * 0.3, edge + side * 1.9), usbEnd + 0.2, usbEnd + 2.4, [...span(edge - side, edge + side * 0.3), usbEnd + 0.2, usbEnd + 2.4]);
 });
 
-// Keyed connector between the sensors and the bay, so that the phone can be lifted out.
-// Each wire has a place in it. The order keeps the bay free of crossings: ESP32-S3 wires first, piezo last.
-const [plugL, plugW, plugH] = rig.parts.sensor_connector.size_mm;
-const PLUG_ORDER = ['mems.GND', 'mems.SDO', 'mems.SCL', 'mems.SDA', 'mems.CS', 'mems.VIN', 'piezo.ceramic', 'piezo.brass'];
-const firstZ = az(c.connector_first_y_mm), lastZ = firstZ + (PLUG_ORDER.length - 1) * c.connector_pitch_mm;
-export const plug = {
-  xSplit: -outerX - 2 - plugL * 0.55,   // where its two halves meet
-  xIn: -outerX - 2, xOut: -outerX - 2 - plugL, y: rearGlassY - 8.2,
-  z: Object.fromEntries(PLUG_ORDER.map((end, i) => [end, firstZ + i * c.connector_pitch_mm]))
-};
-export const connector = group(cradle, (plug.xIn + plug.xOut) / 2, plug.y, (firstZ + lastZ) / 2);
-// The half with the key stays on the phone's wires.
-export const phoneHalf = group(connector);
-box(phoneHalf, plugL * 0.55, plugH, plugW, mat(0xeceff4, 0.5), plugL * 0.225, 0, 0);
-box(connector, plugL * 0.45 - 0.2, plugH - 1.2, plugW - 1.2, mat(0xbac2de, 0.5), -plugL * 0.275, 0, 0);
-box(phoneHalf, plugL * 0.5, 0.9, 3, mat(0xf9e2af, 0.5), plugL * 0.1, plugH / 2 + 0.4, 4);   // the key
-bay(plug.xOut + 1, plug.xIn - 1, floorTop, plug.y - plugH / 2, firstZ - 1, lastZ + 1);                   // its seat
-
 // Strain relief: an open clip that holds the ESP32-S3 wires, and posts for the two cables.
-export const lanes = { x: plug.xOut - 5.2, pitch: 1.5, y: espSeat.y + 7 };
+export const lanes = { x: hubSeat.x - 19, pitch: 1.5, y: boardTop + 6.6 };
 const clipZ = 19, clip = (...extents) => block(clipGroup, shellMat, ...extents, 'bay');
 clip(lanes.x + 1, lanes.x + 2.6, floorTop, lanes.y + 2.6, clipZ - 1.5, clipZ + 1.5);
 [-2.6, 1].forEach((dy) => clip(lanes.x - 4 * lanes.pitch - 0.6, lanes.x + 1, lanes.y + dy, lanes.y + dy + 1.6, clipZ - 1.5, clipZ + 1.5));
@@ -127,7 +113,7 @@ block(clipGroup, shellMat, -6, 6, foot, floorTop, outerZ, anchorZ + 3, 'wall');
 [-1, 1].forEach((side) => block(clipGroup, shellMat, side * 3.3 - 1.2, side * 3.3 + 1.2, floorTop, rearGlassY - 2, anchorZ - 3, anchorZ + 3, 'wall'));
 
 // A separate printed clip keeps the sound card in place on the desk.
-export const cardSeat = { x: -222, y: 2, z: 69 };
+export const cardSeat = { x: -260, y: 2, z: 69 };
 const cardHolder = group(cradle);
 box(cardHolder, 30, 2, 29, shellMat, cardSeat.x, 1, cardSeat.z);
 [-1, 1].forEach((side) => {
@@ -163,11 +149,9 @@ registerComp(bumperGroup, 'cradle_bumpers');
 registerComp(shell, 'cradle_shell');
 registerComp(padGroup, 'cradle_pads');
 registerComp(hatch, 'cradle_hatch');
-registerComp(connector, 'sensor_connector');
 addAnchor('cradle_shell', group(shell, innerX + wall / 2, wallTop, 20));
 addAnchor('cradle_pads', pads[2]);
 addAnchor('cradle_hatch', hatch.children[0]);
-addAnchor('sensor_connector', connector);
 
 // The space around the camera that no pad or shell part may enter: down to 5 mm below the lenses.
 const [pocketX, pocketY] = c.camera_pocket_mm;
@@ -184,7 +168,7 @@ export function clearances(items) {
   const limit = c.min_clearance_mm;
   let min = Infinity;
   const contacts = new Set();
-  // The connector and clips in the electronics bay hold the wires on purpose.
+  // The clips in the electronics bay hold the wires on purpose.
   const near = solids.filter((solid) => solid.name !== 'bay');
   items.forEach((item) => {
     if (item.point ? sideWallZone.distanceToPoint(item.point) < item.radius : sideWallZone.intersectsBox(item.box)) contacts.add(`${item.name} / side wall zone`);

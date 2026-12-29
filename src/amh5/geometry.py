@@ -101,6 +101,7 @@ def rig_data() -> dict:
         "esp32_pins": asdict(config.ESP32_PINS),
         "piezo_audio": asdict(config.PIEZO_AUDIO),
         "controls": asdict(config.CONTROLS),
+        "hub": asdict(config.HUB),
         "audio_setups": {k.value: asdict(v) for k, v in config.AUDIO_SETUPS.items()},
         "default_audio_setup": config.DEFAULT_AUDIO_SETUP.value,
         "piezo_adc": asdict(config.PIEZO_ADC),

@@ -26,6 +26,7 @@ __all__ = [
     "lift_off_force_n",
     "modes",
     "modulus_for_kpa",
+    "mount_resonance_hz",
     "press_dip_mm",
 ]
 
@@ -153,6 +154,19 @@ def level_error_db(resonance_hz: float, signal_hz: float) -> float:
     if ratio >= 1:
         raise ValueError("the signal must be above the resonance")
     return -20 * math.log10(1 - ratio)
+
+
+def mount_resonance_hz(
+    mass_g: float, area_mm2: float, thickness_mm: float, shear_kpa: float
+) -> float:
+    """Where a sensor starts to swing sideways on the layer that holds it to the glass.
+
+    Above this the reading is wrong, so it must lie far above the haptic band. The shear
+    stiffness of putty and tape is an assumption: compare layers with it, do not rely on
+    the figure itself.
+    """
+    stiffness = shear_kpa * area_mm2 / thickness_mm  # kPa × mm = N/m
+    return math.sqrt(stiffness / (mass_g / 1000)) / (2 * math.pi)
 
 
 def _load(at: tuple[float, float], force_n: float) -> NDArray[np.float64]:

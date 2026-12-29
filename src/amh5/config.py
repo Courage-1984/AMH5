@@ -296,6 +296,9 @@ class ControlSpec:
     sync_pulse_ms: int = 10
     mark_pulse_ms: int = 2
     led_resistor_ohms: float = 1_000.0
+    #: In series with each button. If a program ever drives a button's pin high by mistake,
+    #: a press then draws 3 mA instead of short-circuiting the pin.
+    button_series_ohms: float = 1_000.0
     #: Divider that brings the 3.3 V pulse down to line level.
     pulse_series_ohms: float = 10_000.0
     pulse_shunt_ohms: float = 1_000.0
@@ -307,6 +310,41 @@ class ControlSpec:
         """Height of the pulse at the sync socket, in volts."""
         total = self.pulse_series_ohms + self.pulse_shunt_ohms
         return 3.3 * self.pulse_shunt_ohms / total
+
+
+@dataclass(frozen=True)
+class HubSpec:
+    """The sensor hub: a small board where the sensor wires plug in, with their protection.
+
+    Laid out for a 170-point mini breadboard, so that the soldered board can copy it hole
+    for hole. The accelerometer and the piezo share the board but not a ground: the piezo's
+    ground goes only to its audio input.
+    """
+
+    #: Resettable fuse in the sensor's 3.3 V. Bourns MF-R005 datasheet: 50 mA hold, 100 mA
+    #: trip, 7.3 Ω at least when new, 22 Ω at most after a trip. The ADXL345 draws 0.14 mA.
+    fuse_model: str = "Bourns MF-R005 or equal"
+    fuse_hold_ma: float = 50.0
+    fuse_trip_ma: float = 100.0
+    fuse_min_ohms: float = 7.3
+    fuse_max_ohms: float = 22.0
+    #: In series with SCK, MOSI, MISO and CS. Limits a wiring mistake to 15 mA, and is small
+    #: enough for a 5 MHz clock.
+    signal_series_ohms: float = 220.0
+    supply_caps_uf: tuple[float, float] = (10.0, 0.1)  # C2, C3
+    #: Two in opposite directions across the piezo: a knock can make 20–50 V.
+    piezo_clamp_diode: str = "1N4148"
+    board_mm: tuple[float, float] = (47.0, 35.0)  # as a 170-point breadboard: 17 rows
+
+    @property
+    def signal_fault_ma(self) -> float:
+        """Worst current through one signal wire shorted to ground or to 3.3 V."""
+        return 3.3 / self.signal_series_ohms * 1000
+
+
+#: ESP32-S3 datasheet, table 5-4: what one pin can typically source and sink at full drive.
+ESP32_PIN_SOURCE_MA: float = 40.0
+ESP32_PIN_SINK_MA: float = 28.0
 
 
 class AudioSetupName(StrEnum):
@@ -385,6 +423,7 @@ DEFAULT_AUDIO_SETUP = AudioSetupName.SMALL_BOX
 
 ESP32_PINS = Esp32SpiPins()
 CONTROLS = ControlSpec()
+HUB = HubSpec()
 PIEZO_AUDIO = PiezoAudioSpec()
 PIEZO_ADC = PiezoAdcSpec()
 
@@ -642,10 +681,12 @@ PARTS: dict[str, PartSpec] = {
     "soundcard": PartSpec("USB sound card", None),
     "lightning_adapter": PartSpec("Lightning to 3.5 mm adapter", None),
     "sensor_connector": PartSpec(
-        "8-way keyed in-line connector pair",
-        (9.0, 18.0, 6.0),
-        notes="Not chosen yet. Size and 2.0 pin spacing are assumptions.",
+        "JST XH plugs with side-entry headers, 6-way and 2-way",
+        (17.4, 14.5, 6.1),  # the 6-way pair: across, along the wires, high
+        notes="2.5 pitch, 3 A, for 30 to 22 AWG wire. Length when joined is an assumption.",
     ),
+    "hub_breadboard": PartSpec("170-point mini breadboard", (47.0, 35.0, 8.5), notes="17 rows"),
+    "fuse": PartSpec("Bourns MF-R005 resettable fuse", (8.0, 3.1, 8.3), notes="5.1 pitch"),
     "button": PartSpec(
         "12 mm soft tactile switch with cap",
         (12.0, 12.0, 7.3),
@@ -658,8 +699,11 @@ PARTS: dict[str, PartSpec] = {
     "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
 
-#: Thickness of the Prestik or tape layer between a sensor and the glass.
-MOUNT_LAYER_MM: float = 1.0
+#: Thickness of the double-sided tape between a sensor and the glass. 3M lists its 9425
+#: removable tape at 0.13 to 0.15 mm.
+MOUNT_LAYER_MM: float = 0.15
+#: What it replaced: four soft putty dabs, about 1 mm thick and 4.4 mm wide.
+PUTTY_LAYER_MM: float = 1.0
 
 BREADBOARD_PITCH_MM: float = 2.54
 
@@ -707,7 +751,8 @@ class CradleSpec:
     sensor_cavity: Rect = Rect(10.5, 106.5, 68.5, 143.5)
     button_scallop_y_mm: tuple[float, float] = (26.0, 68.0)  # edge x = 78.07
     side_button_scallop_y_mm: tuple[float, float] = (40.0, 65.0)  # edge x = 0
-    electronics_bay_width_mm: float = 54.0
+    hub_width_mm: float = 56.0  # between the phone and the ESP32-S3
+    electronics_bay_width_mm: float = 36.0
     #: Soft corner bumpers follow Apple's corner profile between these two of its points.
     #: They stop the phone sliding any way, and stay clear of the ports.
     corner_bumper_points: tuple[int, int] = (2, 5)
@@ -715,11 +760,10 @@ class CradleSpec:
     side_bumper_length_mm: float = 8.0
     bumper_height_mm: float = 5.0
     bumper_centre_mm: float = 3.5  # above the rear glass
-    sensor_mass_g: float = 6.0  # both sensors, putty and the hanging wire: assumed
+    sensor_mass_g: float = 6.0  # both sensors, tape and the hanging wire: assumed
     vent_slot_mm: tuple[float, float] = (44.0, 3.0)  # across, along
     vent_y_mm: tuple[float, ...] = (20.4, 32.4, 44.4, 56.4, 68.4, 80.4)
-    connector_pitch_mm: float = 2.0
-    connector_first_y_mm: float = 112.9  # Apple y of the first of the 8 sensor wires
+    hub_first_row_y_mm: float = 112.4  # Apple y of the hub's row 1, the first sensor wire
     #: Strip along the outer edge of the electronics bay for the buttons and the light.
     button_shelf_width_mm: float = 24.0
     cable_holder_mm: float = 33.0  # reaches out in front, for the Lightning cable
@@ -747,7 +791,7 @@ class CradleSpec:
     def footprint_mm(self) -> tuple[float, float]:
         """Overall (length, width) of the printed shell, for the printer's bed."""
         length, width = self.bay_outside_mm
-        sides = self.electronics_bay_width_mm + self.button_shelf_width_mm
+        sides = self.hub_width_mm + self.electronics_bay_width_mm + self.button_shelf_width_mm
         return (length + self.cable_holder_mm, width + sides)
 
     @property
@@ -761,6 +805,9 @@ CRADLE = CradleSpec()
 #: Tightest bend allowed in the drawn wires and cables, away from soldered joints.
 MIN_WIRE_BEND_MM: float = 4.0
 MIN_CABLE_BEND_MM: float = 10.0
+
+#: Usable bed of the owner's printer, a Bambu Lab A1 (256 × 256), less a margin for a brim.
+PRINT_BED_MM: float = 246.0
 
 
 @dataclass(frozen=True)
@@ -809,20 +856,52 @@ _ONE, _SMALL = AudioSetupName.ONE_BOX, AudioSetupName.SMALL_BOX
 #: Path B and Path C are alternatives: one piezo must never feed both at once.
 #: No two wires share a header pin: a breadboard leaves one free hole beside each.
 NETLIST: tuple[Net, ...] = (
-    Net("3V3", "A", ("esp32.J1-1", "mems.VIN"), "red"),
-    Net("GND", "A", ("esp32.J1-22", "mems.GND"), "black"),
-    Net("SCK", "A", ("esp32.J1-18", "mems.SCL"), "orange"),
-    Net("MOSI", "A", ("esp32.J1-17", "mems.SDA"), "blue"),
-    Net("MISO", "A", ("esp32.J1-19", "mems.SDO"), "green"),
-    Net("CS", "A", ("esp32.J1-16", "mems.CS"), "purple"),
+    # hub_a is the 6-way sensor plug, hub_b the 2-way piezo plug. Nets ending in _S are the
+    # sensor's side of the fuse or of a series resistor.
+    Net("3V3", "A", ("esp32.J1-1", "f1.1"), "red"),
+    Net("3V3_S", "A", ("f1.2", "c2.1", "c3.1", "hub_a.6", "mems.VIN"), "red"),
+    Net("GND", "A", ("esp32.J1-22", "hub.gnd", "c2.2", "c3.2", "hub_a.1", "mems.GND"), "black"),
+    Net("SCK", "A", ("esp32.J1-18", "r10.1"), "orange"),
+    Net("SCK_S", "A", ("r10.2", "hub_a.3", "mems.SCL"), "orange"),
+    Net("MOSI", "A", ("esp32.J1-17", "r11.1"), "blue"),
+    Net("MOSI_S", "A", ("r11.2", "hub_a.4", "mems.SDA"), "blue"),
+    Net("MISO", "A", ("esp32.J1-19", "r12.1"), "green"),
+    Net("MISO_S", "A", ("r12.2", "hub_a.2", "mems.SDO"), "green"),
+    Net("CS", "A", ("esp32.J1-16", "r13.1"), "purple"),
+    Net("CS_S", "A", ("r13.2", "hub_a.5", "mems.CS"), "purple"),
     Net("USB_DATA", "A", ("esp32.USB", "laptop.USB_1"), "cable"),
-    Net("PIEZO+", "B", ("piezo.ceramic", "r1.1", "c1.1"), "red", _SMALL),
-    Net("PIEZO-", "B", ("piezo.brass", "r1.2", "trs.sleeve"), "black", _SMALL),
+    Net(
+        "PIEZO+",
+        "B",
+        ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode", "c1.1"),
+        "red",
+        _SMALL,
+    ),
+    Net(
+        "PIEZO-",
+        "B",
+        ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "trs.sleeve"),
+        "black",
+        _SMALL,
+    ),
     Net("MIC", "B", ("c1.2", "trs.tip"), "white", _SMALL),
     Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB_2"), "cable", _SMALL),
     # One box: the piezo goes straight to an instrument input. No C1, no sound card.
-    Net("PIEZO+_ONE", "B", ("piezo.ceramic", "r1.1", "umc.in3_tip"), "red", _ONE),
-    Net("PIEZO-_ONE", "B", ("piezo.brass", "r1.2", "umc.in3_sleeve"), "black", _ONE),
+    Net(
+        "PIEZO+_ONE",
+        "B",
+        ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode", "umc.in3_tip"),
+        "red",
+        _ONE,
+    ),
+    Net(
+        "PIEZO-_ONE",
+        "B",
+        ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "umc.in3_sleeve"),
+        "black",
+        _ONE,
+    ),
+    # Path C: the piezo plug moves from the hub to the Path C board.
     Net("NODE_A", "C", ("piezo.ceramic", "r2.2", "r3.1", "r4.1"), "red"),
     Net("ADC", "C", ("r4.2", "d1.anode", "d2.cathode", "esp32.J1-4"), "yellow"),
     Net("3V3_C", "C", ("esp32.J1-2", "r2.1", "d1.cathode"), "red"),
@@ -846,8 +925,10 @@ NETLIST: tuple[Net, ...] = (
     Net("PHONE_GND", "audio", ("phone_plug.sleeve", "uca.left_gnd"), "black", _SMALL),
     Net("USB_UCA", "audio", ("uca.USB", "laptop.USB_3"), "cable", _SMALL),
     # Buttons, light and sync pulse. *sync* is the socket on the cradle's bay.
-    Net("BTN_SYNC", "sync", ("esp32.J1-5", "sw1.1"), "yellow"),
-    Net("BTN_MARK", "sync", ("esp32.J1-6", "sw2.1"), "blue"),
+    Net("BTN_SYNC", "sync", ("esp32.J1-5", "r14.1"), "yellow"),
+    Net("BTN_SYNC_S", "sync", ("r14.2", "sw1.1"), "yellow"),
+    Net("BTN_MARK", "sync", ("esp32.J1-6", "r15.1"), "blue"),
+    Net("BTN_MARK_S", "sync", ("r15.2", "sw2.1"), "blue"),
     Net("LED", "sync", ("esp32.J1-7", "r5.1"), "green"),
     Net("LED_A", "sync", ("r5.2", "led1.anode"), "green"),
     Net("PULSE", "sync", ("esp32.J1-8", "r6.1"), "orange"),

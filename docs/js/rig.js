@@ -6,8 +6,9 @@ import { PD, PL, PW, world } from './units.js';
 import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
-import { adapterSocket, breadboard, esp, pathBBoard, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
-import { bayCentreX, bayFloorY, cardSeat, cradle, cradlePhoneY, espSeat, padGroup, pads, strip } from './cradle.js';
+import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
+import { bayCentreX, bayFloorY, cardSeat, cradle, cradlePhoneY, espSeat, hubSeat, padGroup, pads, strip } from './cradle.js';
+import { hub } from './hub.js';
 import { mixer, uca, umc } from './audio.js';
 import { controlBoard } from './controls.js';
 import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
@@ -35,7 +36,7 @@ export function setFingerHeight(mm) {
 const BREADBOARD = [-150, 0, -61.2];
 const bench = {
   esp: [BREADBOARD[0], 11.8, BREADBOARD[2] + rowZ(53) - 24.67],
-  boardB: [100, 0, -45], boardBTurn: Math.PI / 2,
+  hub: [-100, 0, -26],
   boardC: [-90, 0, 24], boardCTurn: -Math.PI / 2,
   soundcard: [190, 0, -43], soundcardTurn: 0, audioSide: 1,
   socket: [35, 0, -185], socketTurn: Math.PI,
@@ -46,11 +47,11 @@ const LAYOUTS = {
   cradle: {
     phoneY: cradlePhoneY, flip: 0, phoneLift: 60,
     esp: [espSeat.x, espSeat.y, espSeat.z],
-    boardB: inBay, boardBTurn: -Math.PI / 2, boardC: inBay, boardCTurn: -Math.PI / 2,
+    hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: inBay, boardCTurn: -Math.PI / 2,
     soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], soundcardTurn: Math.PI, audioSide: -1,
     socket: [30, 0, 190], socketTurn: 0,
     // The boxes stand beside the buttons, so that no lead crosses another.
-    controls: [strip.x, strip.y, strip.z], umc: [-320, 0, 0], uca: [-252, 0, -10], boxTurn: Math.PI / 2, mixer: [-70, 0, 240], mixerTurn: Math.PI
+    controls: [strip.x, strip.y, strip.z], umc: [-358, 0, 0], uca: [-290, 0, -10], boxTurn: Math.PI / 2, mixer: [-70, 0, 240], mixerTurn: Math.PI
   },
   foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
@@ -67,7 +68,7 @@ export function applyLayout() {
   foamGroup.visible = state.rig === 'foam';
   esp.position.set(...L.esp); esp.rotation.y = Math.PI;   // USB sockets towards the laptop
   seatEspPins(!cradled);
-  pathBBoard.position.set(...L.boardB); pathBBoard.rotation.y = L.boardBTurn;
+  hub.position.set(...L.hub);
   pathCBoard.position.set(...L.boardC); pathCBoard.rotation.y = L.boardCTurn;
   soundcard.position.set(...L.soundcard); soundcard.rotation.y = L.soundcardTurn;
   setAudioPortSide(L.audioSide);

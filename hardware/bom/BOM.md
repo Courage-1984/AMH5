@@ -45,12 +45,36 @@ Prices are what South African shops listed on 29/12/2026. Check them again befor
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
+| Resistor | 1 kΩ | 2 | R14 and R15, one in series with each button. |
 | Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | 2 | SYNC and MARK. A clicking type would be recorded. |
 | LED | 3 mm, green | 1 | Lit while samples flow. |
 | Resistor | 1 kΩ | 2 | R5 for the LED, R7 for the pulse. |
 | Resistor | 10 kΩ | 1 | R6. |
 | Panel socket | 3.5 mm mono or stereo | 1 | SYNC socket on the cradle. |
 | Perfboard | 2.54 mm pitch, cut to fit | 1 | Holds all of the above. |
+
+## Sensor hub
+
+One small board between the sensor plugs and the ESP32-S3. Build it on the breadboard first.
+Once every check in [bench checks](../BENCH_CHECKS.md) passes, solder the same layout, hole for
+hole, onto perfboard. A breadboard's grip can loosen with vibration, so it is not the final board.
+
+| Item | Spec | Qty | Notes |
+| --- | --- | --- | --- |
+| Mini breadboard | 170 points, 47 × 35 mm | 1 | For the trial. |
+| Perfboard | 2.54 mm pitch, 47 × 35 mm | 1 | For the final board. |
+| Fuse F1 | Resettable, 50 mA hold, 60 V, wire legs: Bourns MF-R005 | 2 | One spare. A 100 mA part (MF-R010, about R6 each at DigiKey) also works, but trips at 200 mA. |
+| Resistors R10–R13 | 220 Ω, 1/4 W | 4 | One in each signal wire. |
+| Capacitor C2 | 10 µF ceramic, 10 V or more | 1 | |
+| Capacitor C3 | 100 nF ceramic | 1 | |
+| Diodes D3 and D4 | 1N4148 | 2 | Hold piezo spikes to about 1 V. |
+| Plug and socket, 6-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Accelerometer. |
+| Plug and socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Piezo. Buy a spare set of each. |
+| Cap for the 5V pin | Heat-shrink or an empty jumper housing | 1 | Fit it before anything else. |
+
+RS South Africa sells the JST XH housings, headers and contacts separately. Leads that come
+already crimped are easier: good crimps need the right tool. A side-entry XH header has 2.5 mm
+spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits the board.
 
 ## Path A — digital MEMS (choose one sensor)
 
@@ -59,13 +83,14 @@ Prices are what South African shops listed on 29/12/2026. Check them again befor
 | ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | 1 | AMH5 default, for ground truth: 1.6 kHz bandwidth. |
 | LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | alt | Fallback. Bandwidth only ~149 Hz. No 8-bit low-power. |
 | MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | alt | Alternative; DLPF bypassed. |
-| Silicone hook-up wire | 28–30 AWG stranded, ~25 cm, cut to fit | 6 | Slack, flexible — zero cable tug on the phone. |
+| Silicone hook-up wire | see the cable table | 6 | Slack and flexible, so it does not tug the phone. |
+| Insulating film | Polyimide (Kapton) tape, one layer | 1 | Under the board, so its solder joints cannot touch anything. |
 
 ## Path B — analogue piezo (48 kHz contact mic)
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Piezo disc | 27 mm brass/ceramic, passive | 1 | A 35 mm disc does not fit beside the MEMS board. Prestik on brass rim only; never active buzzer. |
+| Piezo disc | 27 mm brass/ceramic, passive | 1 | A 35 mm disc does not fit beside the MEMS board. Tape on its flat brass side; never an active buzzer. |
 | Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
 | 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
@@ -88,7 +113,6 @@ Buy these with the rig, so that the design uses their real sizes.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Keyed connector pair | 8-way or more, for 28–30 AWG wire | 1 | Between sensors and electronics bay. Cannot be plugged in backwards. |
 | Cable clips / anchors | — | 3 | Sound card, USB cable, Lightning adapter. |
 | Fasteners | Nylon or brass, M2–M3 | — | Non-magnetic. |
 | Foam for pads and bumpers | open-cell polyurethane, very soft: 17–38 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
@@ -102,5 +126,46 @@ Buy these with the rig, so that the design uses their real sizes.
 | --- | --- | --- | --- |
 | Open-cell acoustic foam | 20–30 mm thick | 1 | Mode 1 pad, the measurement reference. |
 | Microfibre cloth | clean, lint-free | 1 | Protects screen in Mode 1. |
-| Prestik (adhesive putty) | thin dabs | — | Mounts sensors to rear glass. |
+| Mounting tape | Thin, clear, double-sided, **removable**, about 0.15 mm: 3M 9425 or similar | 1 | Holds both sensors on the glass. See below. |
+| Prestik (adhesive putty) | thin dabs | — | Quick trials only. |
 | Bluetooth headphones (alt) | — | 1 | Silences the speaker (rule 1), but the sound cannot be recorded. |
+
+## Cables and wires
+
+Lengths are for the cradle on a desk. Cut wires long and trim them once they are routed.
+
+| From → to | Use | Length | Why |
+| --- | --- | --- | --- |
+| Accelerometer → hub | 6 silicone wires, 28–30 AWG, stranded | ~12 cm | Soft enough not to pull on the phone. JST XH contacts take 30 AWG at the thinnest. |
+| Piezo → hub | The disc's own leads, or 30 AWG silicone, twisted together | ~12 cm | Twisting keeps hum out. |
+| Hub → ESP32-S3 | 6 silicone wires, 26–28 AWG | ~8 cm | Short wires keep the fast clock clean. |
+| Hub → sound card, or input 3 | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
+| Phone adapter → audio box | Shielded stereo audio cable | 1–2 m | |
+| SYNC socket → audio box | Shielded, 3.5 mm **mono** plug | 1–2 m | |
+| ESP32-S3 → laptop | USB-C cable that carries **data** | 1 m or less | A charge-only cable gives power but no COM port. |
+| Audio box → laptop | The cable that comes with it | — | |
+
+Fix each cable to the cradle where it leaves, and leave a loose curve before the phone.
+
+**Only if you hear hum** in the phone-sound check: a 3.5 mm ground-loop isolator in the phone's
+audio cable. South African shops listed them at R215–R377 on 29/12/2026. Small ones can weaken
+the lowest notes, so do not fit one unless it is needed.
+
+## Which tape for the sensors?
+
+| Option | Verdict |
+| --- | --- |
+| Thin removable double-sided tape, ~0.15 mm | **Best.** An even, thin layer passes vibration on, and it comes off again. |
+| Prestik | Quick trials only. It is thick and soft, so the sensor can swing on it. |
+| Double-sided foam tape | No. It is made to absorb vibration. |
+| Superglue or epoxy | No. The best grip, but removing it risks the glass. |
+
+A thin, stiff layer matters because the sensor swings on it like a weight on a spring. With an
+assumed stiffness, four 1 mm putty dabs put that swing near 280 Hz, inside the 80–300 Hz band
+we want to measure. Tape under the whole board puts it near 2,000 Hz. Real putty and tape vary,
+so trust the comparison and not the exact figures (`mount_resonance_hz` in `isolation.py`).
+
+RS South Africa listed 3M 9425 at about R1,410 for a 66 m roll on 29/12/2026, far more than
+this rig needs. A small roll of any tape sold as thin, clear and *removable* is a fair
+substitute if it passes the tape test in the bench checks. Not confirmed: how any of them
+behaves on iPhone glass.

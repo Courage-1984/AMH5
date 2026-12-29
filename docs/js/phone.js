@@ -115,11 +115,11 @@ box(adapterPlug, 6.6, 1.5, 4, metal(0xcdd6f4), 0, 0, -1.8);
 pin('phone.lightning', adapterPlug, 0, 0, 14);
 registerComp(adapterPlug, 'lightning_adapter');
 
-// --- Sensors: Placement A, on thin Prestik on the rear glass ---
+// --- Sensors: Placement A, on thin double-sided tape on the rear glass ---
 export const sensorsGroup = group(phone);
 const mountLayer = rig.mount_layer_mm;
 const under = rear - mountLayer;   // the sensors' glass-side face
-const putty = mat(0xf9e2af, 0.85);
+const tape = mat(0xf9e2af, 0.6);
 const placement = rig.placement;
 
 // MEMS breakout (ADXL345), chip down, wires soldered to the edge facing the electronics.
@@ -137,7 +137,7 @@ memsPinNames.forEach((name, i) => {
   pin(`mems.${name}`, memsGroup, -boardShort / 2 + 1.6, -1.9, z);
   label(memsGroup, name, 3.6, 1.5, -boardShort / 2 + 4.6, -1.65, z).rotation.x = Math.PI / 2;
 });
-[[-6, -8], [6, -8], [-6, 8], [6, 8]].map(([dx, dz]) => cylinder(memsGroup, 2.2, mountLayer, putty, dx, mountLayer / 2, dz, 16)).forEach((dab) => registerComp(dab, 'putty'));
+registerComp(box(memsGroup, boardShort, mountLayer, boardLong, tape, 0, mountLayer / 2, 0), 'mount_tape');
 // Sensor axes: X across the width, Y along the length, Z out of the rear glass.
 export const sensorAxes = group(memsGroup);
 [[[1, 0, 0], 0xf38ba8], [[0, 0, 1], 0xa6e3a1], [[0, -1, 0], 0x89b4fa]].forEach(([dir, colour]) =>
@@ -145,15 +145,12 @@ export const sensorAxes = group(memsGroup);
 registerComp(memsGroup, 'mems');
 addAnchor('mems', memsBoard);
 
-// Piezo disc: brass 27 mm, ceramic 20 mm, Prestik under the brass rim only (glass side).
+// Piezo disc: brass 27 mm, ceramic 20 mm, taped by its flat brass side; the ceramic faces away from the glass.
 const piezo = rig.parts.piezo.size_mm;
 export const piezoGroup = group(sensorsGroup, ax(placement.piezo.x_mm), under, az(placement.piezo.y_mm));
 export const brassDisc = cylinder(piezoGroup, piezo[0] / 2, 0.3, metal(0xd4af37), 0, -0.15, 0, 48);
 cylinder(piezoGroup, 10, piezo[2] - 0.3, mat(0xf5f5f5, 0.35), 0, -0.3 - (piezo[2] - 0.3) / 2, 0, 48);
-for (let i = 0; i < 6; i++) {
-  const a = (i * Math.PI) / 3;
-  registerComp(cylinder(piezoGroup, 1.6, mountLayer, putty, Math.cos(a) * 12, mountLayer / 2, Math.sin(a) * 12, 12), 'putty');
-}
+registerComp(cylinder(piezoGroup, piezo[0] / 2, mountLayer, tape, 0, mountLayer / 2, 0, 48), 'mount_tape');
 [['ceramic', -6, -piezo[2]], ['brass', -11.8, -0.3]].forEach(([name, x, y]) => {
   add(piezoGroup, new THREE.SphereGeometry(1.1, 10, 8), metal(0xc0c5ce), x, y, name === 'brass' ? 3 : 0);
   pin(`piezo.${name}`, piezoGroup, x, y - 0.8, name === 'brass' ? 3 : 0);

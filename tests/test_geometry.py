@@ -12,14 +12,18 @@ from amh5.config import (
     CONTROLS,
     CRADLE,
     ESP32_HEADERS,
+    ESP32_PIN_SINK_MA,
+    ESP32_PIN_SOURCE_MA,
     ESP32_PINS,
     HAZARD_PINS,
+    HUB,
     KEEP_OUTS,
     LIGHTNING_ADAPTER_VRMS,
     NETLIST,
     PHONE,
     PIEZO_ADC,
     PLACEMENT_A,
+    PRINT_BED_MM,
     Circle,
     Material,
     Rect,
@@ -144,6 +148,30 @@ def test_netlist_lands_on_the_configured_pins() -> None:
     assert found == expected
 
 
+def test_hub_limits_every_fault_the_pins_can_see() -> None:
+    assert HUB.signal_fault_ma < min(ESP32_PIN_SOURCE_MA, ESP32_PIN_SINK_MA)
+    # The worst ADXL345 supply drop, across a fuse that has already tripped once.
+    assert 0.14 / 1000 * HUB.fuse_max_ohms < 0.01
+    # A 5 MHz clock bit is high for 100 ns; 50 pF of wire and pins must settle well inside it.
+    assert 5 * HUB.signal_series_ohms * 50e-12 < 100e-9
+
+
+def test_nothing_reaches_the_sensor_unprotected() -> None:
+    """Apart from ground, no net joins the ESP32-S3 or an audio input straight to a sensor."""
+    for net in NETLIST:
+        owners = {end.split(".")[0] for end in net.ends}
+        if not net.name.startswith("GND"):
+            assert not ("esp32" in owners and owners & {"mems", "piezo", "sw1", "sw2"}), net.name
+        if owners & {"trs", "umc"} and "piezo" in owners:
+            assert {"d3", "d4"} <= owners, net.name
+
+
+def test_piezo_ground_stays_apart_from_the_accelerometers() -> None:
+    piezo = [net for net in NETLIST if net.path == "B"]
+    assert piezo
+    assert not {end for net in piezo for end in net.ends if end.startswith(("esp32", "hub_a"))}
+
+
 def test_no_net_touches_a_hazard_pin() -> None:
     assert {_pin(p) for p in HAZARD_PINS} == {"5V"}
     assert not {end for net in NETLIST for end in net.ends} & set(HAZARD_PINS)
@@ -160,7 +188,7 @@ def test_no_two_wires_share_a_header_pin() -> None:
 
 
 def test_cradle_fits_the_print_bed() -> None:
-    assert max(CRADLE.footprint_mm) <= 215  # on a 220 mm bed
+    assert max(CRADLE.footprint_mm) <= PRINT_BED_MM
 
 
 def test_new_pins_are_safe() -> None:

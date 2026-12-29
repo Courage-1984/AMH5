@@ -1,4 +1,4 @@
-// Desk, breadboard, ESP32-S3, Path B and C parts, sound card and laptop, in millimetres.
+// Desk, breadboard, ESP32-S3, Path C parts, sound card and laptop, in millimetres.
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { world } from './units.js';
@@ -9,7 +9,7 @@ import { addAnchor, registerComp } from './registry.js';
 const PITCH = rig.breadboard_pitch_mm;
 
 // --- Desk ---
-export const deskSize = [900, 14, 840];
+export const deskSize = [980, 14, 840];
 export const desk = box(world, ...deskSize, mat(0xffffff, 0.9, 0, { envMapIntensity: 0.15, map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -120);
 registerComp(desk, 'desk');
 
@@ -69,6 +69,7 @@ Object.entries(netlist.esp32_headers).forEach(([header, names]) => names.forEach
   const [x, z] = headerLocal(header, i + 1);
   const danger = hazards.includes(`esp32.${header}-${i + 1}`);
   const pad = cylinder(esp, 0.8, 0.5, danger ? mat(0xf38ba8, 0.4, 0, { emissive: 0xf38ba8, emissiveIntensity: 0.9 }) : metal(0xd4af37), x, top + 0.1, z, 10);
+  if (danger) pad.scale.set(1.6, 7, 1.6);   // an insulating cap, so that no wire can touch it
   label(esp, name, 3.4, 1.7, x * 0.73, top + 0.12, z, danger ? '#f38ba8' : '#e6e9ef');
   if (danger) hazardMarker = pad;
 }));
@@ -89,21 +90,7 @@ registerComp(esp, 'esp32');
 addAnchor('esp32', espPcb, 0, 4, -8);
 addAnchor('esp32_5v', hazardMarker);
 
-// --- Boards. Holes are chosen so that no two wires come down past each other. ---
-// Path B: R1 across the piezo, C1 in series with the Tip.
-export const pathBBoard = group(world);
-perfboard(pathBBoard);
-const bParts = group(pathBBoard, 0, BOARD_TOP, 0);
-registerComp(resistor(bParts, -5.08, 5.08, -7.62, 5), 'r1');
-label(bParts, 'R1 1M', 9, 2.4, 0, 0.1, -11.4);
-export const capBody = rounded(bParts, 5.0, 10, 7.2, 0.8, mat(0xc0392b, 0.5), -5.08, 5.2, 2.54);
-registerComp(label(bParts, '1µF', 4.6, 3, -5.08, 10.3, 2.54), 'cap_1uf');
-registerComp(capBody, 'cap_1uf');
-registerComp(pathBBoard, 'passives_b');
-leg('r1.1', pathBBoard, -5.08, -7.62); leg('r1.2', pathBBoard, 5.08, -7.62);
-leg('c1.1', pathBBoard, -5.08, 0); leg('c1.2', pathBBoard, -5.08, 5.08);
-addAnchor('cap_1uf', capBody, 0, 5, 0);
-
+// --- Path C board. Holes are chosen so that no two wires come down past each other. ---
 // Path C: the alternative to Path B, never connected at the same time.
 export const pathCBoard = group(world);
 perfboard(pathCBoard);

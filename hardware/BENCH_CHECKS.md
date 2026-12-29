@@ -16,6 +16,13 @@ Until then use a multimeter, callipers and free recording software such as Audac
 | 6. Placement proven | yes | Placement A repeats after removing and refitting the sensors three times | |
 | 7. Cradle proven | yes | A cradle take is within 1.5 dB of a Mode 1 take from 80 to 300 Hz, same stimulus, no rattle | |
 
+**One gap to decide on.** The accelerometer only answers to a program, so before approval a
+multimeter can check its wiring and voltage but not whether it works. A faulty sensor or a
+swapped data wire could stay hidden until the rig is finished. The owner may allow one
+exception: a tiny test program that only shows whether the sensor answers, run on the
+breadboard before the hub is soldered. Until that is allowed here, it is not written.
+Allowed: ____ (yes / no). Date: ____
+
 Print files are made after gates 1 and 2. Gates 6 and 7 can only follow the build, so they
 may still show that the cradle needs a second print.
 
@@ -43,7 +50,10 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 | Sound card | not set | | |
 | 3.5 mm screw terminal | not set | | |
 | Lightning adapter plug | not set | | |
-| Keyed connector | not chosen | | |
+| JST XH 6-way pair, joined | 17.4 × 14.5 × 6.1 | | |
+| JST XH 2-way pair, joined | 7.4 × 14.5 × 6.1 | | |
+| Mini breadboard | 47.0 × 35.0 × 8.5 | | |
+| Mounting tape, thickness | 0.15 | | |
 | Tactile switch, without cap | 12.0 × 12.0 × 7.3 | | |
 | SYNC socket | not set | | |
 
@@ -51,28 +61,59 @@ After entering new sizes, run `uv run python scripts/export_site_data.py`.
 
 ## Gate 2: check the circuits, no code
 
+### Before first power, and after every wiring change
+
+USB unplugged, nothing on the phone. Set the multimeter to beep for a connection.
+
+1. The 5V pin has its cap, and no wire goes near it.
+2. No beep between 3V3 and GND, on the ESP32-S3 and on the hub. The capacitors may give one
+   short beep; a steady one means a short.
+3. No beep between any two neighbouring pins of the 6-way socket.
+4. From each ESP32-S3 pin to its pin on the 6-way socket: GND beeps, the four signals read
+   about 220 Ω, and 3V3 reads 7–22 Ω (the fuse).
+5. No beep between the accelerometer's ground and the piezo's ground on the hub. (The sound
+   card and the laptop must be unplugged too.)
+6. The bands of D3 and D4 point opposite ways.
+
+Then plug in USB with **no sensor connected**:
+
+7. Pin 6 to pin 1 of the 6-way socket reads 3.2–3.4 V. Every other pin stays below 3.4 V.
+8. After one minute nothing is warm to the touch. If something is, unplug at once.
+9. Unplug USB, connect the accelerometer, plug in again. Pin 6 still reads 3.2–3.4 V.
+
+If the fuse trips, the voltage at pin 6 collapses. Unplug, find the short, and wait a few
+minutes for the fuse to cool.
+
 ### Accelerometer wiring
 
-1. With USB unplugged, check there is no connection between 3V3 and GND.
-2. Plug in USB. Measure 3.2–3.4 V at the sensor's VIN pin **before** connecting the
-   SPI wires.
-3. Compare the axis arrows printed on the board with Placement A: X across the phone, Y
+1. Compare the axis arrows printed on the board with Placement A: X across the phone, Y
    towards the bottom edge, Z away from the glass. If they differ, change
    `sensor_to_phone` in `config.py`.
 
+### Mounting tape
+
+1. Stick a spare board to a clean piece of ordinary glass with the tape. Leave it for a day
+   somewhere warm, as the phone also gets warm.
+2. Slide thread or dental floss behind it to take it off. Nothing may be left on the glass that
+   a dry cloth cannot remove.
+3. On the phone: clean the glass with a dry microfibre cloth, removable side to the phone. Press
+   on the board's edges and the piezo's brass rim, never on the white ceramic.
+4. Use a fresh piece each time a sensor is refitted.
+
 ### Piezo
 
-1. Small box: check that Ring is open. Both: R1 reads 1 MΩ across the piezo.
+1. Small box: check that Ring is open. Both: R1 reads 1 MΩ **before** D3 and D4 are fitted.
 2. Record in Audacity and tap the disc. The onset must be sharp, without clipping.
 
 ### Buttons
 
-With USB unplugged, each button must join its pin to GND only while pressed.
+With USB unplugged, each button must join its pin to GND only while pressed, through 1 kΩ.
 
 ### Phone sound
 
 1. Set the phone to full volume. The recording must not clip on a loud song.
-2. Pause the song. Listen for hum, with and without the laptop's charger.
+2. Pause the song. Listen for hum, with and without the laptop's charger. If it hums only with
+   the charger, record on battery. If that does not help, add the isolator from the parts list.
 3. One box only: input 3 on INST, the others on LINE, 48 V off.
 
 ### Foam: is it soft enough?

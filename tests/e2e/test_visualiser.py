@@ -7,7 +7,6 @@ import math
 import pytest
 
 from amh5.config import (
-    CONTROLS,
     CRADLE,
     DEFAULT_MEMS,
     DEVICE,
@@ -70,8 +69,8 @@ WIRE_COLLISIONS = """() => {
       if (p.y - w.radius < -0.01) bad.push(`${w.net.name} below the desk`);
       if (end < 3) return;
       solids.forEach((s) => {
-        // The sensor wires run through their own connector.
-        if (s.part === 'sensor_connector' && /mems|piezo/.test(w.from + w.to)) return;
+        // The sensor wires run through their own plug.
+        if (s.part === 'sensor_connector' && /hub_[ab]/.test(w.from + w.to)) return;
         const q = p.clone().multiplyScalar(A.MM).applyMatrix4(s.inverse);
         if (s.box.distanceToPoint(q) - w.radius < -0.05) bad.push(`${w.net.name} (${w.from} to ${w.to}) in ${s.part}`);
       });
@@ -300,14 +299,14 @@ def test_wires_bend_gently_and_avoid_apples_no_metal_zones(page, rig) -> None:
 def test_bend_and_keep_out_checks_notice_a_bad_wire(page) -> None:
     page.evaluate(
         """() => {
-          const A = window.__AMH5__, V = A.THREE.Vector3, w = A.wires.find((x) => x.net.name === 'SCK');
-          const y = A.wires.find((x) => x.net.name === 'MOSI').curve.getPoint(0.2).y;
+          const A = window.__AMH5__, V = A.THREE.Vector3, w = A.wires.find((x) => x.to === 'mems.SCL');
+          const y = A.wires.find((x) => x.to === 'mems.SDA').curve.getPoint(0.2).y;
           w.curve.set([new V(-20, y, 40), new V(-30, y, 70), new V(-31, y, 40)]);   // over the far-side corner
         }"""
     )
     tight = page.evaluate(TIGHT_BENDS, [MIN_WIRE_BEND_MM, MIN_CABLE_BEND_MM])
     assert [t for t in tight if t.startswith("SCK")]
-    assert "SCK bottom_corner_far_side" in page.evaluate(WIRES_IN_KEEP_OUTS)
+    assert "SCK_S bottom_corner_far_side" in page.evaluate(WIRES_IN_KEEP_OUTS)
 
 
 def test_keep_out_overlay_stays_on_the_phone_and_has_a_legend(page) -> None:
@@ -490,7 +489,7 @@ def test_paths_are_separate_layers_and_b_and_c_replace_each_other(page) -> None:
     use_audio(page, "small_box")
     press(page, "[data-path=S]")  # the buttons and the phone's sound have their own switches
     press(page, "[data-path=P]")
-    a, b = ["mems", "wire_sck"], ["soundcard", "trs_plug", "passives_b", "wires_b"]
+    a, b = ["mems", "wire_sck"], ["soundcard", "trs_plug", "r1", "wires_b"]
     c, shared = ["pathc_circuit", "wires_c"], ["esp32", "usb_cable"]
     every = [*a, *b, *c, *shared, "piezo"]
 
@@ -725,7 +724,8 @@ def test_card_numbers_come_from_config(page) -> None:
     assert f"~{lis.bandwidth_hz:.0f} Hz" in mems
     esp = card("esp32")
     assert f"SCK={ESP32_PINS.sck}" in esp and f"GPIO {ESP32_PINS.cs}–{ESP32_PINS.miso}" in esp
-    assert f"GPIO {ESP32_PINS.sck} → SCL" in card("net:SCK")
+    assert f"GPIO {ESP32_PINS.sck} → R10" in card("net:SCK")
+    assert "R10 → 6-way pin 3 → SCL" in card("net:SCK_S")
 
 
 def test_copy_stays_within_the_limits(page) -> None:
@@ -750,6 +750,7 @@ def test_copy_stays_within_the_limits(page) -> None:
         "pathc_circuit",
         "net:3V3",
         "net:3V3_C",
+        "net:3V3_S",
         "net:ADC",
         "esp32_5v",
         "umc404hd",
@@ -764,7 +765,7 @@ def test_copy_stays_within_the_limits(page) -> None:
 
 
 def test_selecting_a_part_frames_it_and_fades_the_rest(page) -> None:
-    for part, net in (("mems", "SCK"), ("trs_plug", "MIC"), ("net:CS", "CS")):
+    for part, net in (("mems", "SCK_S"), ("trs_plug", "MIC"), ("net:CS", "CS")):
         page.evaluate("id => window.__AMH5__.select(id)", part)
         settle(page)
         result = page.evaluate(
@@ -937,7 +938,7 @@ def test_details_window_shows_wiring_and_leads_to_related_parts(page) -> None:
     page.click("#open-details")
     assert page.locator("#details").is_visible()
     wiring = page.locator("#details-wires").inner_text()
-    assert f"GPIO {CONTROLS.sync_gpio} (J1-5) → SYNC button" in wiring
+    assert "R14 → SYNC button" in wiring
     for part in ("#details-role", "#details-spec", "#details-buy", "#details-check"):
         assert page.locator(part).inner_text()
     page.keyboard.press("5")  # shortcuts do nothing behind the window
@@ -1155,10 +1156,10 @@ GUIDE_ADDS = [
     {"cradle_shell", "cradle_feet", "cradle_pads", "cradle_bumpers"},
     {"esp32", "control_board", "button_sync"},
     {"wires_sync"},
-    {"sensor_connector", "wire_3v3", "wire_sck"},
-    {"passives_b", "r1", "wires_b"},
+    {"sensor_hub", "sensor_connector", "f1", "r10", "c2", "wire_3v3", "wire_sck"},
+    {"r1", "d3", "d4", "wires_b"},
     {"usb_cable", "laptop"},
-    {"phone", "mems", "piezo", "putty"},
+    {"phone", "mems", "piezo", "mount_tape"},
     {"cradle_hatch"},
     {"phone_lead", "lightning_adapter", "sync_lead", "usb_audio", "wires_audio"},
     set(),
@@ -1198,26 +1199,21 @@ def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
         assert clashes["bad"] == [], step
 
 
-def test_sensor_wires_end_at_the_connector_until_the_phone_is_in(page) -> None:
-    ends = """() => {
-      const A = window.__AMH5__, box = new A.THREE.Box3().setFromObject(A.cradle.connector);
-      box.min.divideScalar(A.MM); box.max.divideScalar(A.MM);
-      return A.wires.filter((w) => w.mesh.visible && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).map((w) => {
-        const sensor = w.curve.getPoint(/^(mems|piezo)/.test(w.from) ? 0 : 1);
-        return box.distanceToPoint(sensor);
-      });
-    }"""
+def test_sensor_wires_come_with_the_sensors(page) -> None:
+    drawn = """() => window.__AMH5__.wires.filter((w) => w.mesh.visible
+      && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).length"""
     press(page, "#open-guide")
     for _ in range(5):
         press(page, "#guide-next")
-    for _ in (6, 7, 8):
-        settle(page)
-        gaps = page.evaluate(ends)
-        assert len(gaps) == 8  # six for the accelerometer, two for the piezo
-        assert max(gaps) < 0.5
+    settle(page)  # step 6: the hub is wired, its sockets are still empty
+    assert page.evaluate(drawn) == 0
+    for _ in range(2):
         press(page, "#guide-next")
-    settle(page)  # step 9: the phone is in, so every wire reaches its sensor
-    assert min(page.evaluate(ends)) > 5
+    settle(page)  # step 8: the sensors are on the phone, beside the cradle
+    assert page.evaluate(drawn) == 0
+    press(page, "#guide-next")
+    settle(page)  # step 9: six for the accelerometer, two for the piezo
+    assert page.evaluate(drawn) == 8
     assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
 
 

@@ -60,6 +60,13 @@ def resistor_bands(ohms: float) -> tuple[str, ...]:
     return (*(BAND_NAMES[b] for b in bands), "gold")
 
 
+def ohm_text(ohms: float) -> str:
+    """A resistance as printed on a parts list."""
+    if ohms >= 1e6:
+        return f"{ohms / 1e6:g} MΩ"
+    return f"{ohms / 1e3:g} kΩ" if ohms >= 1e3 else f"{ohms:g} Ω"
+
+
 def _on_segment(p: Point, a: Point, b: Point) -> bool:
     """Whether *p* lies on the horizontal or vertical segment *a*–*b*."""
     return min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= p[1] <= max(a[1], b[1])
@@ -110,8 +117,13 @@ class Sheet:
         if detail:
             self.text(x + w / 2, y + 39, detail, size=12, ink=MUTED, anchor="middle")
 
-    def resistor(self, name: str, ohms: float, centre: Point, *, vertical: bool) -> None:
-        """A resistor with its real colour bands. Pin 1 is the top or left end."""
+    def resistor(
+        self, name: str, ohms: float, centre: Point, *, vertical: bool, tight: bool = False
+    ) -> None:
+        """A resistor with its real colour bands. Pin 1 is the top or left end.
+
+        *tight* leaves out the value, for rows of equal ones.
+        """
         x, y = centre
         turn = f' transform="rotate(90 {x:g} {y:g})"' if vertical else ""
         bands = "".join(
@@ -126,24 +138,46 @@ class Sheet:
         )
         self.pins[f"{name}.1"] = (x, y - 40) if vertical else (x - 40, y)
         self.pins[f"{name}.2"] = (x, y + 40) if vertical else (x + 40, y)
-        value = f"{ohms / 1e6:g} MΩ" if ohms >= 1e6 else f"{ohms / 1e3:g} kΩ"
-        if vertical:
+        value = ohm_text(ohms)
+        if tight:
+            self.text(x + 46, y - 6, name.upper(), size=12, bold=True)
+        elif vertical:
             self.text(x + 16, y - 2, name.upper(), bold=True)
             self.text(x + 16, y + 15, value)
         else:
             self.text(x, y - 16, f"{name.upper()}  {value}", anchor="middle", bold=True)
 
-    def diode(self, name: str, part: str, centre: Point) -> None:
-        """A Schottky diode with its cathode (the banded end) at the top."""
+    def diode(self, name: str, part: str, centre: Point, *, cathode: str = "top") -> None:
+        """A diode standing upright. Its cathode is the banded end."""
         x, y = centre
+        turn = "" if cathode == "top" else f' transform="rotate(180 {x:g} {y:g})"'
         self.shapes.append(
             f'<path d="M{x:g} {y - 40:g}v80" stroke="{INK}" stroke-width="2"/>'
-            f'<path d="M{x - 12:g} {y + 11:g}h24l-12 -22z" fill="{INK}"/>'
-            f'<path d="M{x - 13:g} {y - 11:g}h26" stroke="{INK}" stroke-width="4"/>'
+            f'<g{turn}><path d="M{x - 12:g} {y + 11:g}h24l-12 -22z" fill="{INK}"/>'
+            f'<path d="M{x - 13:g} {y - 11:g}h26" stroke="{INK}" stroke-width="4"/></g>'
         )
-        self.pins[f"{name}.cathode"], self.pins[f"{name}.anode"] = (x, y - 40), (x, y + 40)
+        top, bottom = (x, y - 40), (x, y + 40)
+        ends = (top, bottom) if cathode == "top" else (bottom, top)
+        self.pins[f"{name}.cathode"], self.pins[f"{name}.anode"] = ends
         self.text(x + 20, y - 2, name.upper(), bold=True)
         self.text(x + 20, y + 15, part)
+
+    def capacitor(self, name: str, value: str, centre: Point, *, vertical: bool) -> None:
+        """A capacitor without polarity. Pin 1 is the top or left end."""
+        x, y = centre
+        turn = f' transform="rotate(90 {x:g} {y:g})"' if vertical else ""
+        self.shapes.append(
+            f'<g{turn}><path d="M{x - 40:g} {y:g}h34M{x + 6:g} {y:g}h34" stroke="{INK}" '
+            f'stroke-width="2"/><path d="M{x - 6:g} {y - 18:g}v36M{x + 6:g} {y - 18:g}v36" '
+            f'stroke="{INK}" stroke-width="4"/></g>'
+        )
+        self.pins[f"{name}.1"] = (x, y - 40) if vertical else (x - 40, y)
+        self.pins[f"{name}.2"] = (x, y + 40) if vertical else (x + 40, y)
+        if vertical:
+            self.text(x + 24, y - 2, name.upper(), bold=True)
+            self.text(x + 24, y + 15, value)
+        else:
+            self.text(x, y - 28, f"{name.upper()}  {value}", anchor="middle", bold=True)
 
     def piezo(self, x: float, y_top: float, y_bottom: float) -> None:
         """The disc, with the ceramic (+) lead at the top and the brass (−) at the bottom."""
@@ -250,21 +284,30 @@ def _nets(path: str, setup: AudioSetupName | None = None) -> list[Net]:
     return [net for net in config.NETLIST if net.path == path and net.setup == setup]
 
 
+def _hub_outline(sheet: Sheet, x: float, y: float, w: float, h: float) -> None:
+    sheet.shapes.append(
+        f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="8" fill="#fbf6ea" '
+        f'stroke="{MUTED}" stroke-width="1.5" stroke-dasharray="7 5"/>'
+    )
+    sheet.text(x + w / 2, y + 22, "Sensor hub", size=14, anchor="middle", bold=True)
+
+
 def _circuit_a() -> str:
     sheet = Sheet(
         "Path A: ESP32-S3 to MEMS accelerometer",
-        "SPI2, 3.3 V only. Header J1 is drawn in its real order.",
-        980, 780,
+        "SPI2, 3.3 V only, by way of the sensor hub. Header J1 is drawn in its real order.",
+        1120, 1010,
     )  # fmt: skip
-    nets = _nets("A")
+    nets, hub = _nets("A"), config.HUB
     names = config.ESP32_HEADERS["J1"]
     used = {end: net for net in nets for end in net.ends}
-    pitch, top = 24, 150
+    pitch, top = 30, 150
 
     def row(pin: int) -> float:
         return top + (pin - 1) * pitch
 
-    sheet.box(60, 90, 260, row(22) - 60, "ESP32-S3 dev board", "header J1, antenna at the top")
+    height = row(22) - 50
+    sheet.box(60, 90, 260, height, "ESP32-S3 dev board", "header J1, antenna at the top")
     for number, name in enumerate(names, start=1):
         y, key = row(number), f"esp32.J1-{number}"
         net = used.get(key)
@@ -279,29 +322,112 @@ def _circuit_a() -> str:
         )
         if net:
             sheet.pins[key] = (320, y)
-    sheet.text(334, row(21) + 4, "✕ never connect: 5 V destroys the sensor", ink=WARN, bold=True)
+    sheet.text(332, row(21) + 4, "✕ never connect", ink=WARN, bold=True)
 
+    left, right, sensor = 470, 830, 930
+    _hub_outline(sheet, left, 90, right - left, height)
     model = config.DEFAULT_MEMS.model.value
-    sheet.box(660, 90, 260, row(22) - 60, f"{model} breakout", "match the names, not the order")
+    sheet.box(sensor, 90, 160, height, f"{model} board", "match the names")
+    power, ground = row(1), row(22)
+    # The fuse, then both capacitors from its far side to ground.
+    sheet.shapes.append(
+        f'<path d="M500 {power}h80" stroke="{INK}" stroke-width="2"/>'
+        f'<rect x="517" y="{power - 9}" width="46" height="18" rx="3" fill="#f6d36b" '
+        f'stroke="{INK}"/><path d="M522 {power + 14}h8L550 {power - 14}h8" fill="none" '
+        f'stroke="{INK}" stroke-width="1.5"/>'
+    )
+    sheet.pins |= {"f1.1": (500, power), "f1.2": (580, power)}
+    sheet.text(540, power - 18, f"F1  {hub.fuse_hold_ma:g} mA", anchor="middle", bold=True)
+    for name, x, value in zip(("c2", "c3"), (640, 740), hub.supply_caps_uf, strict=True):
+        text = f"{value:g} µF" if value >= 1 else f"{value * 1000:g} nF"
+        sheet.capacitor(name, text, (x, power + 80), vertical=True)
+    sheet.pins["hub.gnd"] = (left, ground)
+    signals = {"SCK": ("r10", 3), "MOSI": ("r11", 4), "MISO": ("r12", 2), "CS": ("r13", 5)}
     for net in nets:
-        source, target = net.ends
-        if not target.startswith("mems."):
+        if net.name in signals:
+            name, plug = signals[net.name]
+            y = sheet.pins[net.ends[0]][1]
+            sheet.resistor(name, hub.signal_series_ohms, (540, y), vertical=False, tight=True)
+            sheet.pins[f"hub_a.{plug}"] = (right, y)
+            sheet.routes[net.name] = [[(320, y), (500, y)]]
+            sheet.routes[f"{net.name}_S"] = [[(580, y), (sensor, y)]]
+    sheet.pins |= {"hub_a.6": (right, power), "hub_a.1": (right, ground)}
+    sheet.routes |= {
+        "3V3": [[(320, power), (500, power)]],
+        "3V3_S": [
+            [(580, power), (sensor, power)],
+            [(640, power), (640, power + 40)],
+            [(740, power), (740, power + 40)],
+        ],
+        "GND": [
+            [(320, ground), (sensor, ground)],
+            [(640, power + 120), (640, ground)],
+            [(740, power + 120), (740, ground)],
+        ],
+    }
+    for net in nets:
+        sensor_pin = net.ends[-1]
+        if not sensor_pin.startswith("mems."):
             continue
-        y = sheet.pins[source][1]
-        sheet.pins[target] = (660, y)
-        sheet.routes[net.name] = [[sheet.pins[source], (660, y)]]
-        sheet.text(676, y + 4, target.removeprefix("mems."), bold=True)
-        # Above the wire, except on the last row, where the 5 V warning is above.
-        label_y = y + 15 if source == "esp32.J1-22" else y - 6
-        sheet.text(490, label_y, f"{net.name}  ({net.colour})", size=12, anchor="middle")
-    for i, name in enumerate(("INT1", "INT2")):
-        sheet.text(676, 300 + i * pitch, f"{name}: leave open", ink=MUTED)
+        plug = next(end for end in net.ends if end.startswith("hub_a."))
+        y = sheet.pins[plug][1]
+        sheet.pins[sensor_pin] = (sensor, y)
+        sheet.text(sensor + 16, y + 4, sensor_pin.removeprefix("mems."), bold=True)
+        sheet.shapes.append(
+            f'<rect x="{right - 9}" y="{y - 9:g}" width="18" height="18" rx="3" fill="#fff" '
+            f'stroke="{INK}" stroke-width="1.5"/>'
+        )
+        sheet.text(right - 14, y - 5, plug[-1], size=12, anchor="end", bold=True)
+        sheet.text(right + 50, y - 6, net.colour, size=12, anchor="middle")
+    for net in nets:
+        if net.ends[0] in sheet.pins and net.ends[0].startswith("esp32.J"):
+            y = sheet.pins[net.ends[0]][1]
+            sheet.text(395, y + (16 if net.name == "GND" else -6), net.name, size=12,
+                       anchor="middle")  # fmt: skip
+    sheet.text(right, 82, "6-way plug", size=12, anchor="middle", bold=True)
+    sheet.text(sensor + 16, row(8), "INT1, INT2:", ink=MUTED)
+    sheet.text(sensor + 16, row(8) + 18, "leave open", ink=MUTED)
 
-    sheet.box(660, 712, 260, 36, "Laptop, USB port 1")
-    sheet.pins["esp32.USB"], sheet.pins["laptop.USB_1"] = (190, row(22) + 30), (660, 730)
-    sheet.routes["USB_DATA"] = [[(190, row(22) + 30), (190, 730), (660, 730)]]
-    sheet.text(204, 722, "USB-C cable, in the socket marked USB (not UART)", size=12)
+    sheet.box(830, 838, 260, 36, "Laptop, USB port 1")
+    sheet.pins["esp32.USB"], sheet.pins["laptop.USB_1"] = (190, 90 + height), (830, 856)
+    sheet.routes["USB_DATA"] = [[(190, 90 + height), (190, 856), (830, 856)]]
+    sheet.text(204, 848, "USB-C cable, in the socket marked USB (not UART)", size=12)
+    bands = "-".join(resistor_bands(hub.signal_series_ohms))
+    sheet.notes(30, 906, [
+        f"R10 to R13: {ohm_text(hub.signal_series_ohms)} each, bands {bands}. A shorted signal "
+        f"wire then takes at most {hub.signal_fault_ma:.0f} mA from an ESP32-S3 pin.",
+        f"F1: resettable fuse, holds {hub.fuse_hold_ma:g} mA and trips at {hub.fuse_trip_ma:g} mA. "
+        "It resets itself once USB has been unplugged for a minute.",
+        "C2 and C3 are ceramic, so either way round is correct.",
+        "! 5 V destroys the accelerometer. Cap the 5V pin before you wire anything.",
+    ])  # fmt: skip
     return sheet.svg(nets)
+
+
+def _piezo_front(sheet: Sheet, x: float, top: float, bottom: float) -> None:
+    """The piezo, its plug, R1 and the two clamp diodes, between a top and a bottom wire."""
+    middle = (top + bottom) / 2
+    _hub_outline(sheet, x + 90, top - 54, 330, bottom - top + 84)
+    sheet.piezo(x, top, bottom)
+    for name, y in (("hub_b.1", top), ("hub_b.2", bottom)):
+        sheet.pins[name] = (x + 90, y)
+        sheet.shapes.append(
+            f'<rect x="{x + 81}" y="{y - 9}" width="18" height="18" rx="3" fill="#fff" '
+            f'stroke="{INK}" stroke-width="1.5"/>'
+        )
+        sheet.text(x + 104, y - 5, name[-1], size=12, bold=True)
+    sheet.resistor("r1", config.PIEZO_AUDIO.parallel_load_ohms, (x + 150, middle), vertical=True)
+    part = config.HUB.piezo_clamp_diode
+    sheet.diode("d3", part, (x + 240, middle), cathode="bottom")
+    sheet.diode("d4", part, (x + 330, middle))
+
+
+def _front_routes(x: float, top: float, bottom: float, end: float) -> dict[str, list[list[Point]]]:
+    middle, taps = (top + bottom) / 2, (x + 150, x + 240, x + 330)
+    return {
+        "+": [[(x, top), (end, top)], *([(t, top), (t, middle - 40)] for t in taps)],
+        "-": [[(x, bottom), (end, bottom)], *([(t, middle + 40), (t, bottom)] for t in taps)],
+    }
 
 
 def _circuit_b() -> str:
@@ -309,41 +435,39 @@ def _circuit_b() -> str:
     sheet = Sheet(
         "Path B with the small box: piezo to its own sound card",
         "A 48 kHz contact microphone. Without a buffer it hears onsets only.",
-        980, 470,
+        1120, 520,
     )  # fmt: skip
-    top, bottom = 150, 290
-    sheet.piezo(90, top, bottom)
-    sheet.resistor("r1", spec.parallel_load_ohms, (220, 220), vertical=True)
-    sheet.shapes.append(
-        f'<path d="M340 {top}h34M386 {top}h34" stroke="{INK}" stroke-width="2"/>'
-        f'<path d="M374 {top - 18}v36M386 {top - 18}v36" stroke="{INK}" stroke-width="4"/>'
-    )
-    sheet.pins |= {"c1.1": (340, top), "c1.2": (420, top)}
-    sheet.text(380, top - 28, f"C1  {spec.dc_block_uf:g} µF film", anchor="middle", bold=True)
-    sheet.box(540, 90, 150, 240, "3.5 mm plug")
-    sheet.box(690, 90, 130, 240, "Sound card", "pink mic socket")
-    for name, y in (("tip", top), ("ring", 220), ("sleeve", bottom)):
-        sheet.pins[f"trs.{name}"] = (540, y)
-        sheet.text(556, y + 5, name.capitalize(), bold=True)
-        sheet.shapes.append(f'<circle cx="540" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
-    sheet.text(526, 225, "✕ leave open", ink=WARN, anchor="end", bold=True)
-    sheet.box(870, 140, 90, 60, "Laptop", "USB port 2")
-    sheet.pins |= {"soundcard.USB": (820, 190), "laptop.USB_2": (870, 190)}
+    top, bottom, plug = 170, 310, 700
+    _piezo_front(sheet, 90, top, bottom)
+    sheet.shapes[0] = sheet.shapes[0].replace('width="330"', 'width="450"')  # C1 is on it too
+    sheet.capacitor("c1", f"{spec.dc_block_uf:g} µF film", (550, top), vertical=False)
+    sheet.box(plug, 110, 140, 240, "3.5 mm plug")
+    sheet.box(plug + 140, 110, 130, 240, "Sound card", "pink mic socket")
+    for name, y in (("tip", top), ("ring", 240), ("sleeve", bottom)):
+        sheet.pins[f"trs.{name}"] = (plug, y)
+        sheet.text(plug + 16, y + 5, name.capitalize(), bold=True)
+        sheet.shapes.append(f'<circle cx="{plug}" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+    sheet.text(plug - 14, 245, "✕ open", ink=WARN, anchor="end", bold=True)
+    sheet.box(1010, 180, 90, 60, "Laptop", "USB port 2")
+    sheet.pins |= {"soundcard.USB": (970, 230), "laptop.USB_2": (1010, 230)}
+    front = _front_routes(90, top, bottom, plug)
     sheet.routes = {
-        "PIEZO+": [[(90, top), (340, top)], [(220, top), (220, 180)]],
-        "PIEZO-": [[(90, bottom), (540, bottom)], [(220, bottom), (220, 260)]],
-        "MIC": [[(420, top), (540, top)]],
-        "USB_AUDIO": [[(820, 190), (870, 190)]],
+        "PIEZO+": [[(90, top), (510, top)], *front["+"][1:]],
+        "PIEZO-": front["-"],
+        "MIC": [[(590, top), (plug, top)]],
+        "USB_AUDIO": [[(970, 230), (1010, 230)]],
     }
-    sheet.text(150, top - 8, "red", size=12, anchor="middle")
-    sheet.text(150, bottom + 18, "black", size=12, anchor="middle")
+    sheet.text(135, top - 8, "red", size=12, anchor="middle")
+    sheet.text(135, bottom + 18, "black", size=12, anchor="middle")
     bands = "-".join(resistor_bands(spec.parallel_load_ohms))
-    sheet.notes(30, 370, [
+    sheet.notes(30, 392, [
         f"R1 goes across the piezo, never in series. Bands: {bands}.",
+        "D3 and D4 face opposite ways. A knock can make 20–50 V; they hold it to about 1 V.",
         "C1 is non-polarised. It keeps the sound card's 2.5–4.5 V microphone supply off the piezo.",
         f"The {spec.sound_card_input_ohms / 1000:g} kΩ input removes most content below about "
         "3.7 kHz (−28 dB at 150 Hz).",
-        "Never connect Path B and Path C to the same piezo at once.",
+        "The piezo's ground is not joined to the accelerometer's on the hub. "
+        "Never connect Path B and Path C at once.",
     ])  # fmt: skip
     return sheet.svg(_nets("B", AudioSetupName.SMALL_BOX))
 
@@ -413,7 +537,7 @@ def _controls() -> str:
     sheet = Sheet(
         "Buttons, status light and sync pulse",
         "The same in both audio setups. All parts sit on the edge of the electronics bay.",
-        980, 660,
+        980, 680,
     )  # fmt: skip
     ground, pulse_ground = 440, 500
     sheet.box(60, 90, 200, 440, "ESP32-S3 dev board")
@@ -432,6 +556,8 @@ def _controls() -> str:
             f'<circle cx="470" cy="{y}" r="3.5" fill="{INK}"/>'
         )
         sheet.pins |= {f"{name}.1": (400, y), f"{name}.2": (500, y)}
+        series = {"sw1": "r14", "sw2": "r15"}[name]
+        sheet.resistor(series, spec.button_series_ohms, (320, y), vertical=False)
         sheet.text(450, y - 20, title, anchor="middle", bold=True)
     sheet.resistor("r5", spec.led_resistor_ohms, (370, 270), vertical=False)
     sheet.shapes.append(
@@ -448,8 +574,10 @@ def _controls() -> str:
         "sync.tip": (340, "Tip"), "sync.sleeve": (pulse_ground, "Sleeve"),
     })  # fmt: skip
     sheet.routes = {
-        "BTN_SYNC": [[(260, 150), (400, 150)]],
-        "BTN_MARK": [[(260, 210), (400, 210)]],
+        "BTN_SYNC": [[(260, 150), (280, 150)]],
+        "BTN_SYNC_S": [[(360, 150), (400, 150)]],
+        "BTN_MARK": [[(260, 210), (280, 210)]],
+        "BTN_MARK_S": [[(360, 210), (400, 210)]],
         "LED": [[(260, 270), (330, 270)]],
         "LED_A": [[(410, 270), (460, 270)]],
         "PULSE": [[(260, 340), (330, 340)]],
@@ -463,9 +591,10 @@ def _controls() -> str:
     }
     sheet.notes(30, 570, [
         "The board's own pull-up resistors hold both button pins high. A press joins the pin to GND.",
+        "R14 and R15 keep a press safe even if a program drives the button's pin by mistake.",
         f"A press sends a {spec.pulse_voltage:.1f} V pulse: {spec.sync_pulse_ms} ms for SYNC, "
         f"{spec.mark_pulse_ms} ms for MARK. R6 and R7 bring it down to line level.",
-        f"R5 and R7 bands: {'-'.join(resistor_bands(spec.pulse_shunt_ohms))}. "
+        f"R5, R7, R14 and R15 bands: {'-'.join(resistor_bands(spec.pulse_shunt_ohms))}. "
         f"R6 bands: {'-'.join(resistor_bands(spec.pulse_series_ohms))}.",
         "! Never join SYNC to a microphone input: some supply 48 V.",
     ])  # fmt: skip
@@ -485,22 +614,22 @@ def _audio_one_box() -> str:
     sheet = Sheet(
         f"Audio, one box: {setup.model}",
         "Phone left and right, piezo and sync pulse on one clock, 48 kHz.",
-        980, 790,
+        980, 810,
     )  # fmt: skip
     _phone_plug(sheet, 90, (150, 220, 280))
-    sheet.piezo(130, 360, 480)
-    sheet.resistor("r1", config.PIEZO_AUDIO.parallel_load_ohms, (330, 420), vertical=True)
-    sheet.box(40, 530, 190, 130, "3.5 mm plug", "in the SYNC socket")
+    _piezo_front(sheet, 130, 380, 500)
+    front = _front_routes(130, 380, 500, 620)
+    sheet.box(40, 550, 190, 130, "3.5 mm plug", "in the SYNC socket")
     _terminals(sheet, 230, "left", {
-        "sync_plug.tip": (590, "Tip"), "sync_plug.sleeve": (630, "Sleeve"),
+        "sync_plug.tip": (610, "Tip"), "sync_plug.sleeve": (650, "Sleeve"),
     })  # fmt: skip
-    sheet.box(620, 90, 200, 570, setup.model)
+    sheet.box(620, 90, 200, 590, setup.model)
     switch = [""] + [c.socket.split(", ")[1] for c in setup.inputs]
     _terminals(sheet, 620, "right", {
         "umc.in1_tip": (150, f"1 tip   ({switch[1]})"), "umc.in1_sleeve": (180, "1 sleeve"),
         "umc.in2_tip": (220, f"2 tip   ({switch[2]})"), "umc.in2_sleeve": (250, "2 sleeve"),
-        "umc.in3_tip": (360, f"3 tip   ({switch[3]})"), "umc.in3_sleeve": (480, "3 sleeve"),
-        "umc.in4_tip": (590, f"4 tip   ({switch[4]})"), "umc.in4_sleeve": (630, "4 sleeve"),
+        "umc.in3_tip": (380, f"3 tip   ({switch[3]})"), "umc.in3_sleeve": (500, "3 sleeve"),
+        "umc.in4_tip": (610, f"4 tip   ({switch[4]})"), "umc.in4_sleeve": (650, "4 sleeve"),
     })  # fmt: skip
     sheet.box(870, 390, 90, 60, "Laptop", "USB port 2")
     sheet.pins |= {"umc.USB": (820, 420), "laptop.USB_2": (870, 420)}
@@ -511,17 +640,17 @@ def _audio_one_box() -> str:
             [(230, 280), (560, 280), (560, 180), (620, 180)],
             [(560, 250), (620, 250)],
         ],
-        "PIEZO+_ONE": [[(130, 360), (620, 360)], [(330, 360), (330, 380)]],
-        "PIEZO-_ONE": [[(130, 480), (620, 480)], [(330, 460), (330, 480)]],
-        "SYNC_ONE": [[(230, 590), (620, 590)]],
-        "SYNC_GND_ONE": [[(230, 630), (620, 630)]],
+        "PIEZO+_ONE": front["+"],
+        "PIEZO-_ONE": front["-"],
+        "SYNC_ONE": [[(230, 610), (620, 610)]],
+        "SYNC_GND_ONE": [[(230, 650), (620, 650)]],
         "USB_UMC": [[(820, 420), (870, 420)]],
     }
-    sheet.notes(30, 700, [
+    sheet.notes(30, 720, [
         "Set input 3 to INST: its 1 MΩ lets the piezo work across the haptic band. The others are LINE.",
         "! Keep 48 V phantom power off. Leave out C1 and the pink-socket sound card.",
         "Input 3 accepts about 0.5 V. If taps clip, press its PAD button.",
-        "Use a shielded cable from the piezo board to input 3.",
+        "Use a shielded cable from the hub to input 3. D3 and D4 hold a knock to about 1 V.",
     ])  # fmt: skip
     return sheet.svg([n for n in config.NETLIST if n.setup is AudioSetupName.ONE_BOX])
 

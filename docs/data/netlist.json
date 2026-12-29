@@ -55,6 +55,20 @@
       "path": "A",
       "ends": [
         "esp32.J1-1",
+        "f1.1"
+      ],
+      "colour": "red",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "3V3_S",
+      "path": "A",
+      "ends": [
+        "f1.2",
+        "c2.1",
+        "c3.1",
+        "hub_a.6",
         "mems.VIN"
       ],
       "colour": "red",
@@ -66,6 +80,10 @@
       "path": "A",
       "ends": [
         "esp32.J1-22",
+        "hub.gnd",
+        "c2.2",
+        "c3.2",
+        "hub_a.1",
         "mems.GND"
       ],
       "colour": "black",
@@ -77,6 +95,18 @@
       "path": "A",
       "ends": [
         "esp32.J1-18",
+        "r10.1"
+      ],
+      "colour": "orange",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "SCK_S",
+      "path": "A",
+      "ends": [
+        "r10.2",
+        "hub_a.3",
         "mems.SCL"
       ],
       "colour": "orange",
@@ -88,6 +118,18 @@
       "path": "A",
       "ends": [
         "esp32.J1-17",
+        "r11.1"
+      ],
+      "colour": "blue",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "MOSI_S",
+      "path": "A",
+      "ends": [
+        "r11.2",
+        "hub_a.4",
         "mems.SDA"
       ],
       "colour": "blue",
@@ -99,6 +141,18 @@
       "path": "A",
       "ends": [
         "esp32.J1-19",
+        "r12.1"
+      ],
+      "colour": "green",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "MISO_S",
+      "path": "A",
+      "ends": [
+        "r12.2",
+        "hub_a.2",
         "mems.SDO"
       ],
       "colour": "green",
@@ -110,6 +164,18 @@
       "path": "A",
       "ends": [
         "esp32.J1-16",
+        "r13.1"
+      ],
+      "colour": "purple",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "CS_S",
+      "path": "A",
+      "ends": [
+        "r13.2",
+        "hub_a.5",
         "mems.CS"
       ],
       "colour": "purple",
@@ -132,7 +198,10 @@
       "path": "B",
       "ends": [
         "piezo.ceramic",
+        "hub_b.1",
         "r1.1",
+        "d3.anode",
+        "d4.cathode",
         "c1.1"
       ],
       "colour": "red",
@@ -144,7 +213,10 @@
       "path": "B",
       "ends": [
         "piezo.brass",
+        "hub_b.2",
         "r1.2",
+        "d3.cathode",
+        "d4.anode",
         "trs.sleeve"
       ],
       "colour": "black",
@@ -178,7 +250,10 @@
       "path": "B",
       "ends": [
         "piezo.ceramic",
+        "hub_b.1",
         "r1.1",
+        "d3.anode",
+        "d4.cathode",
         "umc.in3_tip"
       ],
       "colour": "red",
@@ -190,7 +265,10 @@
       "path": "B",
       "ends": [
         "piezo.brass",
+        "hub_b.2",
         "r1.2",
+        "d3.cathode",
+        "d4.anode",
         "umc.in3_sleeve"
       ],
       "colour": "black",
@@ -365,6 +443,17 @@
       "path": "sync",
       "ends": [
         "esp32.J1-5",
+        "r14.1"
+      ],
+      "colour": "yellow",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "BTN_SYNC_S",
+      "path": "sync",
+      "ends": [
+        "r14.2",
         "sw1.1"
       ],
       "colour": "yellow",
@@ -376,6 +465,17 @@
       "path": "sync",
       "ends": [
         "esp32.J1-6",
+        "r15.1"
+      ],
+      "colour": "blue",
+      "setup": null,
+      "star": false
+    },
+    {
+      "name": "BTN_MARK_S",
+      "path": "sync",
+      "ends": [
+        "r15.2",
         "sw2.1"
       ],
       "colour": "blue",

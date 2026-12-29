@@ -32,7 +32,7 @@ export function drawingFor(id, setup) {
   const audio = setup === 'one_box' ? 'audio-one-box' : 'audio-small-box';
   if (id === 'taptic') return 'sensor-placement';
   if (id === 'lightning_adapter' || id === 'laptop') return audio;
-  if (id === 'piezo' || id === 'putty') return 'sensor-placement';
-  const { path } = COMPONENT_DB[id];
+  if (id === 'piezo' || id === 'mount_tape') return 'sensor-placement';
+  const { path } = COMPONENT_DB[id];   // the hub and its plugs lead to the accelerometer's drawing
   return { A: 'path-a-mems-spi', B: setup === 'one_box' ? audio : 'path-b-piezo-audio', C: 'path-c-piezo-adc', S: 'buttons-and-sync', P: audio }[path] ?? null;
 }

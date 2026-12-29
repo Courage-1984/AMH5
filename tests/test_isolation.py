@@ -6,8 +6,15 @@ import math
 
 import pytest
 
-from amh5.config import CRADLE, DEVICE, PHONE, Rect
-from amh5.isolation import level_error_db, lift_off_force_n, modes, modulus_for_kpa, press_dip_mm
+from amh5.config import CRADLE, DEVICE, MOUNT_LAYER_MM, PARTS, PHONE, PUTTY_LAYER_MM, Rect
+from amh5.isolation import (
+    level_error_db,
+    lift_off_force_n,
+    modes,
+    modulus_for_kpa,
+    mount_resonance_hz,
+    press_dip_mm,
+)
 
 #: One big pad centred under the phone, so that its swings are known in closed form.
 CENTRED = (Rect.centred(PHONE.width_mm / 2, PHONE.length_mm / 2, 60, 120),)
@@ -46,6 +53,14 @@ def test_pads_barely_change_the_level_in_the_haptic_band() -> None:
     assert level_error_db(CRADLE.pad_resonance_hz[1], 80) < 1.0  # gate 7 allows 1.5 dB
     with pytest.raises(ValueError):
         level_error_db(100, 80)
+
+
+def test_thin_tape_holds_the_sensor_far_better_than_putty() -> None:
+    long, wide, _ = PARTS["adxl345"].size_mm
+    dabs = 4 * math.pi * 2.2**2
+    putty = mount_resonance_hz(3.0, dabs, PUTTY_LAYER_MM, 150)
+    tape = mount_resonance_hz(3.0, long * wide, MOUNT_LAYER_MM, 150)
+    assert putty < 300 < 5 * 300 < tape  # putty would ring inside the haptic band
 
 
 def test_typing_does_not_rock_the_phone() -> None:

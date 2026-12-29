@@ -58,15 +58,15 @@ export function axial(parent, x1, x2, z, bodyLength, radius, bodyColour, bands) 
   return part;
 }
 const BAND = [0x11111b, 0x8b4513, 0xd32f2f, 0xfab387, 0xf9e2af, 0x22c55e];
-// *zeros* is the third band: 2 for 1 kΩ, 3 for 10 kΩ, 5 for 1 MΩ.
-export const resistor = (parent, x1, x2, z, zeros) =>
-  axial(parent, x1, x2, z, 6.3, 1.15, 0xd9b98b, [[-1.6, BAND[1]], [-0.6, BAND[0]], [0.4, BAND[zeros]], [1.9, 0xd4af37]]);
+// *zeros* is the third band: 2 for 1 kΩ, 3 for 10 kΩ, 5 for 1 MΩ. *digits* are the first two.
+export const resistor = (parent, x1, x2, z, zeros, digits = [1, 0]) =>
+  axial(parent, x1, x2, z, 6.3, 1.15, 0xd9b98b, [[-1.6, BAND[digits[0]]], [-0.6, BAND[digits[1]]], [0.4, BAND[zeros]], [1.9, 0xd4af37]]);
 
 // Perfboard on 3 mm nylon feet: its top surface is BOARD_TOP above whatever it stands on.
 export const BOARD_TOP = 4.6;
-export function perfboard(parent, width = 32, length = 28) {
+export function perfboard(parent, width = 32, length = 28, foot = 1.5, inset = 2) {
   box(parent, width, 1.6, length, mat(0x6b4f2a, 0.7), 0, BOARD_TOP - 0.8, 0);
-  [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cylinder(parent, 1.5, 3, mat(0xe6e9ef), sx * (width / 2 - 2), 1.5, sz * (length / 2 - 2), 12)));
+  [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cylinder(parent, foot, 3, mat(0xe6e9ef), sx * (width / 2 - inset), 1.5, sz * (length / 2 - inset), 12)));
 }
 export const leg = (name, parent, x, z) => pin(name, parent, x, BOARD_TOP, z);
 

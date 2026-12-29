@@ -432,15 +432,37 @@
       "notes": ""
     },
     "sensor_connector": {
-      "name": "8-way keyed in-line connector pair",
+      "name": "JST XH plugs with side-entry headers, 6-way and 2-way",
       "size_mm": [
-        9.0,
-        18.0,
-        6.0
+        17.4,
+        14.5,
+        6.1
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "Not chosen yet. Size and 2.0 pin spacing are assumptions."
+      "notes": "2.5 pitch, 3 A, for 30 to 22 AWG wire. Length when joined is an assumption."
+    },
+    "hub_breadboard": {
+      "name": "170-point mini breadboard",
+      "size_mm": [
+        47.0,
+        35.0,
+        8.5
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "17 rows"
+    },
+    "fuse": {
+      "name": "Bourns MF-R005 resettable fuse",
+      "size_mm": [
+        8.0,
+        3.1,
+        8.3
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "5.1 pitch"
     },
     "button": {
       "name": "12 mm soft tactile switch with cap",
@@ -559,7 +581,8 @@
       40.0,
       65.0
     ],
-    "electronics_bay_width_mm": 54.0,
+    "hub_width_mm": 56.0,
+    "electronics_bay_width_mm": 36.0,
     "corner_bumper_points": [
       2,
       5
@@ -581,8 +604,7 @@
       68.4,
       80.4
     ],
-    "connector_pitch_mm": 2.0,
-    "connector_first_y_mm": 112.9,
+    "hub_first_row_y_mm": 112.4,
     "button_shelf_width_mm": 24.0,
     "cable_holder_mm": 33.0,
     "pad_resonance_hz": [
@@ -628,10 +650,10 @@
     "height_mm": 28.8,
     "footprint_mm": [
       209.84,
-      172.07
+      210.07
     ]
   },
-  "mount_layer_mm": 1.0,
+  "mount_layer_mm": 0.15,
   "simulation": {
     "click_hz": 150.0,
     "finger_contact_s": 0.12,
@@ -709,9 +731,27 @@
     "sync_pulse_ms": 10,
     "mark_pulse_ms": 2,
     "led_resistor_ohms": 1000.0,
+    "button_series_ohms": 1000.0,
     "pulse_series_ohms": 10000.0,
     "pulse_shunt_ohms": 1000.0,
     "press_blank_s": 0.25
+  },
+  "hub": {
+    "fuse_model": "Bourns MF-R005 or equal",
+    "fuse_hold_ma": 50.0,
+    "fuse_trip_ma": 100.0,
+    "fuse_min_ohms": 7.3,
+    "fuse_max_ohms": 22.0,
+    "signal_series_ohms": 220.0,
+    "supply_caps_uf": [
+      10.0,
+      0.1
+    ],
+    "piezo_clamp_diode": "1N4148",
+    "board_mm": [
+      47.0,
+      35.0
+    ]
   },
   "audio_setups": {
     "one_box": {
