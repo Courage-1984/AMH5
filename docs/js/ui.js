@@ -291,11 +291,13 @@ function showStep(index) {
   state.lowering = step.lower && state.rig === 'cradle' && !reducedMotion() ? 1 : 0;
   // The guide builds the whole rig, so nothing stays switched off.
   ['A', 'P', 'S', state.paths.C ? 'C' : 'B'].forEach((path) => setPathState(path, true));
-  $('guide-count').textContent = `Step ${index + 1} of ${STEPS.length}`;
+  $('guide-count').textContent = `${index + 1}/${STEPS.length}`;
+  $('guide-count').setAttribute('aria-label', `Step ${index + 1} of ${STEPS.length}`);
   $('guide-title').textContent = step.title;
   $('guide-text').textContent = chosen(step.text);
   $('guide-check').textContent = chosen(step.check);
-  $('guide-drawing').hidden = !step.drawing;
+  $('guide-drawing').disabled = !step.drawing;   // it keeps its place, so that nothing beside it moves
+  $('guide-drawing').title = step.drawing ? 'Circuit drawing for this step' : 'This step has no drawing';
   $('guide-drawing').dataset.drawing = chosen(step.drawing) ?? '';
   $('guide-done').checked = done.has(index);
   $('guide-back').disabled = index === 0;
@@ -595,6 +597,12 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     const [right, down] = ARROWS[e.key], by = THREE.MathUtils.degToRad(e.shiftKey ? 1 : 5);
     turnBy(right * by, down * by);
+    return;
+  }
+  if (guideStep >= 0 && !$('guide').hidden && /^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input[type=range]')) {
+    e.preventDefault();
+    const to = guideStep + (e.key === 'ArrowRight' ? 1 : -1);   // it stops at both ends: only Finish closes the guide
+    if (to >= 0 && to < STEPS.length) showStep(to);
     return;
   }
   if (e.code === 'Space') {   // let Space press the focused control

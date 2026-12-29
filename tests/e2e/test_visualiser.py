@@ -332,7 +332,7 @@ def test_jig_shows_only_when_it_is_needed(page) -> None:
     assert not shown()
     press(page, "#open-guide")
     for step in range(1, 15):
-        assert page.locator("#guide-count").inner_text().startswith(f"Step {step} ")
+        assert page.locator("#guide-count").inner_text().startswith(f"{step}/")
         assert shown() == (page.locator("#guide-title").inner_text() in JIG_STEPS), step
         press(page, "#guide-next")
 
@@ -1763,7 +1763,7 @@ def test_build_guide_walks_through_every_step(page) -> None:
     page.click("#open-guide")
     titles = []
     for step in range(1, 15):
-        assert page.locator("#guide-count").inner_text() == f"Step {step} of 14"
+        assert page.locator("#guide-count").inner_text() == f"{step}/14"
         titles.append(page.locator("#guide-title").inner_text())
         assert page.locator("#guide-check").inner_text()
         assert page.evaluate("window.__AMH5__.state.focus.parts.size") > 0
@@ -1893,7 +1893,7 @@ def test_sensor_wires_come_with_the_sensors(page) -> None:
 def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
     use_audio(page, "one_box")
     press(page, "#open-guide")
-    assert page.locator("#guide-drawing").is_hidden()
+    assert page.locator("#guide-drawing").is_disabled()
     for _ in range(12):
         press(page, "#guide-next")
     assert "input 3" in page.locator("#guide-text").inner_text()
@@ -1916,6 +1916,63 @@ def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
     settle(page)
     assert page.evaluate(IN_SCENE)["faceDown"] is False
     assert page.evaluate("window.__AMH5__.checkClearance().contacts") == []
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("size", [(1366, 768), (1366, 560), (820, 1100), (390, 800)])
+def test_guide_buttons_never_move(page, size) -> None:
+    """Fast clicking must hit the same button on every step."""
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    press(page, "#open-guide")
+    places = """() => ['guide-drawing', 'guide-back', 'guide-next'].concat('close').map((id) => {
+      const el = id === 'close' ? document.querySelector('#guide [data-close]') : document.getElementById(id), r = el.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].map(Math.round);
+    })"""
+    first = page.evaluate(places)
+    drawing, back, next_, close = first
+    assert drawing[0] + drawing[2] <= back[0] and back[0] + back[2] <= next_[0]
+    assert close[0] - (next_[0] + next_[2]) >= 6  # room for a hasty click
+    assert len({box[1] for box in first}) == 1  # one row
+    header = page.locator("#guide header")
+    assert header.evaluate("e => e.scrollWidth <= e.clientWidth")
+    for step in range(2, 15):
+        page.mouse.click(next_[0] + next_[2] / 2, next_[1] + next_[3] / 2)
+        assert page.locator("#guide-count").inner_text() == f"{step}/14"
+        assert page.evaluate(places) == first, step
+    assert page.locator("#guide-next").inner_text() == "Finish"
+    # Scrolling a long step leaves the buttons where they are.
+    page.locator("#guide").evaluate("e => { e.scrollTop = 1000; }")
+    assert page.evaluate(places) == first
+
+
+def test_guide_header_fits_a_touch_laptop(touch_page) -> None:
+    """Fingers get larger buttons there, but the panel is still at the side."""
+    press(touch_page, "#open-guide")
+    header = touch_page.locator("#guide header")
+    assert header.evaluate("e => e.scrollWidth <= e.clientWidth")
+    small = (
+        "[...document.querySelectorAll('#guide button')].filter((b) => b.offsetHeight < 40).length"
+    )
+    assert touch_page.evaluate(small) == 0
+
+
+@pytest.mark.still
+def test_arrow_keys_step_through_the_guide(page) -> None:
+    press(page, "#open-guide")
+    count = page.locator("#guide-count")
+    page.keyboard.press("ArrowLeft")
+    assert count.inner_text() == "1/14"
+    for step in range(2, 15):
+        page.keyboard.press("ArrowRight")
+        assert count.inner_text() == f"{step}/14"
+    page.keyboard.press("ArrowRight")  # the end: the guide stays open
+    assert count.inner_text() == "14/14" and page.locator("#guide").is_visible()
+    page.keyboard.press("ArrowLeft")
+    assert count.inner_text() == "13/14"
+    page.evaluate("window.__AMH5__.select('esp32')")  # a card is open on top of the guide
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("Escape")
+    assert count.inner_text() == "13/14"
 
 
 def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
