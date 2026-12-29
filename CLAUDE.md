@@ -150,7 +150,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Printed cradle — planned main rig** (`printed_cradle`): twelve separate prints, of which each build needs 9 to 11 (`modules_mm`),
+- **Printed cradle — planned main rig** (`printed_cradle`): twelve separate prints (`PRINTS`, sizes in `modules_mm`), of which each build needs 9 to 11,
   each within the Bambu Lab A1's bed. **The phone cradle stands alone:** nothing but its own arm touches it, and
   only loose sensor wires cross the `20 mm` gap to the electronics base, which carries a hub tray, an
   ESP32 tray, the Path C tray (build 2) and the sync board. The button pod, the mixer tray (not with the UMC404HD) and the card tray
@@ -158,7 +158,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   towards the laptop. No dovetails. PETG first, PLA+ second. The cradle is a shell
   holding the phone screen-up on six soft pads and corner bumpers with no hard contact. Its slot for
   the sensor wires is open at the top, so the phone lifts out with its sensors on; the hatch rests on
-  a `2 mm` ledge, held by two turn-buttons on countersunk nylon screws (in the gaps between the bottom pads,
+  a `2 mm` seat sloped at 45°, hooks over the floor at one end, and is held by two turn-buttons on countersunk nylon screws (in the gaps between the bottom pads,
   `1 mm` above the desk, still attached when open). A sensor jig sets both sensors by their outer edges, and
   comes off before a take. Starting
   parameters are `CradleSpec` in `config.py`; no print files yet. Its foam must be very soft
@@ -166,9 +166,16 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   visualiser's default rig. A tap of about `0.5 N` at the
   screen's top right corner (above the camera) starts to lift the phone, by calculation: keep touch
   events there (such as Control Centre) out of cradle takes.
+- **Rules for every print**, checked cell by cell by `PRINT_CHECK`, `PRINT_CLASHES` and `BOARD_PLAY` in the
+  browser tests: one piece, marked with its own name (`PrintSpec.label`), no supports (lips reach out `1 mm`
+  at most, other slopes are 45°), walls and hole margins of `1.2 mm` or more, no overlap with another print, no
+  rubber foot over a slot or a screw, and stops on all four sides of every board, so that pulling a plug
+  never drags it. The ESP32-S3's end stop is on the half without the USB cable. Every cable is tied down in a
+  U-shaped block (`cableRest()`) with slots for a `4 mm` strip of hook-and-loop. Build prints only from
+  `block()`, `wedge()` and `post()` in `js/cradle.js`: the check reads their shapes.
 - **Lightning adapter** (`ADAPTER`): the owner's own Apple part, `82 mm` overall and read from photos (`±3 mm`,
   not final). Only `28.5 mm` of it bends, so it always runs straight out from the port. On the cradle a
-  separate arm (two pegs and a nylon screw on the cradle's lip) carries its socket in an open foam saddle at
+  separate arm (two pegs and two nylon screws on the cradle's lip) carries its socket in an open foam saddle at
   the settled port's height, set by hand `4 mm` (`3–4.5`) short of full stretch, so the cable bows and never
   pulls. The saddle takes `78–86 mm` adapters. Nothing hard may touch the adapter. The audio lead is tied at
   the arm's end. The arm's foot is soft foam, so the four rubber feet always carry the cradle.

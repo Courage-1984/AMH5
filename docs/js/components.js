@@ -37,7 +37,7 @@ const parts = rig.parts;
 const SHORT = {
   phone: ['iPhone 14 Plus', 'The phone being measured, without a case.', [`${PHONE_SIZE} mm`, `${device.mass_g} g`]],
   taptic: ['Taptic Engine', 'Makes the vibration you feel.', ['Lower right from rear', `~${lra.x_max_mm - lra.x_min_mm} × ${lra.y_max_mm - lra.y_min_mm} mm`]],
-  cradle_shell: ['Phone cradle', 'Holds the phone screen-up without hard contact.', ['Stands alone', 'Soft pads', 'Not print-ready']],
+  cradle_shell: ['Phone cradle', 'Holds the phone screen-up without hard contact.', ['Stands alone', 'Soft pads', 'No supports']],
   cradle_pads: ['Pads', 'Stop vibration reaching the shell.', [`Target ${rig.cradle.pad_resonance_hz.join('–')} Hz`]],
   cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', ['Two turn-buttons', `${rig.cradle.min_clearance_mm} mm clearance`]],
   sensor_connector: ['Sensor plugs', 'Unplug the sensors so the phone lifts out.', ['6-way and 2-way', 'Keyed', 'JST XH']],
@@ -212,8 +212,8 @@ export const COMPONENT_DB = {
     name: 'Phone Cradle',
     path: 'mech', badge: 'Main Rig',
     role: 'Holds the phone screen-up and usable. The phone floats on soft pads and never touches hard plastic, which would damp it and add rattle. Nothing else touches it. The slot for the sensor wires is open at the top, so the phone lifts out with its plugs still on.',
-    spec: `Phone bay: ${rig.cradle.bay_outside_mm.map((v) => v.toFixed(0)).join(' × ')} mm outside | Height: ${rig.cradle.height_mm.toFixed(1)} mm\nWalls end ${rig.cradle.wall_drop_mm} mm lower than the model's glass: the real phone settles into its foam\nGap to phone: ${rig.cradle.wall_gap_mm} mm | Wall and floor: ${rig.cradle.wall_mm} mm\nCavity under the rear glass: ${rig.cradle.cavity_depth_mm} mm`,
-    safety: 'Starting dimensions, not print-ready. Lock and measure the parts first. Use nylon or brass fasteners near the phone, never steel or magnets.'
+    spec: `On the printer: ${rig.prints.phone_cradle.on_bed.toLowerCase()}, no supports\nPhone bay: ${rig.cradle.bay_outside_mm.map((v) => v.toFixed(0)).join(' × ')} mm outside | Height: ${rig.cradle.height_mm.toFixed(1)} mm\nWalls end ${rig.cradle.wall_drop_mm} mm lower than the model's glass: the real phone settles into its foam\nGap to phone: ${rig.cradle.wall_gap_mm} mm | Wall and floor: ${rig.cradle.wall_mm} mm\nCavity under the rear glass: ${rig.cradle.cavity_depth_mm} mm`,
+    safety: 'Measure the real parts before you print. Use nylon or brass fasteners near the phone, never steel or magnets.'
   },
   cradle_pads: {
     name: 'Printed Cradle: Soft Pads',
@@ -225,8 +225,8 @@ export const COMPONENT_DB = {
   cradle_hatch: {
     name: 'Printed Cradle: Sensor Hatch',
     path: 'mech', badge: 'Main Rig',
-    role: 'A removable plate under the sensors, so they can be reached without lifting the phone out. It rests against a ledge, two tongues hold one end, and two turn-buttons hold the other. Turn them outwards with a finger and the plate drops out.',
-    spec: `Ledge: ${rig.cradle.hatch_ledge_mm} mm all round\nClearance around sensors and wires: at least ${rig.cradle.min_clearance_mm} mm`,
+    role: 'A removable plate under the sensors, so they can be reached without lifting the phone out. It lies in a sloped seat, hooks over the floor at one end, and two turn-buttons hold the other. Turn them outwards with a finger, and it swings down and out.',
+    spec: `Size: ${rig.cradle.modules_mm.sensor_hatch.map((v) => Math.round(v)).reverse().join(' × ')} mm\nOn the printer: ${rig.prints.sensor_hatch.on_bed.toLowerCase()}, no supports\nSeat: ${rig.cradle.hatch_ledge_mm} mm, sloped at 45°\nClearance around sensors and wires: at least ${rig.cradle.min_clearance_mm} mm`,
     safety: 'Nothing on the phone may touch the hatch: it would become part of the measurement.'
   },
   sensor_connector: {

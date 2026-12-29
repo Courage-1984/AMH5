@@ -28,8 +28,9 @@ const clamp = (name, way) => ({
   spec: `Type: ${hub.piezo_clamp_diode}\nThis one: ${way}\nThe black band marks the cathode`, buy: `One ${hub.piezo_clamp_diode}`, safety: 'The two bands must point opposite ways. The same way round would clip half of every spike only.'
 });
 
-const PRINTED = 'Printed: no print files yet. PETG first choice, PLA+ second';
-const sizeOf = (module) => cradle.modules_mm[module].map((v) => Math.round(v)).reverse().join(' × ') + ' mm';
+const PRINTED = 'Printed: PETG first choice, PLA+ second';
+const sizeOf = (module) => `${cradle.modules_mm[module].map((v) => Math.round(v)).reverse().join(' × ')} mm\nOn the printer: ${rig.prints[module].on_bed.toLowerCase()}, no supports`;
+const TIE = 'a strip of hook-and-loop tape, cut 4 mm wide';
 
 export const SMALL_PARTS = {
   // On the phone
@@ -123,7 +124,7 @@ export const SMALL_PARTS = {
   // The other prints
   cradle_arm: {
     card: ['Cradle arm', 'Carries the Lightning adapter straight out from the port.', ['Screws to the cradle', 'Foam saddle', 'Strain relief']], path: 'mech', name: 'Arm for the Lightning Adapter',
-    role: 'The adapter has too little cable to bend aside, so it runs straight out. The arm is a print of its own, because in one piece with the cradle it would not fit the printer. It sits over two pegs on the cradle\'s lip, and one nylon screw holds it. The audio lead is tied at its far end, beyond its own plug, so a tug stops there and not at the phone.',
+    role: 'The adapter has too little cable to bend aside, so it runs straight out. The arm is a print of its own, because in one piece with the cradle it would not fit the printer. It sits over two pegs on the cradle\'s lip, and two nylon screws close to the wall hold it. Its ribs run over that joint, where a push on the far end bends it most. The audio lead is tied at its far end, beyond its own plug, so a tug stops there and not at the phone.',
     spec: `Size: ${sizeOf('cradle_arm')}\nStrain relief: ${cradle.arm_clamp_mm} mm from the phone, which leaves room for a plug of up to ${rig.adapter.lead_plug_mm[1]} mm`, buy: PRINTED, safety: 'Nothing hard may touch the adapter. To lift the phone out, pull the audio lead out of the adapter first; the adapter lifts out with the phone.'
   },
   adapter_saddle: {
@@ -148,17 +149,17 @@ export const SMALL_PARTS = {
   },
   hub_tray: {
     card: ['Hub tray', 'Holds the sensor hub beside the phone.', ['Lifts out', 'Breadboard or soldered']], path: 'mech', name: 'Hub Tray',
-    role: 'Four tabs hold the hub board by its ends. The 170-point breadboard and the soldered board have the same outline, so either drops into the same place. The tray sits on two pegs and one nylon screw holds it.',
-    spec: `Size: ${sizeOf('hub_tray')}`, buy: PRINTED, safety: 'Trim a breadboard\'s side lugs if it has any: they would not fit between the tabs.'
+    role: 'Stops at all four corners keep the hub in place, also when you pull a sensor plug. The 170-point breadboard and the soldered board have the same outline, so either drops into the same place. The tray sits on two pegs and one nylon screw holds it.',
+    spec: `Size: ${sizeOf('hub_tray')}`, buy: PRINTED, safety: 'Trim a breadboard\'s side lugs if it has any: they would not fit between the stops.'
   },
   esp32_tray: {
-    card: ['ESP32 tray', 'Holds the ESP32-S3 under three hooks.', ['Lifts out']], path: 'mech', name: 'ESP32-S3 Tray',
-    role: 'A small print of its own, because makers cut these boards to different sizes. It sits on two pegs and one nylon screw holds it.',
-    spec: `Size: ${sizeOf('esp32_tray')}`, buy: PRINTED, safety: 'Measure your own board first, and change only this tray if it does not fit.'
+    card: ['ESP32 tray', 'Holds the ESP32-S3, also when you unplug USB.', ['Three hooks', 'End stop']], path: 'mech', name: 'ESP32-S3 Tray',
+    role: 'A small print of its own, because makers cut these boards to different sizes. Three hooks hold the board down and two guides hold its sides. A wall behind it takes the pull when you unplug the USB cable. The tray sits on two pegs and one nylon screw holds it.',
+    spec: `Size: ${sizeOf('esp32_tray')}`, buy: PRINTED, safety: 'Measure your own board first. The wall is on the half without the USB cable: if your two sockets are the other way round, print this tray mirrored.'
   },
   path_c_tray: {
     card: ['Path C tray', 'Holds the Path C board by its ends.', ['Path C only', 'Lifts out']], path: 'mech', name: 'Path C Tray',
-    role: 'Four tabs hold the board, clear of the ESP32-S3\'s antenna. The piezo\'s plug goes in on the side of the phone. The tray sits on two pegs and one nylon screw holds it.',
+    role: 'Stops on all sides hold the board, clear of the ESP32-S3\'s antenna. The piezo\'s plug goes in on the side of the phone. The tray sits on two pegs and one nylon screw holds it.',
     spec: `Size: ${sizeOf('path_c_tray')}`, buy: PRINTED, safety: 'Print it only if the ESP32-S3 records the piezo.'
   },
   pathc_plug: {
@@ -168,17 +169,17 @@ export const SMALL_PARTS = {
   },
   button_pod: {
     card: ['Button pod', 'Keeps button presses away from the phone.', ['Stands on its own', `Lead ${cradle.button_pod_lead_mm.join('–')} mm`]], path: 'S', name: 'Button Pod',
-    role: 'A small box on the desk with SYNC, MARK and the light. Only its soft lead joins it to the rig, so a press should hardly reach the phone. The bench check measures how much still does.',
+    role: 'A small box on the desk with SYNC, MARK and the light. Only its soft lead joins it to the rig, so a press should hardly reach the phone. The bench check measures how much still does. Its lead is tied down where it comes in.',
     spec: `Size: ${sizeOf('button_pod')}`, buy: PRINTED, safety: 'Put it where your hand rests, and never lean it against the cradle.'
   },
   mixer_tray: {
-    card: ['Mixer tray', 'Holds the mixer board, away from the phone.', ['Not with UMC404HD', 'Clear lid']], path: 'mech', name: 'Mixer Tray',
-    role: 'Keeps the mixer still on the desk. Its two walls dip where the plugs go in, so the phone\'s lead and the sync lead arrive from opposite sides. The mixed sound leaves at the back, towards the audio box.',
-    spec: `Size: ${sizeOf('mixer_tray')}\nLow at the back, where the lead leaves`, buy: `${PRINTED}. The lid can be any clear plastic`, safety: 'The UMC404HD needs no mixer, so do not print this for it.'
+    card: ['Mixer tray', 'Holds the mixer board, away from the phone.', ['Not with UMC404HD']], path: 'mech', name: 'Mixer Tray',
+    role: 'Keeps the mixer still on the desk. Its two walls dip where the plugs go in, so the phone\'s lead and the sync lead arrive from opposite sides. Stops keep the board in place when you pull a plug. The mixed sound leaves at the back, where its lead is tied down before it reaches the solder.',
+    spec: `Size: ${sizeOf('mixer_tray')}\nLow at the back, where the lead leaves`, buy: PRINTED, safety: 'The UMC404HD needs no mixer, so do not print this for it.'
   },
   card_tray: {
     card: ['Card tray', 'Holds the sound card and its plug.', ['Sound card only']], path: 'mech', name: 'Sound Card Tray',
-    role: 'Keeps the piezo\'s own sound card still, so its lead cannot drag it about. The USB cable leaves at the back.',
+    role: 'Keeps the piezo\'s own sound card still: two clips hold it down, and a stop at each corner keeps it there when a plug is pulled. The USB cable leaves at the back.',
     spec: `Size: ${sizeOf('card_tray')}\nLow at the back, where the cable leaves`, buy: PRINTED, safety: 'Measure your sound card before printing it.'
   },
   sensor_jig: {
@@ -225,12 +226,12 @@ export const SMALL_PARTS = {
     buy: `One sheet of at least 25 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
   },
   board_hooks: {
-    card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Three hooks', 'Two rests']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
-    role: 'The board stands on two rests and clips under three small hooks, clear of its antenna and USB sockets.', spec: `Printed with the ESP32 tray\nPosts: ${cradle.esp32_post_mm} mm thick, wider at the root`, safety: 'Measure your own board first: sizes differ between makers.'
+    card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Three hooks', 'Two guides', 'End stop']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
+    role: 'The board stands on two rests and clicks under three small hooks, sloped on top and flat below. Two guides and a wall behind the USB end stop it sliding or swinging when the cable is pulled.', spec: `Printed with the ESP32 tray\nPosts: ${cradle.esp32_post_mm} mm thick, wider at the root`, safety: 'Measure your own board first: sizes differ between makers.'
   },
   cable_clips: {
-    card: ['Cable clips', 'Take the strain off wires and cables.', ['ESP32 wires', 'USB', 'Sensor wires']], path: 'mech', name: 'Printed Cable Clips',
-    role: 'A tugged cable would move the phone and spoil the take. Each cable is held once, by the print it leaves: the sensor wires on the rail outside the cradle, the audio lead at the end of the cradle\'s arm, and the ESP32 wires, USB cable and pod lead on the electronics base. A slot beside each clip takes a hook-and-loop tie.',
+    card: ['Cable clips', 'Take the strain off wires and cables.', ['USB', 'Pod and piezo', 'Sensor wires']], path: 'mech', name: 'Printed Cable Clips',
+    role: `A tugged cable would move the phone and spoil the take, or tear a soldered joint. Each cable is tied down once, by the print it leaves: the sensor wires on the rail outside the cradle, the audio lead at the end of the cradle's arm, and the USB cable, pod lead and piezo cable each in a block on the electronics base. The button pod and the mixer tray have one too. Slots beside each take ${TIE}.`,
     spec: 'Printed with the cradle, its arm and the base', safety: 'Leave loose curves in the sensor wires: a tight wire acts as a spring.'
   },
   card_holder: {
@@ -359,7 +360,7 @@ export const SMALL_PARTS = {
 export const BUY = {
   phone: 'Your own phone, without its case',
   taptic: 'Built into the phone',
-  cradle_shell: 'Printed: no print files yet. Nylon or brass M2–M3 screws',
+  cradle_shell: 'Printed: PETG first choice, PLA+ second. Two nylon M3 × 6 mm screws for the arm',
   cradle_pads: 'Very soft open-cell foam, 16–32 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
   cradle_hatch: 'Printed. Its two turn-buttons are listed under their own name',
   sensor_connector: 'JST XH: one 6-way and one 2-way set, each with a side-entry header, housing and crimped leads. Buy ready-crimped leads unless you own the crimping tool',

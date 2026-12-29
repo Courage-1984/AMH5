@@ -163,25 +163,26 @@ The piezo disc itself is needed for every build. C1, the TRS plug and the sound 
 ## Printed parts
 
 Twelve separate prints, of which no build needs all. Only the arm for the Lightning adapter is joined to the phone
-cradle, so a knock or a tug on any other one does not reach the phone through plastic. Sizes are starting values: there are no print files yet. All of
-them fit the Bambu Lab A1's 256 mm bed.
+cradle, so a knock or a tug on any other one does not reach the phone through plastic. Every print is marked with its own name, is
+one piece, and needs no supports. All fit the Bambu Lab A1's 256 mm bed. Sizes may still change once the real
+parts are measured (gate 1).
 
-| Print | Size (W × L) | Builds | Holds |
-| --- | --- | --- | --- |
-| Phone cradle | 94 × 193 mm | all | The phone, on foam. The slot for the sensor wires is open at the top |
-| Cradle arm | 30 × 120 mm | all | The Lightning adapter in a foam saddle, and the audio lead at its end. In one piece with the cradle it would not fit the bed |
-| Sensor hatch | 61 × 40 mm | all | Closes the opening under the sensors |
-| Hatch button, print two | 8 × 16 mm | all | Turns over the hatch to hold it shut |
-| Electronics base | 114 × 118 mm | all | Its trays and the sync board |
-| Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board |
-| ESP32 tray | 34 × 84 mm | all | The ESP32-S3 |
-| Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna |
-| Button pod | 62 × 46 mm | all | SYNC, MARK and the light. Stands on its own |
-| Mixer tray | 50 × 48 mm | 1, 2, 3 | The mixer |
-| Card tray | 35 × 96 mm | 3 | The USB sound card |
-| Sensor jig | 72 × 45 mm | all | Nothing: it sets both sensors in place, and comes off before a take |
+| Print | Size (W × L) | Builds | Holds | Lies on the printer |
+| --- | --- | --- | --- | --- |
+| Phone cradle | 94 × 193 mm | all | The phone, on foam. The slot for the sensor wires is open at the top | Floor down |
+| Cradle arm | 30 × 120 mm | all | The Lightning adapter in a foam saddle, and the audio lead at its end | Flat underside down |
+| Sensor hatch | 61 × 40 mm | all | Closes the opening under the sensors | Outside face down |
+| Hatch button, print two | 8 × 16 mm | all | Turns over the hatch to hold it shut | Plain face down, countersink up |
+| Electronics base | 114 × 118 mm | all | Its trays and the sync board | Floor down |
+| Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board | Floor down |
+| ESP32 tray | 34 × 78 mm | all | The ESP32-S3 | Floor down |
+| Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna | Floor down |
+| Button pod | 68 × 46 mm | all | SYNC, MARK and the light. Stands on its own | Floor down |
+| Mixer tray | 50 × 48 mm | 1, 2, 3 | The mixer | Floor down |
+| Card tray | 35 × 96 mm | 3 | The USB sound card | Floor down |
+| Sensor jig | 72 × 45 mm | all | Nothing: it sets both sensors in place, and comes off before a take | Flat plate down, hooks up |
 
-Leave 20 mm between the cradle's wall and the electronics base (15 mm at the wire rail). Every audio box
+Leave 20 mm between the cradle's wall and the electronics base (12 mm at the wire rail). Every audio box
 stands on the desk by itself, with its inputs towards you and its USB cable towards the laptop.
 
 **Sync between the phone's sound and the piezo.** With the sound card these two have separate clocks, so
@@ -198,10 +199,9 @@ Buy these with the rig, so that the design uses their real sizes.
 | Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 12 to 20 | Four under each print that stands on the desk. Buy 25. They stop sliding and let air reach the vents. |
 | Foam saddle and foam foot | same foam: 15 × 6 mm, two of 4 × 4 mm, all 11.5 mm long; and 12 × 12 mm, 6.5 mm tall | 1 set | For the arm. The saddle holds the adapter's socket; the foot steadies the arm while the rubber feet carry the cradle. |
 | Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
-| Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One at each tie slot, where a cable leaves a print. |
-| Screws | Nylon, M3 × 6 mm | 3 or 4 | One holds each tray to the electronics base, and one the arm to the cradle. Buy 10. Non-magnetic. |
+| Hook-and-loop tape | the kind that sticks to itself, any width | 0.5 m | Cut into strips 4 mm wide and about 100 mm long, to fit the 5 × 2.5 mm slots. Up to seven are needed: one wherever a cable is tied down. |
+| Screws | Nylon, M3 × 6 mm | 4 or 5 | One holds each tray to the electronics base, and two hold the arm to the cradle. They cut their own thread. Buy 10. Non-magnetic. |
 | Screws, countersunk | Nylon, M3 × 8 mm | 2 | One for each hatch button. They cut their own thread in a hole of about 2.6 mm. Buy 10. |
-| Clear lid | 1 mm clear plastic, about 38 × 44 mm | 1 | Over the mixer. |
 
 ### What holds each part
 
@@ -209,18 +209,19 @@ Buy these with the rig, so that the design uses their real sizes.
 | --- | --- |
 | Phone | Six foam pads and six foam bumpers. Nothing hard touches it. |
 | Lightning adapter | Its plug in the phone, and its socket loosely in a foam saddle. Nothing hard touches it |
-| Cradle arm | Two pegs and one nylon screw, on the cradle's lip |
+| Cradle arm | Two pegs and two nylon screws, on the cradle's lip |
 | Sensors | Thin removable double-sided tape |
-| Hub board, Path C board | Four printed tabs on their trays |
-| ESP32-S3 | Two rests and three printed hooks on its tray |
+| Hub board, Path C board | Printed stops on all four sides, on their trays |
+| ESP32-S3 | Two rests, three hooks, two guides, and a wall behind the USB end that takes the pull of the cable |
 | Trays on the base | Two pegs and one nylon screw each |
-| Sync board | Foam tape, in its strip of the electronics base |
-| Hatch | A 2 mm ledge, two tongues and two turn-buttons |
+| Sync board | Foam tape under it, between the base's outer wall and printed stops |
+| Hatch | A sloped seat, a hook at one end and two turn-buttons at the other |
 | Hatch buttons | A nylon screw each, up into a boss inside the cradle. They stay on when open |
 | UMC202HD, UCA222, UMC404HD | Their own weight, on the desk |
-| USB sound card | Two printed clips |
-| Mixer | Foam tape, in its own tray |
-| Cables | One printed clip and one tie each, on the print the cable leaves |
+| USB sound card | Two clips with lips, and a stop at each corner |
+| Mixer | Foam tape under it, between printed stops |
+| Pod board | Printed stops in the pod |
+| Cables | One rail or U-shaped block each, and a strip of hook-and-loop, on the print the cable leaves or enters |
 
 ### Where foam tape helps, and where it does harm
 

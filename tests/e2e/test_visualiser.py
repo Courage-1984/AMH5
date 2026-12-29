@@ -28,6 +28,8 @@ from amh5.config import (
     PARTS,
     PHONE,
     PLACEMENT_A,
+    PRINT_BED_MM,
+    PRINTS,
     SIDE_WALL_KEEPOUT_WIDTH_MM,
     SIMULATION,
     SensorModel,
@@ -260,10 +262,10 @@ def test_wires_stay_attached_through_explode_and_rig_changes(page, setup, path_c
 
 
 # Largest distance from either end of a cable's jacket to a wire that runs inside it.
-JACKET_GAPS = """() => window.__AMH5__.jackets().flatMap(({ part, curve, wires }) => wires.map((w) => {
+JACKET_GAPS = """() => window.__AMH5__.jackets().flatMap(({ part, curve, radius, wires }) => wires.map((w) => {
   const path = Array.from({ length: 1201 }, (_, i) => w.curve.getPoint(i / 1200));
   const gap = (t) => { const end = curve.getPoint(t); return Math.min(...path.map((p) => p.distanceTo(end))); };
-  return { part, net: w.net.name, gap: Math.max(gap(0), gap(1)) };
+  return { part, net: w.net.name, gap: Math.max(gap(0), gap(1)), radius };
 }))"""
 
 
@@ -291,7 +293,7 @@ def test_cable_jackets_follow_their_wires_between_all_setups(page, rig) -> None:
         settle(page)
         found = page.evaluate(JACKET_GAPS)
         assert {f["part"] for f in found} == ({"pod_lead"} if b[1] else {"pod_lead", "piezo_lead"})
-        assert [f for f in found if f["gap"] > 1.3] == [], (a, b)
+        assert [f for f in found if f["gap"] > f["radius"]] == [], (a, b)
     assert changes >= set(itertools.permutations(SETUPS, 2))
 
 
@@ -1359,7 +1361,7 @@ def test_every_print_stands_clear_of_the_cradle_on_its_own_feet(page) -> None:
     for name in (*standing, "hub_tray", "esp32_tray", "path_c_tray"):
         assert gap_between(boxes["cradle_shell"], boxes[name]) >= 10, name
     base = gap_between(boxes["cradle_shell"], boxes["electronics_base"])
-    assert base == pytest.approx(CRADLE.cradle_gap_mm - 5, abs=0.05)  # less the rail for the wires
+    assert base == pytest.approx(CRADLE.cradle_gap_mm - CRADLE.wire_rail_mm[1], abs=0.05)
     # Each print is drawn at the size the parts list and the print bed check use.
     names = dict.fromkeys(standing, 0) | {"cradle_arm": 0, "sensor_jig": 0.6}
     for name, slack in names.items():
@@ -1405,27 +1407,29 @@ def test_shell_off_hides_every_print(page) -> None:
     assert page.evaluate(prints) == 0
 
 
-def test_hatch_rests_on_its_ledge_and_the_slot_is_open(page) -> None:
+def test_hatch_lies_in_its_sloped_seat_and_the_slot_is_open(page) -> None:
     found = page.evaluate(
         """() => {
-          const A = window.__AMH5__, { solids, channel, rearGlassY, outerX } = A.cradle;
-          const boxes = (name) => solids.filter((s) => s.name === name).map((s) => [s.box.min.toArray(), s.box.max.toArray()]);
-          const middle = (channel.zMin + channel.zMax) / 2;
+          const A = window.__AMH5__, { solids, channel, outerX, hatch, shell } = A.cradle;
           // Anything of the shell in the slot, from the top of the rail upwards.
-          const inSlot = solids.filter(({ box: b }) => b.min.x < -outerX + 1 && b.max.x > -outerX - 6 && b.max.y > A.cradle.railTop + 0.01 && b.min.z < channel.zMax - 0.1 && b.max.z > channel.zMin + 0.1);
-          return { hatch: boxes('hatch'), floor: boxes('floor'), inSlot: inSlot.length, middle, rearGlassY };
+          const inSlot = solids.filter(({ box: b }) => b.min.x < -outerX + 1 && b.max.x > -outerX - 9 && b.max.y > A.cradle.railTop + 0.01 && b.min.z < channel.zMax - 0.1 && b.max.z > channel.zMin + 0.1);
+          const shapes = (group) => { const out = []; group.traverse((o) => { if (o.userData.solid) out.push(o.userData.solid); }); return out; };
+          return { inSlot: inSlot.length, hatch: shapes(hatch), floor: shapes(shell).filter((s) => s.y1 <= 6.01) };
         }"""
     )
     assert found["inSlot"] == 0
-    overlap = lambda a, b: [min(a[1][k], b[1][k]) - max(a[0][k], b[0][k]) for k in range(3)]  # noqa: E731
-    flange, _, *tongues = found["hatch"]
-    # Up: the flange meets the step in the floor. Down: tongues above the floor at one end.
-    above = [f for f in found["floor"] if 0 <= f[0][1] - flange[1][1] < 0.2]
-    assert any(min(overlap(flange, f)[0], overlap(flange, f)[2]) > 1.5 for f in above)
-    for tongue in tongues:
-        assert any(
-            0 <= tongue[0][1] - f[1][1] < 0.2 and overlap(tongue, f)[2] > 2 for f in found["floor"]
-        )
+    seat, plate, hook = found["hatch"]
+    slope = CRADLE.hatch_ledge_mm
+    # Three sides narrow upwards at 45°, so that the hatch cannot be pushed in; it is flush above and below.
+    assert seat["y1"] - seat["y0"] == pytest.approx(slope)
+    for i, way in ((0, 1), (1, -1), (3, -1)):
+        assert (seat["top"][i] - seat["bottom"][i]) * way == pytest.approx(slope)
+    assert (seat["y0"], plate["y1"]) == (CRADLE.foot_mm, CRADLE.foot_mm + CRADLE.floor_mm)
+    # At the fourth it hooks over the floor, and cannot fall out there.
+    assert hook["bottom"][2] - hook["top"][2] == pytest.approx(slope)
+    under = [f for f in found["floor"] if f["top"][3] - f["bottom"][3] == pytest.approx(-slope)]
+    assert len(under) == 1 and under[0]["bottom"][3] - hook["top"][2] > 1.5
+    flange = [[0, seat["y0"], seat["bottom"][2]], [0, seat["y1"], seat["bottom"][3]]]
     # At the other end the two buttons, each held by its own screw to the cradle and not to the hatch.
     buttons = """(open) => {
       const A = window.__AMH5__, V = A.THREE.Vector3;
@@ -2883,3 +2887,182 @@ def test_rotate_works_with_a_finger_on_a_small_screen(browser, page_url, size) -
     assert page.evaluate(TURN)["distance"] < after["distance"] * 0.95
     assert page.evaluate("window.__AMH5__.controls.enabled") is True
     context.close()
+
+
+# --- The printed pieces ---
+
+# Fills each print with cells of 0.4 × 0.4 × 0.25 mm and looks at it as a slicer would. The piece lies as it is drawn.
+PRINT_CHECK = """() => {
+  const A = window.__AMH5__, H = 0.4, V = 0.25, out = {};
+  const inside = (s, x, y, z) => {
+    const t = (y - s.y0) / (s.y1 - s.y0);
+    if (t <= 0 || t >= 1) return false;
+    if (s.round) return Math.hypot(x - s.round.x, z - s.round.z) < s.round.radius;
+    const [x0, x1, z0, z1] = s.bottom.map((v, i) => v + (s.top[i] - v) * t);
+    return x > x0 && x < x1 && z > z0 && z < z1 && !s.holes.some((h) => (h.r ? Math.hypot(x - h.x, z - h.z) < h.r : Math.abs(x - h.x) < h.w / 2 && Math.abs(z - h.z) < h.d / 2));
+  };
+  const isWedge = (s) => s.bottom.some((v, i) => Math.abs(v - s.top[i]) > 0.01);
+  A.printOf.forEach((id, group) => {
+    const pieces = [];
+    group.traverse((o) => { if (o.userData.solid) pieces.push(o.userData.solid); });
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    pieces.forEach((s) => [[0, Math.min(s.bottom[0], s.top[0]), Math.max(s.bottom[1], s.top[1])], [1, s.y0, s.y1], [2, Math.min(s.bottom[2], s.top[2]), Math.max(s.bottom[3], s.top[3])]]
+      .forEach(([k, a, b]) => { lo[k] = Math.min(lo[k], a); hi[k] = Math.max(hi[k], b); }));
+    const nx = Math.ceil((hi[0] - lo[0]) / H), ny = Math.ceil((hi[1] - lo[1]) / V), nz = Math.ceil((hi[2] - lo[2]) / H), at = (i, j, k) => (j * nz + k) * nx + i;
+    const cell = new Uint8Array(nx * ny * nz);   // 1: a block, 2: a sloped or round piece only
+    pieces.forEach((s) => {
+      const kind = isWedge(s) || s.round ? 2 : 1, from = (v, k, size) => Math.max(0, Math.floor((v - lo[k]) / size)), upTo = (v, k, size, n) => Math.min(n, Math.ceil((v - lo[k]) / size));
+      for (let j = from(s.y0, 1, V); j < upTo(s.y1, 1, V, ny); j++) for (let k = from(Math.min(s.bottom[2], s.top[2]), 2, H); k < upTo(Math.max(s.bottom[3], s.top[3]), 2, H, nz); k++)
+        for (let i = from(Math.min(s.bottom[0], s.top[0]), 0, H); i < upTo(Math.max(s.bottom[1], s.top[1]), 0, H, nx); i++)
+          if (cell[at(i, j, k)] !== 1 && inside(s, lo[0] + (i + 0.5) * H, lo[1] + (j + 0.5) * V, lo[2] + (k + 0.5) * H)) cell[at(i, j, k)] = kind;
+    });
+    // One piece?
+    const seen = new Uint8Array(cell.length), sizes = [];
+    for (let start = 0; start < cell.length; start++) {
+      if (!cell[start] || seen[start]) continue;
+      const stack = [start]; let size = 0; seen[start] = 1;
+      while (stack.length) {
+        const c = stack.pop(), i = c % nx, k = Math.floor(c / nx) % nz, j = Math.floor(c / nx / nz); size++;
+        [[i > 0, -1], [i < nx - 1, 1], [k > 0, -nx], [k < nz - 1, nx], [j > 0, -nx * nz], [j < ny - 1, nx * nz]].forEach(([ok, step]) => { if (ok && cell[c + step] && !seen[c + step]) { seen[c + step] = 1; stack.push(c + step); } });
+      }
+      sizes.push(size);
+    }
+    // How far anything reaches out over nothing, and the thinnest wall in any layer.
+    let overhang = 0, where = null, thinnest = Infinity, thinAt = null;
+    const spot = (i, j, k) => [lo[0] + (i + 0.5) * H, lo[1] + j * V, lo[2] + (k + 0.5) * H].map((v) => +v.toFixed(1));
+    const run = (i, j, k, di, dk) => { let n = 1; for (const way of [-1, 1]) for (let a = i + way * di, b = k + way * dk; a >= 0 && a < nx && b >= 0 && b < nz && cell[at(a, j, b)]; a += way * di, b += way * dk) { if (++n > 6) return n; } return n; };
+    for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
+      const c = at(i, j, k);
+      if (!cell[c]) continue;
+      if (j > 0 && !cell[c - nx * nz]) {
+        let best = 99;
+        for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) {
+          if (i + a < 0 || i + a >= nx || k + b < 0 || k + b >= nz) continue;
+          const n = at(i + a, j, k + b), d = Math.hypot(a, b) * H;
+          if (d < best && cell[n] && cell[n - nx * nz]) best = d;
+        }
+        if (best > overhang) { overhang = best; where = spot(i, j, k); }
+      }
+      if (cell[c] === 1) { const thin = Math.min(run(i, j, k, 1, 0), run(i, j, k, 0, 1)) * H; if (thin < thinnest) { thinnest = thin; thinAt = spot(i, j, k); } }
+    }
+    // A rubber foot must not cover a slot or the end of a screw.
+    const feet = [], holes = pieces.flatMap((s) => s.holes); let blocked = 0;
+    group.traverse((o) => { if (o.userData.compId === 'cradle_feet') feet.push(o.position); });
+    feet.forEach((f) => holes.forEach((h) => { const dx = Math.max(0, Math.abs(f.x - h.x) - (h.w ?? 2 * h.r) / 2), dz = Math.max(0, Math.abs(f.z - h.z) - (h.d ?? 2 * h.r) / 2); if (Math.hypot(dx, dz) < 4) blocked++; }));
+    const marks = [];
+    group.traverse((o) => { if (o.userData.nameOf) marks.push(o.userData.nameOf); });
+    out[id] = { pieces: pieces.length, parts: sizes.length, sizes: sizes.sort((a, b) => b - a).slice(0, 4), overhang: +overhang.toFixed(2), where, thinnest: +thinnest.toFixed(2), thinAt, marks: [...new Set(marks)], blocked, feet: feet.length, holes: holes.length, size: hi.map((v, k) => +(v - lo[k]).toFixed(1)) };
+  });
+  return out;
+}"""
+
+# Pairs of prints that would have to be in the same place, sampled on a 0.4 mm grid.
+PRINT_CLASHES = """() => {
+  const A = window.__AMH5__, H = 0.4, bad = {};
+  A.world.updateMatrixWorld(true);
+  const all = [];
+  A.printOf.forEach((id, group) => { if (group.visible) group.traverse((o) => { if (o.userData.solid) { const p = A.world.worldToLocal(group.getWorldPosition(new A.THREE.Vector3())); all.push({ id, s: o.userData.solid, p }); } }); });
+  const span = ({ s, p }) => [[Math.min(s.bottom[0], s.top[0]) + p.x, Math.max(s.bottom[1], s.top[1]) + p.x], [s.y0 + p.y, s.y1 + p.y], [Math.min(s.bottom[2], s.top[2]) + p.z, Math.max(s.bottom[3], s.top[3]) + p.z]];
+  const inside = ({ s, p }, X, Y, Z) => {
+    const x = X - p.x, y = Y - p.y, z = Z - p.z, t = (y - s.y0) / (s.y1 - s.y0);
+    if (t <= 0 || t >= 1) return false;
+    if (s.round) return Math.hypot(x - s.round.x, z - s.round.z) < s.round.radius;
+    const [x0, x1, z0, z1] = s.bottom.map((v, i) => v + (s.top[i] - v) * t);
+    return x > x0 && x < x1 && z > z0 && z < z1 && !s.holes.some((h) => (h.r ? Math.hypot(x - h.x, z - h.z) < h.r : Math.abs(x - h.x) < h.w / 2 && Math.abs(z - h.z) < h.d / 2));
+  };
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+    if (a.id === b.id) return;
+    const [p, q] = [span(a), span(b)], both = [0, 1, 2].map((k) => [Math.max(p[k][0], q[k][0]), Math.min(p[k][1], q[k][1])]);
+    if (both.some(([from, to]) => to - from < 0.02)) return;
+    const steps = both.map(([from, to]) => Math.max(1, Math.ceil((to - from) / H)));
+    for (let i = 0; i < steps[0]; i++) for (let j = 0; j < steps[1]; j++) for (let k = 0; k < steps[2]; k++) {
+      const [x, y, z] = [i, j, k].map((n, axis) => both[axis][0] + (n + 0.5) * (both[axis][1] - both[axis][0]) / steps[axis]);
+      if (inside(a, x, y, z) && inside(b, x, y, z)) { bad[`${a.id} / ${b.id}`] = [x, y, z].map((v) => +v.toFixed(1)); return; }
+    }
+  }));
+  return bad;
+}"""
+
+# How far each board can be pushed along the desk before a printed stop holds it. 9: nothing does.
+BOARD_PLAY = """async () => {
+  const A = window.__AMH5__, T = A.THREE, { hub } = await import('./js/hub.js'), { mixer } = await import('./js/audio.js'), { controlBoard, podBoard } = await import('./js/controls.js');
+  A.world.updateMatrixWorld(true);
+  const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const boxOf = (o) => { const b = new T.Box3().setFromObject(o); b.min.divideScalar(A.MM); b.max.divideScalar(A.MM); return b; };
+  const flattest = (group) => { let best = null, area = 0; group.traverse((o) => { if (!shown(o) || o.geometry?.type !== 'BoxGeometry') return; const { width, height, depth } = o.geometry.parameters; if (height < 9 && width * depth > area) { area = width * depth; best = o; } }); return best; };
+  const stops = [];
+  A.printOf.forEach((id, group) => group.traverse((o) => { if (shown(o) && o.userData.solid) stops.push(boxOf(o)); }));
+  const boards = { esp32: A.bench.espPcb, hub: flattest(hub), path_c: flattest(A.bench.pathCBoard), sync: flattest(controlBoard), pod: flattest(podBoard), mixer: flattest(mixer), card: A.bench.scBody };
+  return Object.fromEntries(Object.entries(boards).filter(([, o]) => o && shown(o)).map(([name, o]) => {
+    const b = boxOf(o).expandByScalar(-0.02), free = (dx, dz) => { for (let d = 0; d < 9; d += 0.1) { const moved = b.clone().translate(new T.Vector3(dx * d, 0, dz * d)); if (stops.some((s) => s.intersectsBox(moved))) return +d.toFixed(1); } return 9; };
+    return [name, { 'x+': free(1, 0), 'x-': free(-1, 0), 'z+': free(0, 1), 'z-': free(0, -1) }];
+  }));
+}"""
+
+
+@pytest.mark.still
+def test_every_print_is_one_sound_piece_that_needs_no_supports(page) -> None:
+    use_build(page, "uca222-card")
+    found = page.evaluate(PRINT_CHECK)
+    names = {spec.part: key for key, spec in PRINTS.items()}
+    assert set(found) | {"hatch_buttons"} == set(names)  # the buttons are drawn on the cradle
+    for part, seen in found.items():
+        assert seen["parts"] == 1, (part, seen["sizes"])
+        # A lip may reach out by a millimetre. The floor also bridges the two holes under the bosses.
+        assert seen["overhang"] <= 1.25, (part, seen["where"])
+        assert seen["thinnest"] >= 1.2, (part, seen["thinAt"])
+        assert seen["blocked"] == 0, part
+        # It carries its own name, and is drawn at the size that the print list gives.
+        assert names[part] in seen["marks"], part
+        long, wide = CRADLE.modules_mm[names[part]]
+        assert [seen["size"][2], seen["size"][0]] == pytest.approx(
+            [long, wide + (CRADLE.wire_rail_mm[1] if part == "cradle_shell" else 0)], abs=0.6
+        ), part
+        assert max(seen["size"]) <= PRINT_BED_MM
+    assert "hatch_button" in found["cradle_shell"]["marks"]
+    # The page calls each print by that same name, and nothing says that it cannot be printed yet.
+    texts = page.evaluate(
+        """async () => { const { COMPONENT_DB } = await import('./js/components.js');
+          return Object.fromEntries(Object.entries(COMPONENT_DB).map(([id, m]) => [id, [m.label, JSON.stringify(m)]])); }"""
+    )
+    for spec in PRINTS.values():
+        assert texts[spec.part][0].rstrip("s") == spec.name, spec.name
+        assert "no supports" in texts[spec.part][1].lower() or spec.part == "hatch_buttons"
+    assert not [
+        part for part, (_, text) in texts.items() if "print-ready" in text or "print files" in text
+    ]
+
+
+@pytest.mark.still
+def test_no_print_runs_into_another_and_no_board_can_slide(page) -> None:
+    """Pulling a plug out of a board must not drag the board along."""
+    for key, build in zip(BUILD_KEYS, BUILDS.values(), strict=True):
+        use_build(page, key)
+        for hub in ("breadboard", "soldered"):
+            build_hub(page, hub)
+            assert page.evaluate(PRINT_CLASHES) == {}, (key, hub)
+            play = page.evaluate(BOARD_PLAY)
+            wanted = {"esp32", "hub", "sync", "pod"}
+            wanted |= {"mixer"} if "mixer_tray" in build.prints else set()
+            wanted |= {"path_c"} if "path_c_tray" in build.prints else set()
+            wanted |= {"card"} if "card_tray" in build.prints else set()
+            assert set(play) == wanted, key
+            for board, ways in play.items():
+                assert all(0.1 <= gap <= 2 for gap in ways.values()), (key, hub, board, ways)
+    # The USB cable is pulled away from the laptop side, which is where the ESP32-S3's end stop is.
+    assert play["esp32"]["z-"] <= 0.5
+
+
+@pytest.mark.still
+def test_print_checks_notice_bad_prints(page) -> None:
+    """A tray without its end stop, and a post that hangs in the air, must not pass."""
+    page.evaluate("async () => { (await import('./js/prints.js')).espStop.visible = false; }")
+    assert page.evaluate(BOARD_PLAY)["esp32"]["z-"] > 2
+    page.evaluate(
+        """async () => {
+          const { hubTray } = await import('./js/prints.js'), { post, shellMat } = await import('./js/cradle.js');
+          post(hubTray, shellMat, -95, 50, 3, 12, 20, 'print');
+        }"""
+    )
+    seen = page.evaluate(PRINT_CHECK)["hub_tray"]
+    assert seen["parts"] == 2 and seen["overhang"] > 2

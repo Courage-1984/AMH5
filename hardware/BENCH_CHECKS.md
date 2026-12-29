@@ -277,13 +277,15 @@ Small test prints, in the final material. Each one replaces a guess before a big
 | The Lightning slot | The adapter's plug goes in without touching the edge | |
 | A button scallop | Each side button can be pressed | |
 | 30 mm of the open slot, with its rail | Both plugs pass through, and the floor beside it does not flex | |
-| The hatch ledge, with one turn-button on its boss | The hatch stays shut when shaken. The button turns with one finger, twenty times, without the screw working loose, and stays on when open | |
+| One end of the hatch in its sloped seat, with one turn-button on its boss | The hatch swings in, lies flush and stays shut when shaken. The button turns with one finger, twenty times, without the screw working loose, and stays on when open | |
 | The same coupon, stood on its rubber feet | A sheet of thin card, about 0.5 mm, slides freely between the button and the desk | |
 | One ESP32-S3 hook on a piece of tray | The board clicks in and out ten times without a crack | |
+| The ESP32 tray, whole | Plug the USB cable in and pull it out ten times: the board stays where it is, and the plug does not touch the wall behind the board | |
+| One cable block with its two slots | A 4 mm strip of hook-and-loop goes through both slots and holds the cable | |
 | One tray corner with its peg | The tray drops on by hand and does not rattle | |
 | The sensor jig, whole | It slides on and off without scratching. Each sensor sits against its outer finger and the bar below it, and the stub does not bend | |
 | The cradle with its arm, whole | It does not rock. Slip a sheet of paper under each corner foot in turn: all four hold it. If one does not, cut the foam foot under the arm shorter | |
-| The arm's root on the cradle's lip | It drops over both pegs, and does not move once screwed on | |
+| The arm's root on the cradle's lip | It drops over both pegs, and does not move once both screws are in | |
 | The saddle, with its foam | The adapter's socket lies loosely in it, lifts out straight up, and slides by hand | |
 | The strain relief at the arm's end | The audio lead cannot slide when pulled gently, and is not squashed | |
 

@@ -198,6 +198,7 @@ def rig_data() -> dict:
         "breadboard_pitch_mm": config.BREADBOARD_PITCH_MM,
         "placement": asdict(config.PLACEMENT_A),
         "cradle": cradle,
+        "prints": {k: asdict(v) for k, v in config.PRINTS.items()},
         "mount_layer_mm": config.MOUNT_LAYER_MM,
         "simulation": asdict(config.SIMULATION),
         "sensors": {

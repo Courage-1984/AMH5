@@ -23,13 +23,13 @@ export const printsNow = ({ audio, paths }) => {
   return Object.keys(rig.cradle.modules_mm).filter((name) => !needless[name]).length;
 };
 export const STEPS = [
-  { title: 'Check the parts', text: (state) => `This is the finished rig. Lay out every part and measure the sizes that are still assumed. It needs ${printsNow(state)} printed pieces, which have no print files yet.`,
+  { title: 'Check the parts', text: (state) => `This is the finished rig. Lay out every part and measure the sizes that are still assumed. It needs ${printsNow(state)} different prints, each marked with its own name.`,
     check: 'Every part is here and measured', ids: ['cradle_shell', 'phone'], fits: [], finished: true },
-  { title: 'Set out the prints', text: (state) => `Stick the rubber feet on. Screw the arm to the cradle\'s lip. Drop the ${state.paths.C ? 'three' : 'two'} trays onto the electronics base and fix each with one nylon screw. Stand ${standing(state)} beside the cradle.`,
+  { title: 'Set out the prints', text: (state) => `Stick the rubber feet on. Fix the arm to the cradle\'s lip with two nylon screws. Drop the ${state.paths.C ? 'three' : 'two'} trays onto the electronics base and fix each with one nylon screw. Stand ${standing(state)} beside the cradle.`,
     check: 'Apart from its arm, nothing hard touches the cradle', ids: ['cradle_shell', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'], fits: ['cradle_shell', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'] },
   { title: 'Fit the pads', text: 'Set the six soft pads on the floor of the phone cradle and the six bumpers along its walls. Use the very soft foam here, never foam tape.',
     check: 'The foam passed the weight test', ids: ['cradle_shell', 'cradle_pads'], fits: ['cradle_pads', 'cradle_bumpers'] },
-  { title: 'Seat the electronics', text: 'Clip the ESP32-S3 under its three hooks. Lay the sync board in the outer strip, on foam tape. Leave USB unplugged.',
+  { title: 'Seat the electronics', text: 'Slide the ESP32-S3 under the hook at its antenna end, then press the USB end down until it clicks in front of its stop. Lay the sync board in the outer strip, on foam tape. Leave USB unplugged.',
     check: 'The USB sockets face away from the Lightning slot', ids: ['esp32', 'control_board'], fits: ['esp32', 'breadboard', 'control_board'] },
   { title: 'Wire the sync board', text: `Through its resistor, SYNC goes to GPIO ${pin.sync_gpio}, MARK to GPIO ${pin.mark_gpio} and the light to GPIO ${pin.led_gpio}. The pulse comes from GPIO ${pin.pulse_gpio}. Then join the two grounds.`,
     check: 'R6 is 10 kΩ and R7 is 1 kΩ', ids: ['control_board', 'esp32'], fits: wiresOf('sync'), drawing: 'buttons-and-sync' },

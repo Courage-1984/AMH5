@@ -29,6 +29,7 @@ from amh5.config import (
     PIEZO_ADC,
     PLACEMENT_A,
     PRINT_BED_MM,
+    PRINTS,
     PROJECT_ROOT,
     SIDE_WALL_KEEPOUT_Y_MM,
     AudioSetupName,
@@ -372,6 +373,21 @@ def test_the_parts_list_covers_every_build_and_print() -> None:
         row = f"| {title.get(name, name.replace('_', ' ').capitalize())}"
         line = next(line for line in text.splitlines() if line.startswith(row))
         assert f"{wide:.0f} × {long:.0f} mm" in line, name
+        assert PRINTS[name].holds in line and PRINTS[name].on_bed in line, name
+
+
+def test_every_print_has_a_name_of_its_own() -> None:
+    assert list(PRINTS) == list(CRADLE.modules_mm)
+    for field in ("name", "label", "part"):
+        assert len({getattr(p, field) for p in PRINTS.values()}) == len(PRINTS), field
+
+
+def test_tray_screws_hold_and_stay_off_the_desk() -> None:
+    """A nylon M3 × 6 mm screw through a tray or the arm, into 3 mm of the print below."""
+    below = CRADLE.foot_mm + CRADLE.floor_mm
+    for plate in (CRADLE.tray_floor_mm, CRADLE.floor_mm):
+        tip = below + plate - 6
+        assert 1 <= tip <= CRADLE.foot_mm  # through the whole floor, and clear of the desk
 
 
 def test_stored_setup_names_never_change() -> None:

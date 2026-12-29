@@ -956,12 +956,12 @@ class CradleSpec:
     #: costs one small reprint. The sync board lies in the strip beyond the ESP32-S3's tray.
     electronics_base_mm: tuple[float, float] = (118.4, 114.5)  # along, across
     hub_tray_mm: tuple[float, float] = (61.0, 51.0)
-    esp32_tray_mm: tuple[float, float] = (84.0, 34.0)
+    esp32_tray_mm: tuple[float, float] = (78.0, 34.0)
     #: In the corner of the base furthest from the ESP32-S3's antenna.
     path_c_tray_mm: tuple[float, float] = (40.0, 49.0)
     tray_floor_mm: float = 1.6
     sync_strip_width_mm: float = 24.0
-    button_pod_mm: tuple[float, float] = (46.0, 62.0)
+    button_pod_mm: tuple[float, float] = (46.0, 68.0)
     button_pod_lead_mm: tuple[float, float] = (300.0, 500.0)  # shortest and longest
     mixer_tray_mm: tuple[float, float] = (48.0, 50.0)  # wherever the phone is mixed to one channel
     card_tray_mm: tuple[float, float] = (96.0, 35.0)  # for the piezo's own sound card only
@@ -972,6 +972,8 @@ class CradleSpec:
     #: Length of the stub between the two sensors. They nearly touch where the disc is widest, so a
     #: longer one would be 1.6 mm thin. Their outer edges and the bar below them set the place.
     jig_stub_mm: float = 4.7
+    #: The hatch sits in a sloped seat, this wide at 45°, so that neither it nor the floor needs
+    #: supports. At one end the slope is turned round: there the hatch hooks over the floor.
     hatch_ledge_mm: float = 2.0
     #: Two turn-buttons hold the hatch: along, across, thick. Each turns on a nylon M3 × 8 mm
     #: countersunk screw, driven up into a boss on the inside of the floor, and stays on it when open.
@@ -981,6 +983,15 @@ class CradleSpec:
     hatch_boss_mm: tuple[float, float] = (8.0, 4.0)  # across, height above the floor
     hatch_screw_mm: tuple[float, float, float] = (8.0, 5.5, 1.65)  # length, head across, head high
     esp32_post_mm: float = 2.4  # hook posts; thinner ones snap across the printed layers
+    #: Behind the ESP32-S3, on the half without the USB cable: how far the wall that keeps the board
+    #: in place, when that cable is pulled out, reaches from the middle to the side.
+    esp32_stop_mm: tuple[float, float] = (-0.3, 12.4)
+    #: Play between a board and the printed stops around it.
+    board_play_mm: float = 0.4
+    #: Strips of hook-and-loop tape, cut 4 mm wide, go through slots of this size.
+    tie_slot_mm: tuple[float, float] = (5.0, 2.5)
+    #: Rail outside the wire slot: along, across. The sensor wires are tied to it.
+    wire_rail_mm: tuple[float, float] = (51.0, 8.0)
     #: Soft corner bumpers follow Apple's corner profile between these two of its points.
     #: They stop the phone sliding any way, and stay clear of the ports.
     corner_bumper_points: tuple[int, int] = (2, 5)
@@ -993,7 +1004,8 @@ class CradleSpec:
     vent_y_mm: tuple[float, ...] = (20.4, 32.4, 44.4, 56.4, 68.4, 80.4)
     hub_first_row_y_mm: float = 112.4  # Apple y of the hub's row 1, the first sensor wire
     #: The arm carries the Lightning adapter straight out from the port. In one piece with the
-    #: cradle it would not fit the printer, so it sits on a lip: two pegs and a nylon screw.
+    #: cradle it would not fit the printer, so it sits on a lip: two pegs, and two nylon screws
+    #: close to the wall, where they have the most leverage against a push on the arm's far end.
     arm_lip_mm: tuple[float, float] = (16.0, 34.0)  # along, across
     arm_mm: tuple[float, float] = (119.5, 30.0)
     #: Both measured straight out from the phone's bottom edge. The saddle is an open trough of soft
@@ -1063,6 +1075,88 @@ class CradleSpec:
 
 
 CRADLE = CradleSpec()
+
+
+@dataclass(frozen=True)
+class PrintSpec:
+    """One printed piece. Its size is in :attr:`CradleSpec.modules_mm`, under the same key."""
+
+    name: str
+    label: str  # the name as marked on the piece itself
+    part: str  # its entry on the page
+    holds: str
+    on_bed: str  # the side that lies on the printer's bed. None of them needs supports
+    quantity: int = 1
+
+
+#: Every print, each with a name of its own.
+PRINTS: dict[str, PrintSpec] = {
+    "phone_cradle": PrintSpec(
+        "Phone cradle",
+        "PHONE CRADLE",
+        "cradle_shell",
+        "The phone, on foam. The slot for the sensor wires is open at the top",
+        "Floor down",
+    ),
+    "cradle_arm": PrintSpec(
+        "Cradle arm",
+        "CRADLE ARM",
+        "cradle_arm",
+        "The Lightning adapter in a foam saddle, and the audio lead at its end",
+        "Flat underside down",
+    ),
+    "sensor_hatch": PrintSpec(
+        "Sensor hatch",
+        "SENSOR HATCH",
+        "cradle_hatch",
+        "Closes the opening under the sensors",
+        "Outside face down",
+    ),
+    "hatch_button": PrintSpec(
+        "Hatch button",
+        "BUTTON",
+        "hatch_buttons",
+        "Turns over the hatch to hold it shut",
+        "Plain face down, countersink up",
+        quantity=2,
+    ),
+    "electronics_base": PrintSpec(
+        "Electronics base",
+        "ELECTRONICS BASE",
+        "electronics_base",
+        "Its trays and the sync board",
+        "Floor down",
+    ),
+    "hub_tray": PrintSpec(
+        "Hub tray", "HUB TRAY", "hub_tray", "The breadboard, later the soldered board", "Floor down"
+    ),
+    "esp32_tray": PrintSpec("ESP32 tray", "ESP32 TRAY", "esp32_tray", "The ESP32-S3", "Floor down"),
+    "path_c_tray": PrintSpec(
+        "Path C tray",
+        "PATH C TRAY",
+        "path_c_tray",
+        "The Path C board, away from the ESP32-S3's antenna",
+        "Floor down",
+    ),
+    "button_pod": PrintSpec(
+        "Button pod",
+        "BUTTON POD",
+        "button_pod",
+        "SYNC, MARK and the light. Stands on its own",
+        "Floor down",
+    ),
+    "mixer_tray": PrintSpec("Mixer tray", "MIXER TRAY", "mixer_tray", "The mixer", "Floor down"),
+    "card_tray": PrintSpec(
+        "Card tray", "CARD TRAY", "card_tray", "The USB sound card", "Floor down"
+    ),
+    "sensor_jig": PrintSpec(
+        "Sensor jig",
+        "SENSOR JIG",
+        "sensor_jig",
+        "Nothing: it sets both sensors in place, and comes off before a take",
+        "Flat plate down, hooks up",
+    ),
+}
 
 #: Tightest bend allowed in the drawn wires and cables, away from soldered joints.
 MIN_WIRE_BEND_MM: float = 4.0

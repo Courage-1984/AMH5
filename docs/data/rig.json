@@ -1185,7 +1185,7 @@
       51.0
     ],
     "esp32_tray_mm": [
-      84.0,
+      78.0,
       34.0
     ],
     "path_c_tray_mm": [
@@ -1196,7 +1196,7 @@
     "sync_strip_width_mm": 24.0,
     "button_pod_mm": [
       46.0,
-      62.0
+      68.0
     ],
     "button_pod_lead_mm": [
       300.0,
@@ -1243,6 +1243,19 @@
       1.65
     ],
     "esp32_post_mm": 2.4,
+    "esp32_stop_mm": [
+      -0.3,
+      12.4
+    ],
+    "board_play_mm": 0.4,
+    "tie_slot_mm": [
+      5.0,
+      2.5
+    ],
+    "wire_rail_mm": [
+      51.0,
+      8.0
+    ],
     "corner_bumper_points": [
       2,
       5
@@ -1357,7 +1370,7 @@
         51.0
       ],
       "esp32_tray": [
-        84.0,
+        78.0,
         34.0
       ],
       "path_c_tray": [
@@ -1366,7 +1379,7 @@
       ],
       "button_pod": [
         46.0,
-        62.0
+        68.0
       ],
       "mixer_tray": [
         48.0,
@@ -1380,6 +1393,104 @@
         45.0,
         72.0
       ]
+    }
+  },
+  "prints": {
+    "phone_cradle": {
+      "name": "Phone cradle",
+      "label": "PHONE CRADLE",
+      "part": "cradle_shell",
+      "holds": "The phone, on foam. The slot for the sensor wires is open at the top",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "cradle_arm": {
+      "name": "Cradle arm",
+      "label": "CRADLE ARM",
+      "part": "cradle_arm",
+      "holds": "The Lightning adapter in a foam saddle, and the audio lead at its end",
+      "on_bed": "Flat underside down",
+      "quantity": 1
+    },
+    "sensor_hatch": {
+      "name": "Sensor hatch",
+      "label": "SENSOR HATCH",
+      "part": "cradle_hatch",
+      "holds": "Closes the opening under the sensors",
+      "on_bed": "Outside face down",
+      "quantity": 1
+    },
+    "hatch_button": {
+      "name": "Hatch button",
+      "label": "BUTTON",
+      "part": "hatch_buttons",
+      "holds": "Turns over the hatch to hold it shut",
+      "on_bed": "Plain face down, countersink up",
+      "quantity": 2
+    },
+    "electronics_base": {
+      "name": "Electronics base",
+      "label": "ELECTRONICS BASE",
+      "part": "electronics_base",
+      "holds": "Its trays and the sync board",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "hub_tray": {
+      "name": "Hub tray",
+      "label": "HUB TRAY",
+      "part": "hub_tray",
+      "holds": "The breadboard, later the soldered board",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "esp32_tray": {
+      "name": "ESP32 tray",
+      "label": "ESP32 TRAY",
+      "part": "esp32_tray",
+      "holds": "The ESP32-S3",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "path_c_tray": {
+      "name": "Path C tray",
+      "label": "PATH C TRAY",
+      "part": "path_c_tray",
+      "holds": "The Path C board, away from the ESP32-S3's antenna",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "button_pod": {
+      "name": "Button pod",
+      "label": "BUTTON POD",
+      "part": "button_pod",
+      "holds": "SYNC, MARK and the light. Stands on its own",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "mixer_tray": {
+      "name": "Mixer tray",
+      "label": "MIXER TRAY",
+      "part": "mixer_tray",
+      "holds": "The mixer",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "card_tray": {
+      "name": "Card tray",
+      "label": "CARD TRAY",
+      "part": "card_tray",
+      "holds": "The USB sound card",
+      "on_bed": "Floor down",
+      "quantity": 1
+    },
+    "sensor_jig": {
+      "name": "Sensor jig",
+      "label": "SENSOR JIG",
+      "part": "sensor_jig",
+      "holds": "Nothing: it sets both sensors in place, and comes off before a take",
+      "on_bed": "Flat plate down, hooks up",
+      "quantity": 1
     }
   },
   "mount_layer_mm": 0.15,

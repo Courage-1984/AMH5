@@ -5,7 +5,7 @@ import { esp, pathCBoard } from './bench.js';
 import { controlBoard, podBoard } from './controls.js';
 import { rig } from './data.js';
 import { cradle, floorTop, outerX } from './cradle.js';
-import { arm, hubSeat, leadClamp, lanes } from './prints.js';
+import { arm, base, holds, hubSeat, leadClamp, lanes, mixHold, mixerTray } from './prints.js';
 import { PLUG, hub } from './hub.js';
 import { PAIR, mixer } from './audio.js';
 import { pinPosition } from './parts.js';
@@ -144,11 +144,13 @@ function piezoMiddle(w, cradled) {
   const { x, y, z } = hub.position, toBox = intoBox(w.to), end = pinPosition(w.to);
   if (toBox) end.y += w.to.endsWith('sleeve') ? PAIR : -PAIR;   // the middle of the plug, for both wires
   if (cradled) {
-    const level = Math.max(y + 15.4, pinPosition(w.from).y + 12), edge = controlBoard.position.x - 24, start = [V(x - 27, level, z + 9.7), V(edge, level, z + 9.7)];
+    // Off the hub, down into its block on the base, and on over the sync board.
+    const hold = new THREE.Vector3(holds.piezo.x, holds.piezo.y, holds.piezo.z).add(base.position), level = Math.max(hold.y, pinPosition(w.from).y + 10), edge = controlBoard.position.x - 24;
+    const start = [V(x - 26, level, hold.z), V(hold.x + 7, hold.y, hold.z), V(hold.x - 9, hold.y, hold.z), V(edge, hold.y, hold.z)];
     // Down behind the mixer's tray and under the sync lead, to the input beside it.
     if (w.to.startsWith('umc202')) return [...start, V(edge - 8, 2.3, 26), V(end.x, 2.3, 26), V(end.x, end.y, end.z + 16)];
     if (toBox) return [...start, V(edge - 44, 2.3, z + 34), V(end.x, 2.3, z + 34), V(end.x, end.y, end.z + 16)];
-    return [...start, V(edge, level, end.z), V(edge - 16, level, end.z)];
+    return [...start, V(edge, hold.y, end.z), V(edge - 16, hold.y, end.z)];
   }
   // Round the front of the phone, along the desk.
   const far = x - 10.5, level = Math.max(y + 14, pinPosition(w.from).y + 12);
@@ -209,8 +211,8 @@ function phoneLead(w, a, b, cradled) {
   // From the mixer to its box. In the cradle rig it goes over the low side of the tray, otherwise it hangs clear of the desk.
   const ground = y < 2;
   if (cradled) {
-    const over = a.y + (ground ? 3.5 : 7);
-    return [[a, V(a.x, over, a.z), V(a.x, over, 24), V(b.x, b.y, b.z + 14), b], 5];
+    const hx = mixHold.x + mixerTray.position.x, hy = mixHold.y + mixerTray.position.y + (ground ? -PAIR : PAIR), hz = mixHold.z + mixerTray.position.z;
+    return [[a, V(a.x, Math.max(hy, a.y + 4), a.z - 2), V(hx, hy, hz + 1), V(hx, hy, hz - 6), V(b.x, b.y, b.z + 14), b], 5];
   }
   const over = ground ? 9.5 : 12.5, x = 150;
   return [[a, V(a.x, over, a.z), V(x, over, a.z), V(x, over, b.z + 34), V(b.x, over, b.z + 34), V(b.x, b.y, b.z + 12), b], 5];
@@ -259,7 +261,7 @@ export function route(w, a, b) {
   }
   // The other three wires of Path C pass high over the ESP32-S3, each at its own height.
   if (cradled) {
-    const y = esp.position.y + { '3V3_C': 12.6, ADC: 14.2, GND_C: 15.8 }[name];
+    const y = esp.position.y + { '3V3_C': 12.6, ADC: 15.5, GND_C: 17.5 }[name];
     return fillet([a, V(a.x, y, a.z), V(b.x, y, b.z), b], 5);
   }
   return arch(a, b, JUMPER_HEIGHT[name] ?? 12);
