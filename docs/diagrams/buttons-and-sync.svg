@@ -80,5 +80,5 @@
 <text x="30" y="654" font-size="13" fill="#1b2028" text-anchor="start">All five resistors stay on the electronics base. Unplug USB before joining or parting the pod&#x27;s plug.</text>
 <text x="30" y="675" font-size="13" fill="#b3261e" text-anchor="start">! Never join SYNC to a microphone input: some supply 48 V.</text>
 <text x="30" y="40" font-size="20" fill="#1b2028" text-anchor="start" font-weight="700">Buttons, status light and sync pulse</text>
-<text x="30" y="62" font-size="13" fill="#5b6472" text-anchor="start">The same in both audio setups. The pod stands on its own.</text>
+<text x="30" y="62" font-size="13" fill="#5b6472" text-anchor="start">The same in every audio setup. The pod stands on its own.</text>
 </svg>

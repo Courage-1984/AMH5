@@ -2,12 +2,13 @@
 // card: [title of at most 3 words, line of at most 12 words, at most 3 facts, warning only for real risk].
 import { rig } from './data.js';
 
-const { controls, hub, parts, cradle, phone, audio_setups: setups } = rig;
+const { controls, hub, parts, cradle, phone, mixer, audio_setups: setups } = rig;
 const mm = (size) => `${size.join(' × ')} mm`;
 const rand = ([low, high]) => `R${low.toLocaleString('en-GB')}–R${high.toLocaleString('en-GB')} (checked 29/12/2026)`;
 const kilo = (ohms) => `${ohms / 1000} kΩ`;
 const inputs = (setup) => setup.inputs.map(({ socket, source }) => `${socket}: ${source}`).join('\n');
-const one = setups.one_box, small = setups.small_box;
+const one = setups.one_box, small = setups.small_box, two = setups.two_input;
+const volts = (v) => `${v.toFixed(2)} V`;
 const resistor = (name, value, line, role, bands, path, safety = 'Measure it with a multimeter before soldering.') => ({
   card: [`Resistor ${name}`, line, [value]], path, name: `${name}: ${value} Resistor`, role,
   spec: `Value: ${value}, 1/4 W\nColour bands: ${bands}\nEither way round is correct`, buy: `One ${value} resistor, 1/4 W`, safety
@@ -140,10 +141,15 @@ export const SMALL_PARTS = {
     role: 'A small box on the desk with SYNC, MARK and the light. Only its soft lead joins it to the rig, so a press should hardly reach the phone. The bench check measures how much still does.',
     spec: `Size: ${sizeOf('button_pod')}`, buy: PRINTED, safety: 'Put it where your hand rests, and never lean it against the cradle.'
   },
-  audio_tray: {
-    card: ['Audio tray', 'Holds the mixer and the sound card.', ['Small box only', 'Clear lid']], path: 'mech', name: 'Audio Tray',
-    role: 'Keeps the mixer and the piezo\'s sound card in place, with their USB and sound cables leaving towards the laptop and the UCA222. The UCA222 stands on the desk beside it. With the one box you do not need this print.',
-    spec: `Size: ${sizeOf('audio_tray')}\nLow at the back, where the cables leave`, buy: `${PRINTED}. The lid can be any clear plastic`, safety: 'Print it only if you choose the small box.'
+  mixer_tray: {
+    card: ['Mixer tray', 'Holds the mixer board, away from the phone.', ['Not with UMC404HD', 'Clear lid']], path: 'mech', name: 'Mixer Tray',
+    role: 'Keeps the mixer still on the desk. Its two walls dip where the plugs go in, so the phone\'s lead and the sync lead arrive from opposite sides. The mixed sound leaves at the back, towards the audio box.',
+    spec: `Size: ${sizeOf('mixer_tray')}\nLow at the back, where the lead leaves`, buy: `${PRINTED}. The lid can be any clear plastic`, safety: 'The UMC404HD needs no mixer, so do not print this for it.'
+  },
+  card_tray: {
+    card: ['Card tray', 'Holds the sound card and its plug.', ['Sound card only']], path: 'mech', name: 'Sound Card Tray',
+    role: 'Keeps the piezo\'s own sound card still, so its lead cannot drag it about. The USB cable leaves at the back.',
+    spec: `Size: ${sizeOf('card_tray')}\nLow at the back, where the cable leaves`, buy: PRINTED, safety: 'Measure your sound card before printing it.'
   },
   sensor_jig: {
     card: ['Sensor jig', 'Sets both sensors in the same place every time.', ['Off before a take', `${cradle.jig_gap_mm} mm play`]], path: 'mech', name: 'Sensor Placement Jig',
@@ -179,8 +185,8 @@ export const SMALL_PARTS = {
   },
   cradle_feet: {
     card: ['Rubber feet', 'Stop sliding and let air in underneath.', [`${cradle.foot_mm} mm high`, 'Four per print']], path: 'mech', name: 'Rubber Feet',
-    role: 'Lift every standing print off the desk for air, stop it creeping, and keep some desk vibration out. The arm for the Lightning cable has one of its own.', spec: `Quantity: 17, or 13 without the audio tray\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
-    buy: `One sheet of at least 20 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
+    role: 'Lift every standing print off the desk for air, stop it creeping, and keep some desk vibration out. The arm for the Lightning cable has one of its own.', spec: `Quantity: 13, and 4 more for each tray beside the base\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
+    buy: `One sheet of at least 25 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
   },
   board_hooks: {
     card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Three hooks', 'Two rests']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
@@ -192,8 +198,8 @@ export const SMALL_PARTS = {
     spec: `Printed with the cradle and the base\nFree Lightning cable before its grip: at least ${cradle.lightning_loop_mm} mm`, safety: 'Leave loose curves on both sides of the phone: a tight cable acts as a spring.'
   },
   card_holder: {
-    card: ['Card holder', 'Keeps the sound card still in its tray.', ['Small box only']], path: 'B', name: 'Sound Card Holder',
-    role: 'Two clips on the floor of the audio tray, so the piezo lead cannot drag the sound card about.', spec: 'Printed with the audio tray', safety: 'Measure the sound card before printing it.'
+    card: ['Card holder', 'Keeps the sound card still in its tray.', ['Two clips']], path: 'B', name: 'Sound Card Holder',
+    role: 'Two clips on the floor of the card tray, so the piezo lead cannot drag the sound card about.', spec: 'Printed with the card tray', safety: 'Measure the sound card before printing it.'
   },
   // Buttons and sync
   control_board: {
@@ -219,8 +225,8 @@ export const SMALL_PARTS = {
   },
   piezo_lead: {
     card: ['Piezo cable', "Carries the piezo's weak signal to its input.", ['Shielded', 'Under 1 m']], path: 'B', name: 'Shielded Piezo Cable',
-    role: 'One cable with the signal inside and the ground around it. It leaves the base on the side away from the button pod, so that a finger never comes near it. With the one box the signal is easily disturbed, which makes the shield matter most there.',
-    spec: 'Inner wire: signal\nShield: piezo ground\nEnds: the 3.5 mm plug (small box) or input 3 (one box)', buy: 'Thin shielded audio cable, single core, under 1 m', safety: 'Join the shield to the piezo ground only, never to the ESP32-S3 ground.'
+    role: 'One cable with the signal inside and the ground around it. It leaves the base on the side away from the button pod, so that a finger never comes near it. At a 1 MΩ input the signal is easily disturbed, so the shield matters most with the UMC202HD and the UMC404HD.',
+    spec: 'Inner wire: signal\nShield: piezo ground\nEnds: 6.35 mm mono for input 2 (UMC202HD) or input 3 (UMC404HD), or the 3.5 mm plug of the sound card', buy: 'Thin shielded audio cable, single core, under 1 m', safety: 'Join the shield to the piezo ground only, never to the ESP32-S3 ground.'
   },
   button_sync: {
     card: ['Sync button', 'Press at the start and end of a take.', [`GPIO ${controls.sync_gpio}`, `${controls.sync_pulse_ms} ms pulse`]], path: 'S', name: 'SYNC Button',
@@ -248,8 +254,8 @@ export const SMALL_PARTS = {
     role: 'Takes the cable that carries the sync pulse to its own channel on the audio box.', spec: 'Type: 3.5 mm, mono or stereo\nTip: pulse | Sleeve: ground', buy: 'One 3.5 mm socket', safety: 'Never plug headphones or the phone in here.'
   },
   sync_lead: {
-    card: ['Sync cable', 'Carries the sync pulse to the audio box.', ['3.5 mm mono']], path: 'S', name: 'Sync Cable',
-    role: 'Goes from the SYNC OUT socket to input 4 of the one box, or to the right channel of the small box.', spec: 'Plug: 3.5 mm mono\nOther end: 6.35 mm mono (one box) or RCA (small box)',
+    card: ['Sync cable', 'Carries the sync pulse towards the audio box.', ['3.5 mm mono']], path: 'S', name: 'Sync Cable',
+    role: 'Goes from the SYNC OUT socket to the mixer\'s SYNC socket (UMC202HD), to the red input (UCA222) or to input 4 (UMC404HD).', spec: 'Plug: 3.5 mm mono\nOther end: 3.5 mm mono (UMC202HD), RCA (UCA222) or 6.35 mm mono (UMC404HD)',
     buy: 'One shielded cable, 1–2 m, to suit the box you choose', safety: 'Use a mono plug: a stereo one can leave the box input floating.'
   },
   wires_sync: {
@@ -259,22 +265,28 @@ export const SMALL_PARTS = {
   phone_lead: {
     card: ['Phone audio cable', "Carries the phone's sound to the audio box.", ['3.5 mm stereo']], path: 'P', name: 'Phone Audio Cable',
     role: 'Plugs into the Lightning adapter, so the recording holds exactly what the phone played beside what it did.', spec: 'Tip: left | Ring: right | Sleeve: ground\nLevel: about 1 V at full volume',
-    buy: 'One box: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m\nSmall box: 3.5 mm stereo plug to plug, shielded, 0.5–1 m', safety: 'Haptics stayed active with wired headphones on the adapter. Check once more with the audio box.'
+    buy: 'UMC202HD and UCA222: 3.5 mm stereo plug to plug, shielded, 0.5–1 m\nUMC404HD: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m', safety: 'Haptics stayed active with wired headphones on the adapter. Check once more with the audio box.'
+  },
+  umc202hd: {
+    card: ['UMC202HD', 'Records phone sound, sync and piezo on two inputs.', ['2 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `Two Inputs: ${two.model}`,
+    role: 'One box for all sound. Its instrument input suits the piezo, so the piezo can measure the whole haptic band and not only onsets. There is no third input, so the mixer adds the sync pulse to the phone\'s sound. Press SYNC only while the music is stopped. Loud music can bury a MARK pulse, but the ESP32-S3 also logs it.',
+    spec: `${inputs(two)}\nPiezo input: ${two.piezo_input_ohms / 1e6} MΩ, up to ${volts(two.inst_max_vrms)}\nLoudest line input: ${volts(two.line_max_vrms)}\nSize: ${mm(parts.umc202hd.size_mm)}, a shop's figure\nNot stated by Behringer: ${two.unconfirmed.join(', ')}`,
+    buy: `${two.model}\nListed at ${rand(two.price_zar)}\nThe dearer UMC204HD still has only two inputs`, safety: 'Input 1 on LINE, input 2 on INST. Set input 2\'s GAIN and PAD with a firm tap: a hard knock can overload it even with D3 and D4.'
   },
   umc404hd: {
-    card: ['UMC404HD', 'Records phone sound, piezo and sync together.', ['4 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `One Box: ${one.model}`,
+    card: ['UMC404HD', 'Records phone sound, piezo and sync together.', ['4 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `Four Inputs: ${one.model}`,
     role: 'One box for all sound. Its instrument input suits the piezo, so the piezo can measure the whole haptic band and not only onsets. All four channels share a clock, so they never drift apart.',
-    spec: `${inputs(one)}\nPiezo input: ${one.piezo_input_ohms / 1e6} MΩ\nLoudest line input: ${one.line_max_vrms} V\nSize: ${mm(parts.umc404hd.size_mm)}`,
+    spec: `${inputs(one)}\nPiezo input: ${one.piezo_input_ohms / 1e6} MΩ, up to ${volts(one.inst_max_vrms)}\nLoudest line input: ${volts(one.line_max_vrms)}\nSize: ${mm(parts.umc404hd.size_mm)}`,
     buy: `${one.model}\nListed at ${rand(one.price_zar)}`, safety: 'Input 3 on INST, the others on LINE. Check the 48 V switch before plugging in the piezo.'
   },
   jack_plugs: {
-    card: ['Jack plugs', 'Plug into the front of the audio box.', ['6.35 mm mono', 'Four']], path: 'P', name: '6.35 mm Plugs',
-    role: 'From left to right: phone left, phone right, piezo, sync pulse.', spec: 'Type: 6.35 mm mono (TS)\nTip: signal | Sleeve: ground', buy: 'They come with the cables. The piezo needs one plug to bare ends, under 1 m', safety: 'Label the plugs before you connect them.'
+    card: ['Jack plugs', 'Plug into the front of the audio box.', ['6.35 mm mono']], path: 'P', name: '6.35 mm Plugs',
+    role: 'UMC202HD, two plugs: the mixer on input 1, the piezo on input 2. UMC404HD, four plugs: phone left, phone right, piezo, sync pulse.', spec: 'Type: 6.35 mm mono (TS)\nTip: signal | Sleeve: ground', buy: 'They come with the cables. The piezo needs one plug to bare ends, under 1 m', safety: 'Label the plugs before you connect them.'
   },
   uca222: {
     card: ['UCA222', 'Records phone sound and the sync pulse.', ['2 channels', 'Lower cost']], path: 'P', name: `Small Box: ${small.model}`,
     role: 'A small stereo box. The phone is mixed to one channel because the other carries the sync pulse. The piezo keeps its own sound card, so there are two audio clocks to line up.',
-    spec: `${inputs(small)}\nLoudest line input: ${small.line_max_vrms} V\nSize: ${mm(parts.uca222.size_mm)}`,
+    spec: `${inputs(small)}\nLoudest line input: ${volts(small.line_max_vrms)}\nSize: ${mm(parts.uca222.size_mm)}`,
     buy: `${small.model}\nListed at ${rand(small.price_zar)}\nAlso needs the sound card, C1 and the TRS plug`, safety: 'Tap the phone at the start and end of every take: it is what lines up the two clocks.'
   },
   rca_plugs: {
@@ -282,8 +294,8 @@ export const SMALL_PARTS = {
     buy: 'They come with the cables', safety: 'Use the sockets marked INPUT, not OUTPUT.'
   },
   mixer_board: {
-    card: ['Mixer', 'Joins left and right into one channel.', ['Small box only']], path: 'P', name: 'Phone Mixer Board',
-    role: 'Two equal resistors add the phone\'s left and right together, which leaves the second channel free for the sync pulse. The phone\'s lead plugs into its socket, and a short lead goes on to the white input of the UCA222.', spec: `R8 and R9: ${kilo(1000)} each`, buy: 'A small piece of perfboard, 32 × 28 mm',
+    card: ['Mixer', 'Joins left and right into one channel.', ['Not with UMC404HD']], path: 'P', name: 'Phone Mixer Board',
+    role: 'Two equal resistors add the phone\'s left and right together, so that they need one input only. With the UMC202HD the sync pulse joins them here, without a resistor of its own: R6 and R7 already make it small. A short lead goes on to the audio box.', spec: `R8 and R9: ${kilo(mixer.channel_ohms)} each\nSync pulse in the mix: ${Math.round(mixer.sync_volts * 1000)} mV, with the phone connected\nLeft of each phone channel: ${mixer.phone_gain.toFixed(2)} with the sync lead, 0.50 without\nLead to the box: 6.35 mm mono (UMC202HD) or RCA (UCA222)`, buy: 'A small piece of perfboard, 32 × 28 mm',
     safety: 'Never twist left and right together without the resistors.'
   },
   mixer_jack: {
@@ -291,14 +303,19 @@ export const SMALL_PARTS = {
     role: 'A proper socket instead of bare wire ends, so the phone\'s lead can be unplugged and never pulls on a soldered joint.', spec: 'Tip: left | Ring: right | Sleeve: ground', buy: 'One 3.5 mm stereo socket for perfboard',
     safety: 'Do not plug it into the SYNC socket by mistake: label both.'
   },
-  r8: resistor('R8', '1 kΩ', "Feeds the phone's left channel into the mix.", 'With R9 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
-  r9: resistor('R9', '1 kΩ', "Feeds the phone's right channel into the mix.", 'With R8 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
+  mixer_sync_jack: {
+    card: ['Mixer sync socket', 'Adds the sync pulse to the mix.', ['3.5 mm', 'UMC202HD only']], path: 'S', name: 'Mixer Sync Socket',
+    role: 'Takes the sync lead where the audio box has no input to spare. It sits on the side opposite the phone\'s socket, so the two plugs are hard to swap.', spec: 'Tip: pulse | Sleeve: ground', buy: 'One 3.5 mm socket for perfboard',
+    safety: 'Label it SYNC. The phone\'s plug here would short its right channel to ground.'
+  },
+  r8: resistor('R8', kilo(mixer.channel_ohms), "Feeds the phone's left channel into the mix.", 'With R9 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
+  r9: resistor('R9', kilo(mixer.channel_ohms), "Feeds the phone's right channel into the mix.", 'With R8 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
   wires_audio: {
-    card: ['Phone audio wires'], path: 'P', name: 'Phone Audio Conductors', role: 'The conductors inside the phone audio cable, drawn apart so you can follow them, and the short lead from the mixer to the UCA222.', spec: 'White: left | Red: right | Black: ground\nGreen: both mixed', buy: 'Part of the phone audio cable', safety: 'Use shielded cable: plain wire picks up hum.'
+    card: ['Phone audio wires'], path: 'P', name: 'Phone Audio Conductors', role: 'The conductors inside the phone audio cable, drawn apart so you can follow them, and the short lead from the mixer to the audio box.', spec: 'White: left | Red: right | Black: ground\nGreen: both mixed', buy: 'Part of the phone audio cable', safety: 'Use shielded cable: plain wire picks up hum.'
   },
   usb_audio: {
     card: ['Audio USB cable', 'Takes the recorded sound to the laptop.', []], path: 'P', name: 'USB Cable for Audio', role: 'Carries the sound and powers the smaller devices.',
-    spec: 'UMC404HD: USB-B socket, plus its own power supply\nUCA222 and sound card: fixed USB cable or plug', buy: 'Comes with the box', safety: 'Plug straight into the laptop, or into a powered hub.'
+    spec: 'UMC202HD: USB-B socket, powered by the laptop\nUMC404HD: USB-B socket, plus its own power supply\nUCA222 and sound card: fixed USB cable or plug', buy: 'Comes with the box', safety: 'Plug straight into the laptop, or into a powered hub.'
   }
 };
 

@@ -7,7 +7,8 @@ import { VIEW_NAMES } from './camera.js';
 const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
 const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
-const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'audio_tray', dovetails: 'electronics_base', mixer_box: 'audio_tray' };
+const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
+const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links
 const validPart = (id) => Object.hasOwn(COMPONENT_DB, id) || netlist.nets.some((n) => `net:${n.name}` === id);
 
 // Reads the address into the state. Unknown values are ignored. Returns whether there were any settings.
@@ -18,7 +19,7 @@ export function readUrl() {
   if (q.has('paths')) ['A', 'B', 'C'].forEach((p) => setPathState(p, q.get('paths').toUpperCase().includes(p)));
   if ((q.get('hide') ?? '').includes('p')) state.paths.P = false;
   if ((q.get('hide') ?? '').includes('s')) state.paths.S = false;
-  if (['one', 'small'].includes(q.get('audio'))) state.audio = `${q.get('audio')}_box`;
+  if (Object.hasOwn(AUDIO, q.get('audio') ?? '')) state.audio = AUDIO[q.get('audio')];
   if (q.get('hub') === 'breadboard') state.hubBuild = 'breadboard';
   if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
@@ -44,7 +45,7 @@ export function writeUrl() {
     if (paths !== 'AB') q.set('paths', paths.toLowerCase());
     const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
     if (hidden) q.set('hide', hidden.toLowerCase());
-    if (state.audio !== DEFAULTS.audio) q.set('audio', state.audio.replace('_box', ''));
+    if (state.audio !== DEFAULTS.audio) q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
     if (state.hubBuild !== DEFAULTS.hubBuild) q.set('hub', state.hubBuild);
     if (state.labels !== 'off') q.set('labels', state.labels);
     if (state.selected) q.set('part', state.selected);

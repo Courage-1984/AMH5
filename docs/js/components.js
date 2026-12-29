@@ -1,7 +1,7 @@
 // Inspector text for every part. Hardware numbers come from config.py via data.js.
 import { rig, netlist } from './data.js';
 import { BUY, SMALL_PARTS } from './small-parts.js';
-import { PARENT, childrenOf, familyOf, partShown, sensorsAway, state } from './state.js';
+import { PARENT, childrenOf, familyOf, inSetup, partShown, sensorsAway, state } from './state.js';
 
 const { device, phone, taptic, sensors, esp32_pins: pins } = rig;
 const lra = rig.phone.taptic_engine;
@@ -247,7 +247,7 @@ export const COMPONENT_DB = {
     name: 'Path B Wires',
     path: 'B', badge: 'Path B: Piezo',
     role: 'Piezo leads to the hub, then signal and ground to the audio box or the 3.5 mm plug.',
-    spec: 'Red: piezo ceramic (signal)\nBlack: piezo brass (ground)\nWhite: C1 → Tip, small box only',
+    spec: 'Red: piezo ceramic (signal)\nBlack: piezo brass (ground)\nWhite: C1 → Tip, only with the sound card',
     safety: 'Use thin shielded cable from the hub to the audio input: plain wire picks up hum.'
   },
   wires_c: {
@@ -274,16 +274,16 @@ Object.entries(SMALL_PARTS).forEach(([id, { card: [title, line = '', facts = [],
 });
 
 // The part that owns a wire end, such as 'mems.SCL'.
-const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', mixer: 'mixer_board', mixer_in: 'mixer_jack', mixer_plug: 'phone_lead', base: 'control_board', pod: 'pod_plug', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
-  sw1: 'button_sync', sw2: 'button_mark', led1: 'status_led', umc: 'umc404hd', uca: 'uca222' };
+const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', mixer: 'mixer_board', mixer_in: 'mixer_jack', mixer_plug: 'phone_lead', mixer_sync: 'mixer_sync_jack', mixer_sync_plug: 'sync_lead', base: 'control_board', pod: 'pod_plug', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
+  sw1: 'button_sync', sw2: 'button_mark', led1: 'status_led', umc: 'umc404hd', umc202: 'umc202hd', uca: 'uca222' };
 export const partOfEnd = (end) => OWNERS[end.split('.')[0]] ?? end.split('.')[0];
 // The inspector entry of a net's wires.
-export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'usb_audio', USB_UMC: 'usb_audio', USB_UCA: 'usb_audio', AUDIO_OUT: 'lightning_adapter' })[net.name]
+export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'usb_audio', USB_UMC: 'usb_audio', USB_UMC202: 'usb_audio', USB_UCA: 'usb_audio', AUDIO_OUT: 'lightning_adapter' })[net.name]
   ?? (net.path === 'A' ? `wire_${net.name.replace(/_S$/, '').toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
 // Joints on the hub's own board. On the breadboard its metal strips and jumpers join them.
 const ON_HUB = /^(hub|hub_[ab]|f1|r1|r1[0-3]|c[1-3]|d[34])\./;
 // A wire is drawn when it, and the parts at both its ends, are in the scene.
-export const wireShown = ({ net, from, to }) => (!net.setup || net.setup === state.audio)
+export const wireShown = ({ net, from, to }) => inSetup(net.setups)
   && partShown(partOfNet(net)) && partShown(partOfEnd(from)) && partShown(partOfEnd(to))
   && !(state.hubBuild === 'breadboard' && ON_HUB.test(from) && ON_HUB.test(to))
   && !(sensorsAway() && [from, to].some((end) => /^(mems|piezo)\./.test(end)));
@@ -292,8 +292,8 @@ export const netAvailable = (net) => net.ends.slice(1).some((to, i) => wireShown
 const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve',
   'phone.lightning': 'Lightning port', 'lightning_adapter.plug': 'Adapter', 'led1.anode': 'Light long leg', 'led1.cathode': 'Light short leg',
   'hub.mic': 'Hub signal out', 'hub.inst': 'Hub signal out', 'hub.shield': 'Hub shield out', 'mixer.gnd': 'Mixer GND', 'uca.left': 'Left centre', 'uca.left_gnd': 'Left ring', 'uca.right': 'Right centre', 'uca.right_gnd': 'Right ring' };
-const OWNER_NAMES = { base: 'Base GND', hub: 'Hub GND', sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
-const PLUG_NAMES = { pod: 'Pod pin', mixer_plug: 'Mixer plug', mixer_in: 'Mixer socket', hub_a: '6-way pin', hub_b: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
+const OWNER_NAMES = { base: 'Base GND', hub: 'Hub GND', sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', umc202: 'UMC202HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
+const PLUG_NAMES = { pod: 'Pod pin', mixer_plug: 'Mixer plug', mixer_in: 'Mixer socket', mixer_sync_plug: 'Mixer plug', mixer_sync: 'Mixer sync socket', hub_a: '6-way pin', hub_b: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
 function endName(end) {
   if (END_NAMES[end]) return END_NAMES[end];
   const [owner, contact] = end.split('.');
@@ -302,7 +302,7 @@ function endName(end) {
   if (contact.startsWith('USB')) return `${OWNER_NAMES[owner]} USB`;
   return owner === 'esp32' ? espPinName(end) : owner === 'mems' ? contact : OWNER_NAMES[owner] ?? owner.toUpperCase();
 }
-export const netTitle = (name) => `${name.replace(/^BTN_(\w+)_S$/, '$1 button').replace(/_S$/, ' sensor').replace(/_(C|ONE|SMALL)$/, '').replaceAll('_', ' ')} wire`;
+export const netTitle = (name) => `${name.replace(/^BTN_(\w+)_S$/, '$1 button').replace(/_S$/, ' sensor').replace(/_(C|ONE|SMALL|TWO)$/, '').replaceAll('_', ' ')} wire`;
 // Card text for one wire: its net name and the pins it joins.
 export function netCard(name) {
   const net = netlist.nets.find((n) => n.name === name);
@@ -323,7 +323,7 @@ export const detailsFor = (id) => (id === 'piezo' && state.paths.C ? { ...COMPON
 const PIEZO_ON_PATH_C = `Contact microphone on the lower rear glass (taped by its flat brass side). On Path C the ESP32-S3 reads it on GPIO ${rig.piezo_adc.adc_gpio}, through the bias and clamp circuit.`;
 
 // --- The full window: wiring with pin names, and the parts it joins ---
-const inUse = (net) => (!net.setup || net.setup === state.audio) && (net.path !== 'B' || !state.paths.C) && (net.path !== 'C' || state.paths.C);
+const inUse = (net) => inSetup(net.setups) && (net.path !== 'B' || !state.paths.C) && (net.path !== 'C' || state.paths.C);
 function netsOf(id) {
   if (id.startsWith('net:')) return netlist.nets.filter((n) => `net:${n.name}` === id);
   const family = familyOf(id);

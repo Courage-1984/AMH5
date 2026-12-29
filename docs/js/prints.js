@@ -1,5 +1,5 @@
-// The other prints, built from CradleSpec: the electronics base with its two trays, the button pod, the audio
-// tray and the sensor jig. None of them touches the cradle. All in millimetres.
+// The other prints, built from CradleSpec: the electronics base with its two trays, the button pod, the
+// trays for the mixer and the sound card, and the sensor jig. None of them touches the cradle. All in millimetres.
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
 import { box, cylinder, group, label, mat } from './parts.js';
@@ -109,26 +109,37 @@ onPod(px - 2, px, POD_FLOOR, foot + 13, -pz + 2, pz - 2);
 onPod(-px, -px + 2, POD_FLOOR, foot + 13, -9, pz - 2);
 feet(pod, corners(-px, px, -pz, pz));
 
-// --- Audio tray, for the small box: the phone's mixer and the piezo's sound card. The UCA222 stands on the desk. ---
-export const audioTray = group(world);
-const [trayLong, trayWide] = c.audio_tray_mm, aX = [farX - 16.5 - trayWide, farX - 16.5], aZ = [26, 26 + trayLong];
-export const cardSeat = { x: aX[1] - 17, y: floorTop + 2, z: 64 }, mixerSeat = { x: aX[0] + 24, y: floorTop + tape, z: 60 };
-const onAudio = part(audioTray);
-onAudio(...aX, foot, floorTop, ...aZ);
-onAudio(...aX, floorTop, rimTop, aZ[1] - 2, aZ[1]);
-onAudio(aX[1] - 2, aX[1], floorTop, rimTop, aZ[0], 92);
-onAudio(...aX, floorTop, low, aZ[0], aZ[0] + 2);                                              // both cables leave over this low side
-[[aZ[0] + 2, mixerSeat.z - 8, rimTop], [mixerSeat.z - 8, mixerSeat.z + 8, low + 1], [mixerSeat.z + 8, aZ[1] - 2, rimTop]].forEach(([from, to, top]) => onAudio(aX[0], aX[0] + 2, floorTop, top, from, to));
-onAudio(mixerSeat.x + 20, mixerSeat.x + 22, floorTop, rimTop, aZ[0] + 2, aZ[1] - 2);          // keeps the two apart
-foam(audioTray, 12, 28, mixerSeat.x, floorTop, mixerSeat.z);
-box(audioTray, 38, 1.2, 44, mat(0xcdd6f4, 0.2, 0, { transparent: true, opacity: 0.18, depthWrite: false }), mixerSeat.x, rimTop + 7, mixerSeat.z);   // clear lid
-const cardHolder = group(audioTray, 0, floorTop, 0);
+// --- Mixer tray: the phone's mixer, wherever left and right share one input. Both plugs stay outside it. ---
+export const mixerTray = group(world), cardTray = group(world);
+const [mixLong, mixWide] = c.mixer_tray_mm;
+export const mixerSeat = { x: farX - 92.5, y: floorTop + tape, z: 60 };
+const mX = [mixerSeat.x - mixWide / 2, mixerSeat.x + mixWide / 2], mZ = [mixerSeat.z - mixLong / 2, mixerSeat.z + mixLong / 2];
+const onMix = part(mixerTray);
+onMix(...mX, foot, floorTop, ...mZ);
+onMix(...mX, floorTop, rimTop, mZ[1] - 2, mZ[1]);
+onMix(...mX, floorTop, low, mZ[0], mZ[0] + 2);                                                 // the mixed sound leaves over this low side
+[[mX[0], mX[0] + 2], [mX[1] - 2, mX[1]]].forEach((side) => [[mZ[0] + 2, mixerSeat.z - 8, rimTop], [mixerSeat.z - 8, mixerSeat.z + 8, low + 1], [mixerSeat.z + 8, mZ[1] - 2, rimTop]]
+  .forEach(([from, to, top]) => onMix(...side, floorTop, top, from, to)));
+foam(mixerTray, 12, 28, mixerSeat.x, floorTop, mixerSeat.z);
+box(mixerTray, 38, 1.2, 44, mat(0xcdd6f4, 0.2, 0, { transparent: true, opacity: 0.18, depthWrite: false }), mixerSeat.x, rimTop + 7, mixerSeat.z);   // clear lid
+feet(mixerTray, corners(...mX, ...mZ));
+
+// --- Sound card tray, only where the piezo has a sound card of its own. ---
+const [cardLong, cardWide] = c.card_tray_mm, cX = [farX - 16.5 - cardWide, farX - 16.5], cZ = [26, 26 + cardLong];
+export const cardSeat = { x: cX[1] - 17, y: floorTop + 2, z: 64 };
+const onCard = part(cardTray);
+onCard(...cX, foot, floorTop, ...cZ);
+onCard(...cX, floorTop, rimTop, cZ[1] - 2, cZ[1]);
+onCard(cX[1] - 2, cX[1], floorTop, rimTop, cZ[0], 92);
+onCard(cX[0], cX[0] + 2, floorTop, rimTop, cZ[0] + 2, cZ[1] - 2);
+onCard(...cX, floorTop, low, cZ[0], cZ[0] + 2);                                                // the USB cable leaves over this low side
+const cardHolder = group(cardTray, 0, floorTop, 0);
 box(cardHolder, 29, 2, 30, shellMat, cardSeat.x, 1, cardSeat.z);
 [-1, 1].forEach((side) => {
   box(cardHolder, 1.8, 11, 16, shellMat, cardSeat.x + side * 13.2, 7.5, cardSeat.z);
   box(cardHolder, 2.6, 1.4, 16, shellMat, cardSeat.x + side * 12.6, 14.8, cardSeat.z);
 });
-feet(audioTray, corners(...aX, ...aZ));
+feet(cardTray, corners(...cX, ...cZ));
 
 // --- Sensor jig, in the phone's own frame: it lies on the rear glass and hooks over the bottom and volume-side edges. ---
 // Its windows are open towards the top edge, so it slides off without lifting over the sensors' wires.
@@ -146,14 +157,15 @@ export const jigRest = { x: 118, y: -plateY[0], z: -60 };   // on the desk when 
 
 const text = (parent, words, w, x, y, z) => label(parent, words, w, 3.4, x, y + 0.2, z, '#a6adc8');
 text(base, 'ELECTRONICS BASE', 40, trayX, floorTop, -10); text(hubTray, 'HUB TRAY', 20, hubSeat.x + 8, trayTop, trayZ + 27.8);
-text(espTray, 'ESP32 TRAY', 24, espTrayX, trayTop, 62); text(audioTray, 'AUDIO TRAY', 28, cardSeat.x - 30, floorTop, aZ[1] - 8);
+text(espTray, 'ESP32 TRAY', 24, espTrayX, trayTop, 62); text(mixerTray, 'MIXER TRAY', 26, mixerSeat.x, floorTop, mZ[1] - 4.4); text(cardTray, 'CARD TRAY', 24, cardSeat.x, floorTop, cZ[1] - 5);
 registerComp(hookGroup, 'board_hooks'); registerComp(cardHolder, 'card_holder');
 registerComp(base, 'electronics_base'); registerComp(hubTray, 'hub_tray'); registerComp(espTray, 'esp32_tray');
-registerComp(pod, 'button_pod'); registerComp(audioTray, 'audio_tray'); registerComp(jig, 'sensor_jig');
+registerComp(pod, 'button_pod'); registerComp(mixerTray, 'mixer_tray'); registerComp(cardTray, 'card_tray'); registerComp(jig, 'sensor_jig');
 addAnchor('electronics_base', group(base, trayX, floorTop, z0 + 10));
 addAnchor('hub_tray', group(hubTray, hubSeat.x + 22, trayTop, trayZ - 26));
 addAnchor('esp32_tray', group(espTray, espTrayX, trayTop, 66));
 addAnchor('button_pod', group(pod, px - 2, foot + 13, pz - 1));
-addAnchor('audio_tray', group(audioTray, aX[0] + 6, rimTop, aZ[1] - 1));
+addAnchor('mixer_tray', group(mixerTray, mX[0] + 6, rimTop, mZ[1] - 1));
+addAnchor('card_tray', group(cardTray, cX[0] + 6, rimTop, cZ[1] - 1));
 addAnchor('sensor_jig', group(jig, -PW / 2 + 8, under, az(150)));
-export const printOf = new Map([[shell, 'cradle_shell'], [hatch, 'cradle_hatch'], [base, 'electronics_base'], [hubTray, 'hub_tray'], [espTray, 'esp32_tray'], [pod, 'button_pod'], [audioTray, 'audio_tray'], [jig, 'sensor_jig']]);
+export const printOf = new Map([[shell, 'cradle_shell'], [hatch, 'cradle_hatch'], [base, 'electronics_base'], [hubTray, 'hub_tray'], [espTray, 'esp32_tray'], [pod, 'button_pod'], [mixerTray, 'mixer_tray'], [cardTray, 'card_tray'], [jig, 'sensor_jig']]);

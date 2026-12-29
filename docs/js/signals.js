@@ -62,6 +62,12 @@ export function phoneSoundAt(whole, elapsed) {
   return 0.4 * Math.min(1, s / 0.006) * decay(s, 22) * (0.7 * Math.sin(f * s) + 0.3 * Math.sin(2 * f * s));
 }
 
+// Whether the SYNC button's pulse is high. It starts a moment after the tap, as a finger does.
+export function syncPulseAt(whole, elapsed, pulseMs) {
+  const { type, t } = phaseAt(whole, elapsed);
+  return type === 'sync' && t >= 0.02 && t < 0.02 + pulseMs / 1000;
+}
+
 // Fingertip height above the glass during a typing event, in mm.
 export function fingerHeight(t, sim, rest = 30) {
   const c = sim.finger_contact_s;
@@ -86,10 +92,11 @@ export class Recorder {
   }
   clear() { [...this.mems, this.piezo, this.phone].forEach((ring) => ring.fill(0)); this.event = null; this.held = 0; }
   get age() { return this.event ? this.time - this.event.start : Infinity; }
-  // *phoneOn* is false while the phone's sound is not connected.
-  step(dt, onDesk = false, phoneOn = true) {
+  // *input* is what reaches the phone's input: its sound or not, and the height of a sync pulse mixed into it, in volts.
+  step(dt, onDesk = false, input = { sound: true, pulse: 0, pulseMs: 0 }) {
     this.time += dt;
-    if (!phoneOn) this.phone.fill(0);   // what was heard before it was taken away is not kept
+    const heard = input.sound || input.pulse > 0;
+    if (!heard) this.phone.fill(0);   // what was heard before it was taken away is not kept
     const { sim, event } = this;
     const at = (t) => (event ? eventAt(event.type, t - event.start, sim) : [0, 0, 0, 0]);
     const active = (t) => onDesk && event && t >= event.start && t - event.start < DURATION[event.type];
@@ -103,7 +110,9 @@ export class Recorder {
     for (const end = Math.floor(this.time * this.piezoRate + 1e-6); this.piezoCount < end; this.piezoCount++) {
       const n = this.piezoCount, t = n / this.piezoRate;
       this.piezo[n % this.piezo.length] = at(t)[3] + (active(t) ? 1.8 : 0.02) * noise(n, 3);
-      this.phone[n % this.phone.length] = phoneOn ? (event ? phoneSoundAt(event.type, t - event.start) : 0) + 0.004 * noise(n, 4) : 0;
+      this.phone[n % this.phone.length] = !heard ? 0 : 0.004 * noise(n, 4)
+        + (event && input.sound ? phoneSoundAt(event.type, t - event.start) : 0)
+        + (event && syncPulseAt(event.type, t - event.start, input.pulseMs) ? input.pulse : 0);
     }
     if (event && this.age > DURATION[event.type]) this.event = null;
   }

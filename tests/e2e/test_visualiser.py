@@ -9,6 +9,7 @@ import pytest
 
 from amh5.config import (
     CONE_CUT_MM,
+    CONTROLS,
     CRADLE,
     DEFAULT_MEMS,
     DEVICE,
@@ -18,6 +19,7 @@ from amh5.config import (
     MEMS_PRESETS,
     MIN_CABLE_BEND_MM,
     MIN_WIRE_BEND_MM,
+    MIXER,
     NETLIST,
     OPTICAL_KEEP_OUTS,
     PARTS,
@@ -31,8 +33,8 @@ from amh5.geometry import to_scene
 
 pytestmark = pytest.mark.e2e
 
-# Both audio setups, each with Path B and with Path C.
-SETUPS = [("one_box", False), ("one_box", True), ("small_box", False), ("small_box", True)]
+# Every audio setup, each with Path B and with Path C.
+SETUPS = [(setup, c) for setup in ("two_input", "small_box", "one_box") for c in (False, True)]
 
 # Largest gap, in millimetres, between each visible wire's drawn ends and its pins.
 # Ends are measured from the tube's own vertices, not from the curve that made them.
@@ -148,7 +150,7 @@ def show_path_c(page, on: bool) -> None:
 
 
 def use_audio(page, setup: str) -> None:
-    """Switch between the one box and the small box."""
+    """Switch to another audio box."""
     press(page, f"[data-audio={setup}]")
     settle(page)
 
@@ -220,6 +222,7 @@ def test_desk_rig_only_removes_the_foam(page) -> None:
     assert page.evaluate(BOX_Y, "frame")[0] == pytest.approx(0, abs=0.5)
 
 
+@pytest.mark.still
 @pytest.mark.parametrize(("setup", "path_c"), SETUPS)
 def test_wires_stay_attached_through_explode_and_rig_changes(page, setup, path_c) -> None:
     use_audio(page, setup)
@@ -252,16 +255,32 @@ JACKET_GAPS = """() => window.__AMH5__.jackets().flatMap(({ part, curve, wires }
 }))"""
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_cable_jackets_follow_their_wires_between_all_setups(page, rig) -> None:
     use_rig(page, rig)
-    for a, b in itertools.permutations(SETUPS, 2):
-        for setup, path_c in (a, b):
-            use_audio(page, setup)
-            show_path_c(page, path_c)
+    # One walk that makes every change from one setup to another exactly once.
+    n = len(SETUPS)
+    walk = [SETUPS[0]]
+    for start in range(n):
+        for other in range(start + 1, n):
+            walk += [SETUPS[other], SETUPS[start]]
+        walk += [SETUPS[start + 1]] if start + 1 < n else []
+    changes = set()
+    for a, b in itertools.pairwise(walk):
+        changes.add((a, b))
+        page.evaluate(
+            "([audio, c]) => { document.querySelector(`[data-audio=${audio}]`).click(); window.__AMH5__.setPath(c ? 'C' : 'B', true); }",
+            list(b),
+        )
+        page.wait_for_function(
+            "window.__AMH5__.jackets().length === (window.__AMH5__.state.paths.C ? 1 : 2)"
+        )
+        settle(page)
         found = page.evaluate(JACKET_GAPS)
         assert {f["part"] for f in found} == ({"pod_lead"} if b[1] else {"pod_lead", "piezo_lead"})
         assert [f for f in found if f["gap"] > 1.3] == [], (a, b)
+    assert changes >= set(itertools.permutations(SETUPS, 2))
 
 
 def test_ground_wires_clear_the_board_hooks(page) -> None:
@@ -282,6 +301,7 @@ def test_ground_wires_clear_the_board_hooks(page) -> None:
     assert min(gaps.values()) > 0.3
 
 
+@pytest.mark.still
 def test_jig_shows_only_when_it_is_needed(page) -> None:
     def shown() -> bool:
         settle(page)
@@ -306,6 +326,7 @@ def test_jig_shows_only_when_it_is_needed(page) -> None:
 JIG_STEPS = {"Set the jig", "Fix the sensors"}
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_wires_clear_every_part_and_each_other(page, rig) -> None:
     use_rig(page, rig)
@@ -356,6 +377,7 @@ WIRES_IN_KEEP_OUTS = """() => {
 }"""
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_wires_bend_gently_and_avoid_apples_no_metal_zones(page, rig) -> None:
     use_rig(page, rig)
@@ -927,6 +949,7 @@ def test_copy_stays_within_the_limits(page) -> None:
         "net:ADC",
         "esp32_5v",
         "umc404hd",
+        "umc202hd",
     }
     buttons = page.evaluate(
         "[...document.querySelectorAll('button')].map((b) => b.textContent.trim())"
@@ -968,6 +991,7 @@ LABELS = """() => [...document.querySelectorAll('.label:not([hidden])')].map((el
 })"""
 
 
+@pytest.mark.still
 def test_labels_never_overlap_and_at_most_five_show(page) -> None:
     assert page.evaluate(LABELS) == []  # nothing hovered or selected
     page.keyboard.press("l")
@@ -991,6 +1015,7 @@ def test_labels_never_overlap_and_at_most_five_show(page) -> None:
     assert "ESP32-S3" in texts and "5V: don't use" in texts
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("width", [390, 820, 1114, 1366, 1920])
 def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     page.set_viewport_size({"width": width, "height": 800})
@@ -1052,6 +1077,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     assert page.evaluate(clashes) == []
 
 
+@pytest.mark.still
 def test_all_labels_name_every_visible_part_without_overlap(page) -> None:
     page.keyboard.press("l")
     page.keyboard.press("l")
@@ -1100,8 +1126,9 @@ def build_hub(page, build) -> set[str]:
     return set(page.evaluate(IN_SCENE)["parts"])
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam"])
-@pytest.mark.parametrize("setup", ["one_box", "small_box"])
+@pytest.mark.parametrize("setup", ["two_input", "one_box", "small_box"])
 def test_hub_can_be_a_breadboard_or_a_soldered_board(page, rig, setup) -> None:
     use_rig(page, rig)
     use_audio(page, setup)
@@ -1123,7 +1150,7 @@ PRINT_BOXES = """() => {
   A.world.updateMatrixWorld(true);
   const scale = A.world.getWorldScale(V).x;
   // A small part counts with the print it belongs to.
-  const NAMES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'button_pod', 'audio_tray', 'sensor_jig'];
+  const NAMES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
   A.interactables.forEach((o) => {
     let owner = o; while (owner && !A.printOf.has(owner)) owner = owner.parent;
     if (!owner || !['ExtrudeGeometry', 'BoxGeometry', 'CylinderGeometry'].includes(o.geometry.type)) return;
@@ -1147,15 +1174,19 @@ def test_every_print_stands_clear_of_the_cradle_on_its_own_feet(page) -> None:
         "cradle_shell": 5,
         "electronics_base": 4,
         "button_pod": 4,
-        "audio_tray": 4,
+        "mixer_tray": 4,
+        "card_tray": 4,
     }
     boxes = seen["box"]
-    for name in ("electronics_base", "hub_tray", "esp32_tray", "button_pod", "audio_tray"):
+    standing = ("electronics_base", "button_pod", "mixer_tray", "card_tray")
+    for a, b in itertools.combinations(standing, 2):
+        assert gap_between(boxes[a], boxes[b]) >= 10, (a, b)
+    for name in (*standing, "hub_tray", "esp32_tray"):
         assert gap_between(boxes["cradle_shell"], boxes[name]) >= 10, name
     base = gap_between(boxes["cradle_shell"], boxes["electronics_base"])
     assert base == pytest.approx(CRADLE.cradle_gap_mm - 5, abs=0.05)  # less the rail for the wires
     # Each print is drawn at the size the parts list and the print bed check use.
-    names = {"electronics_base": 0, "button_pod": 0, "audio_tray": 0, "sensor_jig": 0.6}
+    names = dict.fromkeys(standing, 0) | {"sensor_jig": 0.6}
     for name, slack in names.items():
         low, high = boxes[name]
         long, wide = CRADLE.modules_mm[name]
@@ -1180,8 +1211,9 @@ def test_explode_moves_every_print_apart(page) -> None:
             assert end == pytest.approx(start, abs=0.2), name
 
 
-def test_nothing_of_the_sound_card_stays_behind_with_the_one_box(page) -> None:
-    use_audio(page, "one_box")
+@pytest.mark.parametrize("setup", ["two_input", "one_box"])
+def test_nothing_of_the_sound_card_stays_behind(page, setup) -> None:
+    use_audio(page, setup)
     left_over = """() => { const A = window.__AMH5__; return A.interactables.filter((o) => {
       let inCard = false, shown = true;
       for (let p = o; p; p = p.parent) { shown &&= p.visible; inCard ||= p.children.some((c) => c.userData.compId === 'soundcard'); if (p.parent === A.world) break; }
@@ -1192,7 +1224,7 @@ def test_nothing_of_the_sound_card_stays_behind_with_the_one_box(page) -> None:
 def test_shell_off_hides_every_print(page) -> None:
     use_audio(page, "small_box")
     prints = "() => [...window.__AMH5__.printOf.keys()].filter((g) => g.visible).length"
-    assert page.evaluate(prints) == 7  # the jig is away
+    assert page.evaluate(prints) == 8  # the jig is away
     press(page, "[data-shell='0']")
     settle(page)
     assert page.evaluate(prints) == 0
@@ -1225,8 +1257,9 @@ def test_hatch_rests_on_its_ledge_and_the_slot_is_open(page) -> None:
     assert catch[0][1] > 0.5  # clear of the desk
 
 
+@pytest.mark.still
 def test_cables_are_loose_at_the_phone_and_far_from_the_buttons(page) -> None:
-    for setup in ("small_box", "one_box"):
+    for setup in ("two_input", "small_box", "one_box"):
         use_audio(page, setup)
         found = page.evaluate(
             """() => {
@@ -1250,12 +1283,13 @@ def test_cables_are_loose_at_the_phone_and_far_from_the_buttons(page) -> None:
 
 def test_old_links_open_the_prints_that_replaced_them(page) -> None:
     address = page.url
-    for old, new in (("bay_module", "electronics_base"), ("mixer_box", "audio_tray")):
+    for old, new in (("bay_module", "electronics_base"), ("audio_tray", "mixer_tray")):
         page.goto(f"{address}&part={old}")
         page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
         assert page.evaluate("window.__AMH5__.state.selected") == new
 
 
+@pytest.mark.still
 def test_everything_visible_has_an_explanation(page) -> None:
     """Nothing in the scene may be left without a part of its own, and its full text."""
     seen = set()
@@ -1306,6 +1340,7 @@ def test_details_window_shows_wiring_and_leads_to_related_parts(page) -> None:
     assert page.locator("#details").is_hidden() and page.locator("#card").is_visible()
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("width", [390, 1366])
 def test_details_fit_the_screen_for_every_part(page, width) -> None:
     page.set_viewport_size({"width": width, "height": 700})
@@ -1327,31 +1362,32 @@ def test_details_fit_the_screen_for_every_part(page, width) -> None:
     assert problems == []
 
 
+@pytest.mark.still
 def test_audio_switch_swaps_the_boxes(page) -> None:
-    one = ["umc404hd", "jack_plugs"]
-    small = [
-        "uca222",
-        "rca_plugs",
-        "mixer_board",
-        "soundcard",
-        "trs_plug",
-        "cap_1uf",
-        "card_holder",
-    ]
-    settle(page)
-    assert page.evaluate(SHOWN, one + small) == small  # the default
-    use_audio(page, "one_box")
-    assert page.evaluate(SHOWN, one + small) == one
+    one = ["jack_plugs", "umc404hd"]
+    two = ["jack_plugs", "mixer_board", "mixer_sync_jack", "mixer_tray", "umc202hd"]
+    card = ["cap_1uf", "card_holder", "card_tray", "soundcard", "trs_plug"]
+    small = sorted([*card, "mixer_board", "mixer_tray", "rca_plugs", "uca222"])
+    every = sorted({*one, *two, *small})
+    for setup, parts in (("small_box", small), ("two_input", two), ("one_box", one)):
+        use_audio(page, setup)
+        assert page.evaluate(SHOWN, every) == parts, setup
     assert page.evaluate("window.__AMH5__.state.view") == "audio"
     use_audio(page, "small_box")
     page.evaluate("window.__AMH5__.select('umc404hd')")  # choosing a part brings its setup back
     settle(page)
-    assert page.evaluate(SHOWN, one + small) == one
+    assert page.evaluate(SHOWN, every) == one
+    # A part that two setups share leaves the setup as it is.
+    use_audio(page, "small_box")
+    page.evaluate("window.__AMH5__.select('mixer_board')")
+    assert page.evaluate("window.__AMH5__.state.audio") == "small_box"
+    page.evaluate("window.__AMH5__.select('umc404hd')")
     # A card for a part that the other setup lacks closes.
     use_audio(page, "small_box")
     assert page.locator("#card").is_hidden()
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("part_of", range(4))
 def test_keyboard_reaches_every_part(page, part_of) -> None:
     """Split in four, so that the quarters can run side by side."""
@@ -1523,18 +1559,29 @@ GUIDE_ADDS = [
     set(),
 ]
 GUIDE_AUDIO = {
+    "two_input": {
+        "umc202hd",
+        "jack_plugs",
+        "piezo_lead",
+        "mixer_board",
+        "mixer_jack",
+        "mixer_sync_jack",
+    },
     "one_box": {"umc404hd", "jack_plugs", "piezo_lead"},
     "small_box": {"uca222", "rca_plugs", "mixer_board", "mixer_jack"},
 }
 
 
-@pytest.mark.parametrize("setup", ["one_box", "small_box"])
+@pytest.mark.still
+@pytest.mark.parametrize("setup", ["two_input", "one_box", "small_box"])
 def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
     use_audio(page, setup)
     adds = [set(parts) for parts in GUIDE_ADDS]
     adds[11] |= GUIDE_AUDIO[setup]
+    if setup != "one_box":
+        adds[0] |= {"mixer_tray"}
     if setup == "small_box":  # the piezo's own sound card
-        adds[0] |= {"audio_tray"}
+        adds[0] |= {"card_tray"}
         adds[6] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder", "piezo_lead"}
     everything = set().union(*adds)
     press(page, "#open-guide")
@@ -1558,6 +1605,7 @@ def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
         assert clashes["bad"] == [], step
 
 
+@pytest.mark.still
 def test_sensor_wires_come_with_the_sensors(page) -> None:
     drawn = """() => window.__AMH5__.wires.filter((w) => w.mesh.visible
       && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).length"""
@@ -1584,14 +1632,14 @@ def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
         press(page, "#guide-next")
     assert "input 3" in page.locator("#guide-text").inner_text()
     page.click("#guide-drawing")
-    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "One box"
+    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "UMC404HD"
     page.keyboard.press("Escape")
     assert page.locator("#guide").is_visible()
     use_audio(page, "small_box")
     assert page.locator("#guide-title").inner_text() == "Connect the audio"
     assert "sound card" in page.locator("#guide-text").inner_text()
     page.click("#guide-drawing")
-    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "Small box"
+    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "UCA222"
     page.keyboard.press("Escape")
     # Closing the guide in the sensor step puts the phone back in the cradle.
     for _ in range(2):
@@ -1691,7 +1739,7 @@ FIRE = """async (type) => {
   return seen;
 }"""
 #: The USB cable of an audio box also carries the piezo, where that box records it.
-BOX_USB = {"USB_UCA", "USB_UMC"}
+BOX_USB = {"two_input": "USB_UMC202", "small_box": "USB_UCA", "one_box": "USB_UMC"}
 
 
 def phone_sound(seen) -> list[dict]:
@@ -1709,16 +1757,20 @@ def test_music_runs_from_the_phone_to_the_laptop(page, rig) -> None:
         chain = phone_sound(seen)
         assert all(f["active"] and f["dots"] for f in chain), (setup, chain)
         nets = {f["net"] for f in chain}
-        mixed = {"PHONE_L", "PHONE_R", "MIX_L", "MIX_R", "R8", "R9", "PHONE_MIX", "USB_UCA"}
-        direct = {"PHONE_L_ONE", "PHONE_R_ONE", "USB_UMC"}
-        assert nets == {"AUDIO_OUT"} | {"one_box": direct, "small_box": mixed}[setup]
+        mixer = {"PHONE_L", "PHONE_R", "MIX_L", "MIX_R", "R8", "R9"}
+        after = {
+            "two_input": mixer | {"PHONE_MIX_TWO", "USB_UMC202"},
+            "small_box": mixer | {"PHONE_MIX", "USB_UCA"},
+            "one_box": {"PHONE_L_ONE", "PHONE_R_ONE", "USB_UMC"},
+        }
+        assert nets == {"AUDIO_OUT"} | after[setup]
         # Dots stand clear of whatever they run along, jackets included, and grounds have none.
         assert min(f["least"] for f in seen if f["dots"]) > 0.8
         assert not [f for f in seen if "GND" in f["net"] and (f["active"] or f["dots"])]
         # The motion and the piezo are recorded too. Nobody presses a button.
         active = {f["net"] for f in seen if f["active"]}
         assert {"MISO", "USB_DATA", "NODE_A" if path_c else "PIEZO+"} <= {
-            n.removesuffix("_ONE") for n in active
+            n.removesuffix("_ONE").removesuffix("_TWO") for n in active
         }
         assert not active & {"BTN_SYNC", "BTN_MARK", "PULSE", "LED", "3V3"}
 
@@ -1730,18 +1782,37 @@ def test_events_light_only_the_wires_that_carry_them(page) -> None:
         for event in ("click", "typing"):
             seen = page.evaluate(FIRE, event)
             lit = {f["net"] for f in phone_sound(seen) if f["active"]}
-            piezo_in_box = setup == "one_box" and not path_c
-            assert lit == ({"USB_UMC"} if piezo_in_box else set()), (setup, event)
+            piezo_in_box = setup != "small_box" and not path_c
+            assert lit == ({BOX_USB[setup]} if piezo_in_box else set()), (setup, event)
             assert "MISO" in {f["net"] for f in seen if f["active"]}
         active = {f["net"] for f in page.evaluate(FIRE, "sync") if f["active"]}
         # Sync is a tap on the phone and a press of the button, together.
-        lead = {"one_box": "SYNC_ONE", "small_box": "SYNC_SMALL"}[setup]
+        lead = {"two_input": "SYNC_TWO", "one_box": "SYNC_ONE", "small_box": "SYNC_SMALL"}[setup]
         assert {"BTN_SYNC", "BTN_SYNC_S", "PULSE", "SYNC", lead, "MISO", "USB_DATA"} <= active
+        assert ("PHONE_MIX_TWO" in active) == (setup == "two_input")
+        assert BOX_USB[setup] in active
         assert not active & {"BTN_MARK", "AUDIO_OUT", "LED"}
     press(page, "[data-path=P]")
-    seen = page.evaluate(FIRE, "music")
-    assert not [f for f in phone_sound(seen) if f["active"] and f["net"] not in BOX_USB]
-    assert page.evaluate("window.__AMH5__.recorder.phone.some(Boolean)") is False
+    for setup in BOX_USB:
+        use_audio(page, setup)
+        seen = page.evaluate(FIRE, "music")
+        assert not [f for f in phone_sound(seen) if f["active"] and f["net"] != BOX_USB[setup]]
+        # Input 1 of the UMC202HD still hears the sync lead, but no music.
+        loudest = "window.__AMH5__.recorder.phone.reduce((a, v) => Math.max(a, Math.abs(v)), 0)"
+        assert page.evaluate(loudest) < (0.01 if setup == "two_input" else 1e-9)
+
+
+def test_the_sync_pulse_shows_where_it_shares_the_phones_input(page) -> None:
+    page.click("#dock-toggle")
+    top = "window.__AMH5__.recorder.phone.reduce((a, v) => Math.max(a, v), 0)"
+    long = "window.__AMH5__.recorder.phone.reduce((n, v) => n + (v > 0.05), 0) / 48"
+    for setup, volts in (("two_input", MIXER.sync_volts), ("small_box", 0), ("one_box", 0)):
+        use_audio(page, setup)
+        page.evaluate("window.__AMH5__.recorder.clear()")
+        page.evaluate(FIRE, "sync")
+        assert page.evaluate(top) == pytest.approx(volts, abs=0.005), setup
+        assert page.evaluate(long) == pytest.approx(CONTROLS.sync_pulse_ms if volts else 0, abs=0.1)
+        assert ("sync" in page.locator("#phone-note").inner_text()) == (setup == "two_input")
 
 
 def test_phone_audio_has_its_own_trace(page) -> None:
@@ -2147,6 +2218,7 @@ def test_show_only_hides_everything_else(page) -> None:
     assert page.locator("#hint").inner_text() == "Tap a part first"
 
 
+@pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
 def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
     use_rig(page, rig)
@@ -2228,7 +2300,7 @@ def test_saved_picture_shows_the_scene_and_its_labels(page) -> None:
 def test_diagrams_open_on_the_page(page) -> None:
     page.click("#open-diagrams")
     tabs = page.locator("#diagram-tabs button")
-    assert tabs.count() == 15
+    assert tabs.count() == 16
     for i in range(tabs.count()):
         tabs.nth(i).click()
         page.wait_for_function(
@@ -2240,7 +2312,8 @@ def test_diagrams_open_on_the_page(page) -> None:
     for part, drawing in [
         ("control_board", "Buttons"),
         ("mems", "Accelerometer"),
-        ("umc404hd", "One box"),
+        ("umc404hd", "UMC404HD"),
+        ("umc202hd", "UMC202HD"),
         ("phone_cameras", "Phone rear"),
     ]:
         page.evaluate(f"window.__AMH5__.select('{part}')")

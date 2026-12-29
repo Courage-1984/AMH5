@@ -19,6 +19,7 @@ from amh5.config import (
     HUB,
     KEEP_OUTS,
     LIGHTNING_ADAPTER_VRMS,
+    MIXER,
     NETLIST,
     PHONE,
     PIEZO_ADC,
@@ -26,6 +27,7 @@ from amh5.config import (
     PRINT_BED_MM,
     PROJECT_ROOT,
     SIDE_WALL_KEEPOUT_Y_MM,
+    AudioSetupName,
     Circle,
     Material,
     Rect,
@@ -156,7 +158,7 @@ def test_nothing_reaches_the_sensor_unprotected() -> None:
         owners = {end.split(".")[0] for end in net.ends}
         if not net.name.startswith("GND"):
             assert not ("esp32" in owners and owners & {"mems", "piezo", "sw1", "sw2"}), net.name
-        if owners & {"trs", "umc"} and "piezo" in owners:
+        if owners & {"trs", "umc", "umc202"} and "piezo" in owners:
             assert {"d3", "d4"} <= owners, net.name
 
 
@@ -182,7 +184,7 @@ def test_no_two_wires_share_a_header_pin() -> None:
 
 
 def test_cradle_fits_the_print_bed() -> None:
-    assert len(CRADLE.modules_mm) == 9
+    assert len(CRADLE.modules_mm) == 10
     assert CRADLE.cradle_gap_mm >= 10  # nothing hard reaches the phone's own print
     for name, size in CRADLE.modules_mm.items():
         assert max(size) <= PRINT_BED_MM, name
@@ -197,13 +199,45 @@ def test_new_pins_are_safe() -> None:
 
 @pytest.mark.parametrize("setup", list(AUDIO_SETUPS))
 def test_each_audio_setup_is_complete_and_within_limits(setup) -> None:
-    nets = [n for n in NETLIST if n.setup in (None, setup) and n.path != "C"]
+    nets = [n for n in NETLIST if n.in_setup(setup) and n.path != "C"]
     ends = [end for net in nets for end in net.ends]
     assert len(ends) == len(set(ends))  # nothing is wired twice
     for needed in ("phone_plug.tip", "phone_plug.ring", "piezo.ceramic", "sync_plug.tip"):
         assert needed in ends
     spec = AUDIO_SETUPS[setup]
     assert spec.line_max_vrms > max(LIGHTNING_ADAPTER_VRMS, CONTROLS.pulse_voltage)
+    # Every input that the setup lists is wired, and no other one.
+    boxes = {"umc", "umc202", "uca"}
+    wired = {end.split("_")[0] for end in ends if end.split(".")[0] in boxes and "USB" not in end}
+    assert len(wired) == len(spec.inputs)
+
+
+def test_the_mixer_leaves_a_clear_sync_pulse() -> None:
+    """Worked out the long way round: Kirchhoff's current law at the mix, phone paused."""
+    r, r6, r7 = MIXER.channel_ohms, CONTROLS.pulse_series_ohms, CONTROLS.pulse_shunt_ohms
+    node = 3.3 / r6 / (1 / r6 + 1 / r7 + 2 / r)
+    assert MIXER.sync_volts == pytest.approx(node)
+    assert MIXER.sync_volts == pytest.approx(0.105, abs=0.003)
+    # One channel driven, the other and the pulse at zero.
+    assert MIXER.phone_gain == pytest.approx(1 / r / (1 / r6 + 1 / r7 + 2 / r))
+    assert MIXER.phone_gain == pytest.approx(0.32, abs=0.005)
+    # Even a 10 kΩ line input, which Behringer does not state, takes little off.
+    assert MIXER.output_ohms / (MIXER.output_ohms + 10_000) < 0.05
+
+
+def test_two_inputs_take_every_signal() -> None:
+    two = AUDIO_SETUPS[AudioSetupName.TWO_INPUT]
+    assert (two.phone_stereo, two.one_clock, two.sync_on_phone_input) == (False, True, True)
+    assert two.piezo_hears_haptics and two.inst_max_vrms == pytest.approx(0.55, abs=0.01)
+    ends = {end for net in NETLIST if AudioSetupName.TWO_INPUT in net.setups for end in net.ends}
+    assert not {e for e in ends if e.startswith(("c1", "trs", "soundcard", "hub.mic"))}
+    # The mixer's parts and leads are the small box's, not copies.
+    shared = {n.name for n in NETLIST if len(n.setups) == 2}
+    assert shared == {"PHONE_L", "PHONE_R", "PHONE_GND", "MIX_L", "MIX_R"}
+
+
+def test_stored_setup_names_never_change() -> None:
+    assert {s.value for s in AudioSetupName} == {"one_box", "small_box", "two_input"}
 
 
 def test_cradle_pads_support_only_the_perimeter() -> None:

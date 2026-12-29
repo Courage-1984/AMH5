@@ -6,7 +6,7 @@ import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, state 
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
 import { adapterSocket, breadboard, desk, esp, laptop, pathCBoard, soundcard, trsPlug } from './bench.js';
-import { mixer, phonePlug, uca, umc } from './audio.js';
+import { mixer, mixerSync, mixerSyncPlug, phonePlug, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard, podPlug, syncPlug } from './controls.js';
 import { printOf } from './prints.js';
 import { breadboardBuild, connector, hub, plugs, soldered } from './hub.js';
@@ -59,11 +59,12 @@ const LOOSE = new Set([...childrenOf('sensor_hub').filter((id) => !id.startsWith
 export function applyVisualState() {
   Object.entries(plugs).forEach(([path, plug]) => { plug.visible = state.paths[path] && !sensorsAway(); });
   [[phoneAssembly, 'phone'], [connector, 'sensor_connector'], [memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [hub, 'sensor_hub'], [pathCBoard, 'pathc_circuit'],
-    [controlBoard, 'control_board'], [podBoard, 'pod_board'], [podPlug, 'pod_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [uca, 'uca222'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
+    [controlBoard, 'control_board'], [podBoard, 'pod_board'], [podPlug, 'pod_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [umc202, 'umc202hd'], [uca, 'uca222'], [mixerSync, 'mixer_sync_jack'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
     [breadboard, 'breadboard'], [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
     .concat([[breadboardBuild, 'hub_breadboard']])
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
   soldered.visible = !breadboardBuild.visible;
+  mixerSyncPlug.visible = partShown('sync_lead') && partShown('mixer_sync_jack');
   // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
   lraMesh.userData.wanted = state.xrayMode || Boolean(state.focus?.parts.has('taptic'));

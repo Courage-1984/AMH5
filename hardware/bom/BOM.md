@@ -18,28 +18,32 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 Prices are what South African shops listed on 29/12/2026. Check them again before buying.
 
-| | Small box (default) | One box |
-| --- | --- | --- |
-| Buy | Behringer UCA222, plus the USB sound card, C1 and TRS plug under Path B | Behringer UMC404HD |
-| Listed price | R700–R899 | R2,720–R3,660 |
-| Phone sound | Mixed to one channel (R8, R9) | Left and right |
-| Piezo | Onsets only | Whole haptic band: 1 MΩ instrument input |
-| Sync pulse | Right channel | Input 4 |
-| Clocks | Two: physical taps stay essential | One for all sound |
-| Drawing | [small box](../schematics/audio-small-box.svg) | [one box](../schematics/audio-one-box.svg) |
+| | Two inputs | Small box (default) | One box |
+| --- | --- | --- | --- |
+| Buy | Behringer UMC202HD | Behringer UCA222, plus the USB sound card, C1 and TRS plug under Path B | Behringer UMC404HD |
+| Listed price | R1,850–R2,485 | R700–R899 | R2,720–R3,660 |
+| Phone sound | Mixed to one channel (R8, R9) | Mixed to one channel (R8, R9) | Left and right |
+| Piezo | Whole haptic band: 1 MΩ instrument input | Onsets only | Whole haptic band: 1 MΩ instrument input |
+| Sync pulse | Mixed into input 1: press SYNC only while the music is stopped | Right channel | Input 4 |
+| Clocks | One for all sound | Two: physical taps stay essential | One for all sound |
+| Drawing | [UMC202HD](../schematics/audio-two-input.svg) | [UCA222](../schematics/audio-small-box.svg) | [UMC404HD](../schematics/audio-one-box.svg) |
+
+The dearer **UMC204HD still has only two inputs**: its extra sockets are outputs. It gains nothing here.
 
 | Item | Spec | Qty | For |
 | --- | --- | --- | --- |
-| Lightning-to-3.5 mm adapter | Apple genuine, about 1 V at full volume. **Appears discontinued: check stock first** ([MacRumors, November 2024](https://www.macrumors.com/2024/11/17/lightning-to-headphone-jack-adapter-sold-out/)) | 1 | both |
+| Lightning-to-3.5 mm adapter | Apple genuine, about 1 V at full volume. **Appears discontinued: check stock first** ([MacRumors, November 2024](https://www.macrumors.com/2024/11/17/lightning-to-headphone-jack-adapter-sold-out/)) | 1 | all |
 | Y-cable, 3.5 mm stereo to 2 × 6.35 mm mono | 1–2 m, shielded | 1 | one box |
 | Cable, 3.5 mm mono to 6.35 mm mono | 1–2 m, shielded | 1 | one box, sync |
-| Cable, 6.35 mm mono plug to bare ends | under 1 m, shielded | 1 | one box, piezo |
-| Cable, 3.5 mm **stereo** plug to plug | 0.5–1 m, shielded | 1 | small box: adapter to mixer |
-| Socket, 3.5 mm stereo, for perfboard | — | 1 | small box, on the mixer |
-| Perfboard | 2.54 mm pitch, 32 × 28 mm | 1 | small box, the mixer: R8, R9 and the socket |
+| Cable, 6.35 mm mono plug to bare ends | under 1 m, shielded | 1 | one box and two inputs, piezo |
+| Cable, 6.35 mm mono plug to bare ends | shielded, cut to about 15 cm | 1 | two inputs: mixer to input 1 |
+| Cable, 3.5 mm mono plug to plug | 0.5–1 m, shielded | 1 | two inputs: sync board to mixer |
+| Cable, 3.5 mm **stereo** plug to plug | 0.5–1 m, shielded | 1 | small box and two inputs: adapter to mixer |
+| Socket, 3.5 mm stereo, for perfboard | — | 1 (two inputs: 2) | small box and two inputs, on the mixer |
+| Perfboard | 2.54 mm pitch, 32 × 28 mm | 1 | small box and two inputs, the mixer: R8, R9 and its sockets |
 | Lead, RCA plug to bare ends | shielded | 1 | small box |
 | Cable, 3.5 mm mono to RCA | 1–2 m, shielded | 1 | small box, sync |
-| Resistors R8 and R9 | 1 kΩ | 2 | small box |
+| Resistors R8 and R9 | 1 kΩ | 2 | small box and two inputs |
 | USB hub, powered | 3 or more ports | 1 | small box, if the laptop lacks ports |
 
 ## Buttons and sync pulse
@@ -98,8 +102,8 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 | Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
 | 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
-| USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. Small box only, with C1 and the TRS plug. |
-| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Small box only: required for any 80–300 Hz use. The one box does not need it. Not a classic TL072. |
+| USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. With C1 and the TRS plug. Not with the UMC202HD or UMC404HD. |
+| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Sound card only: required for any 80–300 Hz use. A 1 MΩ instrument input does not need it. Not a classic TL072. |
 
 ## Path C — optional piezo → ESP32-S3 ADC backup
 
@@ -113,7 +117,7 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 
 ## Printed parts
 
-Nine separate prints. Nothing joins them to the phone cradle, so a knock or a tug on one does not
+Ten separate prints, of which no setup needs all. Nothing joins them to the phone cradle, so a knock or a tug on one does not
 reach the phone through plastic. Sizes are starting values: there are no print files yet. All of
 them fit the Bambu Lab A1's 256 mm bed.
 
@@ -126,15 +130,16 @@ them fit the Bambu Lab A1's 256 mm bed.
 | Hub tray | 51 × 61 mm | The breadboard, later the soldered board |
 | ESP32 tray | 34 × 111 mm | The ESP32-S3 |
 | Button pod | 62 × 46 mm | SYNC, MARK and the light. Stands on its own |
-| Audio tray, small box only | 88 × 96 mm | The mixer and the USB sound card |
+| Mixer tray, not with the UMC404HD | 50 × 48 mm | The mixer |
+| Card tray, sound card only | 35 × 96 mm | The USB sound card |
 | Sensor jig | 72 × 45 mm | Nothing: it sets both sensors in place, and comes off before a take |
 
-Leave 20 mm between the cradle's wall and the electronics base (15 mm at the wire rail). Either audio box stands on the desk by itself.
-Print the audio tray only if you choose the small box.
+Leave 20 mm between the cradle's wall and the electronics base (15 mm at the wire rail). Every audio box
+stands on the desk by itself, with its inputs towards you and its USB cable towards the laptop.
 
-**Sync between the phone's sound and the piezo.** In the small box these two have separate clocks, so
+**Sync between the phone's sound and the piezo.** With the sound card these two have separate clocks, so
 the physical taps stay essential. Two ways round it already exist: Path C, which records the piezo with the
-accelerometer, or the one box, which records everything on one clock. No extra circuit is planned.
+accelerometer, or a UMC202HD or UMC404HD, which record all sound on one clock. No extra circuit is planned.
 
 Buy these with the rig, so that the design uses their real sizes.
 
@@ -143,11 +148,11 @@ Buy these with the rig, so that the design uses their real sizes.
 | Foam for pads and bumpers | open-cell polyurethane, very soft: 16–32 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
 | Soft foam pads | cut to size, 15 mm tall | 6 | Under the rear glass. The phone touches only these and the bumpers. |
 | Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
-| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 17 | Four under each print that stands on the desk, and one under the cable arm; 13 without the audio tray. Buy 20. They stop sliding and let air reach the vents. |
+| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 13 to 21 | Four under each print that stands on the desk, and one under the cable arm. Buy 25. They stop sliding and let air reach the vents. |
 | Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
 | Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One at each tie slot, where a cable leaves a print. |
 | Screws | Nylon, M3 × 6 mm | 2 | One holds each tray to the electronics base. Buy 10. Non-magnetic. |
-| Clear lid | 1 mm clear plastic, about 38 × 44 mm | 1 | Over the mixer, small box only. |
+| Clear lid | 1 mm clear plastic, about 38 × 44 mm | 1 | Over the mixer. |
 
 ### What holds each part
 
@@ -160,9 +165,9 @@ Buy these with the rig, so that the design uses their real sizes.
 | Both trays | Two pegs and one nylon screw each |
 | Sync board | Foam tape, in its strip of the electronics base |
 | Hatch | A 2 mm ledge, two tongues and a slide catch |
-| UCA222, UMC404HD | Their own weight, on the desk |
+| UMC202HD, UCA222, UMC404HD | Their own weight, on the desk |
 | USB sound card | Two printed clips |
-| Mixer | Foam tape, in the audio tray |
+| Mixer | Foam tape, in its own tray |
 | Cables | One printed clip and one tie each, on the print the cable leaves |
 
 ### Where foam tape helps, and where it does harm
@@ -210,12 +215,12 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 | Accelerometer → hub | 6 silicone wires, 28–30 AWG, stranded | ~12 cm | Soft enough not to pull on the phone. JST XH contacts take 30 AWG at the thinnest. |
 | Piezo → hub | The disc's own leads, or 30 AWG silicone, twisted together | ~12 cm | Twisting keeps hum out. |
 | Hub → ESP32-S3 | 6 silicone wires, 26–28 AWG | ~8 cm | Short wires keep the fast clock clean. |
-| Hub → sound card, or input 3 | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
+| Hub → sound card, or the INST input | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
 | Sync board → button pod | Soft 4-wire lead, keyed plug | 300–500 mm | A stiff or short lead would carry each press back to the rig. |
-| Phone adapter → mixer (small box) | Shielded, 3.5 mm **stereo** plug at both ends | 0.5–1 m | Unplugs at both ends, so a tug never reaches a soldered joint. |
-| Mixer → UCA222, white input | Shielded RCA lead, cut short | ~10 cm | Its screen goes to the mixer's ground. |
-| Phone adapter → UMC404HD (one box) | Shielded Y-cable | 1–2 m | |
-| SYNC socket → audio box | Shielded, 3.5 mm **mono** plug | 1–2 m | |
+| Phone adapter → mixer | Shielded, 3.5 mm **stereo** plug at both ends | 0.5–1 m | Unplugs at both ends, so a tug never reaches a soldered joint. |
+| Mixer → audio box | Shielded lead, cut short: 6.35 mm mono (UMC202HD) or RCA (UCA222, white input) | ~15 cm | Its screen goes to the mixer's ground. |
+| Phone adapter → UMC404HD | Shielded Y-cable | 1–2 m | |
+| SYNC socket → mixer (UMC202HD), or audio box | Shielded, 3.5 mm **mono** plug | 0.5–2 m | |
 | ESP32-S3 → laptop | USB-C cable that carries **data** | 1 m or less | A charge-only cable gives power but no COM port. |
 | Audio box → laptop | The cable that comes with it | — | |
 

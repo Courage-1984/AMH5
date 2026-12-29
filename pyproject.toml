@@ -47,5 +47,8 @@ quote-style = "double"
 testpaths = ["tests"]
 # Browser checks are opt-in: `uv run pytest -m e2e` (needs the `e2e` extra).
 addopts = "-ra -q -m 'not e2e'"
-markers = ["e2e: browser checks of docs/index.html (Playwright)"]
+markers = [
+    "e2e: browser checks of docs/index.html (Playwright)",
+    "still: open the page without motion, for checks of where things end up",
+]
 pythonpath = ["src"]

@@ -1055,6 +1055,17 @@
       "measured": false,
       "notes": ""
     },
+    "umc202hd": {
+      "name": "Behringer UMC202HD",
+      "size_mm": [
+        170.0,
+        124.0,
+        46.0
+      ],
+      "mass_g": 500.0,
+      "measured": false,
+      "notes": "Size and mass from a shop's listing. Behringer's page gives neither: assumed."
+    },
     "perfboard": {
       "name": "Perfboard, 2.54 pitch",
       "size_mm": null,
@@ -1145,9 +1156,13 @@
       300.0,
       500.0
     ],
-    "audio_tray_mm": [
+    "mixer_tray_mm": [
+      48.0,
+      50.0
+    ],
+    "card_tray_mm": [
       96.0,
-      88.0
+      35.0
     ],
     "foam_tape_mm": 1.5,
     "jig_mm": [
@@ -1262,9 +1277,13 @@
         46.0,
         62.0
       ],
-      "audio_tray": [
+      "mixer_tray": [
+        48.0,
+        50.0
+      ],
+      "card_tray": [
         96.0,
-        88.0
+        35.0
       ],
       "sensor_jig": [
         45.0,
@@ -1353,7 +1372,8 @@
     "button_series_ohms": 1000.0,
     "pulse_series_ohms": 10000.0,
     "pulse_shunt_ohms": 1000.0,
-    "press_blank_s": 0.25
+    "press_blank_s": 0.25,
+    "pulse_volts": 0.3
   },
   "hub": {
     "fuse_model": "Bourns MF-R005 or equal",
@@ -1397,11 +1417,14 @@
       "phone_stereo": true,
       "piezo_input_ohms": 1000000.0,
       "one_clock": true,
-      "line_max_vrms": 7.75,
+      "line_max_vrms": 7.7459999999999996,
       "price_zar": [
         2720,
         3660
-      ]
+      ],
+      "inst_max_vrms": 0.5483748045839532,
+      "sync_on_phone_input": false,
+      "unconfirmed": []
     },
     "small_box": {
       "name": "Small box",
@@ -1423,10 +1446,49 @@
       "price_zar": [
         700,
         899
+      ],
+      "inst_max_vrms": null,
+      "sync_on_phone_input": false,
+      "unconfirmed": []
+    },
+    "two_input": {
+      "name": "Two inputs",
+      "model": "Behringer UMC202HD",
+      "inputs": [
+        {
+          "socket": "Input 1, LINE",
+          "source": "phone, left and right mixed, plus the sync pulse"
+        },
+        {
+          "socket": "Input 2, INST",
+          "source": "piezo"
+        }
+      ],
+      "phone_stereo": false,
+      "piezo_input_ohms": 1000000.0,
+      "one_clock": true,
+      "line_max_vrms": 7.7459999999999996,
+      "price_zar": [
+        1850,
+        2485
+      ],
+      "inst_max_vrms": 0.5483748045839532,
+      "sync_on_phone_input": true,
+      "unconfirmed": [
+        "size",
+        "line input impedance",
+        "where 48 V reaches"
       ]
     }
   },
   "default_audio_setup": "small_box",
+  "mixer": {
+    "channel_ohms": 1000.0,
+    "sync_ohms": 909.090909090909,
+    "sync_volts": 0.10645161290322581,
+    "phone_gain": 0.3225806451612903,
+    "output_ohms": 322.5806451612903
+  },
   "piezo_adc": {
     "adc_gpio": 4,
     "bias_resistor_ohms": 1000000.0,

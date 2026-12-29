@@ -82,7 +82,7 @@
 <text x="915" y="429" font-size="12" fill="#5b6472" text-anchor="middle">USB port 2</text>
 <text x="30" y="720" font-size="13" fill="#1b2028" text-anchor="start">Set input 3 to INST: its 1 MΩ lets the piezo work across the haptic band. The others are LINE.</text>
 <text x="30" y="741" font-size="13" fill="#b3261e" text-anchor="start">! Keep 48 V phantom power off. Leave out C1 and the pink-socket sound card.</text>
-<text x="30" y="762" font-size="13" fill="#1b2028" text-anchor="start">Input 3 accepts about 0.5 V. If taps clip, press its PAD button.</text>
+<text x="30" y="762" font-size="13" fill="#1b2028" text-anchor="start">Input 3 accepts 0.55 V. If a firm tap clips, press its PAD button.</text>
 <text x="30" y="783" font-size="13" fill="#1b2028" text-anchor="start">Use a shielded cable from the hub to input 3. D3 and D4 hold a knock to about 1 V.</text>
 <text x="30" y="40" font-size="20" fill="#1b2028" text-anchor="start" font-weight="700">Audio, one box: Behringer UMC404HD</text>
 <text x="30" y="62" font-size="13" fill="#5b6472" text-anchor="start">Phone left and right, piezo and sync pulse on one clock, 48 kHz.</text>

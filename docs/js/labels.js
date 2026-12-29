@@ -13,7 +13,7 @@ import { visibleSpots } from './spots.js';
 
 export const MAX_LABELS = 5;
 const MAX_ALL = 60;
-const MAIN_PARTS = ['phone', 'mems', 'piezo', 'esp32', 'button_pod', 'umc404hd', 'uca222', 'soundcard', 'pathc_circuit', 'cradle_pads', 'foam', 'laptop'];
+const MAIN_PARTS = ['phone', 'mems', 'piezo', 'esp32', 'button_pod', 'umc202hd', 'umc404hd', 'uca222', 'soundcard', 'pathc_circuit', 'cradle_pads', 'foam', 'laptop'];
 // 'All' names every part that shows, the biggest first. Wires are named when pointed at.
 const ALL_PARTS = Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')).sort((a, b) => (a in PARENT) - (b in PARENT));
 const layer = document.getElementById('label-layer'), lines = document.getElementById('label-lines');

@@ -349,6 +349,7 @@ class AudioSetupName(StrEnum):
 
     ONE_BOX = "one_box"
     SMALL_BOX = "small_box"
+    TWO_INPUT = "two_input"
 
 
 @dataclass(frozen=True)
@@ -372,6 +373,12 @@ class AudioSetup:
     one_clock: bool
     line_max_vrms: float  # loudest signal a line input accepts
     price_zar: tuple[int, int]  # shops' listed range, seen on 29/12/2026
+    #: Loudest signal the piezo's instrument input accepts. None: it has no such input.
+    inst_max_vrms: float | None = None
+    #: The sync pulse is mixed into the phone's input, for want of a third one.
+    sync_on_phone_input: bool = False
+    #: What the maker's own page does not state.
+    unconfirmed: tuple[str, ...] = ()
 
     @property
     def piezo_hears_haptics(self) -> bool:
@@ -382,8 +389,47 @@ class AudioSetup:
 #: Full-scale output of Apple's Lightning to 3.5 mm adapter, measured by a third party.
 LIGHTNING_ADAPTER_VRMS: float = 1.0
 
-#: Mixes the phone's left and right into one channel for the small box.
-PHONE_MIX_OHMS: float = 1_000.0
+
+def dbu_vrms(level_dbu: float) -> float:
+    """A level in dBu as volts RMS."""
+    return 0.7746 * 10 ** (level_dbu / 20)
+
+
+def _parallel(*ohms: float) -> float:
+    return 1 / sum(1 / r for r in ohms)
+
+
+@dataclass(frozen=True)
+class MixerSpec:
+    """Mixes the phone's left and right into one channel, and the sync pulse where it shares it.
+
+    The sync pulse joins the mix without a resistor of its own: R6 and R7 already hold it to
+    0.3 V behind 0.9 kΩ. Every figure is before the audio input loads the mix, which lowers all
+    of them alike. The Lightning adapter counts as a short to ground, also while it is silent.
+    """
+
+    channel_ohms: float = 1_000.0  # R8 and R9
+    sync_ohms: float = _parallel(ControlSpec.pulse_series_ohms, ControlSpec.pulse_shunt_ohms)
+
+    @property
+    def sync_volts(self) -> float:
+        """Height of the sync pulse in the mix, with the phone connected and paused."""
+        phone = _parallel(self.channel_ohms, self.channel_ohms)
+        return ControlSpec().pulse_voltage * phone / (phone + self.sync_ohms)
+
+    @property
+    def phone_gain(self) -> float:
+        """Share of each phone channel that is left in the mix, with the sync lead connected."""
+        others = _parallel(self.channel_ohms, self.sync_ohms)
+        return others / (others + self.channel_ohms)
+
+    @property
+    def output_ohms(self) -> float:
+        """What the audio input sees looking back into the mix."""
+        return _parallel(self.channel_ohms, self.channel_ohms, self.sync_ohms)
+
+
+MIXER = MixerSpec()
 
 AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
     AudioSetupName.ONE_BOX: AudioSetup(
@@ -398,8 +444,9 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         phone_stereo=True,
         piezo_input_ohms=1_000_000.0,  # Behringer: "Instrument in: 1 MΩ"
         one_clock=True,
-        line_max_vrms=7.75,  # +20 dBu
+        line_max_vrms=dbu_vrms(20),
         price_zar=(2_720, 3_660),
+        inst_max_vrms=dbu_vrms(-3),
     ),
     AudioSetupName.SMALL_BOX: AudioSetup(
         name="Small box",
@@ -413,6 +460,23 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         one_clock=False,
         line_max_vrms=1.26,  # 2 dBV
         price_zar=(700, 899),
+    ),
+    # Limits: https://www.behringer.com/en/products/0805-AAR?tab=specifications, 29/12/2026.
+    AudioSetupName.TWO_INPUT: AudioSetup(
+        name="Two inputs",
+        model="Behringer UMC202HD",
+        inputs=(
+            AudioInput("Input 1, LINE", "phone, left and right mixed, plus the sync pulse"),
+            AudioInput("Input 2, INST", "piezo"),
+        ),
+        phone_stereo=False,
+        piezo_input_ohms=1_000_000.0,  # Behringer: "Instrument in: 1 MΩ"
+        one_clock=True,
+        line_max_vrms=dbu_vrms(20),
+        price_zar=(1_850, 2_485),
+        inst_max_vrms=dbu_vrms(-3),
+        sync_on_phone_input=True,
+        unconfirmed=("size", "line input impedance", "where 48 V reaches"),
     ),
 }
 DEFAULT_AUDIO_SETUP = AudioSetupName.SMALL_BOX
@@ -766,6 +830,12 @@ PARTS: dict[str, PartSpec] = {
     "sync_socket": PartSpec("3.5 mm panel socket", None),
     "umc404hd": PartSpec("Behringer UMC404HD", (292.0, 130.0, 46.0), 1200.0),
     "uca222": PartSpec("Behringer UCA222", (88.0, 60.0, 22.0), 100.0),
+    "umc202hd": PartSpec(
+        "Behringer UMC202HD",
+        (170.0, 124.0, 46.0),
+        500.0,
+        notes="Size and mass from a shop's listing. Behringer's page gives neither: assumed.",
+    ),
     "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
 
@@ -835,7 +905,8 @@ class CradleSpec:
     sync_strip_width_mm: float = 24.0
     button_pod_mm: tuple[float, float] = (46.0, 62.0)
     button_pod_lead_mm: tuple[float, float] = (300.0, 500.0)  # shortest and longest
-    audio_tray_mm: tuple[float, float] = (96.0, 88.0)  # small box only: mixer and sound card
+    mixer_tray_mm: tuple[float, float] = (48.0, 50.0)  # wherever the phone is mixed to one channel
+    card_tray_mm: tuple[float, float] = (96.0, 35.0)  # for the piezo's own sound card only
     foam_tape_mm: float = 1.5  # under the sync board and the mixer
     #: Fits over the bottom corner of the phone while the sensors go on, then comes off.
     jig_mm: tuple[float, float] = (45.0, 72.0)
@@ -895,7 +966,8 @@ class CradleSpec:
             "hub_tray": self.hub_tray_mm,
             "esp32_tray": self.esp32_tray_mm,
             "button_pod": self.button_pod_mm,
-            "audio_tray": self.audio_tray_mm,
+            "mixer_tray": self.mixer_tray_mm,
+            "card_tray": self.card_tray_mm,
             "sensor_jig": self.jig_mm,
         }
 
@@ -951,10 +1023,14 @@ class Net:
     path: str  # "A", "B", "C", "audio" or "sync"
     ends: tuple[str, ...]
     colour: str
-    #: Set when the connection exists in one audio setup only.
-    setup: AudioSetupName | None = None
+    #: The audio setups that have this connection. Empty: all of them.
+    setups: frozenset[AudioSetupName] = frozenset()
     #: Draw a wire from the first end to each other one, as in a Y-cable, not end to end.
     star: bool = False
+
+    def in_setup(self, setup: AudioSetupName) -> bool:
+        """Whether the connection exists in *setup*."""
+        return not self.setups or setup in self.setups
 
     @property
     def carries(self) -> str:
@@ -964,18 +1040,31 @@ class Net:
         phone's sound and S the SYNC press. Grounds, supplies, the light and the MARK button
         carry none of these.
         """
-        if self.name in _CABLE_CARRIES:
-            return _CABLE_CARRIES[self.name]
+        if self.name in _ALSO_CARRIES:
+            return _ALSO_CARRIES[self.name]
         if self.colour == "black" or self.name.startswith(("3V3", "LED", "BTN_MARK")):
             return ""
         return {"audio": "P", "sync": "S"}.get(self.path, self.path)
 
 
-#: A USB cable carries whatever its box records. The ESP32-S3 also reports each press.
-_CABLE_CARRIES = {"USB_DATA": "ACS", "USB_AUDIO": "B", "USB_UCA": "PS", "USB_UMC": "BPS"}
+#: What carries more than one signal. A USB cable takes whatever its box records, and the
+#: ESP32-S3 also reports each press.
+_ALSO_CARRIES = {
+    "USB_DATA": "ACS",
+    "USB_AUDIO": "B",
+    "USB_UCA": "PS",
+    "USB_UMC": "BPS",
+    "USB_UMC202": "BPS",
+    "PHONE_MIX_TWO": "PS",
+}
 
 
-_ONE, _SMALL = AudioSetupName.ONE_BOX, AudioSetupName.SMALL_BOX
+_ONE = frozenset({AudioSetupName.ONE_BOX})
+_SMALL = frozenset({AudioSetupName.SMALL_BOX})
+_TWO = frozenset({AudioSetupName.TWO_INPUT})
+#: The piezo as far as the hub's edge. What follows depends on the audio box.
+_PIEZO_HOT = ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode")
+_PIEZO_COLD = ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "hub.shield")
 
 
 #: Path B and Path C are alternatives: one piezo must never feed both at once.
@@ -995,45 +1084,15 @@ NETLIST: tuple[Net, ...] = (
     Net("CS", "A", ("esp32.J1-16", "r13.1"), "purple"),
     Net("CS_S", "A", ("r13.2", "hub_a.5", "mems.CS"), "purple"),
     Net("USB_DATA", "A", ("esp32.USB", "laptop.USB_1"), "cable"),
-    Net(
-        "PIEZO+",
-        "B",
-        ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode", "c1.1"),
-        "red",
-        _SMALL,
-    ),
-    Net(
-        "PIEZO-",
-        "B",
-        ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "hub.shield", "trs.sleeve"),
-        "black",
-        _SMALL,
-    ),
+    Net("PIEZO+", "B", (*_PIEZO_HOT, "c1.1"), "red", _SMALL),
+    Net("PIEZO-", "B", (*_PIEZO_COLD, "trs.sleeve"), "black", _SMALL),
     Net("MIC", "B", ("c1.2", "hub.mic", "trs.tip"), "white", _SMALL),
     Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB_2"), "cable", _SMALL),
-    # One box: the piezo goes straight to an instrument input. No C1, no sound card.
-    Net(
-        "PIEZO+_ONE",
-        "B",
-        ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode", "hub.inst", "umc.in3_tip"),
-        "red",
-        _ONE,
-    ),
-    Net(
-        "PIEZO-_ONE",
-        "B",
-        (
-            "piezo.brass",
-            "hub_b.2",
-            "r1.2",
-            "d3.cathode",
-            "d4.anode",
-            "hub.shield",
-            "umc.in3_sleeve",
-        ),
-        "black",
-        _ONE,
-    ),
+    # An instrument input takes the piezo as it is. No C1, no sound card.
+    Net("PIEZO+_ONE", "B", (*_PIEZO_HOT, "hub.inst", "umc.in3_tip"), "red", _ONE),
+    Net("PIEZO-_ONE", "B", (*_PIEZO_COLD, "umc.in3_sleeve"), "black", _ONE),
+    Net("PIEZO+_TWO", "B", (*_PIEZO_HOT, "hub.inst", "umc202.in2_tip"), "red", _TWO),
+    Net("PIEZO-_TWO", "B", (*_PIEZO_COLD, "umc202.in2_sleeve"), "black", _TWO),
     # Path C: the piezo plug moves from the hub to the Path C board.
     Net("NODE_A", "C", ("piezo.ceramic", "r2.2", "r3.1", "r4.1"), "red"),
     Net("ADC", "C", ("r4.2", "d1.anode", "d2.cathode", "esp32.J1-4"), "yellow"),
@@ -1052,15 +1111,31 @@ NETLIST: tuple[Net, ...] = (
         star=True,
     ),
     Net("USB_UMC", "audio", ("umc.USB", "laptop.USB_2"), "cable", _ONE),
-    # Small box: a 3.5 mm lead with a plug at each end, from the adapter to the mixer's socket.
-    Net("PHONE_L", "audio", ("phone_plug.tip", "mixer_plug.tip"), "white", _SMALL),
-    Net("PHONE_R", "audio", ("phone_plug.ring", "mixer_plug.ring"), "red", _SMALL),
-    Net("PHONE_GND", "audio", ("phone_plug.sleeve", "mixer_plug.sleeve"), "black", _SMALL),
-    Net("MIX_L", "audio", ("mixer_in.tip", "r8.1"), "white", _SMALL),
-    Net("MIX_R", "audio", ("mixer_in.ring", "r9.1"), "red", _SMALL),
+    # With a mixer: a 3.5 mm lead with a plug at each end, from the adapter to the mixer's socket.
+    Net("PHONE_L", "audio", ("phone_plug.tip", "mixer_plug.tip"), "white", _SMALL | _TWO),
+    Net("PHONE_R", "audio", ("phone_plug.ring", "mixer_plug.ring"), "red", _SMALL | _TWO),
+    Net("PHONE_GND", "audio", ("phone_plug.sleeve", "mixer_plug.sleeve"), "black", _SMALL | _TWO),
+    Net("MIX_L", "audio", ("mixer_in.tip", "r8.1"), "white", _SMALL | _TWO),
+    Net("MIX_R", "audio", ("mixer_in.ring", "r9.1"), "red", _SMALL | _TWO),
     Net("PHONE_MIX", "audio", ("r8.2", "r9.2", "uca.left"), "green", _SMALL),
     Net("MIX_GND", "audio", ("mixer_in.sleeve", "mixer.gnd", "uca.left_gnd"), "black", _SMALL),
     Net("USB_UCA", "audio", ("uca.USB", "laptop.USB_3"), "cable", _SMALL),
+    # Two inputs: the sync pulse joins the phone's sound in the mixer, by way of a socket of its own.
+    Net(
+        "PHONE_MIX_TWO",
+        "audio",
+        ("mixer_sync.tip", "r8.2", "r9.2", "umc202.in1_tip"),
+        "green",
+        _TWO,
+    ),
+    Net(
+        "MIX_GND_TWO",
+        "audio",
+        ("mixer_in.sleeve", "mixer_sync.sleeve", "mixer.gnd", "umc202.in1_sleeve"),
+        "black",
+        _TWO,
+    ),
+    Net("USB_UMC202", "audio", ("umc202.USB", "laptop.USB_2"), "cable", _TWO),
     # Buttons, light and sync pulse. *sync* is the socket on the electronics base; *pod* is the
     # 4-way plug of the button pod. Its resistors stay on the base, next to the pins they protect.
     Net("BTN_SYNC", "sync", ("esp32.J1-5", "r14.1"), "yellow"),
@@ -1082,6 +1157,8 @@ NETLIST: tuple[Net, ...] = (
     Net("SYNC_GND_ONE", "sync", ("sync_plug.sleeve", "umc.in4_sleeve"), "black", _ONE),
     Net("SYNC_SMALL", "sync", ("sync_plug.tip", "uca.right"), "purple", _SMALL),
     Net("SYNC_GND_SMALL", "sync", ("sync_plug.sleeve", "uca.right_gnd"), "black", _SMALL),
+    Net("SYNC_TWO", "sync", ("sync_plug.tip", "mixer_sync_plug.tip"), "purple", _TWO),
+    Net("SYNC_GND_TWO", "sync", ("sync_plug.sleeve", "mixer_sync_plug.sleeve"), "black", _TWO),
 )
 
 #: Pins that must be marked as hazards wherever the board is drawn.

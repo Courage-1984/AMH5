@@ -117,10 +117,14 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 ### Audio setups and the Sync/Mark buttons
 
 - **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
-  *line* input. Two supported setups (`AUDIO_SETUPS`), and the netlist marks which nets
-  belong to which:
+  *line* input. Three supported setups (`AUDIO_SETUPS`). `Net.setups` holds the set of setups that
+  have a net, and `SETUPS_OF` (`state.js`) the same for parts; empty means all:
+  - **Two inputs:** Behringer UMC202HD. Input 1 LINE: phone mixed to mono, plus the sync pulse,
+    which joins the mix (`MixerSpec`) through a labelled socket of its own, opposite the phone's.
+    Input 2 `INST` (`1 MΩ`, `0.55 V`): piezo. One clock. SYNC only while the music is stopped; loud
+    music can bury a MARK pulse. A hard knock can overload input 2 even with D3/D4. `48 V` stays off.
   - **Small box** (default, with the cradle): Behringer UCA222. Phone mixed to the left
-    (`R8`/`R9`, on a small board in the audio tray, with its own 3.5 mm socket), sync pulse on the right; the piezo keeps its own sound card and clock, and
+    (`R8`/`R9`, on a small board in the mixer tray, with its own 3.5 mm socket), sync pulse on the right; the piezo keeps its own sound card and clock, and
     is onset-only.
   - **One box:** Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST` input (no C1,
     no sound card, not onset-only), sync pulse. One clock. `48 V` stays off.
@@ -139,11 +143,12 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Printed cradle — planned main rig** (`printed_cradle`): nine separate prints (`modules_mm`),
+- **Printed cradle — planned main rig** (`printed_cradle`): ten separate prints (`modules_mm`),
   each within the Bambu Lab A1's bed. **The phone cradle stands alone:** nothing hard touches it, and
   only loose sensor wires cross the `20 mm` gap to the electronics base, which carries a hub tray, an
-  ESP32 tray and the sync board. The button pod and the audio tray (small box only) stand apart; both
-  audio boxes stand on the desk. No dovetails. PETG first, PLA+ second. The cradle is a shell
+  ESP32 tray and the sync board. The button pod, the mixer tray (not with the UMC404HD) and the card tray
+  (sound card only) stand apart. Every audio box stands on the desk, inputs towards the user and USB
+  towards the laptop. No dovetails. PETG first, PLA+ second. The cradle is a shell
   holding the phone screen-up on six soft pads and corner bumpers with no hard contact. Its slot for
   the sensor wires is open at the top, so the phone lifts out with its sensors on; the hatch rests on
   a `2 mm` ledge with a slide catch. A sensor jig sets both sensors, and comes off before a take. Starting
@@ -188,7 +193,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   then `refresh()` redraws them; frames are drawn only on `invalidate()`.
   Every visible mesh needs `registerComp()` and a full entry in `components.js` or `small-parts.js`
   (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
-  bigger part in `PARENT` (`state.js`). `UCA222` / `UMC404HD` is `state.audio` (`small_box` / `one_box`). The orb's axes
+  bigger part in `PARENT` (`state.js`). `UMC202HD` / `UCA222` / `UMC404HD` is `state.audio` (`two_input` / `small_box` / `one_box`; stored names, never rename them). The orb's axes
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, so they match the sensor data.
   Views, wiring, labels, shell, keep-outs and all view modes live in the tool strip (`#tool-strip`);
   the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:

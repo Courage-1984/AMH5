@@ -22,9 +22,10 @@ Wire from these. They are generated from `config.py`, and a test fails if they d
 - [Path B: piezo to sound card](schematics/path-b-piezo-audio.svg)
 - [Path C: piezo to ESP32-S3 ADC](schematics/path-c-piezo-adc.svg)
 - [Buttons, light and sync pulse](schematics/buttons-and-sync.svg)
-- [Audio, one box](schematics/audio-one-box.svg)
+- [Audio, two inputs: UMC202HD](schematics/audio-two-input.svg)
+- [Audio, one box: UMC404HD](schematics/audio-one-box.svg)
 - [iPhone 14 Plus sizes and keep-out zones](reference/IPHONE_14_PLUS.md), with eight drawings
-- [Audio, small box](schematics/audio-small-box.svg)
+- [Audio, small box: UCA222](schematics/audio-small-box.svg)
 - [Sensor placement, to scale](schematics/sensor-placement.svg)
 
 ```mermaid

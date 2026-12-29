@@ -5,7 +5,7 @@ export const DEFAULTS = {
   rig: 'cradle',            // 'cradle', 'foam' or 'desk'
   view: 'overview',         // a camera view, or null once the visitor has moved the camera
   labels: 'off',            // 'off', 'main' or 'all'
-  audio: rig.default_audio_setup,   // 'small_box' or 'one_box': how sound reaches the laptop
+  audio: rig.default_audio_setup,   // a key of rig.audio_setups: how sound reaches the laptop
   hubBuild: 'soldered',     // 'breadboard' for the trial, 'soldered' for the finished hub
   xrayMode: false,
   sectionCut: false,
@@ -46,13 +46,13 @@ export const PARENT = {
   phone_cameras: 'phone', phone_port: 'phone', phone_speaker: 'phone', phone_mics: 'phone', phone_buttons: 'phone', sim_tray: 'phone', magsafe: 'phone', keep_outs: 'phone', taptic: 'phone',
   f1: 'sensor_hub', r10: 'sensor_hub', r11: 'sensor_hub', r12: 'sensor_hub', r13: 'sensor_hub', c2: 'sensor_hub', c3: 'sensor_hub', r1: 'sensor_hub', d3: 'sensor_hub', d4: 'sensor_hub', cap_1uf: 'sensor_hub',
   r2: 'pathc_circuit', r3: 'pathc_circuit', r4: 'pathc_circuit', d1: 'pathc_circuit', d2: 'pathc_circuit',
-  r8: 'mixer_board', r9: 'mixer_board', mixer_jack: 'mixer_board',
+  r8: 'mixer_board', r9: 'mixer_board', mixer_jack: 'mixer_board', mixer_sync_jack: 'mixer_board',
   hub_breadboard: 'sensor_hub', hub_jumpers: 'sensor_hub',
   button_sync: 'pod_board', button_mark: 'pod_board', status_led: 'pod_board', pod_plug: 'control_board', r5: 'control_board', r6: 'control_board', r7: 'control_board', r14: 'control_board', r15: 'control_board', sync_socket: 'control_board',
   cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'esp32_tray', module_foam: 'electronics_base', cable_clips: 'cradle_shell'
 };
 // Every print. They fade and hide together.
-export const MODULES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'button_pod', 'audio_tray', 'sensor_jig'];
+export const MODULES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
 export const inShell = (id) => MODULES.includes(id) || MODULES.includes(PARENT[id]);
 // Parts of the hub that exist in one way of building it only.
 export const BUILD_OF = { hub_breadboard: 'breadboard', hub_jumpers: 'breadboard' };
@@ -66,18 +66,24 @@ const PATHS_OF = {
   piezo: 'BC', mount_tape: 'ABC', sensor_hub: 'AB', sensor_connector: 'AB', r1: 'B', d3: 'B', d4: 'B', cap_1uf: 'B',
   f1: 'A', r10: 'A', r11: 'A', r12: 'A', r13: 'A', c2: 'A', c3: 'A', trs_plug: 'B', soundcard: 'B', card_holder: 'B', wires_b: 'B',
   wires_c: 'C', pathc_circuit: 'C',
-  control_board: 'S', pod_board: 'S', pod_lead: 'S', button_pod: 'S', piezo_lead: 'B', sync_lead: 'S', wires_sync: 'S',
-  umc404hd: 'BPS', jack_plugs: 'BPS', uca222: 'PS', rca_plugs: 'PS', mixer_board: 'P', phone_lead: 'P', wires_audio: 'P', usb_audio: 'BPS'
+  control_board: 'S', pod_board: 'S', pod_lead: 'S', button_pod: 'S', piezo_lead: 'B', sync_lead: 'S', wires_sync: 'S', card_tray: 'B',
+  umc404hd: 'BPS', umc202hd: 'BPS', jack_plugs: 'BPS', uca222: 'PS', rca_plugs: 'PS', mixer_board: 'P', mixer_tray: 'P', phone_lead: 'P', wires_audio: 'P', usb_audio: 'BPS'
 };
-export const SETUP_OF = {
-  umc404hd: 'one_box', jack_plugs: 'one_box',
-  uca222: 'small_box', rca_plugs: 'small_box', mixer_board: 'small_box', cap_1uf: 'small_box', trs_plug: 'small_box', soundcard: 'small_box', card_holder: 'small_box', audio_tray: 'small_box'
+// The audio setups that have a part. A part that is not listed belongs to all of them.
+export const SETUPS_OF = {
+  umc404hd: ['one_box'], umc202hd: ['two_input'], jack_plugs: ['two_input', 'one_box'], mixer_sync_jack: ['two_input'],
+  mixer_board: ['two_input', 'small_box'], mixer_tray: ['two_input', 'small_box'],
+  uca222: ['small_box'], rca_plugs: ['small_box'], cap_1uf: ['small_box'], trs_plug: ['small_box'], soundcard: ['small_box'], card_holder: ['small_box'], card_tray: ['small_box']
 };
+export const inSetup = (setups) => !setups?.length || setups.includes(state.audio);
+export const audioSetup = () => rig.audio_setups[state.audio];
+// Where the sync pulse goes through the mixer, the mixer stays while either of the two is shown.
+const SHARED = ['mixer_board', 'wires_audio', 'mixer_tray'];
 export const RIG_OF = {
-  cradle_shell: 'cradle', electronics_base: 'cradle', hub_tray: 'cradle', esp32_tray: 'cradle', button_pod: 'cradle', audio_tray: 'cradle', sensor_jig: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', card_holder: 'cradle',
+  cradle_shell: 'cradle', electronics_base: 'cradle', hub_tray: 'cradle', esp32_tray: 'cradle', button_pod: 'cradle', mixer_tray: 'cradle', card_tray: 'cradle', sensor_jig: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', card_holder: 'cradle',
   foam: 'foam', cloth: 'foam', breadboard: 'bench'
 };
-export const pathsOf = (id) => PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : '');
+export const pathsOf = (id) => (SHARED.includes(id) && audioSetup().sync_on_phone_input && 'PS') || (PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : ''));
 const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.rig !== 'cradle');
 // The jig is a tool, not a part of the finished rig: it shows while the guide sets the sensors, when chosen, and when exploded.
 const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.explodeTarget > 0;
@@ -85,7 +91,7 @@ const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.ex
 export function partShown(id) {
   if (state.missing?.has(id) || !inRig(RIG_OF[id]) || (id === 'sensor_jig' && !jigOut())) return false;
   if (BUILD_OF[id] && BUILD_OF[id] !== state.hubBuild) return false;
-  if (SETUP_OF[id] && SETUP_OF[id] !== state.audio) return false;
+  if (!inSetup(SETUPS_OF[id])) return false;
   if (PARENT[id] && !partShown(PARENT[id])) return false;
   const paths = pathsOf(id);
   return paths === '' || [...paths].some((p) => state.paths[p]);

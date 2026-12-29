@@ -58,7 +58,7 @@
         "f1.1"
       ],
       "colour": "red",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -73,7 +73,7 @@
         "mems.VIN"
       ],
       "colour": "red",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -89,7 +89,7 @@
         "mems.GND"
       ],
       "colour": "black",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -101,7 +101,7 @@
         "r10.1"
       ],
       "colour": "orange",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -114,7 +114,7 @@
         "mems.SCL"
       ],
       "colour": "orange",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -126,7 +126,7 @@
         "r11.1"
       ],
       "colour": "blue",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -139,7 +139,7 @@
         "mems.SDA"
       ],
       "colour": "blue",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -151,7 +151,7 @@
         "r12.1"
       ],
       "colour": "green",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -164,7 +164,7 @@
         "mems.SDO"
       ],
       "colour": "green",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -176,7 +176,7 @@
         "r13.1"
       ],
       "colour": "purple",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -189,7 +189,7 @@
         "mems.CS"
       ],
       "colour": "purple",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "A"
     },
@@ -201,7 +201,7 @@
         "laptop.USB_1"
       ],
       "colour": "cable",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "ACS"
     },
@@ -217,7 +217,9 @@
         "c1.1"
       ],
       "colour": "red",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": "B"
     },
@@ -234,7 +236,9 @@
         "trs.sleeve"
       ],
       "colour": "black",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": ""
     },
@@ -247,7 +251,9 @@
         "trs.tip"
       ],
       "colour": "white",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": "B"
     },
@@ -259,7 +265,9 @@
         "laptop.USB_2"
       ],
       "colour": "cable",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": "B"
     },
@@ -276,7 +284,9 @@
         "umc.in3_tip"
       ],
       "colour": "red",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": false,
       "carries": "B"
     },
@@ -293,7 +303,47 @@
         "umc.in3_sleeve"
       ],
       "colour": "black",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
+      "star": false,
+      "carries": ""
+    },
+    {
+      "name": "PIEZO+_TWO",
+      "path": "B",
+      "ends": [
+        "piezo.ceramic",
+        "hub_b.1",
+        "r1.1",
+        "d3.anode",
+        "d4.cathode",
+        "hub.inst",
+        "umc202.in2_tip"
+      ],
+      "colour": "red",
+      "setups": [
+        "two_input"
+      ],
+      "star": false,
+      "carries": "B"
+    },
+    {
+      "name": "PIEZO-_TWO",
+      "path": "B",
+      "ends": [
+        "piezo.brass",
+        "hub_b.2",
+        "r1.2",
+        "d3.cathode",
+        "d4.anode",
+        "hub.shield",
+        "umc202.in2_sleeve"
+      ],
+      "colour": "black",
+      "setups": [
+        "two_input"
+      ],
       "star": false,
       "carries": ""
     },
@@ -307,7 +357,7 @@
         "r4.1"
       ],
       "colour": "red",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "C"
     },
@@ -321,7 +371,7 @@
         "esp32.J1-4"
       ],
       "colour": "yellow",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "C"
     },
@@ -334,7 +384,7 @@
         "d1.cathode"
       ],
       "colour": "red",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -348,7 +398,7 @@
         "esp32.J3-1"
       ],
       "colour": "black",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -360,7 +410,7 @@
         "lightning_adapter.plug"
       ],
       "colour": "cable",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "P"
     },
@@ -372,7 +422,9 @@
         "umc.in1_tip"
       ],
       "colour": "white",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -384,7 +436,9 @@
         "umc.in2_tip"
       ],
       "colour": "red",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -397,7 +451,9 @@
         "umc.in2_sleeve"
       ],
       "colour": "black",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": true,
       "carries": ""
     },
@@ -409,7 +465,9 @@
         "laptop.USB_2"
       ],
       "colour": "cable",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": false,
       "carries": "BPS"
     },
@@ -421,7 +479,10 @@
         "mixer_plug.tip"
       ],
       "colour": "white",
-      "setup": "small_box",
+      "setups": [
+        "small_box",
+        "two_input"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -433,7 +494,10 @@
         "mixer_plug.ring"
       ],
       "colour": "red",
-      "setup": "small_box",
+      "setups": [
+        "small_box",
+        "two_input"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -445,7 +509,10 @@
         "mixer_plug.sleeve"
       ],
       "colour": "black",
-      "setup": "small_box",
+      "setups": [
+        "small_box",
+        "two_input"
+      ],
       "star": false,
       "carries": ""
     },
@@ -457,7 +524,10 @@
         "r8.1"
       ],
       "colour": "white",
-      "setup": "small_box",
+      "setups": [
+        "small_box",
+        "two_input"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -469,7 +539,10 @@
         "r9.1"
       ],
       "colour": "red",
-      "setup": "small_box",
+      "setups": [
+        "small_box",
+        "two_input"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -482,7 +555,9 @@
         "uca.left"
       ],
       "colour": "green",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": "P"
     },
@@ -495,7 +570,9 @@
         "uca.left_gnd"
       ],
       "colour": "black",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": ""
     },
@@ -507,9 +584,57 @@
         "laptop.USB_3"
       ],
       "colour": "cable",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": "PS"
+    },
+    {
+      "name": "PHONE_MIX_TWO",
+      "path": "audio",
+      "ends": [
+        "mixer_sync.tip",
+        "r8.2",
+        "r9.2",
+        "umc202.in1_tip"
+      ],
+      "colour": "green",
+      "setups": [
+        "two_input"
+      ],
+      "star": false,
+      "carries": "PS"
+    },
+    {
+      "name": "MIX_GND_TWO",
+      "path": "audio",
+      "ends": [
+        "mixer_in.sleeve",
+        "mixer_sync.sleeve",
+        "mixer.gnd",
+        "umc202.in1_sleeve"
+      ],
+      "colour": "black",
+      "setups": [
+        "two_input"
+      ],
+      "star": false,
+      "carries": ""
+    },
+    {
+      "name": "USB_UMC202",
+      "path": "audio",
+      "ends": [
+        "umc202.USB",
+        "laptop.USB_2"
+      ],
+      "colour": "cable",
+      "setups": [
+        "two_input"
+      ],
+      "star": false,
+      "carries": "BPS"
     },
     {
       "name": "BTN_SYNC",
@@ -519,7 +644,7 @@
         "r14.1"
       ],
       "colour": "yellow",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "S"
     },
@@ -532,7 +657,7 @@
         "sw1.1"
       ],
       "colour": "yellow",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "S"
     },
@@ -544,7 +669,7 @@
         "r15.1"
       ],
       "colour": "blue",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -557,7 +682,7 @@
         "sw2.1"
       ],
       "colour": "blue",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -569,7 +694,7 @@
         "r5.1"
       ],
       "colour": "green",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -582,7 +707,7 @@
         "led1.anode"
       ],
       "colour": "green",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -594,7 +719,7 @@
         "r6.1"
       ],
       "colour": "orange",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "S"
     },
@@ -607,7 +732,7 @@
         "sync.tip"
       ],
       "colour": "purple",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": "S"
     },
@@ -623,7 +748,7 @@
         "sw1.2"
       ],
       "colour": "black",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -636,7 +761,7 @@
         "sync.sleeve"
       ],
       "colour": "black",
-      "setup": null,
+      "setups": [],
       "star": false,
       "carries": ""
     },
@@ -648,7 +773,9 @@
         "umc.in4_tip"
       ],
       "colour": "purple",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": false,
       "carries": "S"
     },
@@ -660,7 +787,9 @@
         "umc.in4_sleeve"
       ],
       "colour": "black",
-      "setup": "one_box",
+      "setups": [
+        "one_box"
+      ],
       "star": false,
       "carries": ""
     },
@@ -672,7 +801,9 @@
         "uca.right"
       ],
       "colour": "purple",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
       "star": false,
       "carries": "S"
     },
@@ -684,7 +815,37 @@
         "uca.right_gnd"
       ],
       "colour": "black",
-      "setup": "small_box",
+      "setups": [
+        "small_box"
+      ],
+      "star": false,
+      "carries": ""
+    },
+    {
+      "name": "SYNC_TWO",
+      "path": "sync",
+      "ends": [
+        "sync_plug.tip",
+        "mixer_sync_plug.tip"
+      ],
+      "colour": "purple",
+      "setups": [
+        "two_input"
+      ],
+      "star": false,
+      "carries": "S"
+    },
+    {
+      "name": "SYNC_GND_TWO",
+      "path": "sync",
+      "ends": [
+        "sync_plug.sleeve",
+        "mixer_sync_plug.sleeve"
+      ],
+      "colour": "black",
+      "setups": [
+        "two_input"
+      ],
       "star": false,
       "carries": ""
     }

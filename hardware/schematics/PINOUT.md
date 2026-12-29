@@ -50,8 +50,9 @@ Ready-made XH leads use their own colour order. Follow the pin numbers, not the 
 
 - **The phone has no wire to any of this.** Its only electrical link is Apple's own audio
   adapter. The sensors touch glass, through tape and insulating film.
-- The accelerometer's ground and the piezo's ground are **not** joined on the hub. They meet
-  only in the laptop, which keeps hum out of the piezo.
+- The accelerometer's ground and the piezo's ground are **not** joined on the hub, which keeps hum
+  out of the piezo. They meet further on: in the laptop, and with a UMC202HD or a UMC404HD also in
+  that box, by way of the sync lead.
 - These parts limit damage. They do not make it impossible, so do the checks before first
   power every time the wiring changes.
 
@@ -63,7 +64,7 @@ Layout, on 17 rows of five holes either side of the middle gap. Columns a–e fa
 | 2, 3, 4, 5 | MISO, SCK, MOSI, CS. Each resistor crosses the gap, from e to g |
 | 6 | 3.3 V. F1 crosses the gap, C2 and C3 go from row 6 to row 7 |
 | 7 | GND, joined to row 1 |
-| 11 and 14, column j | The recorded signal and its ground leave here for the sound card (from row 9 with the one box) |
+| 11 and 14, column j | The recorded signal and its ground leave here for the sound card (from row 9 for an instrument input) |
 | 9 to 14 | Piezo: plug in rows 9 and 10; R1, D3 and D4 from row 9 to row 14; C1 from row 9 to row 11 |
 
 On the 170-point breadboard, five jumper links replace the joints under the soldered board: f1 to
@@ -90,26 +91,56 @@ e1 and b1 to b7 (GND), d9 to f9 (piezo signal), d10 to d14 and e14 to f14 (piezo
 
 Prices and cables are in [`../bom/BOM.md`](../bom/BOM.md).
 
-The small box is the default.
+### Two inputs: UMC202HD
 
-![Small box](audio-small-box.svg)
+![UMC202HD](audio-two-input.svg)
 
-![One box](audio-one-box.svg)
+| Input | Setting | Receives |
+| --- | --- | --- |
+| 1 | LINE | The mixer: phone left and right in one channel, plus the sync pulse |
+| 2 | INST, 1 MΩ | The piezo, straight from the hub. No C1, 3.5 mm plug or sound card |
 
-With the small box, the phone's sound goes: Lightning adapter, shielded 3.5 mm lead, mixer
-socket, R8 (left) and R9 (right), then the UCA222's white input. The mixer sits in its own small
-board in the audio tray:
+- **SYNC only while the music is stopped.** The pulse is about 0.1 V in the mix, and music covers it.
+- A MARK pulse may be lost under loud music. The ESP32-S3 also logs each press, so the mark itself
+  is not lost.
+- A hard knock can overload input 2 even with D3 and D4 fitted: it accepts 0.55 V (−3 dBu). Set its
+  GAIN and PAD with the tap test in the [bench checks](../BENCH_CHECKS.md).
+- Keep 48 V off. Behringer does not say whether it reaches the 6.35 mm contacts.
 
-| Mixer socket | Goes to |
+### Small box: UCA222
+
+![UCA222](audio-small-box.svg)
+
+### One box: UMC404HD
+
+![UMC404HD](audio-one-box.svg)
+
+### The mixer
+
+The UMC202HD and the UCA222 have one input for the phone, so R8 and R9 join its left and right. The
+phone's sound goes: Lightning adapter, shielded 3.5 mm lead, the mixer's phone socket, R8 and R9, then
+the box. The board sits in its own tray.
+
+| Mixer contact | Goes to |
 | --- | --- |
-| Tip (left) | R8, 1 kΩ, then the white plug's centre |
-| Ring (right) | R9, 1 kΩ, then the same centre |
-| Sleeve | The white plug's outer ring |
+| Phone socket, Tip (left) | R8, 1 kΩ, then the mix |
+| Phone socket, Ring (right) | R9, 1 kΩ, then the mix |
+| SYNC socket, Tip (UMC202HD only) | Straight to the mix. R6 and R7 already hold it to 0.3 V behind 0.9 kΩ |
+| Every Sleeve | The outer contact of the plug to the box |
+| The mix | Input 1 of the UMC202HD (6.35 mm mono), or the white input of the UCA222 (RCA) |
+
+The two sockets are on opposite sides of the board, and each is labelled. Calculated in
+`MixerSpec` in `config.py`, before the input loads the mix:
+
+| | UMC202HD, sync lead connected | UCA222 |
+| --- | --- | --- |
+| Sync pulse, phone connected and paused | 106 mV | not in the mix |
+| Left of each phone channel | 0.32 | 0.50 |
 
 The phone's sound comes from the Lightning-to-3.5 mm adapter at up to about 1 V, so it
 needs a line input. A microphone input would distort.
 
-## Path B with the small box — passive piezo → 3.5 mm TRS (48 kHz)
+## Path B with a sound card — passive piezo → 3.5 mm TRS (48 kHz)
 
 ![Path B wiring](path-b-piezo-audio.svg)
 
@@ -127,7 +158,7 @@ Piezo(−) blk ──┴────────┴───────┴─�
   bias present on cheap USB sound cards.
 - The 1 MΩ load sits **across** the piezo, never in series with the signal.
 - D3 and D4 (1N4148) face opposite ways across the piezo and hold a knock to about 1 V.
-- With the one box the same hub parts are used, without C1.
+- With the UMC202HD or the UMC404HD the same hub parts are used, without C1.
 - Role: 48 kHz transient / onset contact microphone. **Onset-only without a
   buffer:** a ~20 nF disc into the ~2.2 kΩ input is a high-pass near 3.7 kHz
   (about −28 dB at 150 Hz).

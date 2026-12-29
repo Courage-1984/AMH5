@@ -51,6 +51,7 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 | Piezo disc, diameter | 27.0 | | |
 | Sound card | not set | | |
 | Behringer UCA222 | 88.0 × 60.0 × 22.0 | | |
+| Behringer UMC202HD | 170.0 × 124.0 × 46.0, a shop's figure | | |
 | Mixer socket | not set | | |
 | Rubber feet, height | 3.0 | | |
 | Foam tape, thickness once pressed | 1.5 | | |
@@ -77,8 +78,9 @@ USB unplugged, nothing on the phone. Set the multimeter to beep for a connection
 3. No beep between any two neighbouring pins of the 6-way socket.
 4. From each ESP32-S3 pin to its pin on the 6-way socket: GND beeps, the four signals read
    about 220 Ω, and 3V3 reads 7–22 Ω (the fuse).
-5. No beep between the accelerometer's ground and the piezo's ground on the hub. (The sound
-   card and the laptop must be unplugged too.)
+5. No beep between the accelerometer's ground and the piezo's ground on the hub. Unplug every
+   USB cable, the sync lead and the piezo's lead first: the grounds meet in the laptop, and with
+   a UMC202HD or a UMC404HD in that box as well.
 6. The bands of D3 and D4 point opposite ways.
 
 Then plug in USB with **no sensor connected**:
@@ -108,8 +110,18 @@ minutes for the fuse to cool.
 
 ### Piezo
 
-1. Small box: check that Ring is open. Both: R1 reads 1 MΩ **before** D3 and D4 are fitted.
+1. With the sound card: check that Ring is open. Always: R1 reads 1 MΩ **before** D3 and D4 are
+   fitted.
 2. Record in Audacity and tap the disc. The onset must be sharp, without clipping.
+3. UMC202HD (input 2) and UMC404HD (input 3), set to INST. Set the level with a **firm** tap,
+   harder than any you will use in a take:
+   - Start with GAIN at its lowest and PAD off. Turn GAIN up until the firm tap peaks between
+     −12 and −6 dB in Audacity.
+   - If it clips even at the lowest GAIN, press PAD and start again. Behringer does not say by how
+     much PAD lowers the level.
+   - The input takes 0.55 V, and D3 and D4 let through a little more than that. So a hard knock can
+     still overload it, and that take has to be repeated.
+   - Mark the knob with tape. Write down: PAD ____, GAIN at ____ o'clock.
 
 ### Buttons
 
@@ -118,13 +130,37 @@ with the pod's lead plugged in, and again while you bend the lead at both ends.
 
 ### Phone sound
 
-1. Small box, nothing plugged in. On the mixer: Tip to Ring reads about 2 kΩ, Tip and Ring to
-   the white plug's centre about 1 kΩ each, and Sleeve beeps to its outer ring. Tip or Ring to
-   Sleeve must not beep.
+1. The mixer (UMC202HD and UCA222), with nothing plugged into it. "Out" is the plug at the end of
+   its lead to the audio box.
+
+   | Between | Reads |
+   | --- | --- |
+   | Phone socket, Tip and Ring | about 2 kΩ |
+   | Phone socket Tip and Out centre; Ring and Out centre | about 1 kΩ each |
+   | Every Sleeve and Out's outer contact | beeps |
+   | Phone socket Tip or Ring, and Sleeve | no beep |
+   | UMC202HD: SYNC socket Tip and Out centre | beeps: there is no resistor here |
+   | UMC202HD: the same with the sync lead plugged in at both ends and USB unplugged, Out centre to Sleeve | about 1 kΩ (R7) |
+
 2. Set the phone to full volume. The recording must not clip on a loud song.
 3. Pause the song. Listen for hum, with and without the laptop's charger. If it hums only with
    the charger, record on battery. If that does not help, add the isolator from the parts list.
-4. One box only: input 3 on INST, the others on LINE, 48 V off.
+4. UMC202HD: input 1 on LINE, input 2 on INST. UMC404HD: input 3 on INST, the others on LINE.
+   48 V off on both.
+5. **Haptics with the real mixer.** Repeat the [first test](#before-buying-an-audio-box-does-the-phone-still-vibrate)
+   with the mixer and the audio box connected in place of the headphones. The phone may treat this
+   load differently. Still vibrates: ____ (yes / no). Date: ____
+6. **Can the sync pulse be seen? UMC202HD only.** No program is needed. Do it while the circuit is
+   on the breadboard. The pulse is small, because it shares input 1 with the phone:
+   - Pull the GPIO 15 wire (J1-8) out of the ESP32-S3's side, so that it goes to R6 only.
+   - Connect the phone and pause it. Plug in USB, and record input 1 in Audacity, with GAIN set for a
+     loud song.
+   - Touch the loose end to a 3V3 pin for a moment, ten times. R6 keeps this safe.
+   - Every touch must stand clearly above the noise. It should be about 0.1 V, or about a third of
+     what a loud song reaches.
+   - Do it again while a loud song plays. Expect to lose some: that is why SYNC is pressed only
+     while the music is stopped.
+   - Put the wire back, and repeat the checks before first power.
 
 ### Foam: is it soft enough?
 
@@ -227,7 +263,8 @@ cradle.
 
 1. The green light comes on once the accelerometer answers.
 2. Record the sync channel and press SYNC, then MARK. Each press must give one clean
-   pulse, about 0.3 V high: 10 ms for SYNC, 2 ms for MARK.
+   pulse: 10 ms for SYNC, 2 ms for MARK. It is about 0.3 V high on a channel of its own, and about
+   0.1 V where it shares input 1 of the UMC202HD with the phone. Keep the music stopped.
 3. Press each button 20 times. The recording and the event stream must both hold 20.
 4. Compare: record a take with physical taps **and** a SYNC press at each end. The two
    ways must agree within 1 ms. Until they do, the physical taps stay required.

@@ -62,9 +62,14 @@ def _open(browser, url: str, **context_options):
 
 
 @pytest.fixture
-def page(browser, page_url) -> Iterator[object]:
-    """A freshly loaded page that must finish without any script or console error."""
-    page = _open(browser, page_url)
+def page(browser, page_url, request) -> Iterator[object]:
+    """A freshly loaded page that must finish without any script or console error.
+
+    Tests marked ``still`` look at where things end up, not at how they move. Their page skips
+    camera flights and other motion, as it does for a visitor who asks for reduced motion.
+    """
+    still = {"reduced_motion": "reduce"} if request.node.get_closest_marker("still") else {}
+    page = _open(browser, page_url, **still)
     yield page
     errors = list(page.amh5_errors)
     page.context.close()

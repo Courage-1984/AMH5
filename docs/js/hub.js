@@ -72,7 +72,7 @@ export const capBody = rounded(on, 5.0, 10, 7.2, 0.8, mat(0xc0392b, 0.5), COLUMN
 registerComp(label(on, '1µF', 4.6, 3, COLUMN.g, 10.3, rowZ(10)), 'cap_1uf');
 registerComp(capBody, 'cap_1uf');
 hole('c1.1', 'g9'); hole('c1.2', 'g11');
-// Where the recorded signal leaves: from C1 for the small box, straight from the piezo for the one box.
+// Where the recorded signal leaves: from C1 for a sound card, straight from the piezo for an instrument input.
 hole('hub.mic', 'j11'); hole('hub.inst', 'j9'); hole('hub.shield', 'j14');
 
 // The keyed plugs: 6-way for the accelerometer and 2-way for the piezo, so neither fits the other's socket.

@@ -213,10 +213,16 @@ def rig_data() -> dict:
         "default_sensor": config.DEFAULT_MEMS.model.value,
         "esp32_pins": asdict(config.ESP32_PINS),
         "piezo_audio": asdict(config.PIEZO_AUDIO),
-        "controls": asdict(config.CONTROLS),
+        "controls": asdict(config.CONTROLS) | {"pulse_volts": config.CONTROLS.pulse_voltage},
         "hub": asdict(config.HUB),
         "audio_setups": {k.value: asdict(v) for k, v in config.AUDIO_SETUPS.items()},
         "default_audio_setup": config.DEFAULT_AUDIO_SETUP.value,
+        "mixer": asdict(config.MIXER)
+        | {
+            "sync_volts": config.MIXER.sync_volts,
+            "phone_gain": config.MIXER.phone_gain,
+            "output_ohms": config.MIXER.output_ohms,
+        },
         "piezo_adc": asdict(config.PIEZO_ADC),
         "mounting_modes": {k.value: asdict(v) for k, v in config.MOUNTING_MODES.items()},
     }
@@ -226,7 +232,9 @@ def netlist_data() -> dict:
     """The connection map, board headers and hazard pins."""
     return {
         "esp32_headers": config.ESP32_HEADERS,
-        "nets": [asdict(n) | {"carries": n.carries} for n in config.NETLIST],
+        "nets": [
+            asdict(n) | {"setups": sorted(n.setups), "carries": n.carries} for n in config.NETLIST
+        ],
         "hazard_pins": config.HAZARD_PINS,
     }
 

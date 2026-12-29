@@ -85,7 +85,7 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .menu .row output { width: 36px; text-align: right; font: 12px var(--mono); }
 .menu .switch[data-path="S"][aria-pressed="true"] { color: var(--yellow); }
 .menu .switch[data-path="P"][aria-pressed="true"] { color: var(--green); }
-.menu .segments.wide button { flex: 1; }
+.menu .segments.wide button { flex: 1; padding: 0 4px; font-size: 12px; }
 .menu .row .segments { margin-left: auto; }
 .menu .row .segments button { padding: 0 7px; font-size: 12px; }
 

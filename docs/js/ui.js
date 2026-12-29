@@ -1,7 +1,7 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
-import { BUILD_OF, DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUP_OF, familyOf, inShell, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
+import { BUILD_OF, DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUPS_OF, familyOf, inSetup, inShell, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
@@ -86,7 +86,7 @@ export function setPath(path, on) {
   refocus();
   refresh();
 }
-// Switch between the two ways to record sound, and show the box in question.
+// Switch between the ways to record sound, and show the box in question.
 export function setAudio(name) {
   state.audio = name;
   if (guideStep >= 0 && !state.selected) { showStep(guideStep); return; }
@@ -122,8 +122,8 @@ const partAvailable = (id) => (id.startsWith('net:') ? netAvailable(netNamed(id)
 // Switch to the rig, audio setup and path that a part belongs to.
 function bringIn(id) {
   const net = netNamed(id), part = partOfSelection(id), root = PARENT[part] ?? part;
-  const setup = net ? net.setup : SETUP_OF[part] ?? SETUP_OF[root];
-  if (setup) state.audio = setup;
+  const setups = net ? net.setups : SETUPS_OF[part] ?? SETUPS_OF[root];
+  if (!inSetup(setups)) state.audio = setups[0];
   if (BUILD_OF[part]) { state.hubBuild = BUILD_OF[part]; applyLayout(); }
   if (RIG_OF[root] && RIG_OF[root] !== state.rig) changeRig(RIG_OF[root] === 'bench' ? 'foam' : RIG_OF[root]);
   if (partAvailable(id)) return;
@@ -286,7 +286,7 @@ function fillParts() {
     ...new Set(wires.filter((w) => /^wire/.test(w.mesh.userData.compId)).map((w) => `net:${w.net.name}`))];
   const names = ids.map((id) => cardFor(id).name);
   // Some wires exist once per audio setup, or on Path A and Path C.
-  const suffix = (id) => ({ one_box: 'one box', small_box: 'small box' })[netNamed(id)?.setup] ?? 'Path C';
+  const suffix = (id) => rig.audio_setups[netNamed(id)?.setups[0]]?.model.replace('Behringer ', '') ?? 'Path C';
   $('parts-list').replaceChildren(...GROUPS.flatMap((title) => {
     const heading = document.createElement('h3'), list = document.createElement('ul');
     heading.textContent = title;

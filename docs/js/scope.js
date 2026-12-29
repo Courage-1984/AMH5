@@ -1,6 +1,6 @@
 // Runs the simulated events and draws the traces. Not real capture data.
 import { rig } from './data.js';
-import { partShown, phoneAside, reducedMotion, state } from './state.js';
+import { audioSetup, partShown, phoneAside, reducedMotion, state } from './state.js';
 import { invalidate } from './stage.js';
 import { DURATION, Recorder, eventAt, fingerHeight, litFor, phaseAt, signalsAt } from './signals.js';
 import { laptopScreenCtx, laptopScreenTex } from './textures.js';
@@ -54,11 +54,16 @@ const lraRest = lraMesh.position.x;
 const syncCap = caps.sw1;
 [[memsBoard, 0x89b4fa], [brassDisc, 0xfab387], [syncCap, 0xf9e2af]].forEach(([mesh, colour]) => { mesh.material.emissive.set(colour); mesh.material.emissiveIntensity = 0; });
 
+// What the phone's input receives. Where the sync pulse shares it, the pulse is higher while no phone is connected.
+function phoneInput() {
+  const shares = audioSetup().sync_on_phone_input && state.paths.S;
+  return { sound: state.paths.P, pulse: !shares ? 0 : state.paths.P ? rig.mixer.sync_volts : rig.controls.pulse_volts, pulseMs: rig.controls.sync_pulse_ms };
+}
 // Advance the simulation; returns the phone's visible shake in mm. The shake is slowed
 // down on purpose: a 150 Hz movement cannot be seen at screen refresh rates.
 export function stepSimulation(dt) {
   if (isActive()) {
-    recorder.step(dt, state.rig === 'desk', state.paths.P);
+    recorder.step(dt, state.rig === 'desk', phoneInput());
     if (!recorder.event) { tail -= dt; if (tail <= 0) $('event-name').textContent = 'Idle'; }
   }
   if (lit && (lit.t += dt) > litFor(lit.type)) lit = null;
@@ -120,7 +125,7 @@ function drawMems(ctx) {
 }
 const drawPiezo = (ctx) => trace(ctx, recorder.piezo, recorder.piezoCount, recorder.piezoRate, COLOURS.piezo, 3);
 const PHONE_RANGE = 0.5;   // volts
-const drawPhone = (ctx) => state.paths.P && trace(ctx, recorder.phone, recorder.piezoCount, recorder.piezoRate, COLOURS.phone, PHONE_RANGE);
+const drawPhone = (ctx) => (state.paths.P || phoneInput().pulse > 0) && trace(ctx, recorder.phone, recorder.piezoCount, recorder.piezoRate, COLOURS.phone, PHONE_RANGE);
 
 const RIG_LABEL = { cradle: 'CRADLE', foam: 'FOAM', desk: 'DESK: BAD' };
 export function drawScopes() {
@@ -134,7 +139,7 @@ export function drawScopes() {
     axes(mems, 3, MEMS_UNIT); drawMems(mems);
     axes(piezo, 3, 'a.u.'); drawPiezo(piezo);
     axes(phone, PHONE_RANGE, 'V'); drawPhone(phone);
-    $('phone-note').textContent = state.paths.P ? 'Simulated' : 'Not connected';
+    $('phone-note').textContent = phoneInput().pulse > 0 ? 'Simulated, with sync pulse' : state.paths.P ? 'Simulated' : 'Not connected';
   }
   $('live-value').textContent = `${recorder.live().toFixed(1)} g`;
   $('peak-value').textContent = `${recorder.peak().toFixed(2)} g`;

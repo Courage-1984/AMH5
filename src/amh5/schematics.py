@@ -288,8 +288,17 @@ class Sheet:
 
 
 def _nets(path: str, setup: AudioSetupName | None = None) -> list[Net]:
-    """The nets of one path, either common to both audio setups or special to *setup*."""
-    return [net for net in config.NETLIST if net.path == path and net.setup == setup]
+    """The nets of one path: those of every audio setup, or those that only some have, for *setup*."""
+    return [
+        net
+        for net in config.NETLIST
+        if net.path == path and (setup in net.setups if setup else not net.setups)
+    ]
+
+
+def _setup_nets(setup: AudioSetupName) -> list[Net]:
+    """The nets that depend on the audio setup, for this one."""
+    return [net for net in config.NETLIST if setup in net.setups]
 
 
 def _hub_outline(sheet: Sheet, x: float, y: float, w: float, h: float) -> None:
@@ -548,7 +557,7 @@ def _controls() -> str:
     spec = config.CONTROLS
     sheet = Sheet(
         "Buttons, status light and sync pulse",
-        "The same in both audio setups. The pod stands on its own.",
+        "The same in every audio setup. The pod stands on its own.",
         980, 705,
     )  # fmt: skip
     ground, pulse_ground = 440, 500
@@ -669,10 +678,99 @@ def _audio_one_box() -> str:
     sheet.notes(30, 720, [
         "Set input 3 to INST: its 1 MΩ lets the piezo work across the haptic band. The others are LINE.",
         "! Keep 48 V phantom power off. Leave out C1 and the pink-socket sound card.",
-        "Input 3 accepts about 0.5 V. If taps clip, press its PAD button.",
+        f"Input 3 accepts {setup.inst_max_vrms:.2f} V. If a firm tap clips, press its PAD button.",
         "Use a shielded cable from the hub to input 3. D3 and D4 hold a knock to about 1 V.",
     ])  # fmt: skip
-    return sheet.svg([n for n in config.NETLIST if n.setup is AudioSetupName.ONE_BOX])
+    return sheet.svg(_setup_nets(AudioSetupName.ONE_BOX))
+
+
+def _mixer(sheet: Sheet, height: float) -> None:
+    """The phone's lead into the mixer, with R8 and R9. The mix leaves at x = 650."""
+    _phone_plug(sheet, 90, (150, 220, 290))
+    # The lead's other plug goes into the mixer's socket.
+    sheet.box(300, 90, 70, 240, "Plug")
+    ends = {"tip": (150, "Tip"), "ring": (220, "Ring"), "sleeve": (290, "Sleeve")}
+    for name, (y, _) in ends.items():
+        sheet.pins[f"mixer_plug.{name}"] = (300, y)
+        sheet.shapes.append(f'<circle cx="300" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+    sheet.shapes.append(
+        f'<rect x="376" y="90" width="330" height="{height:g}" rx="8" fill="#fbf6ea" '
+        f'stroke="{MUTED}" stroke-width="1.5" stroke-dasharray="7 5"/>'
+    )
+    sheet.text(541, 114, "Mixer", size=14, anchor="middle", bold=True)
+    for name, (y, text) in ends.items():
+        sheet.pins[f"mixer_in.{name}"] = (440, y)
+        sheet.text(430, y + 5, text, anchor="end", bold=True)
+        sheet.shapes.append(f'<circle cx="440" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+    sheet.pins["mixer.gnd"] = (620, 290)
+    sheet.resistor("r8", config.MIXER.channel_ohms, (540, 150), vertical=False)
+    sheet.resistor("r9", config.MIXER.channel_ohms, (540, 220), vertical=False)
+    sheet.text(265, 84, "shielded lead", size=12, anchor="middle")
+    sheet.routes |= {
+        "PHONE_L": [[(230, 150), (300, 150)]],
+        "PHONE_R": [[(230, 220), (300, 220)]],
+        "PHONE_GND": [[(230, 290), (300, 290)]],
+        "MIX_L": [[(440, 150), (500, 150)]],
+        "MIX_R": [[(440, 220), (500, 220)]],
+    }
+
+
+def _audio_two_input() -> str:
+    setup, mixer = config.AUDIO_SETUPS[AudioSetupName.TWO_INPUT], config.MIXER
+    sheet = Sheet(
+        f"Audio, two inputs: {setup.model}",
+        "Phone sound and sync pulse mixed on input 1, piezo on input 2. One clock, 48 kHz.",
+        1120, 990,
+    )  # fmt: skip
+    _mixer(sheet, 380)
+    sheet.box(40, 360, 190, 120, "3.5 mm plug", "in the SYNC socket")
+    _terminals(sheet, 230, "left", {
+        "sync_plug.tip": (410, "Tip"), "sync_plug.sleeve": (450, "Sleeve"),
+    })  # fmt: skip
+    sheet.box(300, 360, 70, 120, "Plug")
+    for name, y in (("tip", 410), ("sleeve", 450)):
+        for pin, x in ((f"mixer_sync_plug.{name}", 300), (f"mixer_sync.{name}", 440)):
+            sheet.pins[pin] = (x, y)
+            sheet.shapes.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+        sheet.text(430, y + 5, name.capitalize(), anchor="end", bold=True)
+    sheet.text(452, 392, "SYNC socket of its own, no resistor", size=12)
+    top, bottom = 620, 740
+    _piezo_front(sheet, 130, top, bottom)
+    sheet.pins |= {"hub.inst": (550, top), "hub.shield": (550, bottom)}
+    front = _front_routes(130, top, bottom, 780)
+    sheet.box(780, 90, 200, 700, setup.model)
+    _terminals(sheet, 780, "right", {
+        "umc202.in1_tip": (185, "1 tip   (LINE)"), "umc202.in1_sleeve": (290, "1 sleeve"),
+        "umc202.in2_tip": (top, "2 tip   (INST)"), "umc202.in2_sleeve": (bottom, "2 sleeve"),
+    })  # fmt: skip
+    sheet.box(1015, 420, 90, 60, "Laptop", "USB port 2")
+    sheet.pins |= {"umc202.USB": (980, 450), "laptop.USB_2": (1015, 450)}
+    sheet.routes |= {
+        "PHONE_MIX_TWO": [
+            [(440, 410), (650, 410), (650, 150), (580, 150)],
+            [(580, 220), (650, 220)],
+            [(650, 185), (780, 185)],
+        ],
+        "MIX_GND_TWO": [[(440, 290), (780, 290)], [(440, 450), (690, 450), (690, 290)]],
+        "SYNC_TWO": [[(230, 410), (300, 410)]],
+        "SYNC_GND_TWO": [[(230, 450), (300, 450)]],
+        "PIEZO+_TWO": front["+"],
+        "PIEZO-_TWO": front["-"],
+        "USB_UMC202": [[(980, 450), (1015, 450)]],
+    }
+    sheet.text(743, 176, "6.35 mm", size=12, anchor="middle")
+    sheet.notes(30, 850, [
+        f"In the mix, before input 1 loads it: the sync pulse is {mixer.sync_volts * 1000:.0f} mV high, "
+        f"and {mixer.phone_gain:.2f} of each phone channel is left.",
+        "Press SYNC only while the music is stopped. Loud music can bury a MARK pulse, but the "
+        "ESP32-S3 also logs it.",
+        f"Input 2 accepts {setup.inst_max_vrms:.2f} V. A hard knock can still overload it, also with "
+        "D3 and D4: set its GAIN and PAD with a firm tap.",
+        "Set input 2 to INST: its 1 MΩ lets the piezo work across the haptic band. Input 1 is LINE.",
+        "! Keep 48 V phantom power off. Leave out C1 and the pink-socket sound card.",
+        "The two sockets of the mixer are on opposite sides. Label both.",
+    ])  # fmt: skip
+    return sheet.svg(_setup_nets(AudioSetupName.TWO_INPUT))
 
 
 def _audio_small_box() -> str:
@@ -682,25 +780,7 @@ def _audio_small_box() -> str:
         "Phone sound on the left channel, sync pulse on the right. The piezo has its own drawing.",
         1120, 580,
     )  # fmt: skip
-    _phone_plug(sheet, 90, (150, 220, 290))
-    # The lead's other plug goes into the mixer's socket.
-    sheet.box(300, 90, 70, 240, "Plug")
-    ends = {"tip": (150, "Tip"), "ring": (220, "Ring"), "sleeve": (290, "Sleeve")}
-    for name, (y, _) in ends.items():
-        sheet.pins[f"mixer_plug.{name}"] = (300, y)
-        sheet.shapes.append(f'<circle cx="300" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
-    sheet.shapes.append(
-        f'<rect x="376" y="90" width="330" height="240" rx="8" fill="#fbf6ea" stroke="{MUTED}" '
-        f'stroke-width="1.5" stroke-dasharray="7 5"/>'
-    )
-    sheet.text(541, 114, "Mixer box", size=14, anchor="middle", bold=True)
-    for name, (y, text) in ends.items():
-        sheet.pins[f"mixer_in.{name}"] = (440, y)
-        sheet.text(430, y + 5, text, anchor="end", bold=True)
-        sheet.shapes.append(f'<circle cx="440" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
-    sheet.pins["mixer.gnd"] = (620, 290)
-    sheet.resistor("r8", config.PHONE_MIX_OHMS, (540, 150), vertical=False)
-    sheet.resistor("r9", config.PHONE_MIX_OHMS, (540, 220), vertical=False)
+    _mixer(sheet, 240)
     sheet.box(40, 350, 190, 120, "3.5 mm plug", "in the SYNC socket")
     _terminals(sheet, 230, "left", {
         "sync_plug.tip": (410, "Tip"), "sync_plug.sleeve": (445, "Sleeve"),
@@ -712,27 +792,18 @@ def _audio_small_box() -> str:
     })  # fmt: skip
     sheet.box(1015, 250, 90, 60, "Laptop", "USB port 3")
     sheet.pins |= {"uca.USB": (980, 280), "laptop.USB_3": (1015, 280)}
-    sheet.routes = {
-        "PHONE_L": [[(230, 150), (300, 150)]],
-        "PHONE_R": [[(230, 220), (300, 220)]],
-        "PHONE_GND": [[(230, 290), (300, 290)]],
-        "MIX_L": [[(440, 150), (500, 150)]],
-        "MIX_R": [[(440, 220), (500, 220)]],
+    sheet.routes |= {
         "PHONE_MIX": [[(580, 150), (650, 150), (650, 220), (580, 220)], [(650, 185), (780, 185)]],
         "MIX_GND": [[(440, 290), (780, 290)]],
         "SYNC_SMALL": [[(230, 410), (780, 410)]],
         "SYNC_GND_SMALL": [[(230, 445), (780, 445)]],
         "USB_UCA": [[(980, 280), (1015, 280)]],
     }
-    sheet.text(265, 84, "shielded lead", size=12, anchor="middle")
     sheet.notes(30, 510, [
         "R8 and R9 mix left and right, so both are heard. Never join Tip and Ring directly.",
         "The piezo's sound card runs on its own clock: the physical Start and End taps stay essential.",
     ])  # fmt: skip
-    skip = {n.name for n in _nets("B", AudioSetupName.SMALL_BOX)}
-    return sheet.svg([
-        n for n in config.NETLIST if n.setup is AudioSetupName.SMALL_BOX and n.name not in skip
-    ])  # fmt: skip
+    return sheet.svg([n for n in _setup_nets(AudioSetupName.SMALL_BOX) if n.path != "B"])
 
 
 def _placement() -> str:
@@ -2016,6 +2087,7 @@ def schematic_files() -> dict[str, str]:
         "buttons-and-sync.svg": _controls(),
         "audio-one-box.svg": _audio_one_box(),
         "audio-small-box.svg": _audio_small_box(),
+        "audio-two-input.svg": _audio_two_input(),
         "sensor-placement.svg": _placement(),
         **reference_files(),
     }

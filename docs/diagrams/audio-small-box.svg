@@ -43,12 +43,13 @@
 <text x="216" y="225" font-size="13" fill="#1b2028" text-anchor="end" font-weight="700">Ring: right</text>
 <text x="216" y="295" font-size="13" fill="#1b2028" text-anchor="end" font-weight="700">Sleeve</text>
 <text x="335" y="112" font-size="14" fill="#1b2028" text-anchor="middle" font-weight="700">Plug</text>
-<text x="541" y="114" font-size="14" fill="#1b2028" text-anchor="middle" font-weight="700">Mixer box</text>
+<text x="541" y="114" font-size="14" fill="#1b2028" text-anchor="middle" font-weight="700">Mixer</text>
 <text x="430" y="155" font-size="13" fill="#1b2028" text-anchor="end" font-weight="700">Tip</text>
 <text x="430" y="225" font-size="13" fill="#1b2028" text-anchor="end" font-weight="700">Ring</text>
 <text x="430" y="295" font-size="13" fill="#1b2028" text-anchor="end" font-weight="700">Sleeve</text>
 <text x="540" y="134" font-size="13" fill="#1b2028" text-anchor="middle" font-weight="700">R8  1 kΩ</text>
 <text x="540" y="204" font-size="13" fill="#1b2028" text-anchor="middle" font-weight="700">R9  1 kΩ</text>
+<text x="265" y="84" font-size="12" fill="#1b2028" text-anchor="middle">shielded lead</text>
 <text x="135" y="372" font-size="14" fill="#1b2028" text-anchor="middle" font-weight="700">3.5 mm plug</text>
 <text x="135" y="389" font-size="12" fill="#5b6472" text-anchor="middle">in the SYNC socket</text>
 <text x="216" y="415" font-size="13" fill="#1b2028" text-anchor="end" font-weight="700">Tip</text>
@@ -61,7 +62,6 @@
 <text x="794" y="450" font-size="13" fill="#1b2028" text-anchor="start" font-weight="700">Right, outer ring</text>
 <text x="1060" y="272" font-size="14" fill="#1b2028" text-anchor="middle" font-weight="700">Laptop</text>
 <text x="1060" y="289" font-size="12" fill="#5b6472" text-anchor="middle">USB port 3</text>
-<text x="265" y="84" font-size="12" fill="#1b2028" text-anchor="middle">shielded lead</text>
 <text x="30" y="510" font-size="13" fill="#1b2028" text-anchor="start">R8 and R9 mix left and right, so both are heard. Never join Tip and Ring directly.</text>
 <text x="30" y="531" font-size="13" fill="#1b2028" text-anchor="start">The piezo&#x27;s sound card runs on its own clock: the physical Start and End taps stay essential.</text>
 <text x="30" y="40" font-size="20" fill="#1b2028" text-anchor="start" font-weight="700">Audio, small box: Behringer UCA222</text>
