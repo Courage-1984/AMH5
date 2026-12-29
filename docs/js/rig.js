@@ -74,7 +74,8 @@ const padRest = pads.map((pad) => pad.position.clone());
 // Exploded view and vibration.
 export function placeMovingParts(shake) {
   const L = LAYOUTS[state.rig], e = state.explodeCurrent;
-  phoneAssembly.position.set(shake.x, L.phoneY + e * L.phoneLift + shake.y, shake.z);
+  const lowered = state.lowering ** 2 * (3 - 2 * state.lowering);   // starts and lands gently
+  phoneAssembly.position.set(shake.x, L.phoneY + Math.max(e, lowered) * L.phoneLift + shake.y, shake.z);
   sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
   padGroup.position.y = e * PAD_LIFT;
   // The pads give a little: their tops follow the phone, their undersides stay put.

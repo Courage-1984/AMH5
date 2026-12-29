@@ -72,7 +72,7 @@ export function frameBox(box, seconds = 0.6) {
   const from = camera.position.clone().sub(controls.target).normalize();
   if (from.y > 0) from.y = Math.max(from.y, 0.6);
   state.view = null;
-  framing = [sphere.center, from, THREE.MathUtils.clamp(sphere.radius * 1.25, 24, 190)];
+  framing = [sphere.center, from, THREE.MathUtils.clamp(sphere.radius * 1.25, 24, 270)];
   flyTo(seconds);
 }
 // Opening a panel moves the camera; closing it brings back what the visitor was looking at.
@@ -141,7 +141,12 @@ controls.addEventListener('start', () => {
   if (tween) { tween = null; if (camera.position.y > 0) controls.maxPolarAngle = Math.PI / 2 - 0.03; }
 });
 controls.addEventListener('end', () => { held = false; });
+// OrbitControls can round its target differently on every update and report that as a change,
+// which would redraw a still scene for ever. So only real movement counts.
+const lastPosition = new THREE.Vector3(Infinity), lastTarget = new THREE.Vector3(Infinity);
 controls.addEventListener('change', () => {
+  if (lastPosition.distanceTo(camera.position) < 1e-6 && lastTarget.distanceTo(controls.target) < 1e-6) return;
+  lastPosition.copy(camera.position); lastTarget.copy(controls.target);
   invalidate(false);
   if (held && framing) { framing = null; state.view = null; onUserMove.callback(); }
 });

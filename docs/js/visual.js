@@ -5,9 +5,9 @@ import { MM } from './units.js';
 import { partShown, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
-import { breadboard, desk, esp, pathBBoard, pathCBoard, soundcard } from './bench.js';
+import { adapterSocket, breadboard, desk, esp, laptop, pathBBoard, pathCBoard, soundcard, trsPlug } from './bench.js';
 import { shell } from './cradle.js';
-import { camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
+import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
 
 const FADED = 0.1;
@@ -44,8 +44,11 @@ const inFocus = ({ compId, net }) => !state.focus || compId === 'desk' || state.
 export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5;
 
 export function applyVisualState() {
-  [[memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [pathBBoard, 'passives_b'], [pathCBoard, 'pathc_circuit'], [soundcard, 'soundcard']]
+  [[memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [pathBBoard, 'passives_b'], [pathCBoard, 'pathc_circuit'],
+    [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
+  // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
+  soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
   breadboard.visible = state.rig !== 'cradle' && partShown('breadboard');
   lraMesh.userData.wanted = state.xrayMode || Boolean(state.focus?.parts.has('taptic'));
   lraMesh.visible = lraMesh.userData.wanted;

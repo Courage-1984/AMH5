@@ -19,6 +19,8 @@ export const state = {
   selected: null,           // a part ID, or 'net:SCK' for one wire
   focus: null,              // { parts: Set, nets: Set } that stay solid while the rest fades
   spotlight: null,          // part IDs that the Sensors view keeps solid
+  missing: null,            // part IDs that the build guide has not fitted yet
+  lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle
   below: false              // true while the camera is under the desk
 };
 export const resetState = () => Object.assign(state, DEFAULTS, { paths: defaultPaths() });
@@ -34,8 +36,9 @@ const PATHS_OF = {
   piezo: 'BC', wires_b: 'B', passives_b: 'B', cap_1uf: 'B', trs_plug: 'B', soundcard: 'B',
   wires_c: 'C', pathc_circuit: 'C'
 };
-// Mechanical parts belong to no path and are always shown.
+// Mechanical parts belong to no path and are always shown, unless the build guide has yet to fit them.
 export function partShown(partId) {
+  if (state.missing?.has(partId)) return false;
   const paths = PATHS_OF[partId] ?? (partId.startsWith('wire_') ? 'A' : '');
   return paths === '' || [...paths].some((p) => state.paths[p]);
 }

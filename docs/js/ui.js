@@ -1,7 +1,7 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor } from './components.js';
-import { DEFAULTS, partShown, resetState, setPathState, state } from './state.js';
+import { DEFAULTS, partShown, reducedMotion, resetState, setPathState, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { rig } from './data.js';
@@ -14,7 +14,7 @@ import { updateWiring, wires } from './wiring.js';
 import { applyVisualState, cutAway, focusOn, isFaded } from './visual.js';
 import { VIEW_NAMES, frameBox, goToView, onUserMove, refit, rememberPose, resizeCamera, returnToPose } from './camera.js';
 import { hover } from './labels.js';
-import { STEPS } from './guide.js';
+import { STEPS, missingAt } from './guide.js';
 import { writeUrl } from './url.js';
 
 const $ = (id) => document.getElementById(id);
@@ -60,6 +60,7 @@ function changeRig(name) {
   applyLayout();
 }
 export function setRig(name) {
+  if (guideStep >= 0) guideRig = before.rig = name;
   changeRig(name);
   if (state.selected && !partAvailable(state.selected)) closeCard();
   refocus();
@@ -78,6 +79,8 @@ const cycleRig = () => { const names = ['cradle', 'foam', 'desk']; setRig(names[
 
 // --- Side panel: the part card, the build guide or the parts list, one at a time ---
 let guideStep = -1;   // the open step, or -1 when the guide is closed
+let guideRig = null;  // the rig the visitor chose during the guide
+let before = null;    // the rig and paths from before the guide
 let opener = null;    // where keyboard focus returns when a panel closes
 const sideOpen = () => ['card', 'guide', 'parts'].some((id) => !$(id).hidden);
 function showSide(name) {
@@ -94,6 +97,8 @@ function partAvailable(id) {
 function refocus() {
   const ids = state.selected ? [state.selected] : guideStep >= 0 ? STEPS[guideStep].ids : state.spotlight;
   state.focus = ids && focusOn(ids);
+  // The guide fades nothing: only the parts fitted so far are in the scene.
+  if (guideStep >= 0 && !state.selected) Object.keys(COMPONENT_DB).filter((id) => id !== 'taptic').forEach((id) => state.focus.parts.add(id));
 }
 
 const focusBox = new THREE.Box3(), meshBox = new THREE.Box3();
@@ -152,10 +157,13 @@ function closeCard() {
 
 function showStep(index) {
   if (!sideOpen()) rememberPose();
+  if (guideStep < 0) { before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
   guideStep = index;
-  const step = STEPS[index];
+  const step = STEPS[index], stepRig = step.rig === 'cradle' ? guideRig ?? 'cradle' : step.rig;
   state.selected = null;
-  if (state.rig !== 'cradle') changeRig('cradle');
+  state.missing = missingAt(index);
+  if (state.rig !== stepRig) changeRig(stepRig);
+  state.lowering = step.lower && state.rig === 'cradle' && !reducedMotion() ? 1 : 0;
   ['A', 'B'].forEach((path) => setPathState(path, true));
   $('guide-count').textContent = `Step ${index + 1} of ${STEPS.length}`;
   $('guide-title').textContent = step.title;
@@ -170,6 +178,15 @@ function showStep(index) {
   frameFocus();
   if (step.demo) triggerPulse(step.demo);
 }
+// Brings back every part, and the rig and paths from before the guide.
+function endGuide() {
+  if (guideStep < 0) return;
+  guideStep = -1;
+  state.missing = null;
+  state.lowering = 0;
+  state.paths = before.paths;
+  if (state.rig !== before.rig) changeRig(before.rig);
+}
 const done = new Set();   // checks ticked during this visit
 $('guide-done').addEventListener('change', (e) => { if (e.target.checked) done.add(guideStep); else done.delete(guideStep); });
 $('guide-back').addEventListener('click', () => showStep(guideStep - 1));
@@ -177,7 +194,7 @@ $('guide-next').addEventListener('click', () => { if (guideStep < STEPS.length -
 
 function closeSide() {
   if (state.selected) closeCard();
-  else { guideStep = -1; refocus(); showSide(null); }
+  else { endGuide(); refocus(); showSide(null); }
   if (guideStep >= 0) frameFocus();
   else {
     returnToPose();
@@ -298,7 +315,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, 
 const onPress = (selector, action) => all(selector).forEach((b) => b.addEventListener('click', () => {
   if (b.getAttribute('aria-disabled') === 'true') hint(b.title); else action(b);
 }));
-const leavePart = () => { state.selected = null; state.spotlight = null; guideStep = -1; refocus(); showSide(null); };
+const leavePart = () => { state.selected = null; state.spotlight = null; endGuide(); refocus(); showSide(null); };
 // The sensors sit under the phone, so their view fades everything else.
 function spotlightSensors() { state.spotlight = ['mems', 'piezo']; refocus(); }
 export function showView(name, seconds) {

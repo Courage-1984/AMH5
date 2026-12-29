@@ -38,15 +38,17 @@ function frame(now) {
     state.explodeCurrent += (state.explodeTarget - state.explodeCurrent) * (reducedMotion() ? 1 : Math.min(1, dt * 8));
     if (Math.abs(state.explodeTarget - state.explodeCurrent) < 5e-4) state.explodeCurrent = state.explodeTarget;
   }
+  const lowering = state.lowering > 0;
+  if (lowering) state.lowering = Math.max(0, state.lowering - dt / 1.6);
   const playing = isActive();
   placeMovingParts(stepSimulation(dt));
   if (updateWiring()) restless = true;
-  else if (restless && !playing && !exploding) { restless = false; showClearance(); }
+  else if (restless && !playing && !exploding && !lowering) { restless = false; showClearance(); }
   movePulses(dt, isActive() && !reducedMotion());
   drawScopes();
   renderer.render(scene, camera);
   updateLabels();
-  if (playing || exploding || restless) invalidate(); else if (cameraMoving) invalidate(false);
+  if (playing || exploding || lowering || restless) invalidate(); else if (cameraMoving) invalidate(false);
   running = framePending();
 }
 

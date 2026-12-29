@@ -23,9 +23,10 @@ export const bbBody = box(breadboard, bbWidth, bbHeight, bbLength, mat(0xe6e9ef,
 const holes = [];
 for (let row = 0; row < 63; row++) {
   columnX.forEach((x) => holes.push([x, rowZ(row)]));
-  if (row % 6 !== 5) railX.forEach((x) => holes.push([x, rowZ(row)]));
 }
-const holeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.2, 1.1), mat(0x2b2d3a), holes.length);
+// Each rail has ten groups of five holes, one row apart, centred on the board.
+for (let i = 0; i < 50; i++) railX.forEach((x) => holes.push([x, rowZ(2 + i + Math.floor(i / 5))]));
+export const holeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.2, 1.1), mat(0x2b2d3a), holes.length);
 holes.forEach(([x, z], i) => holeMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, bbHeight + 0.02, z)));
 breadboard.add(holeMesh);
 box(breadboard, 3, 0.2, bbLength - 4, mat(0xccd0da), 0, bbHeight + 0.02, 0);

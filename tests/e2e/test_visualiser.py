@@ -888,6 +888,17 @@ def test_nothing_is_drawn_while_idle(page) -> None:
     assert page.evaluate(frames) == after
 
 
+def test_rounding_in_the_camera_target_does_not_redraw(page) -> None:
+    settle(page)
+    before = page.evaluate("window.__AMH5__.frames")
+    page.evaluate(
+        """() => { const { controls } = window.__AMH5__;
+          controls.target.x += 1e-14; controls.dispatchEvent({ type: 'change' }); }"""
+    )
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.__AMH5__.frames") == before
+
+
 def test_dragging_stops_a_camera_move_and_clears_the_view(page) -> None:
     page.keyboard.press("3")
     page.wait_for_timeout(100)
@@ -950,6 +961,87 @@ def test_build_guide_walks_through_every_step(page) -> None:
     assert page.locator("#guide").is_hidden()
     page.keyboard.press("Escape")
     assert page.locator("#guide").is_visible() and page.locator("#card").is_hidden()
+
+
+# The parts that are drawn, and whether the phone is turned over.
+IN_SCENE = """() => {
+  const A = window.__AMH5__, shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  A.scene.updateMatrixWorld(true);
+  const parts = new Set(A.interactables.filter(shown).map((o) => o.userData.compId));
+  const up = new A.THREE.Vector3(0, 1, 0).transformDirection(A.phone.matrixWorld).y;
+  return { parts: [...parts], rig: A.state.rig, faceDown: up < 0 };
+}"""
+
+
+def test_build_guide_shows_only_what_is_fitted_so_far(page) -> None:
+    electronics = {"esp32", "breadboard", "wire_3v3", "wire_sck"}
+    piezo_parts = {"passives_b", "cap_1uf", "trs_plug", "wires_b"}
+    powered = {"usb_cable", "soundcard", "lightning_adapter", "laptop"}
+    later = [electronics | piezo_parts | powered, piezo_parts | powered, powered, powered]
+    later += [set(), set()]
+    fitted = [{"phone", "mems", "piezo", "foam"}, electronics, piezo_parts]
+    fitted += [{"cradle_shell", "cradle_pads", "sensor_connector"} | piezo_parts, powered, powered]
+    press(page, "#open-guide")
+    for step in range(6):
+        settle(page)
+        scene = page.evaluate(IN_SCENE)
+        assert fitted[step] <= set(scene["parts"]), step + 1
+        assert not later[step] & set(scene["parts"]), step + 1
+        assert scene["faceDown"] == (step < 3), step + 1
+        assert scene["rig"] == ("foam" if step < 3 else "cradle"), step + 1
+        faded = page.evaluate(
+            "window.__AMH5__.interactables.filter((o) => o.userData.compId === 'phone' && o.material.opacity < 0.5 && !o.material.userData.baseTransparent).length"
+        )
+        assert faded == 0, step + 1
+        press(page, "#guide-next")
+    settle(page)
+    assert (electronics - {"breadboard"}) | powered <= set(page.evaluate(IN_SCENE)["parts"])
+
+
+def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
+    use_rig(page, "desk")
+    page.evaluate("window.__AMH5__.setPath('C', true)")
+    press(page, "#open-guide")
+    for _ in range(2):
+        press(page, "#guide-next")
+    settle(page)
+    heights = page.evaluate(
+        """async () => {
+          const A = window.__AMH5__, seen = [];
+          document.getElementById('guide-next').click();
+          for (let i = 0; i < 2000 && (i < 3 || !A.idle); i++) {
+            await new Promise(requestAnimationFrame);
+            seen.push(A.phone.parent.position.y);
+          }
+          return seen;
+        }"""
+    )
+    assert heights[0] - heights[-1] > 40  # it starts well above the pads
+    assert all(b <= a + 1e-6 for a, b in zip(heights, heights[1:], strict=False))
+    assert page.evaluate("window.__AMH5__.checkClearance().contacts") == []
+    # A rig chosen from step 4 on is kept for the following steps.
+    press(page, "[data-rig=foam]")
+    press(page, "#guide-next")
+    assert page.evaluate("window.__AMH5__.state.rig") == "foam"
+    press(page, "#open-guide")
+    use_rig(page, "desk")
+    press(page, "#guide [data-close]")
+    settle(page)
+    state = page.evaluate("window.__AMH5__.state")
+    assert state["rig"] == "desk" and state["paths"] == {"A": True, "B": False, "C": True}
+
+
+def test_breadboard_has_830_holes(page) -> None:
+    rails = page.evaluate(
+        """() => { const A = window.__AMH5__, m = new A.THREE.Matrix4(), by = {};
+          for (let i = 0; i < A.bench.holeMesh.count; i++) {
+            A.bench.holeMesh.getMatrixAt(i, m);
+            const x = m.elements[12].toFixed(2); by[x] = (by[x] ?? 0) + 1;
+          }
+          return Object.values(by); }"""
+    )
+    assert sum(rails) == 830
+    assert sorted(rails) == [50] * 4 + [63] * 10
 
 
 def test_engine_pads_and_sensors_respond_on_one_clock(page) -> None:
