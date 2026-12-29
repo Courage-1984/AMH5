@@ -6,7 +6,16 @@ import math
 
 import pytest
 
-from amh5.config import CRADLE, DEVICE, MOUNT_LAYER_MM, PARTS, PHONE, PUTTY_LAYER_MM, Rect
+from amh5.config import (
+    CRADLE,
+    DEVICE,
+    MOUNT_LAYER_MM,
+    PARTS,
+    PHONE,
+    PROJECT_ROOT,
+    PUTTY_LAYER_MM,
+    Rect,
+)
 from amh5.isolation import (
     level_error_db,
     lift_off_force_n,
@@ -71,11 +80,26 @@ def test_typing_does_not_rock_the_phone() -> None:
 
 
 def test_the_middle_pad_steadies_typing_and_the_camera_corner_stays_weak() -> None:
-    q, p, space = (lift_off_force_n(at) for at in ((8, 110), (70, 110), (39, 140)))
-    assert q > 3.5 and p > 2.5 and space > 7
+    # x = 0 is the camera side: the right-hand side of the screen, where P is.
+    p, q, space = (lift_off_force_n(at) for at in ((8, 110), (70, 110), (39, 140)))
+    assert p > 3.5 and q > 2.5 and space > 7
     before = lift_off_force_n((39, 140), pads=CRADLE.pads[:-1])
     assert space > 1.8 * before
     assert 0.4 < lift_off_force_n((5, 5)) < 0.6  # the page warns not to press here
+
+
+def test_the_lift_off_table_matches_the_calculation() -> None:
+    text = (PROJECT_ROOT / "hardware" / "BENCH_CHECKS.md").read_text(encoding="utf-8")
+    places = {
+        "Letter Q, left side of the screen": (70, 110),
+        "Letter P, right side of the screen": (8, 110),
+        "Space bar": (39, 140),
+        "Bottom corners of the screen": (70, 153),
+        "Top right corner of the screen, above the camera": (5, 5),
+    }
+    for place, at in places.items():
+        row = next(line for line in text.splitlines() if line.startswith(f"| {place} |"))
+        assert f"{lift_off_force_n(at):.1f} N" in row, place
 
 
 def test_the_phone_rests_almost_level() -> None:

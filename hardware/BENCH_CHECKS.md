@@ -157,10 +157,10 @@ calculated figures, for a phone resting on six pads:
 
 | Press here | Force that starts to lift the phone |
 | --- | --- |
-| Letter Q | 3.9 N |
-| Letter P | 2.7 N |
+| Letter Q, left side of the screen | 2.7 N |
+| Letter P, right side of the screen | 3.9 N |
 | Space bar | 7.5 N |
-| Bottom corners of the screen | 1.7 N |
+| Bottom corners of the screen | 1.4 N |
 | Top right corner of the screen, above the camera | **0.5 N: avoid** |
 
 A light tap is about 0.5 N, so a tap or swipe at the top right corner may rock the phone and spoil

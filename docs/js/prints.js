@@ -73,7 +73,8 @@ hook(espSeat.x - 4, espSeat.x + 4, antennaEnd + 0.3, antennaEnd + 0.3 + post, [e
 [-1, 1].forEach((side) => {
   const edge = espSeat.x + side * espW / 2, span = (a, b) => [Math.min(a, b), Math.max(a, b)];
   const x = span(edge + side * 0.3, edge + side * (0.3 + post));
-  hook(...x, usbEnd + 0.2, usbEnd + 3.2, [...span(edge - side, edge + side * 0.3), usbEnd + 0.2, usbEnd + 3.2], span(edge - side * 1.1, edge + side * (0.3 + post)));
+  // The lip is shorter than its post: it ends before pin 22, whose ground wire has no room to lean away from it beside the USB socket.
+  hook(...x, usbEnd + 0.2, usbEnd + 3.2, [...span(edge - side, edge + side * 0.3), usbEnd + 0.2, usbEnd + 1.8], span(edge - side * 1.1, edge + side * (0.3 + post)));
 });
 
 // Clips, all on the base itself: one for the ESP32-S3's wires to the hub, one for its USB cable, one for the pod's lead.

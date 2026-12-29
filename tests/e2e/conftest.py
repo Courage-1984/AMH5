@@ -22,10 +22,16 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         """Keep request logs out of the test output."""
 
 
+class _Server(ThreadingHTTPServer):
+    #: The page asks for some forty files at once. The usual queue of 5 refuses some of them when
+    #: the machine is busy, and the page then stops with a loading error.
+    request_queue_size = 128
+
+
 @pytest.fixture(scope="session")
 def page_url() -> Iterator[str]:
     """Serve ``docs/`` on a free local port."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_QuietHandler, directory=str(DOCS)))
+    server = _Server(("127.0.0.1", 0), partial(_QuietHandler, directory=str(DOCS)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}/index.html?debug=1"
     server.shutdown()

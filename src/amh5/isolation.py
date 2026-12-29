@@ -191,7 +191,8 @@ def press_dip_mm(
 
 
 def rest_tilt_mm(modulus_kpa: float, cradle: CradleSpec = CRADLE) -> tuple[float, float]:
-    """How much lower the phone's bottom edge, and its right edge, rest than the opposite one.
+    """How much lower the phone's bottom edge, and its volume-button edge, rest than the
+    opposite one.
 
     The phone's weight is taken to act at its centre, which Apple does not state.
     """

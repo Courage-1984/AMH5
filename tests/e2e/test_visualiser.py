@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import pytest
@@ -241,6 +242,68 @@ def test_wires_stay_attached_through_explode_and_rig_changes(page, setup, path_c
         check(f"desk, explode {percent}%")
     use_rig(page, "cradle")
     check("cradle again")
+
+
+# Largest distance from either end of a cable's jacket to a wire that runs inside it.
+JACKET_GAPS = """() => window.__AMH5__.jackets().flatMap(({ part, curve, wires }) => wires.map((w) => {
+  const path = Array.from({ length: 1201 }, (_, i) => w.curve.getPoint(i / 1200));
+  const gap = (t) => { const end = curve.getPoint(t); return Math.min(...path.map((p) => p.distanceTo(end))); };
+  return { part, net: w.net.name, gap: Math.max(gap(0), gap(1)) };
+}))"""
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_cable_jackets_follow_their_wires_between_all_setups(page, rig) -> None:
+    use_rig(page, rig)
+    for a, b in itertools.permutations(SETUPS, 2):
+        for setup, path_c in (a, b):
+            use_audio(page, setup)
+            show_path_c(page, path_c)
+        found = page.evaluate(JACKET_GAPS)
+        assert {f["part"] for f in found} == ({"pod_lead"} if b[1] else {"pod_lead", "piezo_lead"})
+        assert [f for f in found if f["gap"] > 1.3] == [], (a, b)
+
+
+def test_ground_wires_clear_the_board_hooks(page) -> None:
+    """Right up to the pin, where the general check looks away because of the joint itself."""
+    gaps = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, out = {};
+          A.scene.updateMatrixWorld(true);
+          const hooks = A.interactables.filter((o) => o.userData.compId === 'board_hooks').map((o) => { const b = new A.THREE.Box3().setFromObject(o); b.min.divideScalar(A.MM); b.max.divideScalar(A.MM); return b; });
+          A.wires.filter((w) => /^esp32.J[13]-(21|22)$/.test(w.from)).forEach((w) => {
+            const p = Array.from({ length: 401 }, (_, i) => w.curve.getPoint(i / 400));
+            out[w.net.name] = Math.min(...hooks.flatMap((b) => p.map((q) => b.distanceToPoint(q) - w.radius)));
+          });
+          return out;
+        }"""
+    )
+    assert set(gaps) == {"GND", "GND_BTN", "GND_SYNC"}
+    assert min(gaps.values()) > 0.3
+
+
+def test_jig_shows_only_when_it_is_needed(page) -> None:
+    def shown() -> bool:
+        settle(page)
+        return "sensor_jig" in page.evaluate(IN_SCENE)["parts"]
+
+    assert not shown()
+    page.evaluate("window.__AMH5__.select('sensor_jig')")
+    assert shown()
+    page.keyboard.press("Escape")
+    assert not shown()
+    set_explode(page, 60)
+    assert shown()
+    set_explode(page, 0)
+    assert not shown()
+    press(page, "#open-guide")
+    for step in range(1, 15):
+        assert page.locator("#guide-count").inner_text().startswith(f"Step {step} ")
+        assert shown() == (page.locator("#guide-title").inner_text() in JIG_STEPS), step
+        press(page, "#guide-next")
+
+
+JIG_STEPS = {"Set the jig", "Fix the sensors"}
 
 
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
@@ -1129,7 +1192,7 @@ def test_nothing_of_the_sound_card_stays_behind_with_the_one_box(page) -> None:
 def test_shell_off_hides_every_print(page) -> None:
     use_audio(page, "small_box")
     prints = "() => [...window.__AMH5__.printOf.keys()].filter((g) => g.visible).length"
-    assert page.evaluate(prints) == 8
+    assert page.evaluate(prints) == 7  # the jig is away
     press(page, "[data-shell='0']")
     settle(page)
     assert page.evaluate(prints) == 0
@@ -1214,6 +1277,9 @@ def test_everything_visible_has_an_explanation(page) -> None:
             assert nameless == [], (rig, setup)
             seen |= set(page.evaluate(IN_SCENE)["parts"])
     seen |= build_hub(page, "breadboard")
+    use_rig(page, "cradle")
+    set_explode(page, 50)  # brings out the jig
+    seen |= set(page.evaluate(IN_SCENE)["parts"])
     texts = page.evaluate(
         """async () => Object.fromEntries(Object.entries((await import('./js/components.js')).COMPONENT_DB)
               .map(([id, m]) => [id, [m.label, m.name, m.role, m.spec, m.buy, m.safety]]))"""
@@ -1450,7 +1516,7 @@ GUIDE_ADDS = [
     {"sensor_hub", "sensor_connector", "f1", "r10", "c2", "wire_3v3", "wire_sck"},
     {"r1", "d3", "d4", "wires_b"},
     {"usb_cable", "laptop"},
-    {"phone", "sensor_jig"},
+    {"phone"},
     {"mems", "piezo", "mount_tape"},
     {"cradle_hatch"},
     {"phone_lead", "lightning_adapter", "sync_lead", "usb_audio", "wires_audio"},

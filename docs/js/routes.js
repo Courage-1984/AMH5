@@ -6,7 +6,7 @@ import { controlBoard, podBoard } from './controls.js';
 import { cradle, floorTop, grip, outerX } from './cradle.js';
 import { hubSeat, lanes } from './prints.js';
 import { PLUG, hub } from './hub.js';
-import { mixer } from './audio.js';
+import { PAIR, mixer } from './audio.js';
 import { pinPosition } from './parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -139,6 +139,7 @@ function podLead(w, a, b, cradled) {
 // The recorded piezo signal leaves the hub in one shielded cable, on the side away from the button pod.
 function piezoMiddle(w, cradled) {
   const { x, y, z } = hub.position, toBox = w.to.startsWith('umc'), end = pinPosition(w.to);
+  if (toBox) end.y += w.to.endsWith('sleeve') ? PAIR : -PAIR;   // the middle of the plug, for both wires
   if (cradled) {
     const level = Math.max(y + 15.4, pinPosition(w.from).y + 12), edge = controlBoard.position.x - 24, start = [V(x - 27, level, z + 9.7), V(edge, level, z + 9.7)];
     if (toBox) return [...start, V(edge - 44, 2.3, z + 34), V(end.x, 2.3, z + 34), V(end.x, end.y, end.z + 16)];

@@ -62,6 +62,8 @@ const sheaths = SHEATHS.map(({ part, colour, radius, holds, centre }) => {
   registerComp(mesh, part);
   return { mesh, curve, centre, wires: wires.filter(holds) };
 });
+// Where each jacket that shows starts and ends, and the wires inside it.
+export const jackets = () => sheaths.filter((s) => s.mesh.visible).map((s) => ({ part: s.mesh.userData.compId, curve: s.curve, wires: s.wires.filter((w) => w.mesh.visible) }));
 export const cableLength = (part) => sheaths.find((s) => s.mesh.userData.compId === part).curve.len.at(-1);
 
 // Rewrite an existing TubeGeometry in place so it follows *curve*.
@@ -89,24 +91,28 @@ function updateTube(geometry, curve) {
 // Redraw the wires whose ends moved. Returns whether any did.
 export function updateWiring() {
   world.updateWorldMatrix(true, true);
-  let changed = false;
+  const moved = new Set();
   wires.forEach((w) => {
     w.mesh.visible = wireShown(w);
     if (!w.mesh.visible) return;
     const a = pinPosition(w.from), b = pinPosition(w.to);
     if (w.rig === state.rig && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
-    w.a.copy(a); w.b.copy(b); w.rig = state.rig; changed = true;
+    w.a.copy(a); w.b.copy(b); w.rig = state.rig; moved.add(w);
     w.curve.set(route(w, a, b));
     updateTube(w.mesh.geometry, w.curve);
   });
   sheaths.forEach((s) => {
     const inside = s.wires.filter((w) => w.mesh.visible);
     s.mesh.visible = inside.length > 0;
-    if (!s.mesh.visible || !changed) return;
+    if (!s.mesh.visible) return;
+    // Another audio box brings other wires, which may not have moved since they were last drawn.
+    const key = [state.rig, state.audio, state.hubBuild, ...inside.map((w) => w.mesh.id)].join();
+    if (key === s.key && !inside.some((w) => moved.has(w))) return;
+    s.key = key;
     s.curve.set(s.centre(inside[0]));
     updateTube(s.mesh.geometry, s.curve);
   });
-  return changed;
+  return moved.size > 0;
 }
 
 // Dots run along the connected wires while a simulated event is being recorded.

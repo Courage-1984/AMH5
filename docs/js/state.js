@@ -79,9 +79,11 @@ export const RIG_OF = {
 };
 export const pathsOf = (id) => PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : '');
 const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.rig !== 'cradle');
+// The jig is a tool, not a part of the finished rig: it shows while the guide sets the sensors, when chosen, and when exploded.
+const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.explodeTarget > 0;
 // Mechanical parts belong to no path and are always shown, unless the build guide has yet to fit them.
 export function partShown(id) {
-  if (state.missing?.has(id) || !inRig(RIG_OF[id])) return false;
+  if (state.missing?.has(id) || !inRig(RIG_OF[id]) || (id === 'sensor_jig' && !jigOut())) return false;
   if (BUILD_OF[id] && BUILD_OF[id] !== state.hubBuild) return false;
   if (SETUP_OF[id] && SETUP_OF[id] !== state.audio) return false;
   if (PARENT[id] && !partShown(PARENT[id])) return false;
