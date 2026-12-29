@@ -16,7 +16,7 @@ interactive inputs.
 ## Live 3D Workbench Visualiser
 
 An interactive Three.js model of the full bench rig — device, mounting modes,
-sensor paths and live waveform HUD — is published via GitHub Pages:
+sensor paths and simulated waveform HUD — is published via GitHub Pages:
 
 **<https://courage-1984.github.io/AMH5/>**
 
@@ -63,18 +63,24 @@ uv run python scripts/verify_env.py
 # Run the test suite and linter
 uv run pytest
 uv run ruff check .
+
+# Browser checks of the visualiser (opt-in; install Chromium once)
+uv sync --extra dev --extra e2e
+uv run playwright install chromium
+uv run pytest -m e2e
 ```
 
 ## Hardware (summary)
 
 - **Target:** bare iPhone 14 Plus (160.8 × 78.1 × 7.80 mm, 203 g, Lightning),
-  bottom-edge Taptic Engine (LRA) oscillating laterally on the **X-axis**
-  (~110–170 Hz resonance; 80–300 Hz Core Haptics band).
+  Taptic Engine (LRA) at the lower right from the rear, ~30 mm above the bottom
+  edge, assumed to oscillate laterally on the **X-axis** (~110–170 Hz resonance; 80–300 Hz Core Haptics band).
 - **Path A (digital MEMS):** ESP32-S3 over SPI2 (CS 10, MOSI 11, SCK 12, MISO 13,
-  **3.3 V only**) reading an ADXL345 (3.2 kHz) or LIS3DH (1.344 kHz, 12-bit).
+  **3.3 V only**) reading an ADXL345 (3.2 kHz, 1.6 kHz
+  bandwidth) or LIS3DH (1.344 kHz, 12-bit, only ~149 Hz bandwidth).
 - **Path B (analogue piezo):** 27/35 mm piezo → 1 MΩ load + **1 µF** DC-block →
-  3.5 mm TRS Tip → USB sound card at 48 kHz.
-- **Path C (optional ADC backup):** 1 MΩ/1 MΩ bias (~19 Hz) + 10 kΩ + dual
+  3.5 mm TRS Tip → USB sound card at 48 kHz. Onset-only unless buffered.
+- **Path C (optional ADC backup):** 1 MΩ/1 MΩ bias (~16–19 Hz) + 10 kΩ + dual
   1N5819 Schottky clamp → ESP32-S3 ADC1 (GPIO 4).
 
 Full pinouts, mounting modes and the five data-integrity rules are in

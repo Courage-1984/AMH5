@@ -14,8 +14,8 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | 1 | AMH5 default. No 8-bit low-power. |
-| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | alt | Alternative to LIS3DH. |
+| LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | 1 | AMH5 default. Bandwidth only ~149 Hz. No 8-bit low-power. |
+| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | alt | Preferred for ground truth: 1.6 kHz bandwidth. |
 | MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | alt | Alternative; DLPF bypassed. |
 | Silicone hook-up wire | 28–30 AWG stranded, ~15 cm | 6 | Slack, flexible — zero cable tug on the phone. |
 
@@ -28,13 +28,13 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
 | 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
 | USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. |
-| TL072 op-amp (optional) | Hi-Z buffer | 1 | Flat-bass upgrade. |
+| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Required for any 80–300 Hz use; without it Path B is onset-only. Not a classic TL072. |
 
 ## Path C — optional piezo → ESP32-S3 ADC backup
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Bias resistors | 1 MΩ (×2) | 2 | 1.65 V midpoint divider; ~19 Hz cutoff. NOT 100 kΩ. |
+| Bias resistors | 1 MΩ (×2) | 2 | 1.65 V midpoint divider; ~16–19 Hz cutoff. NOT 100 kΩ. No third 1 MΩ across the piezo. |
 | Series resistor | 10 kΩ | 1 | ADC pin protection. |
 | Clamping diodes | 1N5819 (or BAT54S) Schottky | 2 | Dual clamp to 3V3 / GND. Preferred over 3.3 V Zener. |
 | Breadboard + jumpers | — | 1 | Feeds ADC1 on GPIO 4. |

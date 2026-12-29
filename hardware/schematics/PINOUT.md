@@ -22,43 +22,52 @@ GPIO 10    ───────  purple ──► CS / NCS       (chip select, 
 ```
 
 - Bus: default **SPI2**. Wires: 28–30 AWG slack silicone, ~15 cm.
-- **LIS3DH:** 1.344 kHz ODR, 12-bit High-Resolution (1–2 mg/LSB). Do **not** use
-  the 5.376 kHz 8-bit Low-Power mode.
-- **ADXL345:** 3.2 kHz ODR, Full-Resolution (10–13 bit, 3.9 mg/LSB).
+- **LIS3DH:** 1.344 kHz ODR, 12-bit High-Resolution (1–2 mg/LSB). Bandwidth
+  is only ODR/9 ≈ 149 Hz, inside the 80–300 Hz target band. Do **not** use the
+  5.376 kHz 8-bit Low-Power mode.
+- **ADXL345:** 3.2 kHz ODR, Full-Resolution (10–13 bit, 3.9 mg/LSB),
+  1.6 kHz bandwidth. Preferred for ground truth.
 - **MPU-6500:** up to 4 kHz via SPI with `ACCEL_FCHOICE_B = 1`.
 - Host link: native **USB-CDC** over USB-C to the laptop.
 
 ## Path B — passive piezo → 3.5 mm TRS (48 kHz)
 
 ```text
-Piezo(+) red ─┬─[ 1 MΩ ]─┬─[ 1 µF film ]── TIP   (signal)
-              │          │
-Piezo(−) blk ─┴──────────┴──────────────── SLEEVE (ground)
-                                           RING  (N/C — do not short)
+Piezo(+) red ──┬────[ 1 µF film ]──── TIP    (signal)
+               │
+           [ 1 MΩ ]                   RING   (N/C — do not short)
+               │
+Piezo(−) blk ──┴───────────────────── SLEEVE (ground)
                             │
                             └► USB sound card dongle (~2.2 kΩ mic in) ─► laptop
 ```
 
 - The **1 µF non-polarised** series capacitor blocks the 2.5–4.5 V electret mic
   bias present on cheap USB sound cards.
-- Role: 48 kHz transient / onset contact microphone.
+- The 1 MΩ load sits **across** the piezo, never in series with the signal.
+- Role: 48 kHz transient / onset contact microphone. **Onset-only without a
+  buffer:** a ~20 nF disc into the ~2.2 kΩ input is a high-pass near 3.7 kHz
+  (about −28 dB at 150 Hz).
 
 ## Path C — optional piezo → ESP32-S3 ADC1 (GPIO 4)
 
 ```text
-          3V3                 3V3
-           │                   │
-         [ R2 1 MΩ ]        [ D1 1N5819 ]
-           │  (node A)         │  (node B)
-Piezo ─┬───┼───[ R4 10 kΩ ]────┼──────────► ESP32-S3 GPIO 4 (ADC1)
-       │   │                   │
-    [ R1 1 MΩ ]  [ R3 1 MΩ ] [ D2 1N5819 ]
-       │   │                   │
-      GND GND                 GND
+         3V3                  3V3
+          │                    │
+      [ R2 1 MΩ ]          [ D1 1N5819 ]   cathode to 3V3
+          │                    │
+Piezo(+) ─┼───[ R4 10 kΩ ]─────┼──────────► ESP32-S3 GPIO 4 (ADC1)
+        node A               node B
+          │                    │
+      [ R3 1 MΩ ]          [ D2 1N5819 ]   cathode to node B
+          │                    │
+Piezo(−) ─┴────────────────────┴────────── GND
 ```
 
-- R2/R3 form a **1.65 V** midpoint bias (~19 Hz high-pass cutoff — **not** the
+- R2/R3 form a **1.65 V** midpoint bias (~16–19 Hz high-pass cutoff — **not** the
   100 kΩ variant, which raises the cutoff and loses low-frequency haptics).
+- There is deliberately no R1. A further 1 MΩ across the piezo sits in parallel
+  with R3 and pulls the bias down to 1.10 V; R2/R3 already discharge the piezo.
 - R4 (10 kΩ) is series pin protection.
 - D1/D2 (dual **1N5819** Schottky) clamp spikes to −0.3…+3.6 V — preferred over a
   leaky 3.3 V Zener. Piezos can emit 20–50 V spikes if tapped/dropped.

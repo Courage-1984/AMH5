@@ -32,9 +32,11 @@ constant below — **keep the two in step**.
 - `160.8 × 78.1 × 7.80 mm`, `203 g`, **Lightning** port.
 - Ceramic Shield front, flat rear glass, central MagSafe magnet ring, top-left
   dual-camera bump.
-- **Actuator:** custom Apple Taptic Engine (LRA) at the **bottom edge**
-  (bottom-right viewing the rear glass, beside the bottom loudspeaker).
-- Primary oscillation is **lateral X-axis** (across the `78.1 mm` width);
+- **Actuator:** custom Apple Taptic Engine (LRA), about `15 × 16 mm`, at the
+  **lower right viewing the rear glass**, beside the battery and above the bottom
+  loudspeaker. Centre `~30 mm` above the bottom edge (`±2 mm`).
+- Primary oscillation is assumed **lateral X-axis** (across the `78.1 mm` width),
+  to be confirmed on the first real take;
   resonant sweet spot `~110–170 Hz`; Core Haptics band `80–300 Hz`.
 
 ### Path A — Digital MEMS (calibrated 3-axis acceleration)
@@ -43,23 +45,29 @@ constant below — **keep the two in step**.
   `GPIO 12` SCK, `GPIO 13` MISO. **Strictly `3.3 V`, NEVER `5 V`.** Native
   USB-CDC port. Avoid PSRAM pins `GPIO 35–37` and strapping pins `0, 3, 45, 46`.
 - **Sensors (choose one):**
-  - **ADXL345** — `3,200 Hz` ODR, Full-Resolution (`10–13 bit`), `3.9 mg/LSB`.
+  - **ADXL345** — `3,200 Hz` ODR, Full-Resolution (`10–13 bit`), `3.9 mg/LSB`,
+    `1,600 Hz` bandwidth. Preferred for ground truth.
   - **LIS3DH** — `1,344 Hz` ODR in **12-bit High-Resolution** mode, `1–2 mg/LSB`.
+    Bandwidth is only `ODR/9 ≈ 149 Hz`, inside the target haptic band.
     **NEVER** use the `5.376 kHz` 8-bit Low-Power mode for AMH5 ML data.
   - **MPU-6500** — `4 kHz` with `ACCEL_FCHOICE_B = 1` (DLPF bypassed).
 
 ### Path B — Analogue piezo (48 kHz transient/onset contact mic)
 
 - Passive 27/35 mm brass/ceramic piezo disc + `1 MΩ` parallel load resistor +
-  **`1 µF` non-polarised DC-blocking capacitor** in series with the 3.5 mm TRS
-  **Tip** (`Sleeve` = Ground, `Ring` = N/C) → USB sound-card dongle
-  (`~2.2 kΩ` mic input, which blocks the `2.5–4.5 V` electret bias).
-- Optional Hi-Z / TL072 op-amp buffer upgrade for flat bass.
+  **`1 µF` non-polarised DC-blocking capacitor** (blocks the `2.5–4.5 V`
+  electret bias) in series with the 3.5 mm TRS **Tip** (`Sleeve` = Ground,
+  `Ring` = N/C) → USB sound-card dongle (`~2.2 kΩ` mic input).
+- **Unbuffered, this path is onset-only:** a `~20 nF` disc into `2.2 kΩ` is a
+  high-pass near `3.7 kHz` (about `−28 dB` at `150 Hz`).
+- A Hi-Z buffer is required for any `80–300 Hz` use: a single-supply,
+  rail-to-rail CMOS op-amp with very low input current, not a classic TL072.
 
 ### Path C — Optional backup (piezo → ESP32-S3 ADC1 `GPIO 4`)
 
-- `1 MΩ / 1 MΩ` `1.65 V` midpoint bias divider (`~19 Hz` high-pass cutoff —
-  **NOT** `100 kΩ`) + `10 kΩ` series resistor + dual **1N5819 / BAT54S** Schottky
+- `1 MΩ / 1 MΩ` `1.65 V` midpoint bias divider (`~16–19 Hz` high-pass cutoff —
+  **NOT** `100 kΩ`; no extra `1 MΩ` across the piezo, which would pull the bias
+  to `1.10 V`) + `10 kΩ` series resistor + dual **1N5819 / BAT54S** Schottky
   clamping diodes to `3V3` and `GND` (preferred over leaky 3.3 V Zeners).
 
 ### Two mechanical mounting modes (bare phone)
@@ -107,6 +115,9 @@ constant below — **keep the two in step**.
 ```powershell
 uv sync --extra dev                 # install core + dev tools
 uv run pytest                       # run the test suite
+uv sync --extra dev --extra e2e     # add the browser checks, then once:
+uv run playwright install chromium
+uv run pytest -m e2e                # browser checks of docs/index.html
 uv run ruff check . ; uv run ruff format .
 uv run python scripts/verify_env.py # environment & serial-port check
 ```

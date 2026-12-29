@@ -71,14 +71,16 @@ class DeviceSpec:
 class TapticEngineSpec:
     """Custom Apple Taptic Engine (Linear Resonant Actuator) behaviour.
 
-    The actuator sits at the bottom edge (bottom-right when viewing the rear
-    glass, beside the bottom loudspeaker). Its primary oscillation is lateral
-    along the X-axis (across the 78.1 mm width of the device).
+    The actuator is a roughly 15 x 16 mm module at the lower right when viewing
+    the rear glass, beside the battery and above the bottom loudspeaker. Its
+    centre is about 30 mm above the bottom edge (scaled from Apple's repair
+    photo, ±2 mm). Its primary oscillation is assumed to be lateral along the
+    X-axis (across the 78.1 mm width); confirm this on the first real take.
     """
 
     actuator_type: str = "LRA (Linear Resonant Actuator)"
-    location: str = "bottom edge, beside bottom loudspeaker"
-    primary_axis: str = "X"  # lateral, across the device width
+    location: str = "lower right viewed from the rear, centre ~30 mm above the bottom edge"
+    primary_axis: str = "X"  # lateral, across the device width (assumed, unconfirmed)
     #: Mechanical resonant sweet-spot of the LRA, in hertz.
     resonance_min_hz: float = 110.0
     resonance_max_hz: float = 170.0
@@ -113,6 +115,9 @@ class MemsSensorSpec:
     this is the 1.344 kHz 12-bit High-Resolution mode — the 5.376 kHz 8-bit
     Low-Power mode is deliberately *not* offered because its resolution is too
     coarse for AMH5 ground-truth.
+
+    ``bandwidth_hz`` is the usable signal bandwidth, which can be far below half
+    the data rate. ``None`` means it has not been confirmed from a datasheet.
     """
 
     model: SensorModel
@@ -121,6 +126,7 @@ class MemsSensorSpec:
     sensitivity_mg_per_lsb: float
     mode: str
     notes: str = ""
+    bandwidth_hz: float | None = None
 
 
 #: Canonical MEMS presets. LIS3DH is the default for AMH5.
@@ -131,7 +137,11 @@ MEMS_PRESETS: dict[SensorModel, MemsSensorSpec] = {
         resolution_bits=12,
         sensitivity_mg_per_lsb=1.5,  # 1–2 mg/LSB in 12-bit High-Resolution mode
         mode="12-bit High-Resolution",
-        notes="NEVER use 5.376 kHz 8-bit Low-Power mode for AMH5 ML data.",
+        notes=(
+            "NEVER use 5.376 kHz 8-bit Low-Power mode for AMH5 ML data. High-Resolution "
+            "bandwidth is ODR/9, which rolls off inside the 80–300 Hz haptic band."
+        ),
+        bandwidth_hz=1344.0 / 9.0,
     ),
     SensorModel.ADXL345: MemsSensorSpec(
         model=SensorModel.ADXL345,
@@ -139,6 +149,7 @@ MEMS_PRESETS: dict[SensorModel, MemsSensorSpec] = {
         resolution_bits=13,
         sensitivity_mg_per_lsb=3.9,
         mode="Full-Resolution (10–13 bit)",
+        bandwidth_hz=1600.0,
     ),
     SensorModel.MPU6500: MemsSensorSpec(
         model=SensorModel.MPU6500,
@@ -176,8 +187,12 @@ class PiezoAudioSpec:
 
     A passive 27/35 mm brass/ceramic piezo disc with a 1 MΩ parallel load and a
     1 µF non-polarised DC-blocking capacitor in series with the 3.5 mm TRS Tip
-    (Sleeve = Ground, Ring = N/C), feeding a USB sound-card dongle whose ~2.2 kΩ
-    mic input blocks the 2.5–4.5 V electret bias.
+    (Sleeve = Ground, Ring = N/C), feeding a USB sound-card dongle. The capacitor
+    blocks the dongle's 2.5–4.5 V electret bias.
+
+    A 27 mm disc is about 20 nF, so the ~2.2 kΩ mic input forms a high-pass near
+    3.7 kHz (about −28 dB at 150 Hz). Unbuffered, this path is onset-only; any use
+    of its 80–300 Hz content needs a high-impedance buffer.
     """
 
     disc_diameter_mm: tuple[int, ...] = (27, 35)
@@ -196,8 +211,9 @@ class PiezoAudioSpec:
 class PiezoAdcSpec:
     """Optional backup piezo-to-ESP32-S3 ADC front end (Path C).
 
-    A 1 MΩ / 1 MΩ divider sets a 1.65 V midpoint bias (~19 Hz high-pass cutoff —
-    NOT 100 kΩ), followed by a 10 kΩ series resistor and dual Schottky clamping
+    A 1 MΩ / 1 MΩ divider sets a 1.65 V midpoint bias (~16–19 Hz high-pass cutoff
+    depending on the disc — NOT 100 kΩ). The divider also discharges the piezo:
+    a further 1 MΩ load across it would pull the bias to 1.10 V. It is followed by a 10 kΩ series resistor and dual Schottky clamping
     diodes (1N5819 / BAT54S) to 3V3 and GND, feeding ADC1 on GPIO 4. Schottky
     diodes are preferred over leaky 3.3 V Zeners.
     """

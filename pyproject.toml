@@ -30,6 +30,10 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+# Browser checks of docs/index.html. Needs `uv run playwright install chromium` once.
+e2e = [
+    "playwright>=1.45",
+]
 
 [project.scripts]
 amh5-verify = "amh5.cli:verify_env_entrypoint"
@@ -56,5 +60,7 @@ quote-style = "double"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -q"
+# Browser checks are opt-in: `uv run pytest -m e2e` (needs the `e2e` extra).
+addopts = "-ra -q -m 'not e2e'"
+markers = ["e2e: browser checks of docs/index.html (Playwright)"]
 pythonpath = ["src"]

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Project AMH5 — Interactive 3D Workbench Visualiser</title>
-  <meta name="description" content="Project AMH5 — interactive 3D visualiser of the bare iPhone 14 Plus dual-sensor haptics capture rig: mounting modes, sensor paths A/B/C, and a live waveform HUD." />
+  <meta name="description" content="Project AMH5 — interactive 3D visualiser of the bare iPhone 14 Plus dual-sensor haptics capture rig: mounting modes, sensor paths A/B/C, and a simulated waveform HUD." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -144,6 +144,8 @@
       cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 4px;
     }
     button.btn:hover { background: var(--surface0); color: var(--text); border-color: var(--surface1); }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
+    button.btn:disabled:hover { background: transparent; color: var(--subtext); }
     button.btn.active, button.btn.active-a { background: rgba(137, 180, 250, 0.16); color: var(--blue); border-color: var(--blue); }
     button.btn.active-b { background: rgba(250, 179, 135, 0.16); color: var(--peach); border-color: var(--peach); }
     button.btn.active-c { background: rgba(203, 166, 247, 0.16); color: var(--mauve); border-color: var(--mauve); }
@@ -199,6 +201,8 @@
     }
     .sim-controls-row { display: flex; flex-wrap: wrap; gap: 4px; }
     .sim-controls-row button.btn { flex: 1 1 auto; justify-content: center; }
+
+    .sim-note { font-size: 10.5px; color: var(--subtext); }
 
     .scope-box { background: var(--crust); border: 1px solid var(--surface0); border-radius: var(--radius-sm); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
     .scope-header { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 10px; }
@@ -270,8 +274,7 @@
   <!-- Mounting Mode Switcher + View toggles -->
   <div id="mode-banner" class="hud-panel">
     <span class="group-label">Mount</span>
-    <button class="btn active-green" id="btn-mode1" title="Shortcut: M">Mode 1 · Face-Down Foam</button>
-    <button class="btn" id="btn-mode2" title="Shortcut: M">Mode 2 · Split-Foam Cradle</button>
+    <button class="btn active-green" id="btn-mode1">Mode 1 · Face-Down Foam</button>
     <span class="mode-caption" id="mode-caption"><b>Mode 1:</b> screen-down on microfibre over 25 mm foam — Audio / Video / Apple Music Haptics.</span>
     <div class="toolbar-group" style="margin-left:auto;">
       <div class="slider-wrap" title="Exploded View (Shortcut: E)">
@@ -295,7 +298,7 @@
     <div>
       <div class="comp-section-label">Plain-English Role</div>
       <div class="comp-text" id="insp-role">
-        Orbit, zoom, or click any sensor, wire, resistor, capacitor, diode or board on the bench to inspect its exact wiring, specification and safety notes. Switch the mounting mode above to compare the two validated capture rigs.
+        Orbit, zoom, or click any sensor, wire, resistor, capacitor, diode or board on the bench to inspect its exact wiring, specification and safety notes. Use the foam button in the simulator to compare foam with a bare desk.
       </div>
     </div>
     <div>
@@ -309,23 +312,25 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     </div>
   </div>
 
-  <!-- Bottom-Right Haptic Simulator & Live Oscilloscope -->
+  <!-- Bottom-Right Haptic Simulator & Simulated Oscilloscope -->
   <div id="sim-panel" class="hud-panel">
     <div class="panel-header">
-      <span class="panel-title">Haptic Simulator &amp; Live Scope</span>
-      <button class="btn active-green" id="btn-foam" title="Compare foam isolation vs direct on desk">Foam ON (25 mm)</button>
+      <span class="panel-title">Simulated Haptics &amp; Scope</span>
+      <button class="btn active-green" id="btn-foam" title="Compare foam isolation vs direct on desk (Shortcut: M)">Foam ON (25 mm)</button>
     </div>
 
     <div class="sim-controls-row">
-      <button class="btn active-a" id="btn-click" title="Shortcut: Space">Taptic Click (X)</button>
-      <button class="btn" id="btn-typing" title="Shortcut: G — only in Mode 2">Typing Tap (Z→X)</button>
+      <button class="btn" id="btn-click" title="Shortcut: Space">Taptic Click (X)</button>
+      <button class="btn" id="btn-typing" disabled aria-describedby="typing-note">Typing Tap (Z→X)</button>
       <button class="btn" id="btn-sync" title="Shortcut: T">Start/End Sync Tap</button>
       <button class="btn" id="btn-music" title="Shortcut: B">Music Haptics Burst</button>
     </div>
 
+    <div class="sim-note" id="typing-note">Typing Tap needs the screen-up cradle, which is not modelled yet.</div>
+
     <div class="scope-box">
       <div class="scope-header">
-        <span>MEMS SPI (1.344 kHz · 12-bit)</span>
+        <span>MEMS (simulated)</span>
         <div class="legend-inline">
           <span class="dot-x">■ X Lateral</span>
           <span class="dot-z">■ Z Strike</span>
@@ -336,8 +341,8 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       <canvas id="mems-scope" class="scope-canvas" width="372" height="62"></canvas>
 
       <div class="scope-header" style="margin-top: 2px;">
-        <span style="color: var(--peach);">PIEZO ONSET (48 kHz)</span>
-        <span class="scope-readout" id="piezo-readout" style="color: var(--peach);">Idle | 0 Hz</span>
+        <span style="color: var(--peach);">PIEZO ONSET (simulated)</span>
+        <span class="scope-readout" id="piezo-readout" style="color: var(--peach);">Idle</span>
       </div>
       <canvas id="piezo-scope" class="scope-canvas" width="372" height="62"></canvas>
     </div>
@@ -347,10 +352,9 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
   <div id="shortcut-bar" class="hud-panel">
     <span><kbd>1-5</kbd> Cameras</span>
     <span><kbd>Space</kbd> Taptic</span>
-    <span><kbd>G</kbd> Typing</span>
     <span><kbd>T</kbd> Sync</span>
     <span><kbd>B</kbd> Music</span>
-    <span><kbd>M</kbd> Mode</span>
+    <span><kbd>M</kbd> Foam / desk</span>
     <span><kbd>E</kbd> Explode</span>
     <span><a href="https://github.com/Courage-1984/AMH5" target="_blank" rel="noopener">GitHub ↗</a></span>
   </div>
@@ -361,7 +365,9 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
     const boot = document.getElementById('boot');
+    let booted = false;   // later, unrelated errors must not cover a working scene
     window.addEventListener('error', (e) => {
+      if (booted) return;
       boot.classList.add('error');
       boot.style.display = 'flex';
       document.getElementById('boot-msg').textContent = 'Failed to load the 3D scene: ' + (e.message || e);
@@ -381,8 +387,8 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       foam: {
         name: 'Open-Cell Acoustic Foam (25 mm)',
         path: 'mech', badge: 'Mechanical',
-        role: 'Mechanically decouples the bare iPhone 14 Plus from the desk so the bottom-edge Taptic Engine (LRA) can vibrate freely without dumping energy into the table or bouncing.',
-        spec: 'Material: soft open-cell packaging/acoustic foam\nThickness: 20–30 mm (25 mm modelled)\nMode 1: one block · Mode 2: two split blocks',
+        role: 'Mechanically decouples the bare iPhone 14 Plus from the desk so the Taptic Engine (LRA) can vibrate freely without dumping energy into the table or bouncing.',
+        spec: 'Material: soft open-cell packaging/acoustic foam\nThickness: 20–30 mm (25 mm modelled)\nMode 1: one block under the screen',
         safety: 'Do NOT use hard closed-cell EVA foam — it behaves like a solid block and corrupts low-frequency readings.'
       },
       cloth: {
@@ -395,15 +401,15 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       phone: {
         name: 'Bare iPhone 14 Plus (No Case)',
         path: 'mech', badge: 'Device Under Test',
-        role: 'The capture target, measured bare so there is zero case damping between the bottom-edge Taptic Engine and the rear glass where the sensors sit. The LRA oscillates laterally along the X-axis across the 78.1 mm width.',
+        role: 'The capture target, measured bare so there is zero case damping between the Taptic Engine and the rear glass where the sensors sit. The LRA is assumed to oscillate laterally along the X-axis, across the 78.1 mm width.',
         spec: 'Size: 160.8 × 78.1 × 7.80 mm | Mass: 203 g\nPort: Lightning | Front: Ceramic Shield\nRear: flat glass + central MagSafe ring + top-left dual camera',
-        safety: 'Use "X-Ray Phone" to see the internal bottom-edge Taptic Engine glow during pulses.'
+        safety: 'Use "X-Ray Phone" to see the internal Taptic Engine glow during pulses.'
       },
       taptic: {
-        name: 'Taptic Engine (LRA) — Bottom Edge',
+        name: 'Taptic Engine (LRA)',
         path: 'mech', badge: 'Actuator',
-        role: 'Custom Apple Linear Resonant Actuator at the bottom edge, beside the bottom loudspeaker. Its primary oscillation is lateral (X-axis), across the device width.',
-        spec: 'Type: LRA (Linear Resonant Actuator)\nPrimary axis: lateral X (across 78.1 mm)\nResonance: ~110–170 Hz | Core Haptics band: 80–300 Hz',
+        role: 'Custom Apple Linear Resonant Actuator at the lower right viewed from the rear, beside the battery and above the bottom loudspeaker. Its primary oscillation is assumed to be lateral (X-axis), across the device width; the first real take must confirm this.',
+        spec: 'Type: LRA (Linear Resonant Actuator)\nSize: ~15 × 16 mm | Centre: ~30 mm above the bottom edge (±2 mm)\nPrimary axis: lateral X (assumed)\nResonance: ~110–170 Hz | Core Haptics band: 80–300 Hz',
         safety: 'The lateral X-axis Taptic pulse must be cleanly separable from the vertical Z-axis finger strike — preserve all three MEMS axes.'
       },
       lightning_adapter: {
@@ -416,9 +422,9 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       lis3dh: {
         name: 'LIS3DH / ADXL345 3-Axis MEMS Accelerometer',
         path: 'A', badge: 'Path A: SPI',
-        role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass directly over the Taptic Engine, via thin Prestik. Separates lateral X Taptic pulses from vertical Z finger strikes.',
-        spec: 'LIS3DH: 1.344 kHz ODR, 12-bit High-Res, 1–2 mg/LSB\nADXL345: 3.2 kHz ODR, Full-Res 10–13 bit, 3.9 mg/LSB\nMPU-6500: up to 4 kHz (ACCEL_FCHOICE_B = 1)',
-        safety: 'LIS3DH: do NOT use the 5.376 kHz 8-bit Low-Power mode for AMH5 ML data. 3.3 V ONLY (3.6 V abs max) — 5 V destroys the sensor.'
+        role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass close to the Taptic Engine, via thin Prestik. Separates lateral X Taptic pulses from vertical Z finger strikes.',
+        spec: 'LIS3DH: 1.344 kHz ODR, 12-bit High-Res, 1–2 mg/LSB, only ~149 Hz bandwidth\nADXL345: 3.2 kHz ODR, Full-Res 10–13 bit, 3.9 mg/LSB, 1.6 kHz bandwidth\nMPU-6500: up to 4 kHz (ACCEL_FCHOICE_B = 1)',
+        safety: '3.3 V ONLY — 5 V exceeds the absolute maximum of both sensors (LIS3DH 4.8 V, ADXL345 3.9 V). LIS3DH High-Res rolls off inside the 80–300 Hz band, so prefer the ADXL345 for ground truth. Never use the 8-bit Low-Power mode.'
       },
       wire_3v3: {
         name: 'Red Silicone Wire — 3.3 V Power',
@@ -486,21 +492,21 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       piezo: {
         name: 'Passive Piezoelectric Brass Disc (27–35 mm)',
         path: 'B', badge: 'Path B: Piezo',
-        role: 'Ultra-fast contact microphone on the lower rear glass (brass rim on Prestik), generating an analogue voltage proportional to surface flexing for 48 kHz transient/onset capture.',
+        role: 'Ultra-fast contact microphone on the lower rear glass (brass rim on Prestik), generating an analogue voltage proportional to surface flexing for 48 kHz transient/onset capture. Without a high-impedance buffer it is not a measure of the 80–300 Hz band.',
         spec: 'Type: passive flat brass + ceramic\nRed: ceramic centre (signal)\nBlack: outer brass rim (ground)',
         safety: 'Prestik on the BRASS RIM ONLY — never press the ceramic centre (it cracks). Never buy an active DC buzzer.'
       },
       trs_plug: {
         name: '1 MΩ Load + 1 µF DC-Block + 3.5 mm TRS Plug',
         path: 'B', badge: 'Path B: Piezo',
-        role: 'A 1 MΩ parallel load across the piezo bleeds static charge; a 1 µF non-polarised film capacitor in series with the TRS Tip blocks the 2.5–4.5 V electret mic bias from cheap USB sound cards while passing the 80–300 Hz haptic band.',
+        role: 'A 1 MΩ parallel load across the piezo bleeds static charge; a 1 µF non-polarised film capacitor in series with the TRS Tip blocks the 2.5–4.5 V electret mic bias from cheap USB sound cards. Without a high-impedance buffer this path is for onsets only.',
         spec: 'Tip (T): piezo red → 1 MΩ node → 1 µF cap → Tip\nRing (R): N/C — LEAVE EMPTY\nSleeve (S): piezo black / ground\nParts: 1 MΩ 1/4 W + 1 µF non-polarised film',
         safety: 'Leave Ring (R) disconnected — many PC pink mic jacks carry bias power on Ring.'
       },
       cap_1uf: {
         name: '1 µF Non-Polarised Film Capacitor (C1)',
         path: 'B', badge: 'Path B: Piezo',
-        role: 'Series DC-blocking capacitor between the 1 MΩ node and the 3.5 mm TRS Tip. It stops the USB sound card\'s 2.5–4.5 V electret bias reaching the piezo while passing the full 80–300 Hz haptic band.',
+        role: 'Series DC-blocking capacitor between the 1 MΩ node and the 3.5 mm TRS Tip. It stops the USB sound card\'s 2.5–4.5 V electret bias reaching the piezo while passing fast onsets. Into a bare ~2.2 kΩ mic input the piezo itself rolls off below ~3.7 kHz, so this unbuffered path is onset-only.',
         spec: 'Value: 1 µF, non-polarised (film)\nPlacement: in series with TRS Tip (signal)\nResult: clean 48 kHz transient capture',
         safety: 'Use a non-polarised film cap — an electrolytic here will distort and may leak DC.'
       },
@@ -515,7 +521,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
         name: 'Path C (Optional): Piezo → ESP32-S3 ADC',
         path: 'C', badge: 'Path C: ADC',
         role: 'Optional backup that biases the piezo to a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with dual 1N5819 Schottky diodes before GPIO 4.',
-        spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~19 Hz cutoff (NOT 100 kΩ)\nR4 = 10 kΩ series protection\nD1/D2 = dual 1N5819 Schottky → 3V3 / GND\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
+        spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~16–19 Hz cutoff (NOT 100 kΩ)\nNo extra 1 MΩ load across the piezo: it would pull the bias down to 1.10 V\nR4 = 10 kΩ series protection\nD1/D2 = dual 1N5819 Schottky → 3V3 / GND\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
         safety: 'Bare piezo drops can hit 20–50 V. Dual 1N5819 Schottky diodes are preferred over a leaky 3.3 V Zener.'
       },
       laptop: {
@@ -633,6 +639,19 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     const calloutAnchors = [];
     const signalPulses = [];
 
+    // Give every registered mesh its own material, so fading one part never fades
+    // another that happened to share it, and remember its designed opacity.
+    const ownedMaterials = new Set();
+    function ownMaterial(mat) {
+      const own = ownedMaterials.has(mat) ? mat.clone() : mat;
+      ownedMaterials.add(own);
+      own.userData.baseOpacity = mat.userData.baseOpacity ?? mat.opacity;
+      return own;
+    }
+    function ownMaterials(mesh) {
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(ownMaterial) : ownMaterial(mesh.material);
+    }
+
     function registerComp(obj, compId) {
       const meta = COMPONENT_DB[compId];
       if (!meta) return;
@@ -640,6 +659,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
         if (child.isMesh) {
           child.userData.compId = compId;
           child.userData.path = meta.path;
+          ownMaterials(child);
           child.castShadow = true;
           child.receiveShadow = true;
           interactables.push(child);
@@ -890,12 +910,12 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       new THREE.MeshStandardMaterial({ color: 0x9399b2, metalness: 0.4, roughness: 0.5, transparent: true, opacity: 0.55 }));
     magSafe.rotation.x = Math.PI / 2; magSafe.position.set(0, -PD * 0.5 - 0.02, 0); phone.add(magSafe);
 
-    // Rear: top-left dual camera bump (top = −Z, left = −X when viewing the rear)
+    // Rear: top-left dual camera bump (top = −Z; left when viewing the rear = +X)
     const camBump = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.14, 1.5, 3, 0.18),
       new THREE.MeshStandardMaterial({ color: 0x2a2c38, metalness: 0.7, roughness: 0.35 }));
-    camBump.position.set(-PW * 0.26, -PD * 0.5 - 0.08, -PL * 0.34); phone.add(camBump);
+    camBump.position.set(PW * 0.26, -PD * 0.5 - 0.08, -PL * 0.34); phone.add(camBump);
     const lensMat = new THREE.MeshStandardMaterial({ color: 0x0b0b12, metalness: 0.6, roughness: 0.2 });
-    [[-0.3, -0.3], [0.3, 0.3]].forEach(([dx, dz]) => {
+    [[0.3, -0.3], [-0.3, 0.3]].forEach(([dx, dz]) => {
       const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 20), lensMat);
       lens.position.set(camBump.position.x + dx, -PD * 0.5 - 0.16, camBump.position.z + dz); phone.add(lens);
     });
@@ -909,10 +929,11 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       hole.rotation.x = Math.PI / 2; hole.position.set(0.7 + i * 0.12, 0, PL / 2 - 0.02); phone.add(hole);
     }
 
-    // Internal Taptic Engine (LRA) — bottom edge, beside the loudspeaker; visible in X-Ray / glows during pulses.
+    // Internal Taptic Engine (LRA): lower right viewed from the rear, centre ~30 mm above the
+    // bottom edge. Scaled from Apple's repair photo, ±2 mm. Visible in X-Ray; glows during pulses.
     const lraMat = new THREE.MeshStandardMaterial({ color: 0x89b4fa, emissive: 0x89b4fa, emissiveIntensity: 0.3, metalness: 0.5, roughness: 0.3 });
-    const lraMesh = new THREE.Mesh(new THREE.BoxGeometry(PW * 0.55, PD * 0.5, 0.9), lraMat);
-    lraMesh.position.set(-PW * 0.12, 0, PL / 2 - 1.1);
+    const lraMesh = new THREE.Mesh(new THREE.BoxGeometry(15 * MM, PD * 0.5, 16 * MM), lraMat);
+    lraMesh.position.set((39.04 - 65) * MM, 0, (130.5 - 80.42) * MM);
     lraMesh.visible = false;
     phone.add(lraMesh);
     addCallout('taptic', 'Taptic Engine (LRA, lateral X)', 'mech', lraMesh, new THREE.Vector3(0, 0.6, 0.8));
@@ -950,7 +971,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     for (let i = 0; i < 6; i++) {
       const pz = -0.5 + i * 0.2;
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), goldMat);
-      pin.position.set(-0.6, -0.12, pz); memsGroup.add(pin);
+      pin.position.set(-0.6, -0.12, pz); pin.name = `mems_pin_${i}`; memsGroup.add(pin);
       memsPinLocal.push(new THREE.Vector3(-0.6, -0.12, pz));
     }
     // XYZ gizmo (on the MEMS): X lateral (red), Y length (green), Z normal (blue)
@@ -981,37 +1002,33 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 12), prestikMat);
       p.position.set(Math.cos(ang) * 0.82, 0.07, Math.sin(ang) * 0.82); piezoGroup.add(p);
     }
-    const piezoLeadLocal = new THREE.Vector3(0.6, -0.05, 0.4); // where the red/black leads exit
+    const piezoRedLocal = new THREE.Vector3(0.5, -0.05, 0.3);   // solder joint on the ceramic
+    const piezoBlackLocal = new THREE.Vector3(0.75, -0.03, 0.1); // solder joint on the brass rim
     registerComp(piezoGroup, 'piezo');
     addCallout('piezo', 'Passive Piezo Disc (brass rim only)', 'path-b', brassDisc, new THREE.Vector3(0.5, -0.7, 0.6));
 
     // =========================================================================
     // 7. MOUNTING RIG (foam / cloth / finger) + DYNAMIC WIRING
     // =========================================================================
-    const rigGroup = new THREE.Group();   // foam, cloth, split blocks
+    const rigGroup = new THREE.Group();   // foam and cloth
     scene.add(rigGroup);
     const foamMat = new THREE.MeshStandardMaterial({ map: createFoamTexture(), roughness: 0.96, metalness: 0.02 });
     const clothMat = new THREE.MeshStandardMaterial({ color: 0x74c7ec, roughness: 0.9, metalness: 0.0 });
 
     const FOAM_H = 1.4;                    // 25 mm foam block height
-    // Mode 1: single foam block + microfibre cloth
+    // Single foam block + microfibre cloth
     const foam1 = new THREE.Mesh(new RoundedBoxGeometry(PW + 2.0, FOAM_H, PL + 2.0, 3, 0.2), foamMat);
     foam1.position.set(0, DESK_TOP + FOAM_H / 2, 0);
     registerComp(foam1, 'foam');
     const cloth = new THREE.Mesh(new THREE.BoxGeometry(PW + 1.2, 0.06, PL + 1.2), clothMat);
     cloth.position.set(0, DESK_TOP + FOAM_H + 0.03, 0);
+    const clothRestY = cloth.position.y;
     registerComp(cloth, 'cloth');
     addCallout('foam', '25 mm Open-Cell Foam', 'mech', foam1, new THREE.Vector3(-PW - 0.5, 0.2, 3.5));
 
-    // Mode 2: two split foam blocks (top & bottom edges) with an air-gap recess
-    const splitLen = PL * 0.34;
-    const foam2a = new THREE.Mesh(new RoundedBoxGeometry(PW + 2.0, FOAM_H, splitLen, 3, 0.2), foamMat);
-    const foam2b = new THREE.Mesh(new RoundedBoxGeometry(PW + 2.0, FOAM_H, splitLen, 3, 0.2), foamMat);
-    foam2a.position.set(0, DESK_TOP + FOAM_H / 2, -PL / 2 + splitLen / 2 - 0.1);
-    foam2b.position.set(0, DESK_TOP + FOAM_H / 2, PL / 2 - splitLen / 2 + 0.1);
-    registerComp(foam2a, 'foam'); registerComp(foam2b, 'foam');
+    rigGroup.add(foam1, cloth);
 
-    // Typing finger (Mode 2 only)
+    // Typing finger: hidden until the screen-up cradle rig exists to type on.
     const fingerGroup = new THREE.Group();
     scene.add(fingerGroup);
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c6a0, roughness: 0.6 });
@@ -1021,126 +1038,125 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     fingerGroup.visible = false;
     let fingerBaseY = 0, fingerAnim = null;
 
-    // Dynamic wiring groups (rebuilt per mode from live sensor world positions)
-    const spiWiresGroup = new THREE.Group(); scene.add(spiWiresGroup);
-    const piezoWiresGroup = new THREE.Group(); scene.add(piezoWiresGroup);
+    // Sensor wiring: built once, then re-routed whenever the sensors move.
+    const wiresGroup = new THREE.Group(); scene.add(wiresGroup);
     const spiWireSpecs = [
       { id: 'wire_3v3', col: 0xf38ba8 }, { id: 'wire_gnd', col: 0x313244 },
       { id: 'wire_sck', col: 0xf9e2af }, { id: 'wire_mosi', col: 0x89b4fa },
       { id: 'wire_miso', col: 0xa6e3a1 }, { id: 'wire_cs', col: 0xcba6f7 }
     ];
 
-    function clearGroup(group) {
-      for (let i = group.children.length - 1; i >= 0; i--) {
-        const c = group.children[i];
-        if (c.geometry) c.geometry.dispose();
-        group.remove(c);
+    // Rewrite an existing TubeGeometry in place so it follows *curve*.
+    const tubePoint = new THREE.Vector3(), tubeNormal = new THREE.Vector3();
+    function updateTube(geometry, curve) {
+      const { tubularSegments, radialSegments, radius } = geometry.parameters;
+      const { position, normal } = geometry.attributes;
+      const frames = curve.computeFrenetFrames(tubularSegments, false);
+      let v = 0;
+      for (let i = 0; i <= tubularSegments; i++) {
+        curve.getPointAt(i / tubularSegments, tubePoint);
+        for (let j = 0; j <= radialSegments; j++, v++) {
+          const a = (j / radialSegments) * Math.PI * 2;
+          tubeNormal.set(0, 0, 0)
+            .addScaledVector(frames.normals[i], -Math.cos(a))
+            .addScaledVector(frames.binormals[i], Math.sin(a)).normalize();
+          normal.setXYZ(v, tubeNormal.x, tubeNormal.y, tubeNormal.z);
+          position.setXYZ(v, tubePoint.x + radius * tubeNormal.x, tubePoint.y + radius * tubeNormal.y, tubePoint.z + radius * tubeNormal.z);
+        }
       }
+      position.needsUpdate = true; normal.needsUpdate = true;
+      geometry.computeBoundingSphere();   // used for picking and culling
     }
 
-    function rebuildWiring() {
-      // Remove previous wire pulses from the shared list.
-      for (let i = signalPulses.length - 1; i >= 0; i--) {
-        if (signalPulses[i].rebuildable) { scene.remove(signalPulses[i].mesh); signalPulses.splice(i, 1); }
-      }
-      // Drop wire meshes from the interactables list.
-      for (let i = interactables.length - 1; i >= 0; i--) {
-        if (interactables[i].userData.rebuildable) interactables.splice(i, 1);
-      }
-      clearGroup(spiWiresGroup);
-      clearGroup(piezoWiresGroup);
+    // *route* returns the curve's points from the sensors' current world positions.
+    const wires = [];
+    function addWire({ compId, path, colour, radius, segments, route, pulse }) {
+      const curve = new THREE.CatmullRomCurve3(route());
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 8, false), new THREE.MeshStandardMaterial({ color: colour, roughness: 0.55 }));
+      mesh.castShadow = true;
+      mesh.userData.compId = compId; mesh.userData.path = path;
+      ownMaterials(mesh);
+      wiresGroup.add(mesh);
+      interactables.push(mesh);
+      wires.push({ compId, curve, mesh, route });
+      if (pulse) signalPulses.push({ curve, mesh: makePulse(pulse.colour, 0.1), speed: pulse.speed, t: pulse.t, path });
+    }
 
-      phone.updateWorldMatrix(true, true);
+    phone.updateWorldMatrix(true, true);
 
-      // --- Path A: 6 SPI wires from MEMS pins to ESP32 header ---
-      spiWireSpecs.forEach((spec, idx) => {
+    // --- Path A: 6 SPI wires from MEMS pins to ESP32 header ---
+    spiWireSpecs.forEach((spec, idx) => addWire({
+      compId: spec.id, path: 'A', colour: spec.col, radius: 0.05, segments: 36,
+      pulse: { colour: spec.col, speed: 0.45 + idx * 0.03, t: idx * 0.15 },
+      route: () => {
         const start = memsGroup.localToWorld(memsPinLocal[idx].clone());
         const end = espPinWorld[idx].clone();
         const lift = Math.max(start.y, 2.2) + 1.0 + idx * 0.06;
-        const mid1 = new THREE.Vector3(start.x - 1.4, lift, start.z + 0.1);
-        const mid2 = new THREE.Vector3(end.x + 1.9, end.y + 1.3 + idx * 0.05, end.z - 0.1);
-        const curve = new THREE.CatmullRomCurve3([start, mid1, mid2, end]);
-        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.05, 8, false), new THREE.MeshStandardMaterial({ color: spec.col, roughness: 0.55 }));
-        mesh.castShadow = true;
-        mesh.userData.compId = spec.id; mesh.userData.path = 'A'; mesh.userData.rebuildable = true;
-        spiWiresGroup.add(mesh);
-        interactables.push(mesh);
-        const pulse = makePulse(spec.col, 0.1);
-        signalPulses.push({ curve, mesh: pulse, speed: 0.45 + idx * 0.03, t: idx * 0.15, path: 'A', rebuildable: true });
-      });
+        return [start, new THREE.Vector3(start.x - 1.4, lift, start.z + 0.1), new THREE.Vector3(end.x + 1.9, end.y + 1.3 + idx * 0.05, end.z - 0.1), end];
+      }
+    }));
 
-      // --- Path B: piezo leads -> TRS screw terminal (via the 1 µF cap region) ---
-      const pStart = piezoGroup.localToWorld(piezoLeadLocal.clone());
-      const redEnd = new THREE.Vector3(trsGroup.position.x - 0.55, 0.5, trsGroup.position.z - 0.4);
-      const blkEnd = new THREE.Vector3(trsGroup.position.x - 0.55, 0.45, trsGroup.position.z + 0.4);
-      const redCurve = new THREE.CatmullRomCurve3([
-        pStart, new THREE.Vector3(pStart.x + 1.8, Math.max(pStart.y, 1.6) + 0.4, pStart.z + 0.2),
-        new THREE.Vector3(capGroup.position.x - 0.2, 0.9, capGroup.position.z), redEnd
-      ]);
-      const blkCurve = new THREE.CatmullRomCurve3([
-        pStart.clone().add(new THREE.Vector3(0.1, -0.05, 0.3)),
-        new THREE.Vector3(pStart.x + 1.9, Math.max(pStart.y, 1.5) + 0.2, pStart.z + 0.7),
-        new THREE.Vector3(trsGroup.position.x - 1.2, 0.5, trsGroup.position.z + 0.5), blkEnd
-      ]);
-      const redMesh = new THREE.Mesh(new THREE.TubeGeometry(redCurve, 40, 0.048, 8, false), new THREE.MeshStandardMaterial({ color: 0xf38ba8, roughness: 0.5 }));
-      const blkMesh = new THREE.Mesh(new THREE.TubeGeometry(blkCurve, 40, 0.048, 8, false), new THREE.MeshStandardMaterial({ color: 0x262836, roughness: 0.5 }));
-      [redMesh, blkMesh].forEach((m) => { m.castShadow = true; m.userData.compId = 'piezo'; m.userData.path = 'B'; m.userData.rebuildable = true; piezoWiresGroup.add(m); interactables.push(m); });
-      signalPulses.push({ curve: redCurve, mesh: makePulse(0xfab387, 0.1), speed: 0.65, t: 0, path: 'B', rebuildable: true });
+    // --- Path B: piezo leads -> TRS screw terminal (via the 1 µF cap region) ---
+    addWire({
+      compId: 'piezo', path: 'B', colour: 0xf38ba8, radius: 0.048, segments: 40,
+      pulse: { colour: 0xfab387, speed: 0.65, t: 0 },
+      route: () => {
+        const start = piezoGroup.localToWorld(piezoRedLocal.clone());
+        return [start, new THREE.Vector3(start.x + 1.8, Math.max(start.y, 1.6) + 0.4, start.z + 0.2),
+          new THREE.Vector3(capGroup.position.x - 0.2, 0.9, capGroup.position.z),
+          new THREE.Vector3(trsGroup.position.x - 0.55, 0.5, trsGroup.position.z - 0.4)];
+      }
+    });
+    addWire({
+      compId: 'piezo', path: 'B', colour: 0x262836, radius: 0.048, segments: 40,
+      route: () => {
+        const start = piezoGroup.localToWorld(piezoBlackLocal.clone());
+        return [start, new THREE.Vector3(start.x + 1.9, Math.max(start.y, 1.5) + 0.2, start.z + 0.7),
+          new THREE.Vector3(trsGroup.position.x - 1.2, 0.5, trsGroup.position.z + 0.5),
+          new THREE.Vector3(trsGroup.position.x - 0.55, 0.45, trsGroup.position.z + 0.4)];
+      }
+    });
+
+    // Re-route only when the sensors have moved by more than about 0.02 mm.
+    const wiredAt = { mems: new THREE.Vector3(Infinity, 0, 0), piezo: new THREE.Vector3(Infinity, 0, 0) };
+    const sensorPos = new THREE.Vector3();
+    function updateWiring() {
+      phone.updateWorldMatrix(true, true);
+      const moved = [[memsGroup, wiredAt.mems], [piezoGroup, wiredAt.piezo]].map(([group, last]) => {
+        group.getWorldPosition(sensorPos);
+        if (sensorPos.distanceTo(last) < 0.001) return false;
+        last.copy(sensorPos); return true;
+      });
+      if (!moved.includes(true)) return;
+      wires.forEach((w) => {
+        w.curve.points = w.route();
+        w.curve.updateArcLengths();
+        updateTube(w.mesh.geometry, w.curve);
+      });
     }
 
     // =========================================================================
     // 8. MOUNTING MODE STATE MACHINE
     // =========================================================================
-    let mountMode = 'mode1';
+    // The split-foam cradle (Mode 2) is hidden: a printed screen-up cradle replaces it.
     let foamEnabled = true;
+    const baseLayout = new THREE.Vector3();   // resting phone position for the current rig
 
     function applyLayout() {
-      const onDesk = !foamEnabled;
-      fingerGroup.visible = false;
-
-      if (onDesk) {
-        // "Direct on Desk (Bad)" comparison — phone flat on the desk, no foam.
-        rigGroup.visible = false;
-        foam1.visible = foam2a.visible = foam2b.visible = cloth.visible = false;
-        phoneAssembly.rotation.set(0, 0, 0);
-        phoneAssembly.position.set(0, DESK_TOP + PD / 2 + 0.02, 0);
-      } else if (mountMode === 'mode1') {
-        // Mode 1: face-down (screen down) on microfibre over one foam block.
-        rigGroup.visible = true;
-        foam1.visible = true; cloth.visible = true;
-        foam2a.visible = foam2b.visible = false;
-        phoneAssembly.rotation.set(Math.PI, 0, 0);   // flip: rear glass + sensors face up
-        phoneAssembly.position.set(0, DESK_TOP + FOAM_H + 0.06 + PD / 2, 0);
-      } else {
-        // Mode 2: face-up across two split foam blocks; sensors hang in the air gap.
-        rigGroup.visible = true;
-        foam1.visible = false; cloth.visible = false;
-        foam2a.visible = foam2b.visible = true;
-        phoneAssembly.rotation.set(0, 0, 0);          // screen up
-        phoneAssembly.position.set(0, DESK_TOP + FOAM_H + 0.06 + PD / 2, 0);
-        fingerGroup.visible = true;
-        // Finger hovers above the screen, over the Taptic end.
-        phone.updateWorldMatrix(true, true);
-        const tip = phone.localToWorld(new THREE.Vector3(0, PD, sensorZ - 0.5));
-        fingerBaseY = tip.y + 1.15;
-        fingerGroup.position.set(tip.x, fingerBaseY, tip.z);
-      }
-      rebuildWiring();
+      // Both rigs hold the phone screen-down with the sensors on top, so the
+      // comparison changes one thing only: whether there is foam underneath.
+      rigGroup.visible = foamEnabled;
+      phoneAssembly.rotation.set(Math.PI, 0, 0);
+      baseLayout.set(0, DESK_TOP + PD / 2 + (foamEnabled ? FOAM_H + 0.06 : 0.02), 0);
+      phoneAssembly.position.copy(baseLayout);
       updateModeUI();
     }
 
     function updateModeUI() {
-      const cap = document.getElementById('mode-caption');
-      document.getElementById('btn-mode1').classList.toggle('active-green', mountMode === 'mode1' && foamEnabled);
-      document.getElementById('btn-mode2').classList.toggle('active-green', mountMode === 'mode2' && foamEnabled);
-      document.getElementById('btn-typing').disabled = (mountMode !== 'mode2' || !foamEnabled);
-      if (!foamEnabled) {
-        cap.innerHTML = '<b>Direct on Desk (Bad):</b> no foam — desk chatter and damping corrupt the trace. Comparison only.';
-      } else if (mountMode === 'mode1') {
-        cap.innerHTML = '<b>Mode 1:</b> screen-down on microfibre over 25 mm foam — Audio / Video / Apple Music Haptics.';
-      } else {
-        cap.innerHTML = '<b>Mode 2:</b> face-up on split-foam cradle, sensors in the air-gap — Interactive Typing &amp; UI. Try the Typing Tap.';
-      }
+      document.getElementById('btn-mode1').classList.toggle('active-green', foamEnabled);
+      document.getElementById('mode-caption').innerHTML = foamEnabled
+        ? '<b>Mode 1:</b> screen-down on microfibre over 25 mm foam — Audio / Video / Apple Music Haptics.'
+        : '<b>Direct on Desk (Bad):</b> same phone and sensors, foam removed — desk chatter and damping corrupt the trace. Comparison only.';
     }
 
     // =========================================================================
@@ -1181,7 +1197,6 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     // =========================================================================
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let hoveredCompId = null;
 
     function selectComponent(compId) {
       const meta = COMPONENT_DB[compId];
@@ -1195,18 +1210,23 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       badge.className = 'badge ' + (meta.path === 'A' ? 'badge-a' : meta.path === 'B' ? 'badge-b' : meta.path === 'C' ? 'badge-c' : 'badge-mech');
     }
 
-    renderer.domElement.addEventListener('pointermove', (e) => {
+    // Pick at the event's own position: touch has no earlier pointermove to rely on.
+    function pick(e) {
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(interactables, false).filter(h => objectVisible(h.object));
-      if (hits.length > 0) { hoveredCompId = hits[0].object.userData.compId; container.style.cursor = 'pointer'; }
-      else { hoveredCompId = null; container.style.cursor = 'grab'; }
+      const hits = raycaster.intersectObjects(interactables, false).filter((h) => objectVisible(h.object));
+      return hits.length ? hits[0].object.userData.compId : null;
+    }
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      container.style.cursor = pick(e) ? 'pointer' : 'grab';
     });
     let downPos = { x: 0, y: 0 };
     renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
     renderer.domElement.addEventListener('pointerup', (e) => {
-      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 6 && hoveredCompId) selectComponent(hoveredCompId);
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) >= 6) return;
+      const compId = pick(e);
+      if (compId) selectComponent(compId);
     });
 
     // =========================================================================
@@ -1228,6 +1248,32 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     }
     document.querySelectorAll('[data-cam]').forEach(btn => btn.addEventListener('click', () => goToCamera(btn.dataset.cam)));
 
+    // A part can belong to several paths. Mechanical parts are never dimmed.
+    const PATH_MEMBERS = {
+      A: ['lis3dh', 'wire_*', 'breadboard', 'esp32', 'usb_cable'],
+      B: ['piezo', 'cap_1uf', 'trs_plug', 'soundcard'],
+      C: ['piezo', 'pathc_circuit', 'breadboard', 'esp32', 'usb_cable']
+    };
+    const inPath = (compId, path) => PATH_MEMBERS[path].some((m) => (m.endsWith('*') ? compId.startsWith(m.slice(0, -1)) : m === compId));
+    // X-Ray fades the phone shell, and the sensors that would otherwise hide the Taptic Engine.
+    const XRAY_MESHES = new Map([[frame, 0.3], [rearGlass, 0.3], [frontScreen, 0.22]]);
+    sensorsGroup.traverse((o) => { if (o.isMesh && o.userData.compId) XRAY_MESHES.set(o, 0.25); });
+
+    // The only place that sets opacity: derives it from the path filter and X-Ray together.
+    function applyVisualState() {
+      lraMesh.visible = xrayMode;
+      interactables.forEach((mesh) => {
+        const { compId, path } = mesh.userData;
+        const dim = activePath !== 'all' && path !== 'mech' && !inPath(compId, activePath);
+        const factor = Math.min(dim ? 0.2 : 1, (xrayMode && XRAY_MESHES.get(mesh)) || 1);
+        (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((mat) => {
+          mat.opacity = mat.userData.baseOpacity * factor;
+          const transparent = mat.opacity < 1;
+          if (mat.transparent !== transparent) { mat.transparent = transparent; mat.needsUpdate = true; }
+        });
+      });
+    }
+
     let activePath = 'all';
     function setPathFilter(path) {
       activePath = path;
@@ -1236,15 +1282,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
         if (b.dataset.path === path) b.classList.add(path === 'A' ? 'active-a' : path === 'B' ? 'active-b' : path === 'C' ? 'active-c' : 'active');
       });
       if (path === 'C' && !pathCVisible) togglePathC(true);
-      interactables.forEach(mesh => {
-        const p = mesh.userData.path;
-        const dim = activePath !== 'all' && p !== activePath && p !== 'mech';
-        if (mesh.material && !Array.isArray(mesh.material)) {
-          const xray = (mesh === frame || mesh === frontScreen) && xrayMode;
-          mesh.material.transparent = dim || xray;
-          mesh.material.opacity = dim ? 0.2 : (xray ? 0.35 : 1.0);
-        }
-      });
+      applyVisualState();
     }
     document.querySelectorAll('[data-path]').forEach(btn => btn.addEventListener('click', () => setPathFilter(btn.dataset.path)));
 
@@ -1258,10 +1296,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     document.getElementById('btn-xray').addEventListener('click', (e) => {
       xrayMode = !xrayMode;
       e.target.classList.toggle('active-yellow', xrayMode);
-      frameMat.transparent = xrayMode; frameMat.opacity = xrayMode ? 0.3 : 1.0;
-      screenMat.transparent = xrayMode; screenMat.opacity = xrayMode ? 0.22 : 1.0;
-      rearGlassMat.transparent = xrayMode; rearGlassMat.opacity = xrayMode ? 0.3 : 1.0;
-      lraMesh.visible = xrayMode;
+      applyVisualState();
     });
     function togglePathC(forceState) {
       pathCVisible = typeof forceState === 'boolean' ? forceState : !pathCVisible;
@@ -1270,8 +1305,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     }
     document.getElementById('btn-pathc').addEventListener('click', () => togglePathC());
 
-    document.getElementById('btn-mode1').addEventListener('click', () => { mountMode = 'mode1'; if (!foamEnabled) toggleFoam(true); else applyLayout(); goToCamera('device'); });
-    document.getElementById('btn-mode2').addEventListener('click', () => { mountMode = 'mode2'; if (!foamEnabled) toggleFoam(true); else applyLayout(); goToCamera('device'); });
+    document.getElementById('btn-mode1').addEventListener('click', () => { toggleFoam(true); goToCamera('device'); });
 
     function toggleFoam(forceOn) {
       foamEnabled = typeof forceOn === 'boolean' ? forceOn : !foamEnabled;
@@ -1284,7 +1318,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     document.getElementById('btn-foam').addEventListener('click', () => toggleFoam());
 
     // =========================================================================
-    // 12. HAPTIC PHYSICS & LIVE OSCILLOSCOPE
+    // 12. SIMULATED HAPTICS & OSCILLOSCOPE
     // =========================================================================
     const memsCanvas = document.getElementById('mems-scope'); const memsCtx = memsCanvas.getContext('2d');
     const piezoCanvas = document.getElementById('piezo-scope'); const piezoCtx = piezoCanvas.getContext('2d');
@@ -1301,11 +1335,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     let peakGDisplay = 0;
 
     function triggerPulse(type) {
-      if (type === 'typing' && (mountMode !== 'mode2' || !foamEnabled)) {
-        // Typing is a Mode-2 interaction; nudge the user instead of firing.
-        piezoReadout.textContent = 'Switch to Mode 2 for typing';
-        return;
-      }
+      if (type === 'typing' && document.getElementById('btn-typing').disabled) return;   // the note beside the button says why
       activePulse = { type, age: 0 };
       peakGDisplay = 0;
       if (type === 'sync') piezoReadout.textContent = 'SYNC TAP | broadband';
@@ -1321,6 +1351,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     document.getElementById('btn-music').addEventListener('click', () => triggerPulse('music'));
 
     function stepHapticPhysics(dt) {
+      const wasActive = activePulse !== null;
       let ax = 0, ay = 0, az = 0, pz = 0;   // ax = lateral X, az = normal/strike Z
       const noiseFloor = 0.015;
 
@@ -1360,6 +1391,8 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
         }
       }
 
+      if (wasActive && !activePulse) piezoReadout.textContent = 'Idle';
+
       ax += (Math.random() - 0.5) * noiseFloor;
       ay += (Math.random() - 0.5) * noiseFloor;
       az += (Math.random() - 0.5) * noiseFloor;
@@ -1377,7 +1410,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       // Micro-vibration on the phone assembly: lateral X in world X, strike in world Y.
       vibBase.set(ax * 0.085, az * 0.05, ay * 0.06);
 
-      lraMat.emissiveIntensity = activePulse ? 1.6 : 0.25;
+      lraMat.emissiveIntensity = activePulse ? 1.6 : 0.8;
     }
     const vibBase = new THREE.Vector3();
 
@@ -1406,9 +1439,9 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       lx.fillStyle = '#11111b'; lx.fillRect(0, 0, 512, 320);
       lx.fillStyle = '#181825'; lx.fillRect(0, 0, 512, 34);
       lx.fillStyle = '#cdd6f4'; lx.font = 'bold 14px monospace';
-      lx.fillText('AMH5 DUAL-STREAM LOGGER  //  LIVE', 16, 22);
+      lx.fillText('AMH5 DUAL-STREAM LOGGER  //  SIMULATED', 16, 22);
       lx.fillStyle = foamEnabled ? '#a6e3a1' : '#f38ba8';
-      lx.fillText(foamEnabled ? (mountMode === 'mode1' ? 'MODE 1' : 'MODE 2') : 'DESK: BAD', 400, 22);
+      lx.fillText(foamEnabled ? 'MODE 1' : 'DESK: BAD', 400, 22);
       lx.drawImage(memsCanvas, 16, 54, 480, 108);
       lx.drawImage(piezoCanvas, 16, 182, 480, 108);
       laptopScreenTex.needsUpdate = true;
@@ -1418,7 +1451,9 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     // 13. KEYBOARD & RESIZE
     // =========================================================================
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.matches('input:not([type="range"]), textarea, select')) return;
+      if (e.code === 'Space' && e.target.closest('button, a')) return;   // let Space press the focused control
       const k = e.key.toLowerCase();
       if (e.key === '1') goToCamera('overview');
       else if (e.key === '2') goToCamera('pathA');
@@ -1429,7 +1464,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       else if (k === 'g') triggerPulse('typing');
       else if (k === 't') triggerPulse('sync');
       else if (k === 'b') triggerPulse('music');
-      else if (k === 'm') { mountMode = mountMode === 'mode1' ? 'mode2' : 'mode1'; if (!foamEnabled) toggleFoam(true); else applyLayout(); goToCamera('device'); }
+      else if (k === 'm') { toggleFoam(); goToCamera('device'); }
       else if (k === 'e') { explodeTarget = explodeTarget > 0.5 ? 0 : 1; explodeSlider.value = Math.round(explodeTarget * 100); explodeVal.textContent = `${explodeSlider.value}%`; }
       else if (k === 'l') { showCallouts = !showCallouts; document.getElementById('btn-labels').classList.toggle('active', showCallouts); }
       else if (k === 'r') goToCamera('overview');
@@ -1460,8 +1495,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
 
       explodeCurrent += (explodeTarget - explodeCurrent) * Math.min(1, dt * 8);
       sensorsGroup.position.y = -explodeCurrent * 1.4;   // sensors drop away from the rear glass
-      spiWiresGroup.position.y = explodeCurrent * 0.5;
-      rigGroup.position.y = -explodeCurrent * 0.5;
+      cloth.position.y = clothRestY + explodeCurrent * 0.7;   // foam stays on the desk; cloth lifts off it
 
       stepHapticPhysics(dt);
 
@@ -1470,6 +1504,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       phoneAssembly.position.x = baseLayout.x + vibBase.x;
       phoneAssembly.position.y = baseLayout.y + explodeCurrent * 1.4 + vibBase.y;
       phoneAssembly.position.z = baseLayout.z + vibBase.z;
+      updateWiring();
 
       // Typing finger animation (press down, brief contact, lift).
       if (fingerAnim) {
@@ -1496,20 +1531,25 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
       return true;
     }
 
-    // baseLayout captures the mode's resting phone position (set by applyLayout).
-    const baseLayout = new THREE.Vector3();
-    const _applyLayout = applyLayout;
-    applyLayout = function () { _applyLayout(); baseLayout.copy(phoneAssembly.position); };
-
     // =========================================================================
     // 15. BOOT
     // =========================================================================
+    // Internals for the browser checks in tests/e2e; exposed only with ?debug=1.
+    if (new URLSearchParams(window.location.search).get('debug') === '1') {
+      window.__AMH5__ = {
+        THREE, MM, DESK_TOP, scene, camera, controls, interactables, wires, phone, phoneAssembly, sensorsGroup,
+        memsGroup, piezoGroup, foam1, cloth, camBump, lraMesh, frame, rearGlass, espPinWorld, piezoRedLocal, piezoBlackLocal,
+        get explode() { return explodeCurrent; }
+      };
+    }
+
     try {
       applyLayout();
       setPathFilter('all');
       selectComponent('phone');
       boot.style.display = 'none';
       animate();
+      booted = true;
     } catch (err) {
       boot.classList.add('error');
       document.getElementById('boot-msg').textContent = 'Scene init failed: ' + err.message;

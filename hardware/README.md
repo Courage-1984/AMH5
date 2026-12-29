@@ -21,6 +21,17 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 - `reference/circuit-a-esp32s3-mems-spi.jpeg` — Path A (SPI MEMS).
 - `reference/circuit-b-piezo-trs-audio.jpeg` — Path B (piezo → 3.5 mm TRS).
 - `reference/circuit-c-piezo-esp32s3-adc.jpeg` — Path C (piezo → ESP32-S3 ADC).
+- `reference/iphone-14-plus.pdf` — Apple's dimensional drawing of the phone.
+
+> **Do not wire from these images.** They contain known errors and will be
+> redrawn. Use [`schematics/PINOUT.md`](schematics/PINOUT.md) instead.
+>
+> - Circuit A: header pin labels are garbled and duplicated.
+> - Circuit B: the inset joins piezo (+) to Ring and draws the 1 MΩ in series.
+> - Circuit C: shows an extra 1 MΩ (R1) that pulls the bias to 1.10 V.
+> - Circuits B and C: resistor colour bands do not show 1 MΩ (brown-black-green).
+> - All: the Taptic Engine is not at the bottom edge, and the LIS3DH bandwidth
+>   (~149 Hz) is not stated.
 
 ## Safety first
 

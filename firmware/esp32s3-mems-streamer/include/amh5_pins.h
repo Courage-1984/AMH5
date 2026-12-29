@@ -4,7 +4,8 @@
  * Path A: ESP32-S3 <-> 3-axis MEMS accelerometer over the default SPI2 bus.
  *
  * SAFETY (non-negotiable):
- *   - 3.3 V logic ONLY. Never apply 5 V to the MEMS breakout (3.6 V abs max).
+ *   - 3.3 V logic ONLY. Never apply 5 V to the MEMS breakout: it exceeds the
+ *     absolute maximum supply (LIS3DH 4.8 V, ADXL345 3.9 V).
  *   - Avoid PSRAM pins (GPIO 35-37) and strapping pins (0, 3, 45, 46).
  *   - Use the native USB-CDC port for streaming (ARDUINO_USB_CDC_ON_BOOT=1).
  *
@@ -25,9 +26,11 @@
 
 /* ---- Sample-rate presets (output data rate, Hz) ---- */
 /* LIS3DH: 1.344 kHz in 12-bit High-Resolution mode (AMH5 default).           */
+/* High-Resolution bandwidth is only ODR/9 (~149 Hz), inside the haptic band.  */
 /* Do NOT use the 5.376 kHz 8-bit Low-Power mode for ML-grade data.           */
 #define AMH5_ODR_LIS3DH_HZ 1344
-/* ADXL345: 3.2 kHz in Full-Resolution mode (10-13 bit, 3.9 mg/LSB).          */
+/* ADXL345: 3.2 kHz in Full-Resolution mode (10-13 bit, 3.9 mg/LSB),          */
+/* 1.6 kHz bandwidth. Preferred for ground truth.                             */
 #define AMH5_ODR_ADXL345_HZ 3200
 
 /* ---- Binary framing protocol ---- */
