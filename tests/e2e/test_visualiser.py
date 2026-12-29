@@ -1681,6 +1681,112 @@ def test_engine_pads_and_sensors_respond_on_one_clock(page) -> None:
     assert page.evaluate("window.__AMH5__.lraMesh.visible") is False
 
 
+# Fires an event and reads which wires carry it, once its signals are on their way.
+FIRE = """async (type) => {
+  const A = window.__AMH5__;
+  A.triggerPulse(type);
+  for (let i = 0; i < 600 && !A.flowing().some((f) => f.active); i++) await new Promise(requestAnimationFrame);
+  const seen = A.flowing().map((f) => ({ ...f, least: f.dots ? f.least : null }));
+  while (A.flowing().some((f) => f.active)) await new Promise(requestAnimationFrame);
+  return seen;
+}"""
+#: The USB cable of an audio box also carries the piezo, where that box records it.
+BOX_USB = {"USB_UCA", "USB_UMC"}
+
+
+def phone_sound(seen) -> list[dict]:
+    """The wires that the phone's sound travels along."""
+    return [f for f in seen if "P" in f["carries"]]
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_music_runs_from_the_phone_to_the_laptop(page, rig) -> None:
+    use_rig(page, rig)
+    for setup, path_c in SETUPS:
+        use_audio(page, setup)
+        show_path_c(page, path_c)
+        seen = page.evaluate(FIRE, "music")
+        chain = phone_sound(seen)
+        assert all(f["active"] and f["dots"] for f in chain), (setup, chain)
+        nets = {f["net"] for f in chain}
+        mixed = {"PHONE_L", "PHONE_R", "MIX_L", "MIX_R", "R8", "R9", "PHONE_MIX", "USB_UCA"}
+        direct = {"PHONE_L_ONE", "PHONE_R_ONE", "USB_UMC"}
+        assert nets == {"AUDIO_OUT"} | {"one_box": direct, "small_box": mixed}[setup]
+        # Dots stand clear of whatever they run along, jackets included, and grounds have none.
+        assert min(f["least"] for f in seen if f["dots"]) > 0.8
+        assert not [f for f in seen if "GND" in f["net"] and (f["active"] or f["dots"])]
+        # The motion and the piezo are recorded too. Nobody presses a button.
+        active = {f["net"] for f in seen if f["active"]}
+        assert {"MISO", "USB_DATA", "NODE_A" if path_c else "PIEZO+"} <= {
+            n.removesuffix("_ONE") for n in active
+        }
+        assert not active & {"BTN_SYNC", "BTN_MARK", "PULSE", "LED", "3V3"}
+
+
+def test_events_light_only_the_wires_that_carry_them(page) -> None:
+    for setup, path_c in SETUPS:
+        use_audio(page, setup)
+        show_path_c(page, path_c)
+        for event in ("click", "typing"):
+            seen = page.evaluate(FIRE, event)
+            lit = {f["net"] for f in phone_sound(seen) if f["active"]}
+            piezo_in_box = setup == "one_box" and not path_c
+            assert lit == ({"USB_UMC"} if piezo_in_box else set()), (setup, event)
+            assert "MISO" in {f["net"] for f in seen if f["active"]}
+        active = {f["net"] for f in page.evaluate(FIRE, "sync") if f["active"]}
+        # Sync is a tap on the phone and a press of the button, together.
+        lead = {"one_box": "SYNC_ONE", "small_box": "SYNC_SMALL"}[setup]
+        assert {"BTN_SYNC", "BTN_SYNC_S", "PULSE", "SYNC", lead, "MISO", "USB_DATA"} <= active
+        assert not active & {"BTN_MARK", "AUDIO_OUT", "LED"}
+    press(page, "[data-path=P]")
+    seen = page.evaluate(FIRE, "music")
+    assert not [f for f in phone_sound(seen) if f["active"] and f["net"] not in BOX_USB]
+    assert page.evaluate("window.__AMH5__.recorder.phone.some(Boolean)") is False
+
+
+def test_phone_audio_has_its_own_trace(page) -> None:
+    page.click("#dock-toggle")
+    assert page.locator("#phone-note").inner_text() == "Simulated"
+    result = page.evaluate(
+        """() => {
+          const { signals, rig } = window.__AMH5__, rate = 48000;
+          const crossings = (type, from, to) => { let n = 0, was = 0; for (let t = from; t < to; t += 1 / rate) { const v = type(t); if (v && was && v < 0 !== was < 0) n++; if (v) was = v; } return n / 2 / (to - from); };
+          const phone = crossings((t) => signals.phoneSoundAt('music', t), 0.3, 0.4), haptic = crossings((t) => signals.eventAt('music', t, rig.simulation)[0], 0.3, 0.4);
+          let level = 0; for (let t = 0; t < 1; t += 1 / rate) level = Math.max(level, Math.abs(signals.phoneSoundAt('music', t)));
+          return { phone, haptic, level, quiet: ['click', 'typing', 'sync'].map((type) => signals.phoneSoundAt(type, 0.05)) };
+        }"""
+    )
+    assert result["haptic"] == pytest.approx(SIMULATION.click_hz, rel=0.1)
+    assert result["phone"] > 3 * result["haptic"]
+    assert 0.2 < result["level"] < 0.5 and result["quiet"] == [0, 0, 0]
+    press(page, "[data-path=P]")
+    settle(page)
+    assert page.locator("#phone-note").inner_text() == "Not connected"
+
+
+def test_a_take_lights_its_parts_one_by_one(page) -> None:
+    lit = page.evaluate(
+        "() => [0.1, 0.3, 0.8, 1.5, 2.1, 3.5].map((t) => window.__AMH5__.signals.signalsAt('take', t))"
+    )
+    assert lit == ["", "ABCS", "ABCP", "ABCP", "ABCS", ""]
+
+
+def test_reduced_motion_lights_the_cables_without_dots(browser, page_url) -> None:
+    context = browser.new_context(reduced_motion="reduce")
+    page = context.new_page()
+    page.goto(page_url)
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    seen = page.evaluate(FIRE, "music")
+    assert not [f for f in seen if f["dots"]]
+    chain = [f for f in phone_sound(seen) if f["net"] not in ("R8", "R9")]
+    assert chain and all(f["active"] and f["lit"] for f in chain)
+    settle(page)
+    glow = "Math.max(...window.__AMH5__.wires.map((w) => w.mesh.material.emissiveIntensity))"
+    assert page.evaluate(glow) == 0
+    context.close()
+
+
 def test_reduced_motion_skips_moves_and_pulses(browser, page_url) -> None:
     context = browser.new_context(reduced_motion="reduce")
     page = context.new_page()
@@ -1825,7 +1931,7 @@ def test_last_guide_step_shows_a_whole_take(page) -> None:
     press(page, "#open-guide")
     for _ in range(13):
         press(page, "#guide-next")
-    assert page.locator("#event-name").text_content() == "Tap, haptics, tap"
+    assert page.locator("#event-name").text_content() == "Sync, music, sync"
     settle(page)
     seen = page.evaluate(
         """() => {

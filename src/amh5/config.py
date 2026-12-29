@@ -956,6 +956,24 @@ class Net:
     #: Draw a wire from the first end to each other one, as in a Y-cable, not end to end.
     star: bool = False
 
+    @property
+    def carries(self) -> str:
+        """The signals that travel along it, as the page's path letters.
+
+        A is the motion data, B and C the piezo (to an audio input or to the ESP32-S3), P the
+        phone's sound and S the SYNC press. Grounds, supplies, the light and the MARK button
+        carry none of these.
+        """
+        if self.name in _CABLE_CARRIES:
+            return _CABLE_CARRIES[self.name]
+        if self.colour == "black" or self.name.startswith(("3V3", "LED", "BTN_MARK")):
+            return ""
+        return {"audio": "P", "sync": "S"}.get(self.path, self.path)
+
+
+#: A USB cable carries whatever its box records. The ESP32-S3 also reports each press.
+_CABLE_CARRIES = {"USB_DATA": "ACS", "USB_AUDIO": "B", "USB_UCA": "PS", "USB_UMC": "BPS"}
+
 
 _ONE, _SMALL = AudioSetupName.ONE_BOX, AudioSetupName.SMALL_BOX
 

@@ -226,7 +226,7 @@ def netlist_data() -> dict:
     """The connection map, board headers and hazard pins."""
     return {
         "esp32_headers": config.ESP32_HEADERS,
-        "nets": [asdict(n) for n in config.NETLIST],
+        "nets": [asdict(n) | {"carries": n.carries} for n in config.NETLIST],
         "hazard_pins": config.HAZARD_PINS,
     }
 

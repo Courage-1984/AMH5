@@ -59,7 +59,8 @@
       ],
       "colour": "red",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "3V3_S",
@@ -73,7 +74,8 @@
       ],
       "colour": "red",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "GND",
@@ -88,7 +90,8 @@
       ],
       "colour": "black",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "SCK",
@@ -99,7 +102,8 @@
       ],
       "colour": "orange",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "SCK_S",
@@ -111,7 +115,8 @@
       ],
       "colour": "orange",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "MOSI",
@@ -122,7 +127,8 @@
       ],
       "colour": "blue",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "MOSI_S",
@@ -134,7 +140,8 @@
       ],
       "colour": "blue",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "MISO",
@@ -145,7 +152,8 @@
       ],
       "colour": "green",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "MISO_S",
@@ -157,7 +165,8 @@
       ],
       "colour": "green",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "CS",
@@ -168,7 +177,8 @@
       ],
       "colour": "purple",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "CS_S",
@@ -180,7 +190,8 @@
       ],
       "colour": "purple",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "A"
     },
     {
       "name": "USB_DATA",
@@ -191,7 +202,8 @@
       ],
       "colour": "cable",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "ACS"
     },
     {
       "name": "PIEZO+",
@@ -206,7 +218,8 @@
       ],
       "colour": "red",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "B"
     },
     {
       "name": "PIEZO-",
@@ -222,7 +235,8 @@
       ],
       "colour": "black",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "MIC",
@@ -234,7 +248,8 @@
       ],
       "colour": "white",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "B"
     },
     {
       "name": "USB_AUDIO",
@@ -245,7 +260,8 @@
       ],
       "colour": "cable",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "B"
     },
     {
       "name": "PIEZO+_ONE",
@@ -261,7 +277,8 @@
       ],
       "colour": "red",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": "B"
     },
     {
       "name": "PIEZO-_ONE",
@@ -277,7 +294,8 @@
       ],
       "colour": "black",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "NODE_A",
@@ -290,7 +308,8 @@
       ],
       "colour": "red",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "C"
     },
     {
       "name": "ADC",
@@ -303,7 +322,8 @@
       ],
       "colour": "yellow",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "C"
     },
     {
       "name": "3V3_C",
@@ -315,7 +335,8 @@
       ],
       "colour": "red",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "GND_C",
@@ -328,7 +349,8 @@
       ],
       "colour": "black",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "AUDIO_OUT",
@@ -339,7 +361,8 @@
       ],
       "colour": "cable",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "PHONE_L_ONE",
@@ -350,7 +373,8 @@
       ],
       "colour": "white",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "PHONE_R_ONE",
@@ -361,7 +385,8 @@
       ],
       "colour": "red",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "PHONE_GND_ONE",
@@ -373,7 +398,8 @@
       ],
       "colour": "black",
       "setup": "one_box",
-      "star": true
+      "star": true,
+      "carries": ""
     },
     {
       "name": "USB_UMC",
@@ -384,7 +410,8 @@
       ],
       "colour": "cable",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": "BPS"
     },
     {
       "name": "PHONE_L",
@@ -395,7 +422,8 @@
       ],
       "colour": "white",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "PHONE_R",
@@ -406,7 +434,8 @@
       ],
       "colour": "red",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "PHONE_GND",
@@ -417,7 +446,8 @@
       ],
       "colour": "black",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "MIX_L",
@@ -428,7 +458,8 @@
       ],
       "colour": "white",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "MIX_R",
@@ -439,7 +470,8 @@
       ],
       "colour": "red",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "PHONE_MIX",
@@ -451,7 +483,8 @@
       ],
       "colour": "green",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "P"
     },
     {
       "name": "MIX_GND",
@@ -463,7 +496,8 @@
       ],
       "colour": "black",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "USB_UCA",
@@ -474,7 +508,8 @@
       ],
       "colour": "cable",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "PS"
     },
     {
       "name": "BTN_SYNC",
@@ -485,7 +520,8 @@
       ],
       "colour": "yellow",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "S"
     },
     {
       "name": "BTN_SYNC_S",
@@ -497,7 +533,8 @@
       ],
       "colour": "yellow",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "S"
     },
     {
       "name": "BTN_MARK",
@@ -508,7 +545,8 @@
       ],
       "colour": "blue",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "BTN_MARK_S",
@@ -520,7 +558,8 @@
       ],
       "colour": "blue",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "LED",
@@ -531,7 +570,8 @@
       ],
       "colour": "green",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "LED_A",
@@ -543,7 +583,8 @@
       ],
       "colour": "green",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "PULSE",
@@ -554,7 +595,8 @@
       ],
       "colour": "orange",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "S"
     },
     {
       "name": "SYNC",
@@ -566,7 +608,8 @@
       ],
       "colour": "purple",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": "S"
     },
     {
       "name": "GND_BTN",
@@ -581,7 +624,8 @@
       ],
       "colour": "black",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "GND_SYNC",
@@ -593,7 +637,8 @@
       ],
       "colour": "black",
       "setup": null,
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "SYNC_ONE",
@@ -604,7 +649,8 @@
       ],
       "colour": "purple",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": "S"
     },
     {
       "name": "SYNC_GND_ONE",
@@ -615,7 +661,8 @@
       ],
       "colour": "black",
       "setup": "one_box",
-      "star": false
+      "star": false,
+      "carries": ""
     },
     {
       "name": "SYNC_SMALL",
@@ -626,7 +673,8 @@
       ],
       "colour": "purple",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": "S"
     },
     {
       "name": "SYNC_GND_SMALL",
@@ -637,7 +685,8 @@
       ],
       "colour": "black",
       "setup": "small_box",
-      "star": false
+      "star": false,
+      "carries": ""
     }
   ],
   "hazard_pins": {

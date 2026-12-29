@@ -166,11 +166,13 @@
       <canvas id="mems-scope" class="scope" role="img" aria-label="Simulated accelerometer trace, gravity removed"></canvas>
       <div class="scope-head"><span class="piezo">Piezo onset</span><button id="sound">Sound</button></div>
       <canvas id="piezo-scope" class="scope" role="img" aria-label="Simulated piezo trace"></canvas>
+      <div class="scope-head"><span class="phone">Phone audio</span><span id="phone-note">Simulated</span></div>
+      <canvas id="phone-scope" class="scope" role="img" aria-label="Simulated phone audio trace"></canvas>
     </div>
     <div class="dock-row">
       <button data-trigger="click">Click</button>
       <button data-trigger="typing" data-cradle-only>Type</button>
-      <button data-trigger="sync">Sync</button>
+      <button data-trigger="sync" title="Tap the phone and press SYNC together">Sync</button>
       <button data-trigger="music">Music</button>
       <canvas id="mini-scope" aria-hidden="true"></canvas>
       <span id="live-value" title="Simulated acceleration now">0.0 g</span>

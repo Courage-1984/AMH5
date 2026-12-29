@@ -194,6 +194,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.
   Flat view is the same camera with a 2° lens far away, so picking and labels need no second path.
+  Simulated events light only the wires that carry them (`js/flow.js`): `Net.carries` in `config.py` says what
+  each net carries, `signalsAt()` in `js/signals.js` what each event makes. "Sync" there means a tap on the phone
+  and a SYNC press together.
   The build guide (`js/guide.js`) stays on the cradle: each step lists the parts it adds, and until
   the phone is in, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`, the cradle
   `js/cradle.js`, every other print `js/prints.js`. Cables with a jacket are in `SHEATHS` (`routes.js`).

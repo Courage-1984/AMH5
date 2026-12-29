@@ -1,11 +1,10 @@
-// Clickable parts, label anchors and signal pulses.
+// Clickable parts and label anchors.
 import * as THREE from 'three';
 import { COMPONENT_DB } from './components.js';
 import { MM } from './units.js';
 
 export const interactables = [];
 export const anchors = new Map();
-export const signalPulses = [];
 
 // Give every registered mesh its own material, so fading one part never fades
 // another that happened to share it, and remember its designed opacity.

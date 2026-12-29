@@ -5,7 +5,7 @@ import { state } from './state.js';
 import { partOfNet, wireShown } from './components.js';
 import { world } from './units.js';
 import { group, mat, pinPosition } from './parts.js';
-import { registerComp, signalPulses } from './registry.js';
+import { registerComp } from './registry.js';
 import { SHEATHS, boardOf, route } from './routes.js';
 
 const COLOURS = { red: 0xf38ba8, black: 0x3a3b4d, orange: 0xfab387, blue: 0x89b4fa, green: 0xa6e3a1, purple: 0xcba6f7, white: 0xe6e9ef, yellow: 0xf9e2af, cable: 0x2a2b3a };
@@ -13,7 +13,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wireGroup = group(world);
 
 // A polyline measured by arc length, so tube rings are evenly spaced and end exactly on the pins.
-class Path extends THREE.Curve {
+export class Path extends THREE.Curve {
   constructor() { super(); this.pts = [V(0, 0, 0), V(0, 1, 0)]; this.len = [0, 1]; }
   set(points) {
     this.pts = points; this.len = [0];
@@ -47,11 +47,6 @@ netlist.nets.forEach((net) => {
       wire.lane = laneCount[net.path] - 1;
     }
     wires.push(wire);
-    if (net.path !== 'audio' && !(boardOf(from) && boardOf(from) === boardOf(to))) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(cable ? 3 : 1.3, 10, 10), new THREE.MeshBasicMaterial({ color: cable ? 0x89b4fa : COLOURS[net.colour] }));
-      wireGroup.add(dot);
-      signalPulses.push({ curve, mesh: dot, wire: mesh, speed: 160, t: (wires.length * 0.17) % 1 });
-    }
   }
 });
 
@@ -60,10 +55,10 @@ const sheaths = SHEATHS.map(({ part, colour, radius, holds, centre }) => {
   const curve = new Path(), mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, radius, 10, false), mat(colour, 0.6));
   wireGroup.add(mesh);
   registerComp(mesh, part);
-  return { mesh, curve, centre, wires: wires.filter(holds) };
+  return { mesh, curve, centre, radius, wires: wires.filter(holds) };
 });
 // Where each jacket that shows starts and ends, and the wires inside it.
-export const jackets = () => sheaths.filter((s) => s.mesh.visible).map((s) => ({ part: s.mesh.userData.compId, curve: s.curve, wires: s.wires.filter((w) => w.mesh.visible) }));
+export const jackets = () => sheaths.filter((s) => s.mesh.visible).map((s) => ({ part: s.mesh.userData.compId, mesh: s.mesh, curve: s.curve, radius: s.radius, wires: s.wires.filter((w) => w.mesh.visible) }));
 export const cableLength = (part) => sheaths.find((s) => s.mesh.userData.compId === part).curve.len.at(-1);
 
 // Rewrite an existing TubeGeometry in place so it follows *curve*.
@@ -113,14 +108,4 @@ export function updateWiring() {
     updateTube(s.mesh.geometry, s.curve);
   });
   return moved.size > 0;
-}
-
-// Dots run along the connected wires while a simulated event is being recorded.
-export function movePulses(dt, running) {
-  signalPulses.forEach((p) => {
-    p.mesh.visible = running && p.wire.visible && !state.isolate;
-    if (!p.mesh.visible) return;
-    p.t = (p.t + dt * p.speed / p.curve.len.at(-1)) % 1;
-    p.curve.getPoint(p.t, p.mesh.position);
-  });
 }

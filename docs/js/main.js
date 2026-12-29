@@ -12,8 +12,9 @@ import * as cradle from './cradle.js';
 import * as phoneParts from './phone.js';
 import { applyLayout, cloth, fingerGroup, foam1, placeMovingParts } from './rig.js';
 import { printOf } from './prints.js';
-import { cableLength, jackets, movePulses, updateWiring, wires } from './wiring.js';
-import { drawScopes, isActive, recorder, stepSimulation, triggerPulse } from './scope.js';
+import { cableLength, jackets, updateWiring, wires } from './wiring.js';
+import { flowing, showSignals } from './flow.js';
+import { drawScopes, isActive, isLit, recorder, signalsNow, stepSimulation, triggerPulse } from './scope.js';
 import * as signals from './signals.js';
 import { applyVisualState } from './visual.js';
 import { freeArea, goToView, introMove, resizeCamera, stepCamera } from './camera.js';
@@ -44,11 +45,11 @@ function frame(now) {
   }
   const lowering = state.lowering > 0;
   if (lowering) state.lowering = Math.max(0, state.lowering - dt / 1.6);
-  const playing = isActive();
+  const playing = isActive() || isLit();
   placeMovingParts(stepSimulation(dt));
   if (updateWiring()) restless = true;
   else if (restless && !playing && !exploding && !lowering) { restless = false; showClearance(); }
-  movePulses(dt, isActive() && !reducedMotion());
+  showSignals(dt, signalsNow());
   drawScopes();
   drawMeasure(freeArea());
   renderer.render(scene, camera);
@@ -62,7 +63,7 @@ function frame(now) {
 const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
-    THREE, MM, toScene, cableLength, jackets, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
+    THREE, MM, toScene, cableLength, jackets, flowing, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
     foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }

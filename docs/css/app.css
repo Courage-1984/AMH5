@@ -135,8 +135,8 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #dock-more { padding: 6px 10px; border-bottom: 1px solid var(--surface0); }
 .scope-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 6px 0 4px; font-size: 12px; }
 .scope-head span { font-family: var(--mono); }
-.scope { display: block; width: 100%; height: 60px; border-radius: 4px; }
-.x { color: var(--red); } .y { color: #7f849c; } .z { color: var(--blue); } .piezo { color: var(--peach); }
+.scope { display: block; width: 100%; height: 50px; border-radius: 4px; }
+.x { color: var(--red); } .y { color: #7f849c; } .z { color: var(--blue); } .piezo { color: var(--peach); } .phone { color: var(--green); }
 #hint { position: fixed; z-index: 9; bottom: calc(var(--dock-height) + 18px); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 6px;
   background: var(--text); color: var(--crust); font-weight: 600; white-space: nowrap; pointer-events: none; }
 #hint:empty { display: none; }
@@ -187,6 +187,7 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   .menu-open .side { display: none; }
   .menu-open #hint { display: none; }
 }
+@media (max-width: 899px) { .scope { height: 32px; } .scope-head { margin: 2px 0; } #dock-more { padding: 4px 10px; } }
 @media (min-width: 900px) { .side-open #tools { right: calc(var(--side) + 16px); } }
 @media (max-width: 460px) {
   #top-bar { gap: 0; padding: 0 4px; }
@@ -194,5 +195,5 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   #top-bar button, .dock-row button { padding: 0 7px; font-size: 12px; }
 }
 @media (max-height: 600px) and (max-width: 899px) { #tools.open #tool-strip { grid-template-columns: repeat(5, 40px); } }
-@media (max-height: 560px) and (min-width: 900px) { .scope { height: 48px; } }
+@media (max-height: 560px) and (min-width: 900px) { .scope { height: 36px; } }
 @media (prefers-reduced-motion: reduce) { #boot .spinner { animation-duration: 3s; } }

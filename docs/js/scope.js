@@ -2,28 +2,32 @@
 import { rig } from './data.js';
 import { partShown, phoneAside, reducedMotion, state } from './state.js';
 import { invalidate } from './stage.js';
-import { DURATION, Recorder, eventAt, fingerHeight, phaseAt } from './signals.js';
+import { DURATION, Recorder, eventAt, fingerHeight, litFor, phaseAt, signalsAt } from './signals.js';
 import { laptopScreenCtx, laptopScreenTex } from './textures.js';
 import { brassDisc, lraMat, lraMesh, memsBoard } from './phone.js';
 import { fingerGroup, setFingerHeight } from './rig.js';
+import { caps } from './controls.js';
 
 const sim = rig.simulation;
 export const recorder = new Recorder(sim, rig.sensors[rig.default_sensor].odr_hz, rig.piezo_audio.sample_rate_hz);
 const $ = (id) => document.getElementById(id);
-const mini = $('mini-scope'), memsCanvas = $('mems-scope'), piezoCanvas = $('piezo-scope');
+const mini = $('mini-scope'), memsCanvas = $('mems-scope'), piezoCanvas = $('piezo-scope'), phoneCanvas = $('phone-scope');
 
 const TAIL = 0.12;        // seconds recorded after an event, so that its end is on the trace
 let tail = 0;
 export const isActive = () => recorder.event !== null || tail > 0;
+let lit = null;           // the event whose signals run along the wires, and its age: { type, t }
+export const isLit = () => lit !== null;
+export const signalsNow = () => (lit ? signalsAt(lit.type, lit.t) : '');
 
 const READOUT = {
-  sync: 'Sync tap, broadband', click: `Taptic click, ${sim.click_hz} Hz`,
-  take: 'Tap, haptics, tap', typing: 'Finger strike, then click', music: `Music burst, ~${sim.click_hz} Hz`
+  sync: 'Phone tap + SYNC press', click: `Taptic click, ${sim.click_hz} Hz`,
+  take: 'Sync, music, sync', typing: 'Finger strike, then click', music: `Music burst, ~${sim.click_hz} Hz`
 };
 // Starts one event on the shared clock. Returns false where the rig cannot show it.
 export function triggerPulse(type) {
   if (type === 'typing' && state.rig !== 'cradle') return false;
-  recorder.start(type); tail = TAIL;
+  recorder.start(type); tail = TAIL; lit = { type, t: 0 };
   $('event-name').textContent = READOUT[type];
   if (sound.on) sound.play(type);
   invalidate();
@@ -31,7 +35,7 @@ export function triggerPulse(type) {
 }
 
 // A trace belongs to the rig it was recorded in.
-export function clearTrace() { recorder.clear(); tail = 0; $('event-name').textContent = 'Idle'; }
+export function clearTrace() { recorder.clear(); tail = 0; lit = null; $('event-name').textContent = 'Idle'; }
 
 // Optional sound: the simulated piezo signal, off until asked for.
 export const sound = {
@@ -47,15 +51,18 @@ export const sound = {
 };
 
 const lraRest = lraMesh.position.x;
-[[memsBoard, 0x89b4fa], [brassDisc, 0xfab387]].forEach(([mesh, colour]) => { mesh.material.emissive.set(colour); mesh.material.emissiveIntensity = 0; });
+const syncCap = caps.sw1;
+[[memsBoard, 0x89b4fa], [brassDisc, 0xfab387], [syncCap, 0xf9e2af]].forEach(([mesh, colour]) => { mesh.material.emissive.set(colour); mesh.material.emissiveIntensity = 0; });
 
 // Advance the simulation; returns the phone's visible shake in mm. The shake is slowed
 // down on purpose: a 150 Hz movement cannot be seen at screen refresh rates.
 export function stepSimulation(dt) {
   if (isActive()) {
-    recorder.step(dt, state.rig === 'desk');
+    recorder.step(dt, state.rig === 'desk', state.paths.P);
     if (!recorder.event) { tail -= dt; if (tail <= 0) $('event-name').textContent = 'Idle'; }
   }
+  if (lit && (lit.t += dt) > litFor(lit.type)) lit = null;
+  syncCap.material.emissiveIntensity = signalsNow().includes('S') && state.paths.S ? 0.9 : 0;
   const still = { x: 0, y: 0, z: 0 };
   const event = recorder.event && phaseAt(recorder.event.type, recorder.age);
   setFingerHeight(event?.type === 'typing' ? fingerHeight(event.t, sim) : 30);
@@ -106,12 +113,14 @@ function axes(ctx, range, unit) {
 }
 // A real accelerometer also reads 1 g along whichever axis points up.
 const MEMS_UNIT = 'g, gravity removed';
-const COLOURS = { x: '#f38ba8', y: '#7f849c', z: '#89b4fa', piezo: '#fab387' };
+const COLOURS = { x: '#f38ba8', y: '#7f849c', z: '#89b4fa', piezo: '#fab387', phone: '#a6e3a1' };
 function drawMems(ctx) {
   const [x, y, z] = recorder.mems;
   [[y, 'y'], [z, 'z'], [x, 'x']].forEach(([ring, axis]) => trace(ctx, ring, recorder.memsCount, recorder.memsRate, COLOURS[axis], 3));
 }
 const drawPiezo = (ctx) => trace(ctx, recorder.piezo, recorder.piezoCount, recorder.piezoRate, COLOURS.piezo, 3);
+const PHONE_RANGE = 0.5;   // volts
+const drawPhone = (ctx) => state.paths.P && trace(ctx, recorder.phone, recorder.piezoCount, recorder.piezoRate, COLOURS.phone, PHONE_RANGE);
 
 const RIG_LABEL = { cradle: 'CRADLE', foam: 'FOAM', desk: 'DESK: BAD' };
 export function drawScopes() {
@@ -120,10 +129,12 @@ export function drawScopes() {
     ctx.clearRect(0, 0, mini.width, mini.height);
     drawMems(ctx);
   }
-  if (fit(memsCanvas) && fit(piezoCanvas)) {
-    const mems = memsCanvas.getContext('2d'), piezo = piezoCanvas.getContext('2d');
+  if (fit(memsCanvas) && fit(piezoCanvas) && fit(phoneCanvas)) {
+    const mems = memsCanvas.getContext('2d'), piezo = piezoCanvas.getContext('2d'), phone = phoneCanvas.getContext('2d');
     axes(mems, 3, MEMS_UNIT); drawMems(mems);
     axes(piezo, 3, 'a.u.'); drawPiezo(piezo);
+    axes(phone, PHONE_RANGE, 'V'); drawPhone(phone);
+    $('phone-note').textContent = state.paths.P ? 'Simulated' : 'Not connected';
   }
   $('live-value').textContent = `${recorder.live().toFixed(1)} g`;
   $('peak-value').textContent = `${recorder.peak().toFixed(2)} g`;
@@ -135,14 +146,15 @@ export function drawScopes() {
   lx.fillText('AMH5 DUAL-STREAM LOGGER  //  SIMULATED', 16, 22);
   lx.fillStyle = state.rig === 'desk' ? '#f38ba8' : '#a6e3a1';
   lx.fillText(RIG_LABEL[state.rig], 400, 22);
-  laptopTrace(lx, 54, drawMems);
-  laptopTrace(lx, 182, drawPiezo);
+  [['Accelerometer', drawMems, COLOURS.z], ['Piezo', drawPiezo, COLOURS.piezo], ['Phone audio', drawPhone, COLOURS.phone]].forEach(([name, draw, colour], i) => laptopTrace(lx, 40 + 94 * i, draw, name, colour));
   laptopScreenTex.needsUpdate = true;
 }
-const scratch = document.createElement('canvas'); scratch.width = 480; scratch.height = 108;
-function laptopTrace(lx, y, draw) {
+const scratch = document.createElement('canvas'); scratch.width = 480; scratch.height = 88;
+function laptopTrace(lx, y, draw, name, colour) {
   const ctx = scratch.getContext('2d');
-  ctx.fillStyle = '#0b0b12'; ctx.fillRect(0, 0, 480, 108);
+  ctx.fillStyle = '#0b0b12'; ctx.fillRect(0, 0, 480, 88);
   draw(ctx);
   lx.drawImage(scratch, 16, y);
+  lx.fillStyle = colour; lx.font = '12px monospace';
+  lx.fillText(name, 22, y + 14);
 }
