@@ -37,6 +37,9 @@ After entering new sizes, run `uv run python scripts/export_site_data.py`.
 3. Flash the firmware. A serial monitor must not show `no ADXL345 found`.
 4. Record 60 s at rest. `measure_timing()` must report 0 gaps. Write down the rate: ____ Hz.
 5. The axis pointing up must read about 1 g. Turn the board to check all three.
+6. Compare the axis arrows printed on the board with Placement A: X across the phone, Y
+   towards the bottom edge, Z away from the glass. If they differ, change
+   `sensor_to_phone` in `config.py`. Software cannot notice X and Y being swapped.
 
 ### Path B
 

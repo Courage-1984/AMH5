@@ -3,21 +3,19 @@
 #include "amh5_pins.h"
 
 namespace {
-/* 3,200 Hz needs at least 2 MHz; the sensor allows at most 5 MHz. Mode 3. */
-const SPISettings kBus(5000000, MSBFIRST, SPI_MODE3);
+const SPISettings kBus(AMH5_ADXL345_SPI_HZ, MSBFIRST, AMH5_ADXL345_SPI_MODE);
 
 const uint8_t kRead = 0x80, kMultiByte = 0x40;
 const uint8_t DEVID = 0x00, BW_RATE = 0x2C, POWER_CTL = 0x2D, INT_ENABLE = 0x2E;
 const uint8_t DATA_FORMAT = 0x31, DATAX0 = 0x32, FIFO_CTL = 0x38, FIFO_STATUS = 0x39;
 
-const uint8_t kDeviceId = 0xE5;
 const uint8_t kRate3200 = 0x0F;       /* normal power, 3,200 Hz */
-const uint8_t kFullRes16g = 0x0B;     /* FULL_RES, right-justified, +/-16 g */
 const uint8_t kFifoStream = 0x80;     /* keep the newest 32 samples */
 const uint8_t kMeasure = 0x08;
 
 static_assert(AMH5_ODR_ADXL345_HZ == 3200, "kRate3200 must match the header");
-static_assert(AMH5_ADXL345_FULL_SCALE_G == 16, "kFullRes16g must match the header");
+static_assert(AMH5_ADXL345_FULL_SCALE_G == 16, "the data format must match the range");
+static_assert(AMH5_ADXL345_SPI_MODE == SPI_MODE3, "the sensor needs SPI mode 3");
 }  // namespace
 
 uint8_t Adxl345::readRegister(uint8_t reg) {
@@ -40,17 +38,17 @@ void Adxl345::writeRegister(uint8_t reg, uint8_t value) {
 }
 
 bool Adxl345::begin() {
-  if (readRegister(DEVID) != kDeviceId) {
+  if (readRegister(DEVID) != AMH5_ADXL345_DEVICE_ID) {
     return false;
   }
   writeRegister(POWER_CTL, 0); /* standby while configuring */
   writeRegister(INT_ENABLE, 0);
   writeRegister(BW_RATE, kRate3200);
-  writeRegister(DATA_FORMAT, kFullRes16g);
+  writeRegister(DATA_FORMAT, AMH5_ADXL345_DATA_FORMAT);
   writeRegister(FIFO_CTL, 0); /* bypass empties the FIFO */
   writeRegister(FIFO_CTL, kFifoStream);
   const bool stuck = readRegister(BW_RATE) == kRate3200 &&
-                     readRegister(DATA_FORMAT) == kFullRes16g &&
+                     readRegister(DATA_FORMAT) == AMH5_ADXL345_DATA_FORMAT &&
                      readRegister(FIFO_CTL) == kFifoStream;
   writeRegister(POWER_CTL, kMeasure);
   return stuck;

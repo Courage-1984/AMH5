@@ -71,8 +71,19 @@ def test_firmware_header_matches_config() -> None:
     assert _define("AMH5_LIS3DH_SHIFT") == lis.left_shift_bits
     assert _define("AMH5_ADXL345_SHIFT") == adxl.left_shift_bits
     assert _define("AMH5_ADXL345_FULL_SCALE_G") == adxl.full_scale_g
+    assert adxl.spi is not None
+    assert _define("AMH5_ADXL345_SPI_HZ") == adxl.spi.clock_hz
+    assert _define("AMH5_ADXL345_SPI_MODE") == adxl.spi.mode
+    assert _define("AMH5_ADXL345_DEVICE_ID") == adxl.spi.device_id
+    assert _define("AMH5_ADXL345_DATA_FORMAT") == adxl.spi.data_format
     assert _define("AMH5_FRAME_MAGIC") == FRAME_MAGIC
     assert f"packed = {FRAME_SIZE} bytes" in HEADER
+
+
+def test_spi_clock_must_suit_the_data_rate() -> None:
+    spi = MEMS_PRESETS[SensorModel.ADXL345].spi
+    with pytest.raises(ValueError, match="outside"):
+        replace(spi, clock_hz=1_000_000)
 
 
 def test_adxl345_reports_in_two_count_steps_at_its_top_rate() -> None:

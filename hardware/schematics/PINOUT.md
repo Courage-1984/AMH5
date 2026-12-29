@@ -26,7 +26,7 @@ GPIO 10    ───────  purple ──► CS / NCS       (chip select, 
                                INT1 / INT2    (N/C — leave floating)
 ```
 
-- Bus: default **SPI2**. Wires: 28–30 AWG slack silicone, ~15 cm.
+- Bus: default **SPI2**. Wires: 28–30 AWG slack silicone, ~25 cm, cut to fit.
 - **LIS3DH:** 1.344 kHz ODR, 12-bit High-Resolution (1–2 mg/LSB). Bandwidth
   is only ODR/9 ≈ 149 Hz, inside the 80–300 Hz target band. Do **not** use the
   5.376 kHz 8-bit Low-Power mode.

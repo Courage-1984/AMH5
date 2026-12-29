@@ -2,8 +2,8 @@
 
 Co-ordinates the two readers and enforces the data-integrity rules for one take:
 
-1. Confirm speaker isolation is configured (metadata flag).
-2. Record a 2-second static stillness baseline (rule 4).
+1. Require an explicit answer on speaker isolation (rule 1).
+2. Record a 2-second static stillness baseline and measure it (rule 4).
 3. Prompt for the Start sync tap (rule 2).
 4. Capture both streams through the stimulus.
 5. Prompt for the End sync tap (rule 2).
@@ -19,20 +19,31 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..config import PATHS, MountingMode
-from ..schema import TakeMetadata
+from ..config import PATHS, TARGETS, MountingMode, SensorPlacement
+from ..schema import MusicHapticsMode, TakeMetadata
 from .audio_reader import AudioReader
 from .mems_reader import MemsReader
 
 
 @dataclass
 class SessionConfig:
-    """Configuration for a capture session."""
+    """Configuration for a capture session.
+
+    ``speaker_isolated`` has no default on purpose: someone has to check that the
+    loudspeaker is silent before each take and say so. Fields left as ``None`` are
+    recorded as unknown.
+    """
 
     take_id: str
+    speaker_isolated: bool
+    session_id: str | None = None
     mounting_mode: MountingMode = MountingMode.FACE_DOWN_FOAM
     stimulus: str = "apple_music_haptics"
-    stillness_baseline_s: float = 2.0
+    music_haptics_mode: str = MusicHapticsMode.ON
+    placement: SensorPlacement | None = None
+    firmware_version: str | None = None
+    path_b_buffered: bool | None = None  # high-impedance buffer fitted?
+    stillness_baseline_s: float = TARGETS.stillness_baseline_s  # length to record
     output_root: Path = field(default_factory=lambda: PATHS.data_raw)
 
 
@@ -61,13 +72,24 @@ class CaptureSession:
         return self.config.output_root / self.config.take_id
 
     def build_metadata(self) -> TakeMetadata:
-        """Create the metadata record from the session config and the MEMS sensor in use."""
+        """Create the metadata record from the session config and the MEMS sensor in use.
+
+        The stillness fields stay unknown until
+        :meth:`~amh5.schema.TakeMetadata.record_baseline` is given a measured result.
+        """
+        placement = self.config.placement
         return TakeMetadata.for_sensor(
             self.config.take_id,
             self.mems_reader.config.sensor,
+            session_id=self.config.session_id,
             mounting_mode=self.config.mounting_mode,
             stimulus=self.config.stimulus,
-            stillness_baseline_s=self.config.stillness_baseline_s,
+            music_haptics_mode=self.config.music_haptics_mode,
+            speaker_isolated=self.config.speaker_isolated,
+            firmware_version=self.config.firmware_version,
+            path_b_buffered=self.config.path_b_buffered,
+            sensor_placement=placement.name if placement else None,
+            sensor_to_phone_rotation=placement.sensor_to_phone if placement else None,
         )
 
     def prepare_bundle(self) -> Path:

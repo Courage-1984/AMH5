@@ -8,6 +8,7 @@ from .manifest import (
     SkippedTake,
     TakeRecord,
     build_manifest,
+    make_split,
     validate_take,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "SkippedTake",
     "TakeRecord",
     "build_manifest",
+    "make_split",
     "validate_take",
 ]

@@ -80,8 +80,8 @@ constant below — **keep the two in step**.
 ### Mechanical mounting modes (bare phone)
 
 - **Mode 1 — Face-Down on Foam:** screen down on a clean microfibre cloth over
-  `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass directly
-  over the Taptic Engine (below the MagSafe ring). For Audio, Video and Apple
+  `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
+  the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
 - **Printed cradle — planned main rig** (`printed_cradle`): 3D-printed shell
   holding the phone screen-up on soft pads with no hard contact. Starting
@@ -115,7 +115,8 @@ constant below — **keep the two in step**.
 - `src/amh5/dsp/` — `sync.py` (drift correction), `calibration.py` (stillness),
   `features.py` (envelope/sharpness/onset). **Working core maths.**
 - `src/amh5/capture/` — `mems_reader.py`, `audio_reader.py`, `session.py`.
-- `src/amh5/dataset/manifest.py` — validation + split building.
+- `src/amh5/dataset/manifest.py` — validation + split building. In a take, `None` means
+  unknown and is refused where a rule depends on it; never default it to a good answer.
 - `src/amh5/training/` — `model.py` (`HapticSynthesizerBase`), `trainer.py`.
 - `src/amh5/engine/` — `synthesizer.py` + `adapters/` (audio/video/typing/UI).
 - `src/amh5/exporters/ahap.py` — Core Haptics `.ahap` exporter. **Working.**
@@ -125,10 +126,10 @@ constant below — **keep the two in step**.
   ADXL345's FIFO sets the pace; use `measure_timing()` for the true sample rate.
 - `docs/` — GitHub Pages: `index.html` + `css/` + `js/` modules (visualiser), with
   Three.js and the fonts self-hosted in `vendor/` (no CDN), generated
-  `data/*.json` (never edit by hand). Parts are built in millimetres; every wire
+  `data/*.json` (never edit by hand), and `architecture/` notes. Parts are built in millimetres; every wire
   is drawn from the netlist, so change `NETLIST` in `config.py`, not the page. Controls change `js/state.js`,
   then `refresh()` redraws them; frames are drawn only on `invalidate()`. Card text
-  limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk, `architecture/`.
+  limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 
 ## Common commands
 

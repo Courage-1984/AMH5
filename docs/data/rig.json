@@ -414,6 +414,23 @@
       "y_mm": 125.0,
       "diameter_mm": 27.0
     },
+    "sensor_to_phone": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
     "notes": "27 mm piezo only: a 35 mm disc does not fit beside the MEMS board."
   },
   "cradle": {
@@ -488,7 +505,8 @@
     "click_hz": 150.0,
     "finger_contact_s": 0.12,
     "typing_click_delay_s": 0.06,
-    "scope_window_s": 0.5
+    "scope_window_s": 0.5,
+    "take_window_s": 3.0
   },
   "sensors": {
     "LIS3DH": {
@@ -540,10 +558,7 @@
     ]
   },
   "piezo_audio": {
-    "disc_diameter_mm": [
-      27,
-      35
-    ],
+    "disc_diameter_mm": 27,
     "parallel_load_ohms": 1000000.0,
     "dc_block_uf": 1.0,
     "tip": "signal (via 1 µF cap)",
@@ -573,11 +588,12 @@
   "mounting_modes": {
     "face_down_foam": {
       "mode": "face_down_foam",
-      "summary": "Screen down on a clean microfibre cloth over 20–30 mm open-cell acoustic foam; sensors on lower rear glass directly over the Taptic Engine (below the MagSafe ring).",
+      "summary": "Screen down on a clean microfibre cloth over 20–30 mm open-cell acoustic foam; sensors on the lower rear glass beside the Taptic Engine, overlapping its edge (below the MagSafe ring).",
       "foam_thickness_mm": [
         20,
         30
       ],
+      "screen_up": false,
       "used_for": [
         "audio",
         "video",
@@ -588,6 +604,7 @@
       "mode": "printed_cradle",
       "summary": "Screen-up in a 3D-printed cradle, floating on soft perimeter pads with no hard contact; sensors hang in an open cavity under the lower rear glass.",
       "foam_thickness_mm": null,
+      "screen_up": true,
       "used_for": [
         "audio",
         "video",
@@ -603,6 +620,7 @@
         25,
         30
       ],
+      "screen_up": true,
       "used_for": [
         "interactive_typing",
         "ios_ui_events"
@@ -615,6 +633,7 @@
         0,
         0
       ],
+      "screen_up": false,
       "used_for": [
         "comparison_only"
       ]

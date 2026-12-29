@@ -18,10 +18,12 @@ from .config import (
     MountingMode,
     SensorModel,
 )
+from .dsp.calibration import StillnessResult
 
 #: AMH5 metadata schema version (bump on breaking changes to this structure).
 #: 1.1.0 added the sensor-interpretation fields (range, mode, bandwidth, rotation …).
-SCHEMA_VERSION = "1.1.0"
+#: 1.2.0 made isolation and stillness explicit answers, and added ``session_id``.
+SCHEMA_VERSION = "1.2.0"
 
 #: Local time for display. Timestamps are stored in UTC with an explicit offset.
 SAST = timezone(timedelta(hours=2), "SAST")
@@ -45,6 +47,14 @@ def _migrate(data: dict) -> dict:
         for name in _ADDED_IN_1_1_0:
             data.setdefault(name, None)
         version = "1.1.0"
+    if version == "1.1.0":
+        # These were filled in by default, never confirmed. Only a recorded "no" is a fact.
+        if data.get("speaker_isolated") is not False:
+            data["speaker_isolated"] = None
+        data["stillness_baseline_s"] = None  # held the requested length, not a measured one
+        for name in _ADDED_IN_1_2_0:
+            data.setdefault(name, None)
+        version = "1.2.0"
     if version != SCHEMA_VERSION:
         raise SchemaVersionError(f"unsupported schema_version {version!r}")
     return data
@@ -60,6 +70,8 @@ _ADDED_IN_1_1_0 = (
     "sensor_placement",
     "sensor_to_phone_rotation",
 )
+
+_ADDED_IN_1_2_0 = ("session_id", "baseline_still", "baseline_gravity_g")
 
 
 class MusicHapticsMode(str):
@@ -106,13 +118,15 @@ class TakeMetadata:
     """
 
     take_id: str
+    #: Takes recorded in one sitting share this, so that a split never separates them.
+    session_id: str | None = None
     device: str = "iPhone 14 Plus"
     mounting_mode: MountingMode = MountingMode.FACE_DOWN_FOAM
     stimulus: str = "apple_music_haptics"
     music_haptics_mode: str = MusicHapticsMode.ON
     intensity: float = 1.0  # nominal stimulus intensity 0–1
 
-    # Sensor configuration (Path A defaults to the LIS3DH preset).
+    # Sensor configuration (Path A defaults to the ADXL345 preset).
     sensor_model: SensorModel = DEFAULT_MEMS.model
     odr_hz: float = DEFAULT_MEMS.odr_hz
     resolution_bits: int = DEFAULT_MEMS.resolution_bits
@@ -124,14 +138,16 @@ class TakeMetadata:
     sensor_mode: str | None = DEFAULT_MEMS.mode
     bandwidth_hz: float | None = DEFAULT_MEMS.bandwidth_hz
     firmware_version: str | None = None
-    path_b_buffered: bool | None = False  # high-impedance buffer fitted?
+    path_b_buffered: bool | None = None  # high-impedance buffer fitted?
     sensor_placement: str | None = None  # e.g. "A"
     #: Rows map sensor axes onto phone X (width), Y (length), Z (out of the screen).
     sensor_to_phone_rotation: Rotation | None = None
 
-    # Data-integrity bookkeeping.
-    speaker_isolated: bool = True  # Lightning→3.5 mm adapter or Bluetooth
-    stillness_baseline_s: float = 2.0
+    # Data-integrity bookkeeping. ``None`` means nobody has answered or measured it yet.
+    speaker_isolated: bool | None = None  # Lightning→3.5 mm adapter or Bluetooth
+    stillness_baseline_s: float | None = None  # measured length, from record_baseline()
+    baseline_still: bool | None = None  # was it quiet enough to trust?
+    baseline_gravity_g: tuple[float, float, float] | None = None  # sensor frame
     axes_preserved: tuple[str, ...] = ("X", "Y", "Z")
     sync_taps: SyncTaps = field(default_factory=SyncTaps)
 
@@ -154,6 +170,19 @@ class TakeMetadata:
             bandwidth_hz=sensor.bandwidth_hz,
             **fields,
         )
+
+    def record_baseline(self, result: StillnessResult, fs: float) -> None:
+        """Store what a stillness calibration of this take's own samples found.
+
+        Args:
+            result: Outcome of :func:`amh5.dsp.calibration.calibrate_stillness` on
+                three-axis samples in g.
+            fs: Sample rate of those samples, in hertz.
+        """
+        x, y, z = (float(v) for v in result.gravity)
+        self.stillness_baseline_s = result.baseline_samples / fs
+        self.baseline_still = result.is_still
+        self.baseline_gravity_g = (x, y, z)
 
     # ------------------------------------------------------------------ #
     # Serialisation helpers
@@ -200,6 +229,8 @@ class TakeMetadata:
             data["sensor_to_phone_rotation"] = tuple(
                 tuple(row) for row in data["sensor_to_phone_rotation"]
             )
+        if data.get("baseline_gravity_g") is not None:
+            data["baseline_gravity_g"] = tuple(data["baseline_gravity_g"])
         taps = data.get("sync_taps")
         if isinstance(taps, dict):
             data["sync_taps"] = SyncTaps(**taps)

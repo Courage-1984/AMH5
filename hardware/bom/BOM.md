@@ -17,7 +17,7 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | 1 | AMH5 default, for ground truth: 1.6 kHz bandwidth. |
 | LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | alt | Fallback. Bandwidth only ~149 Hz. No 8-bit low-power. |
 | MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | alt | Alternative; DLPF bypassed. |
-| Silicone hook-up wire | 28–30 AWG stranded, ~15 cm | 6 | Slack, flexible — zero cable tug on the phone. |
+| Silicone hook-up wire | 28–30 AWG stranded, ~25 cm, cut to fit | 6 | Slack, flexible — zero cable tug on the phone. |
 
 ## Path B — analogue piezo (48 kHz contact mic)
 

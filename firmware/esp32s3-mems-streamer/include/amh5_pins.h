@@ -34,6 +34,11 @@
 /* the smallest real step is 2 counts (7.8 mg).                               */
 #define AMH5_ODR_ADXL345_HZ 3200
 #define AMH5_ADXL345_FULL_SCALE_G 16
+/* ADXL345 bus: 3,200 Hz needs at least 2 MHz; the sensor allows at most 5 MHz. */
+#define AMH5_ADXL345_SPI_HZ 5000000
+#define AMH5_ADXL345_SPI_MODE 3
+#define AMH5_ADXL345_DEVICE_ID 0xE5
+#define AMH5_ADXL345_DATA_FORMAT 0x0B /* FULL_RES, right-justified, +/-16 g */
 
 /* ---- Binary framing protocol ---- */
 /* Frame sync word; must match FRAME_MAGIC in mems_reader.py.                  */

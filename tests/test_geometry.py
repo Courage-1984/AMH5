@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -65,7 +66,7 @@ def test_placement_a_is_clear_of_every_no_metal_zone() -> None:
 
 def test_conflict_check_catches_a_bad_placement() -> None:
     over_actuator = Rect.centred(65.0, 130.5, 19.0, 25.0)
-    moved = type(PLACEMENT_A)("bad", over_actuator, PLACEMENT_A.piezo)
+    moved = replace(PLACEMENT_A, mems=over_actuator)
     assert "bottom_corner_far_side" in {z.name for _, z in placement_conflicts(moved)}
 
 

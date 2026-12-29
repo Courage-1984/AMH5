@@ -2,7 +2,7 @@
 
 This module is the single source of truth for the verified hardware and physics
 constants of the capture rig: the bare iPhone 14 Plus target device, the Taptic
-Engine (LRA) behaviour, the three sensor paths (A/B/C), the two mechanical
+Engine (LRA) behaviour, the three sensor paths (A/B/C), the mechanical
 mounting modes, and the canonical project paths.
 
 All values use metric units and UK-English spelling, matching ``CLAUDE.md``.
@@ -109,6 +109,22 @@ class SensorModel(StrEnum):
 
 
 @dataclass(frozen=True)
+class SpiBusSpec:
+    """How to talk to a sensor over SPI. The firmware header repeats these values."""
+
+    mode: int  # clock polarity and phase, 0 to 3
+    clock_hz: int
+    clock_range_hz: tuple[int, int]  # allowed at the configured data rate
+    device_id: int  # expected answer of the identity register
+    data_format: int  # value written to the data-format register
+
+    def __post_init__(self) -> None:
+        low, high = self.clock_range_hz
+        if not low <= self.clock_hz <= high:
+            raise ValueError(f"SPI clock {self.clock_hz} Hz is outside {low}–{high} Hz")
+
+
+@dataclass(frozen=True)
 class MemsSensorSpec:
     """Digital MEMS accelerometer configuration (Path A).
 
@@ -140,6 +156,7 @@ class MemsSensorSpec:
     bandwidth_hz: float | None = None
     left_shift_bits: int = 0
     step_counts: int = 1  # smallest change the sensor can report, in counts
+    spi: SpiBusSpec | None = None  # None: no firmware driver yet
 
     def __post_init__(self) -> None:
         ranges = dict(self.mg_per_lsb_by_range)
@@ -194,6 +211,9 @@ MEMS_PRESETS: dict[SensorModel, MemsSensorSpec] = {
             "Data Formatting of Upper Data Rates), and SPI must run at 2 MHz or faster."
         ),
         step_counts=2,
+        # Datasheet: mode 3, 5 MHz at most, 2 MHz at least for 3,200 Hz.
+        # Data format 0x0B: 4-wire, Full-Resolution, right-justified, ±16 g.
+        spi=SpiBusSpec(3, 5_000_000, (2_000_000, 5_000_000), device_id=0xE5, data_format=0x0B),
     ),
     SensorModel.MPU6500: MemsSensorSpec(
         model=SensorModel.MPU6500,
@@ -230,7 +250,7 @@ class Esp32SpiPins:
 class PiezoAudioSpec:
     """Analogue piezo contact-mic front end (Path B).
 
-    A passive 27/35 mm brass/ceramic piezo disc with a 1 MΩ parallel load and a
+    A passive 27 mm brass/ceramic piezo disc with a 1 MΩ parallel load and a
     1 µF non-polarised DC-blocking capacitor in series with the 3.5 mm TRS Tip
     (Sleeve = Ground, Ring = N/C), feeding a USB sound-card dongle. The capacitor
     blocks the dongle's 2.5–4.5 V electret bias.
@@ -240,7 +260,7 @@ class PiezoAudioSpec:
     of its 80–300 Hz content needs a high-impedance buffer.
     """
 
-    disc_diameter_mm: tuple[int, ...] = (27, 35)
+    disc_diameter_mm: int = 27  # a 35 mm disc does not fit beside the MEMS board
     parallel_load_ohms: float = 1_000_000.0
     dc_block_uf: float = 1.0
     tip: str = "signal (via 1 µF cap)"
@@ -310,6 +330,7 @@ class MountingModeSpec:
     mode: MountingMode
     summary: str
     foam_thickness_mm: tuple[int, int] | None  # None: not a foam mount
+    screen_up: bool
     used_for: tuple[str, ...]
 
 
@@ -318,10 +339,11 @@ MOUNTING_MODES: dict[MountingMode, MountingModeSpec] = {
         mode=MountingMode.FACE_DOWN_FOAM,
         summary=(
             "Screen down on a clean microfibre cloth over 20–30 mm open-cell "
-            "acoustic foam; sensors on lower rear glass directly over the Taptic "
-            "Engine (below the MagSafe ring)."
+            "acoustic foam; sensors on the lower rear glass beside the Taptic "
+            "Engine, overlapping its edge (below the MagSafe ring)."
         ),
         foam_thickness_mm=(20, 30),
+        screen_up=False,
         used_for=("audio", "video", "apple_music_haptics"),
     ),
     MountingMode.PRINTED_CRADLE: MountingModeSpec(
@@ -331,6 +353,7 @@ MOUNTING_MODES: dict[MountingMode, MountingModeSpec] = {
             "hard contact; sensors hang in an open cavity under the lower rear glass."
         ),
         foam_thickness_mm=None,
+        screen_up=True,
         used_for=("audio", "video", "apple_music_haptics", "interactive_typing", "ios_ui_events"),
     ),
     MountingMode.FACE_UP_SPLIT_CRADLE: MountingModeSpec(
@@ -342,12 +365,14 @@ MOUNTING_MODES: dict[MountingMode, MountingModeSpec] = {
             "unobstructed."
         ),
         foam_thickness_mm=(25, 30),
+        screen_up=True,
         used_for=("interactive_typing", "ios_ui_events"),
     ),
     MountingMode.DIRECT_ON_DESK: MountingModeSpec(
         mode=MountingMode.DIRECT_ON_DESK,
         summary="Phone directly on a hard desk — BAD; desk chatter and damping. Comparison only.",
         foam_thickness_mm=(0, 0),
+        screen_up=False,
         used_for=("comparison_only",),
     ),
 }
@@ -548,6 +573,9 @@ class SensorPlacement:
     name: str
     mems: Rect
     piezo: Circle
+    #: Rows map sensor axes onto phone X (right, seen from the screen), Y (towards the
+    #: top) and Z (out of the screen).
+    sensor_to_phone: tuple[tuple[float, float, float], ...]
     notes: str = ""
 
 
@@ -557,6 +585,10 @@ PLACEMENT_A = SensorPlacement(
     name="A",
     mems=Rect.centred(54.0, 124.5, 19.0, 25.0),
     piezo=Circle(29.0, 125.0, 27.0),
+    # Chip facing away from the glass, with the sensor's Y arrow towards the bottom edge.
+    # The gravity check catches a flipped board but not one turned about Z, so compare
+    # the arrows printed on the real board before the first take.
+    sensor_to_phone=((1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0)),
     notes="27 mm piezo only: a 35 mm disc does not fit beside the MEMS board.",
 )
 
@@ -610,6 +642,7 @@ class SimulationSpec:
     finger_contact_s: float = 0.12  # fingertip reaches the glass
     typing_click_delay_s: float = 0.06  # from contact to the Taptic response
     scope_window_s: float = 0.5
+    take_window_s: float = 3.0  # long enough for a whole miniature take, both taps included
 
 
 SIMULATION = SimulationSpec()
