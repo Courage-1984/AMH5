@@ -47,7 +47,8 @@ constant below — **keep the two in step**.
 - **Sensors (choose one):**
   - **ADXL345** — `3,200 Hz` ODR, Full-Resolution (`10–13 bit`), `3.9 mg/LSB`,
     `1,600 Hz` bandwidth. Preferred for ground truth.
-  - **LIS3DH** — `1,344 Hz` ODR in **12-bit High-Resolution** mode, `1–2 mg/LSB`.
+  - **LIS3DH** — `1,344 Hz` ODR in **12-bit High-Resolution** mode, at
+    `±4 g` and `2 mg/LSB` by default (`1`/`2`/`4`/`12` at `±2`/`4`/`8`/`16 g`).
     Bandwidth is only `ODR/9 ≈ 149 Hz`, inside the target haptic band.
     **NEVER** use the `5.376 kHz` 8-bit Low-Power mode for AMH5 ML data.
   - **MPU-6500** — `4 kHz` with `ACCEL_FCHOICE_B = 1` (DLPF bypassed).
@@ -70,13 +71,16 @@ constant below — **keep the two in step**.
   to `1.10 V`) + `10 kΩ` series resistor + dual **1N5819 / BAT54S** Schottky
   clamping diodes to `3V3` and `GND` (preferred over leaky 3.3 V Zeners).
 
-### Two mechanical mounting modes (bare phone)
+### Mechanical mounting modes (bare phone)
 
 - **Mode 1 — Face-Down on Foam:** screen down on a clean microfibre cloth over
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass directly
   over the Taptic Engine (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Mode 2 — Face-Up on Split-Foam Cradle:** phone face-up across two `25–30 mm`
+- **Printed cradle — planned main rig** (`printed_cradle`): 3D-printed shell
+  holding the phone screen-up on soft pads with no hard contact. Starting
+  parameters are `CradleSpec` in `config.py`; no print files yet.
+- **Mode 2 — Face-Up on Split-Foam Cradle** (superseded, kept for old takes): phone face-up across two `25–30 mm`
   open-cell foam blocks (top and bottom edges) leaving an open air-gap recess
   under the lower rear glass so rear-mounted sensors hang freely while the
   6.7-inch screen stays unobstructed. For interactive typing and UI captures.
@@ -99,6 +103,7 @@ constant below — **keep the two in step**.
 ## Codebase layout
 
 - `src/amh5/config.py` — constants above, as typed dataclasses/enums (SoT).
+- `src/amh5/geometry.py` — frame conversion, clearances, export to `docs/data/`.
 - `src/amh5/schema.py` — `TakeMetadata`, `SyncTaps` (writes `meta.json`).
 - `src/amh5/dsp/` — `sync.py` (drift correction), `calibration.py` (stillness),
   `features.py` (envelope/sharpness/onset). **Working core maths.**
@@ -108,13 +113,16 @@ constant below — **keep the two in step**.
 - `src/amh5/engine/` — `synthesizer.py` + `adapters/` (audio/video/typing/UI).
 - `src/amh5/exporters/ahap.py` — Core Haptics `.ahap` exporter. **Working.**
 - `firmware/esp32s3-mems-streamer/` — PlatformIO project (native USB-CDC).
-- `docs/` — GitHub Pages: `index.html` visualiser + `architecture/`.
+- `docs/` — GitHub Pages: `index.html` + `js/` modules (visualiser), generated
+  `data/*.json` (never edit by hand), `architecture/`.
 
 ## Common commands
 
 ```powershell
 uv sync --extra dev                 # install core + dev tools
 uv run pytest                       # run the test suite
+uv run python scripts/export_site_data.py  # after changing config.py
+uv run python -m http.server -d docs       # view at http://localhost:8000
 uv sync --extra dev --extra e2e     # add the browser checks, then once:
 uv run playwright install chromium
 uv run pytest -m e2e                # browser checks of docs/index.html
@@ -125,7 +133,7 @@ uv run python scripts/verify_env.py # environment & serial-port check
 ## Working agreements
 
 - Treat `config.py` as the source of truth; if a constant here changes, change it
-  there (and vice versa) in the same commit.
+  there (and vice versa) in the same commit, and re-export the visualiser data.
 - The DSP core (`sync`, `calibration`, `features`) and the `.ahap` exporter carry
   real, tested maths — keep them covered by `tests/` when you extend them.
 - Capture, training and engine modules are typed interfaces with working

@@ -34,8 +34,9 @@ static bool pinsAreSafe() {
 }
 
 /*
- * Read one 3-axis sample as raw counts. STUB: returns zeros.
- * Replace with a real SPI register read from the LIS3DH / ADXL345.
+ * Read one 3-axis sample as right-justified counts. STUB: returns zeros.
+ * Replace with a real SPI register read from the LIS3DH / ADXL345, passing each
+ * axis through amh5RightJustify().
  */
 static void readSensor(int16_t &ax, int16_t &ay, int16_t &az) {
   ax = 0;

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from amh5.config import DEVICE, ESP32_PINS, MEMS_PRESETS, PHONE, SensorModel
+from amh5.geometry import to_scene
+
 pytestmark = pytest.mark.e2e
 
 # Largest gap, in millimetres, between each wire's drawn ends and the points it joins.
@@ -138,8 +141,11 @@ def test_camera_and_taptic_engine_are_on_the_correct_sides(page) -> None:
     )
     camera, lra = pos
     assert camera[0] > 0 and camera[2] < 0
-    assert 39.04 - lra[0] == pytest.approx(65, abs=0.2)
-    assert lra[2] + 80.42 == pytest.approx(130.5, abs=0.2)
+    engine = PHONE.taptic_engine
+    x, z = to_scene(
+        (engine.x_min_mm + engine.x_max_mm) / 2, (engine.y_min_mm + engine.y_max_mm) / 2
+    )
+    assert (lra[0], lra[2]) == pytest.approx((x, z), abs=0.2)
 
 
 def test_xray_and_path_filters_visibly_change_the_scene(page) -> None:
@@ -237,3 +243,39 @@ def test_late_script_error_does_not_cover_the_scene(page) -> None:
     assert page.evaluate("getComputedStyle(boot).display") == "none"
     assert page.amh5_errors == ["unrelated"]
     page.amh5_errors.clear()
+
+
+def test_phone_is_modelled_at_its_configured_size(page) -> None:
+    size = page.evaluate(
+        """() => {
+          const { THREE, frame, MM } = window.__AMH5__;
+          frame.geometry.computeBoundingBox();
+          return frame.geometry.boundingBox.getSize(new THREE.Vector3()).toArray().map((v) => v / MM);
+        }"""
+    )
+    assert size == pytest.approx([PHONE.width_mm, PHONE.depth_mm, PHONE.length_mm], abs=0.2)
+
+
+def test_inspector_numbers_come_from_config(page) -> None:
+    def spec_of(part: str) -> str:
+        page.locator(".callout-pin", has_text=part).first.dispatch_event("click")
+        return page.locator("#insp-spec").text_content()
+
+    phone = spec_of("iPhone")
+    assert f"{DEVICE.length_mm} × {DEVICE.width_mm}" in phone and f"{DEVICE.mass_g:g} g" in phone
+    lis = MEMS_PRESETS[SensorModel.LIS3DH]
+    mems = spec_of("MEMS")
+    assert f"±{lis.full_scale_g} g at {lis.sensitivity_mg_per_lsb:g} mg/LSB" in mems
+    assert f"~{lis.bandwidth_hz:.0f} Hz" in mems
+    assert f"SCK={ESP32_PINS.sck}" in spec_of("ESP32-S3 (")
+
+
+@pytest.mark.parametrize("blocked", ["**/rig.json", "**/three.module.js", "**/js/ui.js"])
+def test_missing_files_show_a_message_instead_of_spinning(browser, page_url, blocked) -> None:
+    context = browser.new_context()
+    page = context.new_page()
+    page.route(blocked, lambda route: route.abort())
+    page.goto(page_url)
+    page.wait_for_selector("#boot.error", timeout=10_000)
+    assert "load" in page.locator("#boot-msg").inner_text().lower()
+    context.close()

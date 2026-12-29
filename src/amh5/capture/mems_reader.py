@@ -11,7 +11,11 @@ Binary frame layout (little-endian), matching ``amh5_pins.h``::
     magic   : uint16   0xA3D5  (frame sync word)
     seq     : uint32   monotonic frame counter (for drop detection)
     micros  : uint32   ESP32 microsecond timestamp
-    ax,ay,az: int16 x3 raw acceleration counts (sensor-native LSB)
+    ax,ay,az: int16 x3 right-justified acceleration counts
+
+The LIS3DH left-justifies its samples in the 16-bit registers. The **firmware** shifts
+them down (see ``left_shift_bits`` in the sensor preset), so one count here is always
+``sensitivity_mg_per_lsb``. The host never shifts.
 """
 
 from __future__ import annotations

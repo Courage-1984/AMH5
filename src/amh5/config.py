@@ -10,7 +10,7 @@ All values use metric units and UK-English spelling, matching ``CLAUDE.md``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -118,44 +118,81 @@ class MemsSensorSpec:
 
     ``bandwidth_hz`` is the usable signal bandwidth, which can be far below half
     the data rate. ``None`` means it has not been confirmed from a datasheet.
+
+    The scale factor follows from the full-scale range, so it is never typed in
+    twice: ``mg_per_lsb_by_range`` lists the datasheet value for each selectable
+    range and ``sensitivity_mg_per_lsb`` looks up the configured one. Use
+    :meth:`at_range` to pick another range.
+
+    ``left_shift_bits`` is how far the sensor's registers left-justify a sample in
+    its 16-bit word. The firmware removes it: streamed frames always carry
+    right-justified counts.
     """
 
     model: SensorModel
     odr_hz: float
     resolution_bits: int
-    sensitivity_mg_per_lsb: float
+    full_scale_g: int
+    mg_per_lsb_by_range: tuple[tuple[int, float], ...]
     mode: str
     notes: str = ""
     bandwidth_hz: float | None = None
+    left_shift_bits: int = 0
+
+    def __post_init__(self) -> None:
+        ranges = dict(self.mg_per_lsb_by_range)
+        if ranges.get(self.full_scale_g, 0.0) <= 0.0:
+            raise ValueError(
+                f"{self.model}: no sensitivity for ±{self.full_scale_g} g; "
+                f"choose one of {sorted(ranges)}"
+            )
+
+    @property
+    def sensitivity_mg_per_lsb(self) -> float:
+        """Scale factor of the configured full-scale range, in mg per count."""
+        return dict(self.mg_per_lsb_by_range)[self.full_scale_g]
+
+    def at_range(self, full_scale_g: int) -> MemsSensorSpec:
+        """Return this preset at another full-scale range."""
+        return replace(self, full_scale_g=full_scale_g)
 
 
-#: Canonical MEMS presets. LIS3DH is the default for AMH5.
+#: Canonical MEMS presets. LIS3DH is the default for AMH5. The LIS3DH runs at ±4 g so
+#: that gravity plus a tap does not clip; ±2 g would halve the step to 1 mg.
 MEMS_PRESETS: dict[SensorModel, MemsSensorSpec] = {
     SensorModel.LIS3DH: MemsSensorSpec(
         model=SensorModel.LIS3DH,
         odr_hz=1344.0,
         resolution_bits=12,
-        sensitivity_mg_per_lsb=1.5,  # 1–2 mg/LSB in 12-bit High-Resolution mode
+        full_scale_g=4,
+        mg_per_lsb_by_range=((2, 1.0), (4, 2.0), (8, 4.0), (16, 12.0)),
         mode="12-bit High-Resolution",
         notes=(
             "NEVER use 5.376 kHz 8-bit Low-Power mode for AMH5 ML data. High-Resolution "
             "bandwidth is ODR/9, which rolls off inside the 80–300 Hz haptic band."
         ),
         bandwidth_hz=1344.0 / 9.0,
+        left_shift_bits=4,  # 12-bit sample in the top of a 16-bit word
     ),
     SensorModel.ADXL345: MemsSensorSpec(
         model=SensorModel.ADXL345,
         odr_hz=3200.0,
         resolution_bits=13,
-        sensitivity_mg_per_lsb=3.9,
+        full_scale_g=16,  # Full-Resolution keeps 3.9 mg/LSB at every range
+        mg_per_lsb_by_range=((2, 3.9), (4, 3.9), (8, 3.9), (16, 3.9)),
         mode="Full-Resolution (10–13 bit)",
         bandwidth_hz=1600.0,
+        notes=(
+            "The data format at 3,200 Hz differs from lower rates; check the Analog "
+            "Devices datasheet before writing the driver."
+        ),
     ),
     SensorModel.MPU6500: MemsSensorSpec(
         model=SensorModel.MPU6500,
         odr_hz=4000.0,
         resolution_bits=16,
-        sensitivity_mg_per_lsb=0.0,  # scale depends on configured full-scale range
+        full_scale_g=4,
+        mg_per_lsb_by_range=tuple((g, g * 1000.0 / 32768.0) for g in (2, 4, 8, 16)),
         mode="ACCEL_FCHOICE_B = 1 (DLPF bypassed)",
     ),
 }
@@ -238,11 +275,16 @@ PIEZO_ADC = PiezoAdcSpec()
 
 
 class MountingMode(StrEnum):
-    """The two validated mechanical mounting modes for the bare phone."""
+    """Mechanical mounting modes for the bare phone.
+
+    Values are stored in every take, so existing ones must never be renamed.
+    """
 
     #: Screen-down on microfibre over 20–30 mm open-cell foam. Audio/Video/Music.
     FACE_DOWN_FOAM = "face_down_foam"
-    #: Face-up across two split-foam blocks with an open air-gap recess. Typing/UI.
+    #: Screen-up on soft pads in the 3D-printed cradle. The planned main rig.
+    PRINTED_CRADLE = "printed_cradle"
+    #: Superseded by PRINTED_CRADLE; kept so that older takes still load.
     FACE_UP_SPLIT_CRADLE = "face_up_split_cradle"
     #: Comparison only — phone directly on the hard desk (bad, for reference).
     DIRECT_ON_DESK = "direct_on_desk"
@@ -254,7 +296,7 @@ class MountingModeSpec:
 
     mode: MountingMode
     summary: str
-    foam_thickness_mm: tuple[int, int]
+    foam_thickness_mm: tuple[int, int] | None  # None: not a foam mount
     used_for: tuple[str, ...]
 
 
@@ -268,6 +310,15 @@ MOUNTING_MODES: dict[MountingMode, MountingModeSpec] = {
         ),
         foam_thickness_mm=(20, 30),
         used_for=("audio", "video", "apple_music_haptics"),
+    ),
+    MountingMode.PRINTED_CRADLE: MountingModeSpec(
+        mode=MountingMode.PRINTED_CRADLE,
+        summary=(
+            "Screen-up in a 3D-printed cradle, floating on soft perimeter pads with no "
+            "hard contact; sensors hang in an open cavity under the lower rear glass."
+        ),
+        foam_thickness_mm=None,
+        used_for=("audio", "video", "apple_music_haptics", "interactive_typing", "ios_ui_events"),
     ),
     MountingMode.FACE_UP_SPLIT_CRADLE: MountingModeSpec(
         mode=MountingMode.FACE_UP_SPLIT_CRADLE,
@@ -311,3 +362,254 @@ class TargetBands:
 
 TARGETS = TargetBands()
 DEFAULT_MEMS: MemsSensorSpec = MEMS_PRESETS[SensorModel.LIS3DH]
+
+
+# --------------------------------------------------------------------------- #
+# Rig geometry (exported to docs/data/rig.json for the visualiser and the CAD)
+# --------------------------------------------------------------------------- #
+#
+# Every (x, y) below is in the *Apple frame*, in millimetres: looking at the rear
+# glass, x runs from the camera-side edge (0) to the far edge (78.07) and y from the
+# top (0) to the bottom (160.84). ``amh5.geometry`` converts to the scene frame.
+
+
+@dataclass(frozen=True)
+class Circle:
+    """A circle in the Apple frame."""
+
+    x_mm: float
+    y_mm: float
+    diameter_mm: float
+
+
+@dataclass(frozen=True)
+class Rect:
+    """An axis-aligned rectangle in the Apple frame."""
+
+    x_min_mm: float
+    y_min_mm: float
+    x_max_mm: float
+    y_max_mm: float
+
+    @classmethod
+    def centred(cls, x: float, y: float, width: float, height: float) -> Rect:
+        """Build a rectangle from its centre and size."""
+        return cls(x - width / 2, y - height / 2, x + width / 2, y + height / 2)
+
+
+@dataclass(frozen=True)
+class EdgeFeature:
+    """A button, switch or tray on a long edge, centred on the phone's depth."""
+
+    name: str
+    x_mm: float  # 0 or the phone width: which edge it sits on
+    y_mm: float
+    length_mm: float
+
+
+@dataclass(frozen=True)
+class PhoneGeometry:
+    """iPhone 14 Plus outside geometry.
+
+    Source: Apple's dimensional drawing dated 21/09/2022, sheets 1 to 3. The
+    Taptic Engine is the exception: it is scaled from Apple's repair photo, ±2 mm.
+    """
+
+    width_mm: float = 78.07
+    length_mm: float = 160.84
+    depth_mm: float = 7.80
+    glass_mm: tuple[float, float] = (75.97, 158.74)
+    display_mm: tuple[float, float] = (71.13, 153.90)
+    bezel_mm: float = 3.47
+    camera_plateau: Rect = Rect(1.28, 1.28, 36.57, 36.57)
+    camera_plateau_height_mm: float = 1.85  # above the rear glass
+    camera_lens_height_mm: float = 3.42  # above the rear glass
+    cameras: tuple[Circle, ...] = (Circle(12.55, 12.55, 14.38), Circle(25.30, 25.30, 14.38))
+    flash: Circle = Circle(26.97, 10.87, 6.28)
+    rear_mic: Circle = Circle(11.29, 26.56, 2.10)
+    edge_features: tuple[EdgeFeature, ...] = (
+        EdgeFeature("ring_silent_switch", 78.07, 31.98, 5.92),
+        EdgeFeature("volume_up", 78.07, 45.43, 11.84),
+        EdgeFeature("volume_down", 78.07, 59.63, 11.84),
+        EdgeFeature("sim_tray", 78.07, 110.70, 15.94),
+        EdgeFeature("side_button", 0.0, 52.53, 18.34),
+    )
+    # Bottom edge. Apple measures these from the far edge; here x = 78.07 - value.
+    lightning_x_mm: tuple[float, float] = (34.81, 43.26)  # symmetric either way
+    lightning_keepout_mm: tuple[float, float, float] = (13.65, 6.85, 14.0)  # w, h, outward
+    bottom_port_diameter_mm: float = 1.53
+    bottom_ports_mic_x_mm: tuple[float, float, int] = (49.61, 57.91, 4)  # first, last, count
+    bottom_ports_speaker_x_mm: tuple[float, float, int] = (15.65, 28.45, 6)
+    bottom_screws_x_mm: tuple[float, float] = (32.64, 45.43)
+    taptic_engine: Rect = Rect.centred(65.0, 130.5, 15.0, 16.0)
+
+
+class Material(StrEnum):
+    """What a keep-out zone forbids."""
+
+    METAL = "metal"  # any metal or other conductive material
+    MAGNETIC = "magnetic"  # magnets and permeable metal such as steel
+
+
+@dataclass(frozen=True)
+class KeepOut:
+    """One of Apple's keep-out zones. Written for cases; breaking one weakens radio
+    or compass performance but does not harm the phone."""
+
+    name: str
+    shape: Rect | Circle
+    forbids: tuple[Material, ...]
+
+
+PHONE = PhoneGeometry()
+
+_METAL = (Material.METAL,)
+_MAGNETIC = (Material.MAGNETIC,)
+
+#: Sheets 2 and 3 of Apple's drawing. The side-wall zone is SIDE_WALL_KEEPOUT_Y_MM.
+KEEP_OUTS: tuple[KeepOut, ...] = (
+    KeepOut("bottom_band", Rect(0, 146.84, 78.07, 160.84), _METAL),
+    KeepOut("bottom_corner_camera_side", Rect(0, 130.01, 14.00, 160.84), _METAL),
+    KeepOut("bottom_corner_far_side", Rect(64.07, 130.71, 78.07, 160.84), _METAL),
+    KeepOut("top_band", Rect(0, 0, 78.07, 15.97), _METAL),
+    KeepOut("top_corner_camera_side", Rect(0, 0, 14.00, 35.53), _METAL),
+    KeepOut("top_corner_far_side", Rect(64.07, 0, 78.07, 25.84), _METAL),
+    KeepOut("magsafe_inner", Circle(39.04, 80.42, 57.50), (Material.METAL, Material.MAGNETIC)),
+    # Above y = 115.52 this zone spans the full width; its top edge is not dimensioned.
+    KeepOut("magsafe_surround", Circle(39.04, 80.42, 2 * 52.49), _MAGNETIC),
+    KeepOut("camera_block", Rect(0, 0, 36.57, 36.57), _MAGNETIC),
+    KeepOut("compass", Circle(66.36, 9.88, 6.0), _MAGNETIC),  # size read off, not dimensioned
+    KeepOut("patch_1", Rect.centred(43.43, 18.15, 12.52, 7.52), _METAL),
+    KeepOut("patch_2", Rect.centred(57.03, 16.04, 9.40, 13.22), _METAL),
+    KeepOut("patch_3", Rect.centred(59.45, 34.05, 26.87, 10.05), _METAL),
+)
+
+#: Side wall on the side-button edge (x = 0): no metal between these y values.
+SIDE_WALL_KEEPOUT_Y_MM: tuple[float, float] = (103.09 - 12.55, 103.09 + 12.55)
+
+
+@dataclass(frozen=True)
+class PartSpec:
+    """A real part of the rig. ``size_mm`` is (length, width, height)."""
+
+    name: str
+    size_mm: tuple[float, float, float] | None  # None: measure the real part
+    mass_g: float | None = None
+    #: True once the part in hand has been measured with callipers.
+    measured: bool = False
+    notes: str = ""
+
+
+PARTS: dict[str, PartSpec] = {
+    "esp32": PartSpec("ESP32-S3-DevKitC-1", (62.74, 25.40, 1.6), notes="Header rows 22.86 apart"),
+    "breadboard": PartSpec("830-point breadboard", (165.1, 54.6, 8.5), notes="63 rows"),
+    "adxl345": PartSpec("ADXL345 breakout (Adafruit 1231)", (25.0, 19.0, 3.1), 1.27),
+    "lis3dh": PartSpec("LIS3DH breakout (Adafruit 2809)", (20.6, 20.3, 2.6), 1.5),
+    "piezo": PartSpec("Piezo disc (Murata 7BB-27-4 class)", (27.0, 27.0, 0.54)),
+    "c1": PartSpec("1 µF film capacitor (WIMA MKS2 class)", (7.2, 5.0, 10.0), notes="5.0 pitch"),
+    "schottky": PartSpec("1N5819 (DO-41)", (5.2, 2.7, 2.7)),
+    "resistor": PartSpec("1/4 W resistor", None),
+    "trs_plug": PartSpec("3.5 mm TRS screw-terminal plug", None),
+    "soundcard": PartSpec("USB sound card", None),
+    "lightning_adapter": PartSpec("Lightning to 3.5 mm adapter", None),
+}
+
+BREADBOARD_PITCH_MM: float = 2.54
+
+
+@dataclass(frozen=True)
+class SensorPlacement:
+    """Where the sensors sit on the rear glass, as their full envelopes."""
+
+    name: str
+    mems: Rect
+    piezo: Circle
+    notes: str = ""
+
+
+#: Default placement: clear of every no-metal zone. Its parts do lie inside the
+#: MagSafe surround, so nothing on them may be steel or magnetic.
+PLACEMENT_A = SensorPlacement(
+    name="A",
+    mems=Rect.centred(54.0, 124.5, 19.0, 25.0),
+    piezo=Circle(29.0, 125.0, 27.0),
+    notes="27 mm piezo only: a 35 mm disc does not fit beside the MEMS board.",
+)
+
+
+@dataclass(frozen=True)
+class CradleSpec:
+    """Starting parameters of the printed cradle. All are to be tuned, none is final."""
+
+    wall_gap_mm: float = 5.0  # phone frame to wall, filled by soft pads
+    wall_mm: float = 3.0
+    floor_mm: float = 3.0
+    cavity_depth_mm: float = 15.0  # below the rear glass
+    min_clearance_mm: float = 5.0  # sensors and wires to shell and pads
+    camera_pocket_mm: tuple[float, float] = (38.0, 38.0)
+    #: 5 mm clear of Placement A on every side.
+    sensor_cavity: Rect = Rect(10.5, 106.5, 68.5, 143.5)
+    button_scallop_y_mm: tuple[float, float] = (26.0, 68.0)  # edge x = 78.07
+    side_button_scallop_y_mm: tuple[float, float] = (40.0, 65.0)  # edge x = 0
+    electronics_bay_width_mm: float = 41.0
+    pad_resonance_hz: tuple[float, float] = (15.0, 25.0)
+
+    @property
+    def bay_outside_mm(self) -> tuple[float, float]:
+        """Outside (length, width) of the phone bay."""
+        margin = 2 * (self.wall_gap_mm + self.wall_mm)
+        return (PHONE.length_mm + margin, PHONE.width_mm + margin)
+
+    @property
+    def height_mm(self) -> float:
+        """Overall height with the walls level with the front glass."""
+        return self.floor_mm + self.cavity_depth_mm + PHONE.depth_mm
+
+
+CRADLE = CradleSpec()
+
+
+# --------------------------------------------------------------------------- #
+# Connections (exported to docs/data/netlist.json)
+# --------------------------------------------------------------------------- #
+
+#: ESP32-S3-DevKitC-1 v1.1 headers, pin 1 first (Espressif user guide). With the
+#: antenna at the top, J1 is the left header.
+ESP32_HEADERS: dict[str, tuple[str, ...]] = {
+    "J1": tuple("3V3 3V3 RST 4 5 6 7 15 16 17 18 8 3 46 9 10 11 12 13 14 5V G".split()),
+    "J3": tuple("G TX RX 1 2 42 41 40 39 38 37 36 35 0 45 48 47 21 20 19 G G".split()),
+}
+
+
+@dataclass(frozen=True)
+class Net:
+    """One connection. Endpoints are ``part.pin``."""
+
+    name: str
+    path: str  # "A", "B", "C" or "audio"
+    ends: tuple[str, ...]
+    colour: str
+
+
+#: Path B and Path C are alternatives: one piezo must never feed both at once.
+NETLIST: tuple[Net, ...] = (
+    Net("3V3", "A", ("esp32.J1-1", "mems.VIN"), "red"),
+    Net("GND", "A", ("esp32.J1-22", "mems.GND"), "black"),
+    Net("SCK", "A", ("esp32.J1-18", "mems.SCL"), "orange"),
+    Net("MOSI", "A", ("esp32.J1-17", "mems.SDA"), "blue"),
+    Net("MISO", "A", ("esp32.J1-19", "mems.SDO"), "green"),
+    Net("CS", "A", ("esp32.J1-16", "mems.CS"), "purple"),
+    Net("USB_DATA", "A", ("esp32.USB", "laptop.USB"), "cable"),
+    Net("PIEZO+", "B", ("piezo.ceramic", "r1.1", "c1.1"), "red"),
+    Net("PIEZO-", "B", ("piezo.brass", "r1.2", "trs.sleeve"), "black"),
+    Net("MIC", "B", ("c1.2", "trs.tip"), "white"),
+    Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB"), "cable"),
+    Net("NODE_A", "C", ("piezo.ceramic", "r2.2", "r3.1", "r4.1"), "red"),
+    Net("ADC", "C", ("r4.2", "d1.anode", "d2.cathode", "esp32.J1-4"), "yellow"),
+    Net("3V3_C", "C", ("esp32.J1-2", "r2.1", "d1.cathode"), "red"),
+    Net("GND_C", "C", ("esp32.J1-22", "piezo.brass", "r3.2", "d2.anode"), "black"),
+    Net("AUDIO_OUT", "audio", ("phone.lightning", "lightning_adapter.plug"), "cable"),
+)
+
+#: Pins that must be marked as hazards wherever the board is drawn.
+HAZARD_PINS: dict[str, str] = {"esp32.J1-21": "5V: never connect. Directly beside GND."}

@@ -61,9 +61,10 @@ class CaptureSession:
         return self.config.output_root / self.config.take_id
 
     def build_metadata(self) -> TakeMetadata:
-        """Create the metadata record for this take from the session config."""
-        return TakeMetadata(
-            take_id=self.config.take_id,
+        """Create the metadata record from the session config and the MEMS sensor in use."""
+        return TakeMetadata.for_sensor(
+            self.config.take_id,
+            self.mems_reader.config.sensor,
             mounting_mode=self.config.mounting_mode,
             stimulus=self.config.stimulus,
             stillness_baseline_s=self.config.stillness_baseline_s,

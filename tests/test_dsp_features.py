@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from amh5.dsp.calibration import (
     calibrate_stillness,
     estimate_gravity_vector,
+    orientation_error_deg,
     remove_gravity,
 )
 from amh5.dsp.features import (
@@ -14,6 +16,7 @@ from amh5.dsp.features import (
     detect_onsets,
     extract_targets,
     hilbert_envelope,
+    instantaneous_frequency,
     spectral_centroid,
 )
 
@@ -143,3 +146,28 @@ def test_extract_targets_bundle() -> None:
     assert 0.0 <= targets.sharpness.min() <= targets.sharpness.max() <= 1.0
     assert targets.onset_indices.size >= 1
     assert np.all(targets.onset_times >= 0.0)
+
+
+def test_three_axis_features_match_the_single_axis_ones() -> None:
+    """A tone along any one direction must not be rectified into its harmonics."""
+    fs = 3200.0
+    t = np.arange(int(fs)) / fs
+    tone = np.sin(2 * np.pi * 150 * t)
+    direction = np.array([0.8, 0.0, 0.6])
+    for accel in (np.column_stack([tone, 0 * tone, 0 * tone]), tone[:, None] * direction):
+        single, multi = extract_targets(tone, fs), extract_targets(accel, fs)
+        np.testing.assert_allclose(multi.sharpness, single.sharpness, atol=1e-6)
+        np.testing.assert_allclose(multi.intensity, single.intensity, atol=1e-6)
+    inst = instantaneous_frequency(tone[:, None] * direction, fs)
+    assert np.median(inst) == pytest.approx(150, abs=0.5)
+
+
+def test_orientation_check_finds_a_flipped_sensor() -> None:
+    # Sensor face-down on the rear glass of a screen-up phone: X kept, Y and Z flipped.
+    flipped = ((1, 0, 0), (0, -1, 0), (0, 0, -1))
+    gravity = np.array([0.0, 0.0, -1.0])
+    assert orientation_error_deg(gravity, flipped, screen_up=True) == pytest.approx(0)
+    assert orientation_error_deg(gravity, np.eye(3), screen_up=True) == pytest.approx(180)
+    assert orientation_error_deg(gravity, np.eye(3), screen_up=False) == pytest.approx(0)
+    with pytest.raises(ValueError, match="reflection"):
+        orientation_error_deg(gravity, np.diag([1, 1, -1]), screen_up=True)

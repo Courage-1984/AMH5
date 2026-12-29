@@ -1,0 +1,573 @@
+{
+  "device": {
+    "name": "iPhone 14 Plus",
+    "length_mm": 160.8,
+    "width_mm": 78.1,
+    "depth_mm": 7.8,
+    "mass_g": 203.0,
+    "port": "Lightning",
+    "front": "Ceramic Shield",
+    "rear": "flat rear glass",
+    "magsafe": true,
+    "camera_bump": "top-left dual camera bump"
+  },
+  "taptic": {
+    "actuator_type": "LRA (Linear Resonant Actuator)",
+    "location": "lower right viewed from the rear, centre ~30 mm above the bottom edge",
+    "primary_axis": "X",
+    "resonance_min_hz": 110.0,
+    "resonance_max_hz": 170.0,
+    "core_haptics_min_hz": 80.0,
+    "core_haptics_max_hz": 300.0
+  },
+  "phone": {
+    "width_mm": 78.07,
+    "length_mm": 160.84,
+    "depth_mm": 7.8,
+    "glass_mm": [
+      75.97,
+      158.74
+    ],
+    "display_mm": [
+      71.13,
+      153.9
+    ],
+    "bezel_mm": 3.47,
+    "camera_plateau": {
+      "x_min_mm": 1.28,
+      "y_min_mm": 1.28,
+      "x_max_mm": 36.57,
+      "y_max_mm": 36.57
+    },
+    "camera_plateau_height_mm": 1.85,
+    "camera_lens_height_mm": 3.42,
+    "cameras": [
+      {
+        "x_mm": 12.55,
+        "y_mm": 12.55,
+        "diameter_mm": 14.38
+      },
+      {
+        "x_mm": 25.3,
+        "y_mm": 25.3,
+        "diameter_mm": 14.38
+      }
+    ],
+    "flash": {
+      "x_mm": 26.97,
+      "y_mm": 10.87,
+      "diameter_mm": 6.28
+    },
+    "rear_mic": {
+      "x_mm": 11.29,
+      "y_mm": 26.56,
+      "diameter_mm": 2.1
+    },
+    "edge_features": [
+      {
+        "name": "ring_silent_switch",
+        "x_mm": 78.07,
+        "y_mm": 31.98,
+        "length_mm": 5.92
+      },
+      {
+        "name": "volume_up",
+        "x_mm": 78.07,
+        "y_mm": 45.43,
+        "length_mm": 11.84
+      },
+      {
+        "name": "volume_down",
+        "x_mm": 78.07,
+        "y_mm": 59.63,
+        "length_mm": 11.84
+      },
+      {
+        "name": "sim_tray",
+        "x_mm": 78.07,
+        "y_mm": 110.7,
+        "length_mm": 15.94
+      },
+      {
+        "name": "side_button",
+        "x_mm": 0.0,
+        "y_mm": 52.53,
+        "length_mm": 18.34
+      }
+    ],
+    "lightning_x_mm": [
+      34.81,
+      43.26
+    ],
+    "lightning_keepout_mm": [
+      13.65,
+      6.85,
+      14.0
+    ],
+    "bottom_port_diameter_mm": 1.53,
+    "bottom_ports_mic_x_mm": [
+      49.61,
+      57.91,
+      4
+    ],
+    "bottom_ports_speaker_x_mm": [
+      15.65,
+      28.45,
+      6
+    ],
+    "bottom_screws_x_mm": [
+      32.64,
+      45.43
+    ],
+    "taptic_engine": {
+      "x_min_mm": 57.5,
+      "y_min_mm": 122.5,
+      "x_max_mm": 72.5,
+      "y_max_mm": 138.5
+    }
+  },
+  "keep_outs": [
+    {
+      "name": "bottom_band",
+      "shape": {
+        "x_min_mm": 0,
+        "y_min_mm": 146.84,
+        "x_max_mm": 78.07,
+        "y_max_mm": 160.84
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "bottom_corner_camera_side",
+      "shape": {
+        "x_min_mm": 0,
+        "y_min_mm": 130.01,
+        "x_max_mm": 14.0,
+        "y_max_mm": 160.84
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "bottom_corner_far_side",
+      "shape": {
+        "x_min_mm": 64.07,
+        "y_min_mm": 130.71,
+        "x_max_mm": 78.07,
+        "y_max_mm": 160.84
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "top_band",
+      "shape": {
+        "x_min_mm": 0,
+        "y_min_mm": 0,
+        "x_max_mm": 78.07,
+        "y_max_mm": 15.97
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "top_corner_camera_side",
+      "shape": {
+        "x_min_mm": 0,
+        "y_min_mm": 0,
+        "x_max_mm": 14.0,
+        "y_max_mm": 35.53
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "top_corner_far_side",
+      "shape": {
+        "x_min_mm": 64.07,
+        "y_min_mm": 0,
+        "x_max_mm": 78.07,
+        "y_max_mm": 25.84
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "magsafe_inner",
+      "shape": {
+        "x_mm": 39.04,
+        "y_mm": 80.42,
+        "diameter_mm": 57.5
+      },
+      "forbids": [
+        "metal",
+        "magnetic"
+      ]
+    },
+    {
+      "name": "magsafe_surround",
+      "shape": {
+        "x_mm": 39.04,
+        "y_mm": 80.42,
+        "diameter_mm": 104.98
+      },
+      "forbids": [
+        "magnetic"
+      ]
+    },
+    {
+      "name": "camera_block",
+      "shape": {
+        "x_min_mm": 0,
+        "y_min_mm": 0,
+        "x_max_mm": 36.57,
+        "y_max_mm": 36.57
+      },
+      "forbids": [
+        "magnetic"
+      ]
+    },
+    {
+      "name": "compass",
+      "shape": {
+        "x_mm": 66.36,
+        "y_mm": 9.88,
+        "diameter_mm": 6.0
+      },
+      "forbids": [
+        "magnetic"
+      ]
+    },
+    {
+      "name": "patch_1",
+      "shape": {
+        "x_min_mm": 37.17,
+        "y_min_mm": 14.389999999999999,
+        "x_max_mm": 49.69,
+        "y_max_mm": 21.909999999999997
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "patch_2",
+      "shape": {
+        "x_min_mm": 52.33,
+        "y_min_mm": 9.43,
+        "x_max_mm": 61.730000000000004,
+        "y_max_mm": 22.65
+      },
+      "forbids": [
+        "metal"
+      ]
+    },
+    {
+      "name": "patch_3",
+      "shape": {
+        "x_min_mm": 46.015,
+        "y_min_mm": 29.025,
+        "x_max_mm": 72.885,
+        "y_max_mm": 39.074999999999996
+      },
+      "forbids": [
+        "metal"
+      ]
+    }
+  ],
+  "side_wall_keepout_y_mm": [
+    90.54,
+    115.64
+  ],
+  "parts": {
+    "esp32": {
+      "name": "ESP32-S3-DevKitC-1",
+      "size_mm": [
+        62.74,
+        25.4,
+        1.6
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "Header rows 22.86 apart"
+    },
+    "breadboard": {
+      "name": "830-point breadboard",
+      "size_mm": [
+        165.1,
+        54.6,
+        8.5
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "63 rows"
+    },
+    "adxl345": {
+      "name": "ADXL345 breakout (Adafruit 1231)",
+      "size_mm": [
+        25.0,
+        19.0,
+        3.1
+      ],
+      "mass_g": 1.27,
+      "measured": false,
+      "notes": ""
+    },
+    "lis3dh": {
+      "name": "LIS3DH breakout (Adafruit 2809)",
+      "size_mm": [
+        20.6,
+        20.3,
+        2.6
+      ],
+      "mass_g": 1.5,
+      "measured": false,
+      "notes": ""
+    },
+    "piezo": {
+      "name": "Piezo disc (Murata 7BB-27-4 class)",
+      "size_mm": [
+        27.0,
+        27.0,
+        0.54
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "c1": {
+      "name": "1 µF film capacitor (WIMA MKS2 class)",
+      "size_mm": [
+        7.2,
+        5.0,
+        10.0
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "5.0 pitch"
+    },
+    "schottky": {
+      "name": "1N5819 (DO-41)",
+      "size_mm": [
+        5.2,
+        2.7,
+        2.7
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "resistor": {
+      "name": "1/4 W resistor",
+      "size_mm": null,
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "trs_plug": {
+      "name": "3.5 mm TRS screw-terminal plug",
+      "size_mm": null,
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "soundcard": {
+      "name": "USB sound card",
+      "size_mm": null,
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "lightning_adapter": {
+      "name": "Lightning to 3.5 mm adapter",
+      "size_mm": null,
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    }
+  },
+  "breadboard_pitch_mm": 2.54,
+  "placement": {
+    "name": "A",
+    "mems": {
+      "x_min_mm": 44.5,
+      "y_min_mm": 112.0,
+      "x_max_mm": 63.5,
+      "y_max_mm": 137.0
+    },
+    "piezo": {
+      "x_mm": 29.0,
+      "y_mm": 125.0,
+      "diameter_mm": 27.0
+    },
+    "notes": "27 mm piezo only: a 35 mm disc does not fit beside the MEMS board."
+  },
+  "cradle": {
+    "wall_gap_mm": 5.0,
+    "wall_mm": 3.0,
+    "floor_mm": 3.0,
+    "cavity_depth_mm": 15.0,
+    "min_clearance_mm": 5.0,
+    "camera_pocket_mm": [
+      38.0,
+      38.0
+    ],
+    "sensor_cavity": {
+      "x_min_mm": 10.5,
+      "y_min_mm": 106.5,
+      "x_max_mm": 68.5,
+      "y_max_mm": 143.5
+    },
+    "button_scallop_y_mm": [
+      26.0,
+      68.0
+    ],
+    "side_button_scallop_y_mm": [
+      40.0,
+      65.0
+    ],
+    "electronics_bay_width_mm": 41.0,
+    "pad_resonance_hz": [
+      15.0,
+      25.0
+    ],
+    "bay_outside_mm": [
+      176.84,
+      94.07
+    ],
+    "height_mm": 25.8
+  },
+  "sensors": {
+    "LIS3DH": {
+      "odr_hz": 1344.0,
+      "bandwidth_hz": 149.33333333333334,
+      "resolution_bits": 12,
+      "full_scale_g": 4,
+      "sensitivity_mg_per_lsb": 2.0,
+      "mode": "12-bit High-Resolution"
+    },
+    "ADXL345": {
+      "odr_hz": 3200.0,
+      "bandwidth_hz": 1600.0,
+      "resolution_bits": 13,
+      "full_scale_g": 16,
+      "sensitivity_mg_per_lsb": 3.9,
+      "mode": "Full-Resolution (10–13 bit)"
+    },
+    "MPU-6500": {
+      "odr_hz": 4000.0,
+      "bandwidth_hz": null,
+      "resolution_bits": 16,
+      "full_scale_g": 4,
+      "sensitivity_mg_per_lsb": 0.1220703125,
+      "mode": "ACCEL_FCHOICE_B = 1 (DLPF bypassed)"
+    }
+  },
+  "default_sensor": "LIS3DH",
+  "esp32_pins": {
+    "cs": 10,
+    "mosi": 11,
+    "sck": 12,
+    "miso": 13,
+    "logic_voltage": 3.3,
+    "bus": "SPI2",
+    "reserved_psram": [
+      35,
+      36,
+      37
+    ],
+    "reserved_strapping": [
+      0,
+      3,
+      45,
+      46
+    ]
+  },
+  "piezo_audio": {
+    "disc_diameter_mm": [
+      27,
+      35
+    ],
+    "parallel_load_ohms": 1000000.0,
+    "dc_block_uf": 1.0,
+    "tip": "signal (via 1 µF cap)",
+    "ring": "N/C",
+    "sleeve": "ground",
+    "sound_card_input_ohms": 2200.0,
+    "sample_rate_hz": 48000,
+    "bit_depth": 16,
+    "role": "48 kHz transient / onset contact microphone"
+  },
+  "piezo_adc": {
+    "adc_gpio": 4,
+    "bias_resistor_ohms": 1000000.0,
+    "bias_voltage": 1.65,
+    "highpass_cutoff_hz": 19.0,
+    "series_resistor_ohms": 10000.0,
+    "clamp_diodes": [
+      "1N5819",
+      "BAT54S"
+    ],
+    "clamp_rails": [
+      "3V3",
+      "GND"
+    ]
+  },
+  "mounting_modes": {
+    "face_down_foam": {
+      "mode": "face_down_foam",
+      "summary": "Screen down on a clean microfibre cloth over 20–30 mm open-cell acoustic foam; sensors on lower rear glass directly over the Taptic Engine (below the MagSafe ring).",
+      "foam_thickness_mm": [
+        20,
+        30
+      ],
+      "used_for": [
+        "audio",
+        "video",
+        "apple_music_haptics"
+      ]
+    },
+    "printed_cradle": {
+      "mode": "printed_cradle",
+      "summary": "Screen-up in a 3D-printed cradle, floating on soft perimeter pads with no hard contact; sensors hang in an open cavity under the lower rear glass.",
+      "foam_thickness_mm": null,
+      "used_for": [
+        "audio",
+        "video",
+        "apple_music_haptics",
+        "interactive_typing",
+        "ios_ui_events"
+      ]
+    },
+    "face_up_split_cradle": {
+      "mode": "face_up_split_cradle",
+      "summary": "Face-up across two 25–30 mm open-cell foam support blocks (top and bottom edges) leaving an open air-gap recess under the lower rear glass so rear-mounted sensors hang freely while the screen stays unobstructed.",
+      "foam_thickness_mm": [
+        25,
+        30
+      ],
+      "used_for": [
+        "interactive_typing",
+        "ios_ui_events"
+      ]
+    },
+    "direct_on_desk": {
+      "mode": "direct_on_desk",
+      "summary": "Phone directly on a hard desk — BAD; desk chatter and damping. Comparison only.",
+      "foam_thickness_mm": [
+        0,
+        0
+      ],
+      "used_for": [
+        "comparison_only"
+      ]
+    }
+  }
+}

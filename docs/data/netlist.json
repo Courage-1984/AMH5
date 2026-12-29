@@ -1,0 +1,210 @@
+{
+  "esp32_headers": {
+    "J1": [
+      "3V3",
+      "3V3",
+      "RST",
+      "4",
+      "5",
+      "6",
+      "7",
+      "15",
+      "16",
+      "17",
+      "18",
+      "8",
+      "3",
+      "46",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "5V",
+      "G"
+    ],
+    "J3": [
+      "G",
+      "TX",
+      "RX",
+      "1",
+      "2",
+      "42",
+      "41",
+      "40",
+      "39",
+      "38",
+      "37",
+      "36",
+      "35",
+      "0",
+      "45",
+      "48",
+      "47",
+      "21",
+      "20",
+      "19",
+      "G",
+      "G"
+    ]
+  },
+  "nets": [
+    {
+      "name": "3V3",
+      "path": "A",
+      "ends": [
+        "esp32.J1-1",
+        "mems.VIN"
+      ],
+      "colour": "red"
+    },
+    {
+      "name": "GND",
+      "path": "A",
+      "ends": [
+        "esp32.J1-22",
+        "mems.GND"
+      ],
+      "colour": "black"
+    },
+    {
+      "name": "SCK",
+      "path": "A",
+      "ends": [
+        "esp32.J1-18",
+        "mems.SCL"
+      ],
+      "colour": "orange"
+    },
+    {
+      "name": "MOSI",
+      "path": "A",
+      "ends": [
+        "esp32.J1-17",
+        "mems.SDA"
+      ],
+      "colour": "blue"
+    },
+    {
+      "name": "MISO",
+      "path": "A",
+      "ends": [
+        "esp32.J1-19",
+        "mems.SDO"
+      ],
+      "colour": "green"
+    },
+    {
+      "name": "CS",
+      "path": "A",
+      "ends": [
+        "esp32.J1-16",
+        "mems.CS"
+      ],
+      "colour": "purple"
+    },
+    {
+      "name": "USB_DATA",
+      "path": "A",
+      "ends": [
+        "esp32.USB",
+        "laptop.USB"
+      ],
+      "colour": "cable"
+    },
+    {
+      "name": "PIEZO+",
+      "path": "B",
+      "ends": [
+        "piezo.ceramic",
+        "r1.1",
+        "c1.1"
+      ],
+      "colour": "red"
+    },
+    {
+      "name": "PIEZO-",
+      "path": "B",
+      "ends": [
+        "piezo.brass",
+        "r1.2",
+        "trs.sleeve"
+      ],
+      "colour": "black"
+    },
+    {
+      "name": "MIC",
+      "path": "B",
+      "ends": [
+        "c1.2",
+        "trs.tip"
+      ],
+      "colour": "white"
+    },
+    {
+      "name": "USB_AUDIO",
+      "path": "B",
+      "ends": [
+        "soundcard.USB",
+        "laptop.USB"
+      ],
+      "colour": "cable"
+    },
+    {
+      "name": "NODE_A",
+      "path": "C",
+      "ends": [
+        "piezo.ceramic",
+        "r2.2",
+        "r3.1",
+        "r4.1"
+      ],
+      "colour": "red"
+    },
+    {
+      "name": "ADC",
+      "path": "C",
+      "ends": [
+        "r4.2",
+        "d1.anode",
+        "d2.cathode",
+        "esp32.J1-4"
+      ],
+      "colour": "yellow"
+    },
+    {
+      "name": "3V3_C",
+      "path": "C",
+      "ends": [
+        "esp32.J1-2",
+        "r2.1",
+        "d1.cathode"
+      ],
+      "colour": "red"
+    },
+    {
+      "name": "GND_C",
+      "path": "C",
+      "ends": [
+        "esp32.J1-22",
+        "piezo.brass",
+        "r3.2",
+        "d2.anode"
+      ],
+      "colour": "black"
+    },
+    {
+      "name": "AUDIO_OUT",
+      "path": "audio",
+      "ends": [
+        "phone.lightning",
+        "lightning_adapter.plug"
+      ],
+      "colour": "cable"
+    }
+  ],
+  "hazard_pins": {
+    "esp32.J1-21": "5V: never connect. Directly beside GND."
+  }
+}

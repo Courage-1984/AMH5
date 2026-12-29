@@ -38,11 +38,14 @@
 #define AMH5_FRAME_MAGIC 0xA3D5u
 
 /*
- * One streamed sample frame (little-endian, packed = 18 bytes):
+ * One streamed sample frame (little-endian, packed = 16 bytes):
  *   magic  : uint16  frame sync word (AMH5_FRAME_MAGIC)
  *   seq    : uint32  monotonic counter (host-side drop detection)
  *   micros : uint32  ESP32 micros() timestamp
- *   ax,ay,az : int16 raw acceleration counts (sensor-native LSB)
+ *   ax,ay,az : int16 right-justified acceleration counts
+ *
+ * The LIS3DH left-justifies samples in its 16-bit registers: pass them through
+ * amh5RightJustify(raw, AMH5_LIS3DH_SHIFT) before sending. The host never shifts.
  */
 #pragma pack(push, 1)
 typedef struct {
@@ -54,5 +57,15 @@ typedef struct {
   int16_t az;
 } AMH5Frame;
 #pragma pack(pop)
+
+/* Bits by which each sensor left-justifies a sample; must match left_shift_bits
+ * in src/amh5/config.py. The ADXL345 is right-justified by default. */
+#define AMH5_LIS3DH_SHIFT 4 /* 12-bit High-Resolution mode */
+#define AMH5_ADXL345_SHIFT 0
+
+/* Arithmetic shift down that keeps the sign. */
+static inline int16_t amh5RightJustify(int16_t raw, uint8_t shift) {
+  return (int16_t)(raw >> shift);
+}
 
 #endif /* AMH5_PINS_H */

@@ -19,6 +19,7 @@ __all__ = [
     "estimate_gravity_vector",
     "remove_gravity",
     "calibrate_stillness",
+    "orientation_error_deg",
 ]
 
 
@@ -121,3 +122,34 @@ def calibrate_stillness(
         baseline_samples=n,
     )
     return calibrated, result
+
+
+def orientation_error_deg(
+    gravity: NDArray[np.floating],
+    sensor_to_phone: NDArray[np.floating] | tuple[tuple[float, ...], ...],
+    *,
+    screen_up: bool,
+) -> float:
+    """Angle between measured gravity and what the mount implies, in degrees.
+
+    At rest an accelerometer reads +1 g along whichever axis points up. In the phone
+    frame (X width, Y length, Z out of the screen) that is +Z screen-up and -Z
+    screen-down. A large error means the stored rotation matrix is wrong. Turning the
+    sensor about the vertical cannot be detected this way.
+
+    Args:
+        gravity: Gravity vector in the sensor frame, from the stillness baseline.
+        sensor_to_phone: 3x3 rotation taking sensor axes to phone axes.
+        screen_up: Whether the phone lies screen-up.
+    """
+    rotation = np.asarray(sensor_to_phone, dtype=np.float64)
+    if rotation.shape != (3, 3) or not np.allclose(rotation @ rotation.T, np.eye(3), atol=1e-3):
+        raise ValueError("sensor_to_phone must be a 3x3 rotation matrix")
+    if np.linalg.det(rotation) < 0:
+        raise ValueError("sensor_to_phone is a reflection, not a rotation")
+    up = rotation @ np.asarray(gravity, dtype=np.float64)
+    norm = np.linalg.norm(up)
+    if norm == 0:
+        raise ValueError("gravity vector is zero")
+    cosine = up[2] / norm * (1.0 if screen_up else -1.0)
+    return float(np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0))))

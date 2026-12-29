@@ -1,0 +1,186 @@
+// Inspector text for every part. Hardware numbers come from config.py via data.js.
+import { rig, netlist } from './data.js';
+
+const { device, taptic, sensors, esp32_pins: pins } = rig;
+const lra = rig.phone.taptic_engine;
+const lraFromBottom = Math.round(rig.phone.length_mm - (lra.y_min_mm + lra.y_max_mm) / 2);
+const [foamMin, foamMax] = rig.mounting_modes.face_down_foam.foam_thickness_mm;
+export const FOAM_MM = (foamMin + foamMax) / 2;
+export const PHONE_SIZE = `${device.length_mm} × ${device.width_mm} × ${device.depth_mm.toFixed(2)}`;
+const BAND = `${taptic.core_haptics_min_hz}–${taptic.core_haptics_max_hz} Hz`;
+
+const khz = (hz) => `${hz / 1000} kHz`;
+function describeSensor(model) {
+  const s = sensors[model];
+  const bandwidth = s.bandwidth_hz === null ? 'bandwidth unconfirmed'
+    : `${s.bandwidth_hz >= 1000 ? khz(s.bandwidth_hz) : `only ~${Math.round(s.bandwidth_hz)} Hz`} bandwidth`;
+  return `${model}: ${khz(s.odr_hz)}, ±${s.full_scale_g} g at ${Number(s.sensitivity_mg_per_lsb.toFixed(3))} mg/LSB, ${bandwidth}`;
+}
+
+// 'esp32.J1-18' -> the silkscreen name of that header pin.
+function espPinName(end) {
+  const [header, number] = end.split('.')[1].split('-');
+  const name = netlist.esp32_headers[header][Number(number) - 1];
+  return /^\d+$/.test(name) ? `GPIO ${name}` : name === 'G' ? 'GND' : name;
+}
+function describeNet(name, memsLabel) {
+  const end = netlist.nets.find((n) => n.name === name).ends.find((e) => e.startsWith('esp32.'));
+  return `ESP32-S3 [${espPinName(end)}, ${end.split('.')[1]}]  <-->  MEMS [${memsLabel}]`;
+}
+
+export const COMPONENT_DB = {
+  desk: {
+    name: 'Solid Workbench Desk',
+    path: 'mech', badge: 'Mechanical',
+    role: 'Rigid reference work surface with a millimetre calibration grid. Resting the bare phone directly on a solid desk dumps Taptic energy into the table and adds high-frequency bounce chatter — use it only as the "bad" comparison.',
+    spec: 'Surface: rigid matte slate\nGrid: 10 mm major / 2 mm minor',
+    safety: 'Never capture real haptics directly on a hard desk — always isolate the phone on soft open-cell foam.'
+  },
+  foam: {
+    name: `Open-Cell Acoustic Foam (${FOAM_MM} mm)`,
+    path: 'mech', badge: 'Mechanical',
+    role: 'Mechanically decouples the bare iPhone 14 Plus from the desk so the Taptic Engine (LRA) can vibrate freely without dumping energy into the table or bouncing.',
+    spec: `Material: soft open-cell packaging/acoustic foam\nThickness: ${foamMin}–${foamMax} mm (${FOAM_MM} mm modelled)\nMode 1: one block under the screen`,
+    safety: 'Do NOT use hard closed-cell EVA foam — it behaves like a solid block and corrupts low-frequency readings.'
+  },
+  cloth: {
+    name: 'Microfibre Cloth (Screen Protector)',
+    path: 'mech', badge: 'Mode 1',
+    role: 'Clean, lint-free microfibre layer between the Ceramic Shield screen and the foam in Mode 1 (face-down), protecting the glass without adding mechanical damping.',
+    spec: 'Placement: over the foam, under the screen\nUsed in: Mode 1 (Face-Down) only',
+    safety: 'Keep the cloth flat and grit-free — a trapped particle can scratch the Ceramic Shield.'
+  },
+  phone: {
+    name: 'Bare iPhone 14 Plus (No Case)',
+    path: 'mech', badge: 'Device Under Test',
+    role: 'The capture target, measured bare so there is zero case damping between the Taptic Engine and the rear glass where the sensors sit. The LRA is assumed to oscillate laterally along the X-axis, across the width of the phone.',
+    spec: `Size: ${PHONE_SIZE} mm | Mass: ${device.mass_g} g\nPort: ${device.port} | Front: ${device.front}\nRear: flat glass + central MagSafe ring + top-left dual camera`,
+    safety: 'Use "X-Ray Phone" to see the internal Taptic Engine glow during pulses.'
+  },
+  taptic: {
+    name: 'Taptic Engine (LRA)',
+    path: 'mech', badge: 'Actuator',
+    role: 'Custom Apple Linear Resonant Actuator at the lower right viewed from the rear, beside the battery and above the bottom loudspeaker. Its primary oscillation is assumed to be lateral (X-axis), across the device width; the first real take must confirm this.',
+    spec: `Type: ${taptic.actuator_type}\nSize: ~${lra.x_max_mm - lra.x_min_mm} × ${lra.y_max_mm - lra.y_min_mm} mm | Centre: ~${lraFromBottom} mm above the bottom edge (±2 mm)\nPrimary axis: lateral ${taptic.primary_axis} (assumed)\nResonance: ~${taptic.resonance_min_hz}–${taptic.resonance_max_hz} Hz | Core Haptics band: ${BAND}`,
+    safety: 'The lateral X-axis Taptic pulse must be cleanly separable from the vertical Z-axis finger strike — preserve all three MEMS axes.'
+  },
+  lightning_adapter: {
+    name: 'Lightning → 3.5 mm Audio Adapter',
+    path: 'mech', badge: 'Isolation',
+    role: 'Plugged into the Lightning port to route stimulus audio out of the phone, silencing the bottom loudspeaker so it cannot bleed acoustically into the piezo contact mic. A Bluetooth headset is the wireless alternative.',
+    spec: 'Role: kill bottom-speaker bleed (data-integrity rule 1)\nCheck: run a Haptics-OFF isolation take to confirm silence',
+    safety: 'Confirm the speaker is truly muted before every session — residual bleed corrupts the piezo onset trace.'
+  },
+  lis3dh: {
+    name: 'LIS3DH / ADXL345 3-Axis MEMS Accelerometer',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass close to the Taptic Engine, via thin Prestik. Separates lateral X Taptic pulses from vertical Z finger strikes.',
+    spec: ['LIS3DH', 'ADXL345', 'MPU-6500'].map(describeSensor).join('\n'),
+    safety: '3.3 V ONLY — 5 V exceeds the absolute maximum of both sensors (LIS3DH 4.8 V, ADXL345 3.9 V). LIS3DH High-Res rolls off inside the haptic band, so prefer the ADXL345 for ground truth. Never use the 8-bit Low-Power mode.'
+  },
+  wire_3v3: {
+    name: 'Red Silicone Wire — 3.3 V Power',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Supplies regulated 3.3 V from the ESP32-S3 to the MEMS breakout. Floppy 28–30 AWG silicone so it never tugs the phone.',
+    spec: `${describeNet('3V3', 'VIN / 3V3')}\nGauge: 28–30 AWG slack silicone (~15 cm)`,
+    safety: 'NEVER connect this wire to the ESP32 5V pin. Double-check with USB unplugged.'
+  },
+  wire_gnd: {
+    name: 'Black Silicone Wire — Common Ground',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Shared electrical ground reference between the ESP32-S3 and the MEMS accelerometer.',
+    spec: `${describeNet('GND', 'GND')}\nGauge: 28–30 AWG slack silicone (~15 cm)`,
+    safety: 'A loose ground causes corrupted SPI readings — seat it firmly.'
+  },
+  wire_sck: {
+    name: 'Orange Silicone Wire — SPI Clock (SCK)',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Carries the high-speed SPI clock from the ESP32-S3 to synchronise every data bit from the accelerometer.',
+    spec: `${describeNet('SCK', 'SCL / SCK')}\nBus: default SPI2`,
+    safety: 'Keep slack loops tidy to avoid picking up stray noise.'
+  },
+  wire_mosi: {
+    name: 'Blue Silicone Wire — SPI MOSI (SDI)',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Sends register configuration commands (e.g. 12-bit High-Resolution mode) from the ESP32-S3 to the sensor.',
+    spec: `${describeNet('MOSI', 'SDA / SDI')}`,
+    safety: 'Do not confuse SDA/SDI (MOSI) with SDO/SA0 (MISO).'
+  },
+  wire_miso: {
+    name: 'Green Silicone Wire — SPI MISO (SDO)',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Streams raw 16-bit X, Y, Z acceleration samples back from the sensor to the ESP32-S3.',
+    spec: `${describeNet('MISO', 'SDO / SA0')}`,
+    safety: 'A legacy ESP32 DevKitC (non-S3) would use GPIO 19 instead of GPIO 13.'
+  },
+  wire_cs: {
+    name: 'Purple Silicone Wire — Chip Select (CS)',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Driven LOW by the ESP32-S3 to switch the sensor into fast 4-wire SPI mode (instead of slow I²C).',
+    spec: `${describeNet('CS', 'CS / NCS')}`,
+    safety: 'CS must be driven actively by GPIO 10 for SPI mode to engage.'
+  },
+  breadboard: {
+    name: '830-Point Solderless Breadboard',
+    path: 'A', badge: 'Prototyping',
+    role: 'Holds the ESP32-S3 dev board, the SPI jumper transitions, and the optional Path C bias/clamp network without soldering.',
+    spec: 'Pitch: 2.54 mm | 830 tie-points\nPower rails: red (+3.3 V) & blue (GND)',
+    safety: 'Seat the wide ESP32-S3 so an open row stays accessible beside GPIO 10–13.'
+  },
+  esp32: {
+    name: 'ESP32-S3 Dev Board',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Reads the 3-axis MEMS over SPI thousands of times per second and streams live binary frames over native USB-CDC to the Windows laptop.',
+    spec: `${pins.bus}: SCK=${pins.sck}, MOSI=${pins.mosi}, MISO=${pins.miso}, CS=${pins.cs} @ ${pins.logic_voltage} V\nPort: native USB (CDC), not UART\nAvoid: GPIO 35–37 (PSRAM) & 0, 3, 45, 46 (strapping)`,
+    safety: '5 V pin marked RED — DO NOT USE. Always wire with USB unplugged.'
+  },
+  usb_cable: {
+    name: 'USB-C Data Cable (ESP32-S3 → Laptop)',
+    path: 'A', badge: 'Path A: SPI',
+    role: 'Powers the ESP32-S3 and carries the high-speed USB-CDC acceleration stream to the Python logger.',
+    spec: 'Port: ESP32-S3 native "USB" → laptop USB\nRequirement: data-capable USB-C cable',
+    safety: 'Avoid charge-only cables — the board powers up but no COM port appears.'
+  },
+  piezo: {
+    name: 'Passive Piezoelectric Brass Disc (27–35 mm)',
+    path: 'B', badge: 'Path B: Piezo',
+    role: 'Ultra-fast contact microphone on the lower rear glass (brass rim on Prestik), generating an analogue voltage proportional to surface flexing for 48 kHz transient/onset capture. Without a high-impedance buffer it is not a measure of the haptic band.',
+    spec: 'Type: passive flat brass + ceramic\nRed: ceramic centre (signal)\nBlack: outer brass rim (ground)',
+    safety: 'Prestik on the BRASS RIM ONLY — never press the ceramic centre (it cracks). Never buy an active DC buzzer.'
+  },
+  trs_plug: {
+    name: '1 MΩ Load + 1 µF DC-Block + 3.5 mm TRS Plug',
+    path: 'B', badge: 'Path B: Piezo',
+    role: 'A 1 MΩ parallel load across the piezo bleeds static charge; a 1 µF non-polarised film capacitor in series with the TRS Tip blocks the 2.5–4.5 V electret mic bias from cheap USB sound cards. Without a high-impedance buffer this path is for onsets only.',
+    spec: 'Tip (T): piezo red → 1 MΩ node → 1 µF cap → Tip\nRing (R): N/C — LEAVE EMPTY\nSleeve (S): piezo black / ground\nParts: 1 MΩ 1/4 W + 1 µF non-polarised film',
+    safety: 'Leave Ring (R) disconnected — many PC pink mic jacks carry bias power on Ring.'
+  },
+  cap_1uf: {
+    name: '1 µF Non-Polarised Film Capacitor (C1)',
+    path: 'B', badge: 'Path B: Piezo',
+    role: 'Series DC-blocking capacitor between the 1 MΩ node and the 3.5 mm TRS Tip. It stops the USB sound card\'s 2.5–4.5 V electret bias reaching the piezo while passing fast onsets. Into a bare ~2.2 kΩ mic input the piezo itself rolls off below ~3.7 kHz, so this unbuffered path is onset-only.',
+    spec: 'Value: 1 µF, non-polarised (film)\nPlacement: in series with TRS Tip (signal)\nResult: clean 48 kHz transient capture',
+    safety: 'Use a non-polarised film cap — an electrolytic here will distort and may leak DC.'
+  },
+  soundcard: {
+    name: 'USB Sound Card Dongle (Pink Mic Jack)',
+    path: 'B', badge: 'Path B: Piezo',
+    role: 'Provides a dedicated 3.5 mm pink microphone input at 48 kHz and isolates the laptop\'s built-in audio chip from piezo spikes.',
+    spec: 'Input: pink 3.5 mm TRS mic jack (~2.2 kΩ)\nSample rate: 48,000 Hz, 16-bit',
+    safety: 'Do NOT substitute a 1-to-2 headphone splitter — it will not break out the mic channel.'
+  },
+  pathc_circuit: {
+    name: 'Path C (Optional): Piezo → ESP32-S3 ADC',
+    path: 'C', badge: 'Path C: ADC',
+    role: 'Optional backup that biases the piezo to a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with dual 1N5819 Schottky diodes before GPIO 4.',
+    spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~16–19 Hz cutoff (NOT 100 kΩ)\nNo extra 1 MΩ load across the piezo: it would pull the bias down to 1.10 V\nR4 = 10 kΩ series protection\nD1/D2 = dual 1N5819 Schottky → 3V3 / GND\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
+    safety: 'Bare piezo drops can hit 20–50 V. Dual 1N5819 Schottky diodes are preferred over a leaky 3.3 V Zener.'
+  },
+  laptop: {
+    name: 'Windows Laptop (Dual-Stream Data Logger)',
+    path: 'mech', badge: 'Data Logger',
+    role: 'Logs the 1.344 kHz calibrated MEMS SPI stream and the 48 kHz piezo audio track together, corrected for clock drift via the Start and End sync taps.',
+    spec: 'Stream 1: Python SPI logger (USB-CDC)\nStream 2: Python / Audacity audio (48 kHz)\nSync: sharp tap at start AND end of every take',
+    safety: 'Verify both the ESP32 COM port and the USB microphone appear in Windows before mounting the phone.'
+  }
+};

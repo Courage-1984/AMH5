@@ -25,13 +25,21 @@ to `data/processed/<take_id>/`; dataset manifests to `data/datasets/`.
 | --- | --- | --- |
 | `take_id` | string | Unique take identifier. |
 | `device` | string | Target device (default `iPhone 14 Plus`). |
-| `mounting_mode` | enum | `face_down_foam` \| `face_up_split_cradle` \| `direct_on_desk`. |
+| `mounting_mode` | enum | `face_down_foam` \| `printed_cradle` \| `face_up_split_cradle` (superseded) \| `direct_on_desk`. |
 | `stimulus` | string | e.g. `apple_music_haptics`, `video`, `typing`, `ui_event`. |
 | `music_haptics_mode` | string | `on` \| `off` \| `isolation_check`. |
 | `intensity` | float | Nominal stimulus intensity, 0–1. |
 | `sensor_model` | enum | `LIS3DH` \| `ADXL345` \| `MPU-6500` \| `piezo`. |
 | `odr_hz` | float | MEMS output data rate (Hz). |
 | `resolution_bits` | int | MEMS sample resolution. |
+| `full_scale_g` | int? | MEMS full-scale range (±g). |
+| `sensitivity_mg_per_lsb` | float? | Scale of one right-justified count. |
+| `sensor_mode` | string? | Sensor operating mode. |
+| `bandwidth_hz` | float? | MEMS signal bandwidth. |
+| `firmware_version` | string? | Streamer firmware version. |
+| `path_b_buffered` | bool? | High-impedance buffer fitted on Path B. |
+| `sensor_placement` | string? | Named placement, e.g. `A`. |
+| `sensor_to_phone_rotation` | 3×3? | Sensor axes to phone X/Y/Z. |
 | `audio_sample_rate_hz` | int | Piezo/reference audio rate (default 48000). |
 | `speaker_isolated` | bool | Rule 1 — bottom-speaker bleed killed. |
 | `stillness_baseline_s` | float | Rule 4 — static baseline length (default 2.0). |
@@ -43,7 +51,12 @@ to `data/processed/<take_id>/`; dataset manifests to `data/datasets/`.
 
 `sync_taps` carries `mems_start_idx`, `mems_end_idx`, `audio_start_idx`,
 `audio_end_idx`. A take is only admitted to a dataset once all four are present
-(both the Start and End taps on both streams).
+(both the Start and End taps on both streams) and in order, the speaker was isolated,
+and the baseline is at least 2 s. Rejected takes are listed in the manifest's `skipped`
+with a reason.
+
+Fields marked `?` may be `null`, meaning unknown. They were added in schema `1.1.0`;
+takes written as `1.0.0` load with them set to `null`. Unknown versions are refused.
 
 ## Signal conventions
 

@@ -20,19 +20,26 @@ sensor paths and simulated waveform HUD — is published via GitHub Pages:
 
 **<https://courage-1984.github.io/AMH5/>**
 
-The page is served directly from `main` → `/docs` (no build step, no CI).
+The page is served directly from `main` → `/docs` (no build step, no CI). It cannot
+be opened as a file; to view it locally, run
+`uv run python -m http.server -d docs` and open <http://localhost:8000>.
+
+Its hardware numbers come from `src/amh5/config.py`. After changing one, run
+`uv run python scripts/export_site_data.py`.
 
 ## Repository map
 
 ```text
 CLAUDE.md                 Architecture guide, hardware pinouts, data-integrity rules
 docs/                     GitHub Pages root (3D visualiser + architecture docs)
-  index.html              Interactive 3D Workbench Visualiser
+  index.html, js/         Interactive 3D Workbench Visualiser
+  data/                   Generated from config.py; do not edit
   architecture/           DATA_SCHEMA.md and design notes
 hardware/                 BOM, schematics, CAD placeholders, reference images
 firmware/                 ESP32-S3 MEMS streamer (PlatformIO)
 src/amh5/                 Python package
   config.py               Verified hardware & physics constants (source of truth)
+  geometry.py             Frame conversion, clearances, visualiser data export
   schema.py               Typed per-take metadata
   capture/                Phase 1 dual-stream recorder interfaces
   dsp/                     Sync-tap drift correction, stillness calibration, features

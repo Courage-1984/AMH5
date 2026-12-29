@@ -9,20 +9,57 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 from .config import (
     DEFAULT_MEMS,
+    MemsSensorSpec,
     MountingMode,
     SensorModel,
 )
 
 #: AMH5 metadata schema version (bump on breaking changes to this structure).
-SCHEMA_VERSION = "1.0.0"
+#: 1.1.0 added the sensor-interpretation fields (range, mode, bandwidth, rotation …).
+SCHEMA_VERSION = "1.1.0"
 
-#: SAST is UTC+2; timestamps are stored in ISO-8601 with explicit offset.
-SAST = UTC  # stored in UTC; see ``local_sast_timestamp`` for display.
+#: Local time for display. Timestamps are stored in UTC with an explicit offset.
+SAST = timezone(timedelta(hours=2), "SAST")
+
+#: A 3x3 rotation matrix as nested tuples.
+Rotation = tuple[tuple[float, float, float], ...]
+
+
+class SchemaVersionError(ValueError):
+    """Raised when ``meta.json`` was written by a schema this code cannot read."""
+
+
+def _migrate(data: dict) -> dict:
+    """Bring a stored record up to :data:`SCHEMA_VERSION`.
+
+    Fields the old schema never recorded become ``None`` (unknown). They must not
+    fall back to today's defaults, which would invent facts about an old capture.
+    """
+    version = data.pop("schema_version", "1.0.0")
+    if version == "1.0.0":
+        for name in _ADDED_IN_1_1_0:
+            data.setdefault(name, None)
+        version = "1.1.0"
+    if version != SCHEMA_VERSION:
+        raise SchemaVersionError(f"unsupported schema_version {version!r}")
+    return data
+
+
+_ADDED_IN_1_1_0 = (
+    "full_scale_g",
+    "sensitivity_mg_per_lsb",
+    "sensor_mode",
+    "bandwidth_hz",
+    "firmware_version",
+    "path_b_buffered",
+    "sensor_placement",
+    "sensor_to_phone_rotation",
+)
 
 
 class MusicHapticsMode(str):
@@ -81,6 +118,17 @@ class TakeMetadata:
     resolution_bits: int = DEFAULT_MEMS.resolution_bits
     audio_sample_rate_hz: int = 48_000
 
+    # Needed to interpret the samples. ``None`` means unknown, never "default".
+    full_scale_g: int | None = DEFAULT_MEMS.full_scale_g
+    sensitivity_mg_per_lsb: float | None = DEFAULT_MEMS.sensitivity_mg_per_lsb
+    sensor_mode: str | None = DEFAULT_MEMS.mode
+    bandwidth_hz: float | None = DEFAULT_MEMS.bandwidth_hz
+    firmware_version: str | None = None
+    path_b_buffered: bool | None = False  # high-impedance buffer fitted?
+    sensor_placement: str | None = None  # e.g. "A"
+    #: Rows map sensor axes onto phone X (width), Y (length), Z (out of the screen).
+    sensor_to_phone_rotation: Rotation | None = None
+
     # Data-integrity bookkeeping.
     speaker_isolated: bool = True  # Lightning→3.5 mm adapter or Bluetooth
     stillness_baseline_s: float = 2.0
@@ -91,6 +139,21 @@ class TakeMetadata:
     schema_version: str = SCHEMA_VERSION
     created_utc: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     notes: str = ""
+
+    @classmethod
+    def for_sensor(cls, take_id: str, sensor: MemsSensorSpec, **fields: object) -> TakeMetadata:
+        """Create a record whose sensor fields all come from one *sensor* preset."""
+        return cls(
+            take_id=take_id,
+            sensor_model=sensor.model,
+            odr_hz=sensor.odr_hz,
+            resolution_bits=sensor.resolution_bits,
+            full_scale_g=sensor.full_scale_g,
+            sensitivity_mg_per_lsb=sensor.sensitivity_mg_per_lsb,
+            sensor_mode=sensor.mode,
+            bandwidth_hz=sensor.bandwidth_hz,
+            **fields,
+        )
 
     # ------------------------------------------------------------------ #
     # Serialisation helpers
@@ -119,13 +182,24 @@ class TakeMetadata:
 
     @classmethod
     def from_dict(cls, data: dict) -> TakeMetadata:
-        """Reconstruct a :class:`TakeMetadata` from a plain dictionary."""
-        data = dict(data)
-        data.pop("schema_version", None)
+        """Reconstruct a :class:`TakeMetadata`, migrating older schema versions.
+
+        Raises:
+            SchemaVersionError: If the record's schema version is not supported.
+            ValueError: If an enum field holds an unknown value.
+            TypeError: If fields are missing, unexpected or of the wrong shape.
+        """
+        if not isinstance(data, dict):
+            raise TypeError(f"take metadata must be a JSON object, got {type(data).__name__}")
+        data = _migrate(dict(data))
         data["mounting_mode"] = MountingMode(data.get("mounting_mode", MountingMode.FACE_DOWN_FOAM))
         data["sensor_model"] = SensorModel(data.get("sensor_model", DEFAULT_MEMS.model))
         if "axes_preserved" in data:
             data["axes_preserved"] = tuple(data["axes_preserved"])
+        if data.get("sensor_to_phone_rotation") is not None:
+            data["sensor_to_phone_rotation"] = tuple(
+                tuple(row) for row in data["sensor_to_phone_rotation"]
+            )
         taps = data.get("sync_taps")
         if isinstance(taps, dict):
             data["sync_taps"] = SyncTaps(**taps)

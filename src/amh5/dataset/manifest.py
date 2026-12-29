@@ -2,8 +2,9 @@
 
 A manifest is a reproducible index of valid takes plus a train/validation/test
 split. Validation enforces the data-integrity rules at the dataset boundary: a
-take is only admitted if its metadata is well-formed and both sync taps are
-present (so clock drift can be corrected downstream).
+take is only admitted if its metadata is well-formed, the speaker was isolated, the
+stillness baseline is long enough, and both sync taps are present and in order (so
+clock drift can be corrected downstream). Rejected takes are listed with a reason.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..config import PATHS
+from ..config import PATHS, TARGETS
 from ..schema import TakeMetadata
 
 
@@ -26,6 +27,14 @@ class TakeRecord:
     stimulus: str
     mounting_mode: str
     sensor_model: str
+
+
+@dataclass(frozen=True)
+class SkippedTake:
+    """A take bundle that was not admitted, and why."""
+
+    directory: str
+    reason: str
 
 
 @dataclass
@@ -43,12 +52,14 @@ class DatasetManifest:
 
     records: list[TakeRecord] = field(default_factory=list)
     split: DatasetSplit = field(default_factory=DatasetSplit)
+    skipped: list[SkippedTake] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         """Return a JSON-serialisable dictionary."""
         return {
             "records": [asdict(r) for r in self.records],
             "split": asdict(self.split),
+            "skipped": [asdict(s) for s in self.skipped],
         }
 
     def write(self, path: str | Path) -> Path:
@@ -68,7 +79,8 @@ def validate_take(meta: TakeMetadata, *, require_sync_taps: bool = True) -> None
     Args:
         meta: The take metadata.
         require_sync_taps: If True, both Start and End taps must be present on
-            both streams (data-integrity rule 2).
+            both streams (data-integrity rule 2). Taps that are present must be
+            in order either way.
 
     Raises:
         TakeValidationError: If the take is not admissible.
@@ -83,6 +95,22 @@ def validate_take(meta: TakeMetadata, *, require_sync_taps: bool = True) -> None
         raise TakeValidationError("all three axes (X, Y, Z) must be preserved")
     if require_sync_taps and not meta.sync_taps.complete:
         raise TakeValidationError("both Start and End sync taps are required on both streams")
+    taps = meta.sync_taps
+    for stream, start, end in (
+        ("MEMS", taps.mems_start_idx, taps.mems_end_idx),
+        ("audio", taps.audio_start_idx, taps.audio_end_idx),
+    ):
+        if any(idx is not None and idx < 0 for idx in (start, end)):
+            raise TakeValidationError(f"{stream} sync tap index is negative")
+        if start is not None and end is not None and end <= start:
+            raise TakeValidationError(f"{stream} End tap is not after the Start tap")
+    if not meta.speaker_isolated:
+        raise TakeValidationError("speaker was not isolated (rule 1)")
+    if meta.stillness_baseline_s < TARGETS.stillness_baseline_s:
+        raise TakeValidationError(
+            f"stillness baseline is {meta.stillness_baseline_s} s, "
+            f"needs at least {TARGETS.stillness_baseline_s} s (rule 4)"
+        )
 
 
 def build_manifest(
@@ -93,7 +121,8 @@ def build_manifest(
 ) -> DatasetManifest:
     """Scan *raw_root* for ``meta.json`` take bundles and build a manifest.
 
-    Takes that fail :func:`validate_take` are skipped (not admitted).
+    Takes that cannot be read or that fail :func:`validate_take` are not admitted;
+    they are listed in :attr:`DatasetManifest.skipped` with the reason.
 
     Args:
         raw_root: Directory of take bundles; defaults to ``data/raw``.
@@ -105,12 +134,14 @@ def build_manifest(
     """
     root = Path(raw_root) if raw_root is not None else PATHS.data_raw
     records: list[TakeRecord] = []
+    skipped: list[SkippedTake] = []
     if root.exists():
         for meta_path in sorted(root.glob("*/meta.json")):
             try:
                 meta = TakeMetadata.load(meta_path)
                 validate_take(meta, require_sync_taps=require_sync_taps)
-            except (TakeValidationError, json.JSONDecodeError, OSError):
+            except (ValueError, TypeError, OSError) as exc:  # bad JSON, enum, field or rule
+                skipped.append(SkippedTake(str(meta_path.parent), str(exc)))
                 continue
             records.append(
                 TakeRecord(
@@ -121,7 +152,7 @@ def build_manifest(
                     sensor_model=meta.sensor_model.value,
                 )
             )
-    return DatasetManifest(records=records, split=split or DatasetSplit())
+    return DatasetManifest(records=records, split=split or DatasetSplit(), skipped=skipped)
 
 
 def make_split(

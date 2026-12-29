@@ -5,6 +5,7 @@ from __future__ import annotations
 from .manifest import (
     DatasetManifest,
     DatasetSplit,
+    SkippedTake,
     TakeRecord,
     build_manifest,
     validate_take,
@@ -13,6 +14,7 @@ from .manifest import (
 __all__ = [
     "DatasetManifest",
     "DatasetSplit",
+    "SkippedTake",
     "TakeRecord",
     "build_manifest",
     "validate_take",

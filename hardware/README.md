@@ -21,7 +21,8 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 - `reference/circuit-a-esp32s3-mems-spi.jpeg` — Path A (SPI MEMS).
 - `reference/circuit-b-piezo-trs-audio.jpeg` — Path B (piezo → 3.5 mm TRS).
 - `reference/circuit-c-piezo-esp32s3-adc.jpeg` — Path C (piezo → ESP32-S3 ADC).
-- `reference/iphone-14-plus.pdf` — Apple's dimensional drawing of the phone.
+- [Apple's iPhone 14 Plus dimensional drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/iphone-14-plus.pdf)
+  — linked, not stored here: its title block forbids copying or publishing it.
 
 > **Do not wire from these images.** They contain known errors and will be
 > redrawn. Use [`schematics/PINOUT.md`](schematics/PINOUT.md) instead.

@@ -8,6 +8,11 @@ Data-integrity rule 5 defines the ML targets derived from the calibrated signals
 * **Transient onsets** — sharp onset spikes (as sample indices / times).
 
 These three signals feed both the ``.ahap`` exporter and model training.
+
+Three-axis input must never be collapsed to its vector magnitude before a frequency
+or Hilbert step: the magnitude is rectified, which moves energy to DC and to twice
+the true frequency. Frequency features use the signal along its principal axis, and
+the envelope combines the per-axis envelopes.
 """
 
 from __future__ import annotations
@@ -27,33 +32,58 @@ __all__ = [
     "spectral_centroid",
     "centroid_to_sharpness",
     "instantaneous_frequency",
+    "principal_axis_signal",
     "detect_onsets",
     "extract_targets",
 ]
 
 
+def _is_multi_axis(a: NDArray[np.float64]) -> bool:
+    return a.ndim == 2 and a.shape[1] > 1
+
+
 def _ensure_1d(x: NDArray[np.floating]) -> NDArray[np.float64]:
-    """Coerce to a 1-D float signal, collapsing multi-axis input to magnitude."""
+    """Coerce to 1-D, collapsing multi-axis input to magnitude (for RMS only)."""
     a = np.asarray(x, dtype=np.float64)
-    if a.ndim == 2 and a.shape[1] > 1:
+    if _is_multi_axis(a):
         return np.sqrt((a**2).sum(axis=1))
     return a.reshape(-1)
+
+
+def principal_axis_signal(x: NDArray[np.floating]) -> NDArray[np.float64]:
+    """Project multi-axis input onto its direction of greatest variance.
+
+    Keeps the signal's sign, so its spectrum is intact, without assuming which way
+    the Taptic Engine moves. One-dimensional input is returned unchanged.
+    """
+    a = np.asarray(x, dtype=np.float64)
+    if not _is_multi_axis(a):
+        return a.reshape(-1)
+    if a.shape[0] == 0:
+        return np.zeros(0, dtype=np.float64)
+    centred = a - a.mean(axis=0)
+    _, vectors = np.linalg.eigh(centred.T @ centred)
+    return centred @ vectors[:, -1]
 
 
 def hilbert_envelope(x: NDArray[np.floating], *, normalise: bool = False) -> NDArray[np.float64]:
     """Return the analytic (Hilbert) amplitude envelope of *x*.
 
     Args:
-        x: Input signal, 1-D (or multi-axis, collapsed to magnitude).
+        x: Input signal, 1-D, or multi-axis with one column per axis. Per-axis
+            envelopes are combined as a root sum of squares.
         normalise: If True, scale the envelope so its maximum is 1.0.
 
     Returns:
         The non-negative amplitude envelope, same length as the input.
     """
-    sig = _ensure_1d(x)
-    if sig.size == 0:
-        return sig
-    env = np.abs(hilbert(sig))
+    a = np.asarray(x, dtype=np.float64)
+    if a.size == 0:
+        return np.zeros(0, dtype=np.float64)
+    if _is_multi_axis(a):
+        env = np.sqrt((np.abs(hilbert(a, axis=0)) ** 2).sum(axis=1))
+    else:
+        env = np.abs(hilbert(a.reshape(-1)))
     if normalise:
         peak = env.max()
         if peak > 0:
@@ -110,7 +140,7 @@ def spectral_centroid(
     """Compute the per-frame spectral centroid in hertz.
 
     Args:
-        x: Input signal.
+        x: Input signal; multi-axis input is projected onto its principal axis.
         fs: Sample rate in hertz.
         frame_s: Analysis frame length in seconds.
         hop_s: Hop between frames in seconds.
@@ -118,7 +148,7 @@ def spectral_centroid(
     Returns:
         A tuple ``(times, centroid_hz)``.
     """
-    sig = _ensure_1d(x)
+    sig = principal_axis_signal(x)
     frame = max(2, int(round(frame_s * fs)))
     hop = max(1, int(round(hop_s * fs)))
     if sig.size < frame:
@@ -161,7 +191,7 @@ def instantaneous_frequency(x: NDArray[np.floating], fs: float) -> NDArray[np.fl
     Returns an array one sample shorter than the input (first difference of the
     unwrapped phase).
     """
-    sig = _ensure_1d(x)
+    sig = principal_axis_signal(x)
     if sig.size < 2:
         return np.zeros(0, dtype=np.float64)
     analytic = hilbert(sig)

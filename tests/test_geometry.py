@@ -1,0 +1,131 @@
+"""Rig geometry, placement clearances and the generated visualiser data."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from amh5.config import (
+    CRADLE,
+    ESP32_HEADERS,
+    ESP32_PINS,
+    HAZARD_PINS,
+    KEEP_OUTS,
+    NETLIST,
+    PHONE,
+    PIEZO_ADC,
+    PLACEMENT_A,
+    Circle,
+    Material,
+    Rect,
+)
+from amh5.geometry import (
+    DATA_DIR,
+    clearance_mm,
+    placement_conflicts,
+    site_files,
+    to_scene,
+)
+
+
+def test_site_data_is_up_to_date() -> None:
+    """Fails when config changed without running scripts/export_site_data.py."""
+    for name, expected in site_files().items():
+        assert (DATA_DIR / name).read_text(encoding="utf-8") == expected, name
+
+
+def test_scene_frame_puts_rear_left_camera_at_positive_x() -> None:
+    assert to_scene(PHONE.width_mm / 2, PHONE.length_mm / 2) == pytest.approx((0, 0))
+    x, z = to_scene(PHONE.cameras[0].x_mm, PHONE.cameras[0].y_mm)
+    assert x > 0 and z < 0
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        (Rect(0, 0, 1, 1), Rect(4, 5, 6, 6), 5.0),
+        (Rect(0, 0, 2, 2), Rect(1, 0, 3, 2), -1.0),
+        (Circle(0, 0, 2), Circle(5, 0, 2), 3.0),
+        (Rect(0, 0, 2, 2), Circle(5, 1, 2), 2.0),
+        (Circle(1, 1, 1), Rect(0, 0, 4, 4), -1.5),
+    ],
+)
+def test_clearance(a: Rect | Circle, b: Rect | Circle, expected: float) -> None:
+    assert clearance_mm(a, b) == pytest.approx(expected)
+    assert clearance_mm(b, a) == pytest.approx(expected)
+
+
+def test_placement_a_is_clear_of_every_no_metal_zone() -> None:
+    assert placement_conflicts(PLACEMENT_A) == []
+    assert clearance_mm(PLACEMENT_A.mems, PLACEMENT_A.piezo) == pytest.approx(2.0)
+    # Inside the MagSafe surround, so its parts must not be magnetic.
+    assert placement_conflicts(PLACEMENT_A, Material.MAGNETIC)
+
+
+def test_conflict_check_catches_a_bad_placement() -> None:
+    over_actuator = Rect.centred(65.0, 130.5, 19.0, 25.0)
+    moved = type(PLACEMENT_A)("bad", over_actuator, PLACEMENT_A.piezo)
+    assert "bottom_corner_far_side" in {z.name for _, z in placement_conflicts(moved)}
+
+
+def test_sensor_cavity_leaves_the_minimum_clearance() -> None:
+    c = CRADLE.sensor_cavity
+    m, p = PLACEMENT_A.mems, PLACEMENT_A.piezo
+    r = p.diameter_mm / 2
+    for x0, y0, x1, y1 in (
+        (m.x_min_mm, m.y_min_mm, m.x_max_mm, m.y_max_mm),
+        (p.x_mm - r, p.y_mm - r, p.x_mm + r, p.y_mm + r),
+    ):
+        gaps = (x0 - c.x_min_mm, y0 - c.y_min_mm, c.x_max_mm - x1, c.y_max_mm - y1)
+        assert min(gaps) >= CRADLE.min_clearance_mm
+
+
+def test_keep_outs_lie_on_the_phone() -> None:
+    for zone in KEEP_OUTS:
+        if isinstance(zone.shape, Rect):
+            assert 0 <= zone.shape.x_min_mm < zone.shape.x_max_mm <= PHONE.width_mm, zone.name
+            assert 0 <= zone.shape.y_min_mm < zone.shape.y_max_mm <= PHONE.length_mm, zone.name
+
+
+def test_magsafe_surround_matches_its_second_dimension() -> None:
+    # The drawing gives both R 52.49 and the height where the arc meets the edge.
+    half_chord = math.sqrt(52.49**2 - (PHONE.width_mm / 2) ** 2)
+    assert PHONE.length_mm / 2 + half_chord == pytest.approx(115.52, abs=0.02)
+
+
+def _pin(ref: str) -> str:
+    header, number = ref.removeprefix("esp32.").split("-")
+    return ESP32_HEADERS[header][int(number) - 1]
+
+
+def test_netlist_lands_on_the_configured_pins() -> None:
+    assert [len(h) for h in ESP32_HEADERS.values()] == [22, 22]
+    expected = {
+        "3V3": "3V3",
+        "3V3_C": "3V3",
+        "GND": "G",
+        "GND_C": "G",
+        "SCK": str(ESP32_PINS.sck),
+        "MOSI": str(ESP32_PINS.mosi),
+        "MISO": str(ESP32_PINS.miso),
+        "CS": str(ESP32_PINS.cs),
+        "ADC": str(PIEZO_ADC.adc_gpio),
+    }
+    found = {
+        net.name: _pin(end)
+        for net in NETLIST
+        for end in net.ends
+        if end.startswith(("esp32.J1", "esp32.J3"))
+    }
+    assert found == expected
+
+
+def test_no_net_touches_a_hazard_pin() -> None:
+    assert {_pin(p) for p in HAZARD_PINS} == {"5V"}
+    assert not {end for net in NETLIST for end in net.ends} & set(HAZARD_PINS)
+
+
+def test_net_names_are_unique() -> None:
+    names = [net.name for net in NETLIST]
+    assert len(names) == len(set(names))
