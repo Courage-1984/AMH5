@@ -16,6 +16,7 @@ import { addPoint, clearMeasure } from './measure.js';
 import { angles, onTurn, outdated, overPart, resetTurn, setAngle, showFace, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
 import { onAxis } from './orb.js';
+import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { drawingFor, openDiagram } from './diagrams.js';
 import { VIEW_NAMES, applyLens, frameBox, goBack, goToView, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
@@ -143,6 +144,7 @@ function toggleTools(open) {
   $('tools-toggle').setAttribute('aria-expanded', String(open));
 }
 function showSide(name) {
+  closeFlyout();   // the tools move aside for a side panel
   ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
   if (name) toggleTools(false);   // on a small screen both do not fit
@@ -463,6 +465,7 @@ function closeMenus(returnFocus = false) {
   if (wasOpen) refit();   // on small screens a menu covers the scene
 }
 function openMenu(button) {
+  closeFlyout();
   const menu = $(button.getAttribute('aria-controls')), at = button.getBoundingClientRect(), strip = button.closest('#tool-strip')?.getBoundingClientRect();
   button.setAttribute('aria-expanded', 'true');
   menu.hidden = false;
@@ -542,6 +545,7 @@ const back = () => {
 $('tool-back').addEventListener('click', back);
 onHistory.callback = (any) => $('tool-back').setAttribute('aria-disabled', String(!any));
 onPress('#tool-explode', explode);
+flyout($('tool-explode'), $('explode').closest('.fly'));
 onPress('#tool-measure', () => setMeasuring(!state.measuring));
 onPress('#turn-open', openTurn);
 onPress('#turn-done', closeTurn);
@@ -595,6 +599,7 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     if (document.body.classList.contains('menu-open')) closeMenus(true);
+    else if (flyoutOpen()) closeFlyout();
     else if (state.turning) closeTurn();
     else if (state.measuring) setMeasuring(false);
     else if (all('.side').some((el) => !el.hidden)) closeSide();

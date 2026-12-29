@@ -82,9 +82,9 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .menu .switch[data-path="A"][aria-pressed="true"] { color: var(--blue); }
 .menu .switch[data-path="B"][aria-pressed="true"] { color: var(--peach); }
 .menu .switch[data-path="C"][aria-pressed="true"] { color: var(--mauve); }
-.menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }
-.menu .row input { flex: 1; min-width: 0; height: var(--tap); accent-color: var(--blue); }
-.menu .row output { width: 36px; text-align: right; font: 12px var(--mono); }
+.fly .row, .menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }
+.fly .row input, .menu .row input { flex: 1; min-width: 0; height: var(--tap); accent-color: var(--blue); }
+.fly .row output, .menu .row output { width: 36px; text-align: right; font: 12px var(--mono); }
 .menu .switch[data-path="S"][aria-pressed="true"] { color: var(--yellow); }
 .menu .switch[data-path="P"][aria-pressed="true"] { color: var(--green); }
 .menu .build { display: block; width: 100%; height: auto; min-height: var(--tap); padding: 5px 9px 6px; text-align: left; white-space: normal; line-height: 1.3; }
@@ -107,7 +107,11 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #orb text { font-family: var(--mono); pointer-events: none; }
 #tools-toggle { display: none; }
 #tool-strip { display: flex; flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 2 * var(--tap) - 126px); }
-#tool-strip button { width: var(--tap); padding: 0; }
+#tool-strip > button { width: var(--tap); padding: 0; }
+#tool-strip .flying { background: var(--surface0); }
+/* Panels that open beside a tool, see flyout.js. */
+.fly { position: fixed; max-width: calc(100vw - 110px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; }
+.fly .row { width: 236px; max-width: 100%; }
 #tool-strip .gap { position: relative; margin-top: 7px; }
 #tool-strip .gap::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid var(--surface1); }
 .measuring #canvas-container { cursor: crosshair; }

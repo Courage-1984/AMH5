@@ -658,7 +658,7 @@ def test_paths_are_separate_layers_and_b_and_c_replace_each_other(page) -> None:
 
 
 def test_shortcuts_work_after_using_the_slider(page) -> None:
-    page.click("[aria-controls=menu-view]")
+    page.hover("#tool-explode")
     page.locator("#explode").fill("30")
     page.locator("#explode").focus()
     page.keyboard.press("2")
@@ -1036,7 +1036,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
@@ -2306,9 +2306,10 @@ def test_tapping_the_desk_opens_nothing(page) -> None:
 
 
 def test_view_menu_closes_on_a_view_but_not_on_a_switch(page) -> None:
+    page.click("[aria-controls=menu-display]")
+    page.click("[data-shell='0.3']")
+    assert page.locator("#menu-display").is_visible()
     page.click("[aria-controls=menu-view]")
-    page.locator("#explode").fill("20")
-    assert page.locator("#menu-view").is_visible()
     page.click("[data-view=phone]")
     assert page.locator("#menu-view").is_hidden()
 
@@ -2598,6 +2599,58 @@ def test_zoom_and_fit(page) -> None:
     assert page.evaluate(CAMERA_FROM)[0] == pytest.approx(
         1, abs=0.002
     )  # fitting keeps the direction
+
+
+@pytest.mark.still
+def test_explode_slider_opens_to_the_left_of_its_button(page) -> None:
+    slider = page.locator("#explode")
+    assert slider.is_hidden()
+    page.hover("#tool-explode")
+    assert slider.is_visible()
+    button, panel = (
+        page.locator(s).bounding_box() for s in ("#tool-explode", ".fly:has(#explode)")
+    )
+    assert panel["x"] + panel["width"] <= button["x"]
+    assert panel["y"] <= button["y"] + button["height"] / 2 <= panel["y"] + panel["height"]
+    # It stays open on the way to it and while it is used.
+    box = slider.bounding_box()
+    page.mouse.move(box["x"] + 4, box["y"] + box["height"] / 2, steps=8)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, steps=8)
+    page.mouse.up()
+    page.wait_for_timeout(400)
+    assert slider.is_visible()
+    assert page.evaluate("window.__AMH5__.state.explodeTarget") == pytest.approx(0.5, abs=0.06)
+    page.mouse.move(400, 400)
+    slider.blur()
+    page.wait_for_timeout(400)
+    assert slider.is_visible() is False
+    # A click on the button still switches between none and all.
+    page.click("#tool-explode")
+    assert page.evaluate("window.__AMH5__.state.explodeTarget") == 0
+    page.click("#tool-explode")
+    assert page.locator("#explode-value").inner_text() == "100%"
+    page.keyboard.press("Escape")
+    assert slider.is_hidden()
+
+
+@pytest.mark.still
+def test_keyboard_and_touch_reach_the_explode_slider(page, touch_page) -> None:
+    page.locator("#tool-explode").focus()
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
+    assert page.locator("#explode").is_visible()
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.id") == "explode"
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate("window.__AMH5__.state.explodeTarget") == pytest.approx(0.01)
+    touch_page.tap("#tool-explode")
+    assert touch_page.locator("#explode").is_visible()
+    assert touch_page.evaluate("window.__AMH5__.state.explodeTarget") == 1
+    touch_page.wait_for_timeout(500)
+    assert touch_page.locator("#explode").is_visible()
+    touch_page.touchscreen.tap(300, 500)
+    assert touch_page.locator("#explode").is_hidden()
 
 
 def test_camera_buttons_sit_under_the_orbit_ball(page) -> None:
