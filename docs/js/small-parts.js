@@ -72,8 +72,8 @@ export const SMALL_PARTS = {
     spec: "Drawn inside Apple's 57.5 mm keep-out circle", safety: 'Use nylon or brass screws near the phone, never steel.'
   },
   keep_outs: {
-    card: ['Keep-out zones', 'Areas where Apple allows no metal or magnets.', ['Red: no metal', 'Purple: no magnets']], path: 'mech', name: "Apple's Keep-Out Zones",
-    role: 'Antennas, wireless charging and the compass sit behind these areas. The sensors and their wires stay outside every one.',
+    card: ['Keep-out zones', 'Areas to keep clear of metal, other conductors or magnets.', ['Red: nothing conductive', 'Purple: nothing magnetic']], path: 'mech', name: "Apple's Keep-Out Zones",
+    role: 'Antennas, wireless charging and the compass sit behind these areas. Red also rules out carbon fibre, graphite and conductive foam; purple also rules out plain steel screws. The sensors and their wires stay outside every one.',
     spec: `Zones on the rear: ${rig.keep_outs.length}\nZone on the camera-side edge: ${rig.side_wall_keepout_y_mm.join('–')} mm from the top`,
     safety: 'Turn on Keep-outs in the tool strip before moving a sensor.'
   },

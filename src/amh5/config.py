@@ -592,7 +592,7 @@ class PhoneGeometry:
         (3.82, 0.91),
     )
     receiver_mm: tuple[float, float, float] = (11.95, 1.38, 1.74)  # width, height, centre y
-    camera_plateau: Rect = Rect(1.28, 1.28, 36.57, 36.57)
+    camera_plateau: Rect = Rect(1.28, 1.28, 36.57, 36.57)  # printed as 1.28 on both axes
     camera_plateau_inner: Rect = Rect(3.88, 3.88, 33.97, 33.97)  # top of its sloped edge
     camera_plateau_height_mm: float = 1.85  # above the rear glass
     camera_lens_height_mm: float = 3.42  # above the rear glass
@@ -665,6 +665,12 @@ KEEP_OUTS: tuple[KeepOut, ...] = (
     KeepOut("patch_3", Rect.centred(59.45, 34.05, 26.87, 10.05), _METAL),
 )
 
+#: Zones that Apple says reach through the whole phone, side walls included. It gives no depth for
+#: the compass; treat that one the same way to be safe.
+FULL_DEPTH_ZONES: tuple[str, ...] = (
+    *(z.name for z in KEEP_OUTS if z.name.startswith(("top", "bottom"))),
+    "camera_block",
+)
 #: Full-width part of the zone around MagSafe. The upper value is read off, not dimensioned.
 MAGSAFE_SURROUND_Y_MM: tuple[float, float] = (40.2, 115.52)
 #: Corner radii of patch_1 to patch_3. Read off, not dimensioned.
@@ -677,7 +683,8 @@ class OpticalKeepOut:
 
     name: str
     angle_deg: float
-    #: Where the cone starts, measured from the front glass. 0 for those on the front.
+    #: Where the cone starts, measured from the front glass. 0 for those on the front. The rear
+    #: ones start inside the camera block, below the glass that covers them.
     base_depth_mm: float
     #: How far out the drawing follows it, where it says so.
     reach_mm: float | None = None

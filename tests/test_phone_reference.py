@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -13,6 +14,8 @@ from amh5.schematics import (
     BODY,
     FILES,
     SPEC_PATH,
+    _smooth,
+    _tolerance,
     reference_files,
     spec_table,
     tolerance_mm,
@@ -27,6 +30,54 @@ def test_every_label_is_on_the_sheet(name: str) -> None:
     for label in root.iter("{http://www.w3.org/2000/svg}text"):
         assert 0 < float(label.get("x")) < wide, label.text
         assert 0 < float(label.get("y")) < high, label.text
+
+
+@pytest.mark.parametrize("name", sorted(reference_files()))
+def test_drawing_works_as_a_plain_image(name: str) -> None:
+    """GitHub shows these inside <img>: no page styles, and some viewers skip the root's font."""
+    text = reference_files()[name]
+    root = ET.fromstring(text)
+    assert all(root.get(k) for k in ("width", "height", "viewBox"))
+    assert not re.search(r"foreignObject|<style|var\(|class=", text)
+    labels = list(root.iter("{http://www.w3.org/2000/svg}text"))
+    assert labels
+    for label in labels:
+        assert re.fullmatch(r"#[0-9a-f]{6}", label.get("fill", "")), label.text
+        assert "Arial" in label.get("font-family", ""), label.text
+
+
+def test_curves_stay_inside_the_phone() -> None:
+    """Between Apple's points the outline only ever moves one way, so it cannot bulge out."""
+    for points in (PHONE.corner_profile_mm, PHONE.edge_profile_mm):
+        curve = _smooth(points, 200)
+        assert min(min(p) for p in curve) >= 0
+        for axis in (0, 1):
+            steps = [b[axis] - a[axis] for a, b in zip(curve, curve[1:], strict=False)]
+            way = 1 if points[-1][axis] > points[0][axis] else -1
+            assert all(way * step >= -1e-12 for step in steps)
+        for p in points:
+            assert min(abs(q[0] - p[0]) + abs(q[1] - p[1]) for q in curve) < 1e-9
+    assert min(min(p) for p in BODY) == 0
+
+
+def test_plateau_is_the_same_both_ways() -> None:
+    """Apple prints 1.28 below detail A and 1.28 beside it. The 11.29 next to it is the mic."""
+    outer, inner = PHONE.camera_plateau, PHONE.camera_plateau_inner
+    assert (outer.x_min_mm, outer.y_min_mm) == (1.28, 1.28)
+    slopes = (inner.x_min_mm - outer.x_min_mm, outer.x_max_mm - inner.x_max_mm)
+    assert slopes == pytest.approx((2.60, 2.60))
+
+
+def test_rear_cones_start_inside_the_camera_block() -> None:
+    rear = PHONE.depth_mm
+    plateau, lens = rear + PHONE.camera_plateau_height_mm, rear + PHONE.camera_lens_height_mm
+    start = {c.name: c.base_depth_mm for c in config.OPTICAL_KEEP_OUTS}
+    for name in ("rear_camera_1", "rear_camera_2", "flash_inner"):
+        assert rear < start[name] < plateau
+    assert plateau < start["flash_outer"] < lens
+    drawing = reference_files()["iphone-cones.svg"]
+    for height in ("8.51", "8.76", "9.05", "11.11", "7.80", "9.65", "11.22"):
+        assert f">{height}" in drawing
 
 
 def test_table_is_up_to_date_and_shows_every_drawing() -> None:
@@ -69,6 +120,17 @@ def test_tolerances_follow_the_size() -> None:
         0.2,
         0.3,
     ]
+
+
+def test_each_size_keeps_its_own_tolerance() -> None:
+    assert _tolerance(PHONE.glass_mm) == "±0.20 / ±0.30"
+    assert _tolerance((25.30, 12.55)) == "±0.10"
+    assert _tolerance(None) == "—"
+    rows = [line.split(" | ") for line in spec_table().splitlines() if line.startswith("| ")]
+    cells = {row[0][2:]: row[2] for row in rows if len(row) == 4}
+    assert cells["Notch"] == "±0.10 / ±0.08"
+    assert cells["Flash, outer"] == "±0.50° / ±0.10"
+    assert "—" not in cells.values()
 
 
 def test_no_pdf_is_ever_committed() -> None:

@@ -60,14 +60,16 @@ of 21/09/2022, sheets 1 to 3. Apple's own artwork is not in this repo.
 | Width | 78.07 | ±0.20 | 1, front |
 | Length | 160.84 | ±0.30 | 1, front |
 | Thickness, without cameras | 7.80 | ±0.08 | 1, side views |
-| Glass | 75.97 × 158.74 | ±0.30 | 1, front |
-| Lit screen area | 71.13 × 153.90 | ±0.30 | 1, front |
+| Glass | 75.97 × 158.74 | ±0.20 / ±0.30 | 1, front |
+| Lit screen area | 71.13 × 153.90 | ±0.20 / ±0.30 | 1, front |
 | Edge to lit area, all round | 3.47 | ±0.08 | 1, front |
-| Edge to flat glass, all round | 1.15 | ±0.05 | 1, front |
-| Notch | 26.83 × 5.60 | ±0.10 | 1, front |
-| Notch radii: top, bottom | 0.83 and 3.71 | ±0.08 | 1, front |
-| Earpiece slot | 11.95 × 1.38 | ±0.10 | 1, detail D |
-| Earpiece slot: centre from the top | 1.74 | ±0.05 | 1, detail D |
+| Front: edge to flat glass, all round | 1.15 | ±0.05 | 1, front |
+| Notch | 26.83 × 5.60, measured from the top of the lit area (y 3.47–9.07 from the top edge) | ±0.10 / ±0.08 | 1, front |
+| Notch radii: top, bottom | 0.83 and 3.71 | ±0.05 / ±0.08 | 1, front |
+| Earpiece / receiver and front microphone: slot | 11.95 × 1.38 | ±0.10 / ±0.05 | 1, detail D |
+| The same slot: centre from the top | 1.74 | ±0.05 | 1, detail D |
+
+- The 1.15 is for the front only. The glass itself starts 1.05 in, worked out as (78.07 − 75.97) / 2. The last 0.10 must be the rounded edge of the glass.
 
 ### Cameras
 
@@ -80,8 +82,9 @@ of 21/09/2022, sheets 1 to 3. Apple's own artwork is not in this repo.
 | Flash: diameter | 6.28 | ±0.08 | 1, detail A |
 | Rear microphone: centre | 11.29, 26.56 | ±0.10 | 1, detail A |
 | Rear microphone: diameter | 2.10 | ±0.08 | 1, detail A |
-| Plateau: outer edge, both ways | 1.28 to 36.57 | ±0.10 | 1, detail A |
-| Plateau: inner edge, both ways | 3.88 to 33.97 | ±0.10 | 1, detail A |
+| Plateau: outer edge, X (width) | 1.28 to 36.57 (35.29 wide) | ±0.05 / ±0.10 | 1, detail A |
+| Plateau: outer edge, Y (height) | 1.28 to 36.57 (35.29 tall) | ±0.05 / ±0.10 | 1, detail A |
+| Plateau: inner edge, both ways | 3.88 to 33.97 (30.09 each way; the sloped edge is 2.60 on all four sides) | ±0.08 / ±0.10 | 1, detail A |
 | Rear glass to plateau | 1.85 | ±0.05 | 1, side views |
 | Rear glass to camera glass | 3.42 | ±0.08 | 1, side views |
 
@@ -90,20 +93,22 @@ of 21/09/2022, sheets 1 to 3. Apple's own artwork is not in this repo.
 | What | Size | Tolerance | Apple's sheet |
 | --- | --- | --- | --- |
 | Ring/silent switch: centre from the top | 31.98 | ±0.10 | 1, side views |
-| Ring/silent switch: length × width | 5.92 × 2.35 | ±0.08 | 1, side views |
+| Ring/silent switch: length × width | 5.92 × 2.35 | ±0.08 per half-length / ±0.08 | 1, side views (half-length 2.96) |
 | Ring/silent switch: stands out | 0.60 | ±0.05 | 1, front |
 | Volume up: centre from the top | 45.43 | ±0.10 | 1, side views |
-| Volume up: length × width | 11.84 × 3.31 | ±0.10 | 1, side views |
+| Volume up: length × width | 11.84 × 3.31 | ±0.08 per half-length / ±0.08 | 1, side views (half-length 5.92) |
 | Volume up: stands out | 0.45 | ±0.05 | 1, front |
 | Volume down: centre from the top | 59.63 | ±0.20 | 1, side views |
-| Volume down: length × width | 11.84 × 3.31 | ±0.10 | 1, side views |
+| Volume down: length × width | 11.84 × 3.31 | ±0.08 per half-length / ±0.08 | 1, side views (half-length 5.92) |
 | Volume down: stands out | 0.45 | ±0.05 | 1, front |
 | Side button: centre from the top | 52.53 | ±0.20 | 1, side views |
-| Side button: length × width | 18.34 × 3.31 | ±0.10 | 1, side views |
+| Side button: length × width | 18.34 × 3.31 | ±0.08 per half-length / ±0.08 | 1, side views (half-length 9.17) |
 | Side button: stands out | 0.45 | ±0.05 | 1, front |
 | SIM tray: centre from the top | 110.70 | ±0.30 | 1, side views |
-| SIM tray: length × width | 15.94 × 2.56 | ±0.10 | 1, side views |
+| SIM tray: length × width | 15.94 × 2.56 | ±0.08 per half-length / ±0.08 | 1, side views (half-length 7.97) |
 | All: centre from the front or rear face | 3.90 | ±0.08 | 1, side views |
+
+- Apple prints half of each length, measured from the middle, so each half has its own tolerance. The full lengths here are twice that.
 
 ### Bottom edge
 
@@ -111,56 +116,66 @@ of 21/09/2022, sheets 1 to 3. Apple's own artwork is not in this repo.
 | --- | --- | --- | --- |
 | Lightning opening | 34.81 to 43.26 (8.45 wide) | ±0.10 | 1, bottom view |
 | Lightning opening: height | 2.70 | ±0.08 | 1, detail C |
-| Plug keep-out | 13.65 × 6.85 | ±0.10 | 1, detail C |
+| Plug keep-out | 13.65 × 6.85 | ±0.10 / ±0.08 | 1, detail C |
 | Plug keep-out: radius | 3.40 | ±0.08 | 1, detail C |
-| Plug keep-out: outward | 14.00 | ±0.10 | 1, detail C |
-| Row of 4 holes, outer edges | 20.16 to 28.46 | ±0.10 | 1, bottom view |
-| Row of 6 holes, outer edges | 49.62 to 62.42 | ±0.20 | 1, bottom view |
+| Plug keep-out: outward | 14.0 | ±0.10 | 1, detail C |
+| Row of 4 holes, outer edges (the second hole is bottom microphone 1) | 20.16 to 28.46 | ±0.10 | 1, bottom view |
+| Row of 6 holes, outer edges (the first five are the loudspeaker, the last is bottom microphone 2) | 49.62 to 62.42 | ±0.10 / ±0.20 | 1, bottom view |
 | Holes: diameter, 10 of them | 1.53 | ±0.05 | 1, bottom view |
 | Screws: centres | 32.64 and 45.43 | ±0.10 | 1, bottom view |
 | Screws: diameter | 1.50 | ±0.05 | 1, bottom view |
+| Holes, screws and Lightning opening: centre line across the depth | 3.90 | ±0.08 | 1, bottom view and detail C |
+| Lightning opening: centre line across the width; the screws sit evenly about it | 39.04 | ±0.10 | 1, detail C |
 
 ### Keep-out zones on the rear
 
 | What | Size | Tolerance | Apple's sheet |
 | --- | --- | --- | --- |
-| Bottom band: no metal | x 0.00–78.07, y 146.84–160.84 | — | 2, rear views |
-| Bottom corner camera side: no metal | x 0.00–14.00, y 130.01–160.84 | — | 2, rear views |
-| Bottom corner far side: no metal | x 64.07–78.07, y 130.71–160.84 | — | 2, rear views |
-| Top band: no metal | x 0.00–78.07, y 0.00–15.97 | — | 2, rear views |
-| Top corner camera side: no metal | x 0.00–14.00, y 0.00–35.53 | — | 2, rear views |
-| Top corner far side: no metal | x 64.07–78.07, y 0.00–25.84 | — | 2, rear views |
-| MagSafe inner: no metal, no magnets | Ø 57.50 at 39.04, 80.42 | — | 2, rear views |
-| MagSafe surround: no magnets | Ø 104.98 at 39.04, 80.42 | — | 2, rear views |
-| Camera block: no magnets | x 0.00–36.57, y 0.00–40.20 | — | 2, rear views (lower edge read off) |
-| Compass: no magnets | Ø 6.40 at 66.36, 9.88 | — | 2, rear views (size read off) |
-| Patch 1: no metal | x 37.17–49.69, y 14.39–21.91 | — | 3, detail K |
-| Patch 2: no metal | x 52.33–61.73, y 9.43–22.65 | — | 3, detail K |
-| Patch 3: no metal | x 46.02–72.89, y 29.02–39.07 | — | 3, detail K |
-| Around MagSafe: full width between | y 40.2 and 115.52 | — | 2, rear views (upper edge read off) |
-| Side wall, side-button side: no metal | y 90.54–115.64, 5.26 wide | — | 2, side view |
+| Bottom band: no metal or other conductive material | x 0.00–78.07, y 146.84–160.84; full product volume including side walls | x ±0.20, y ±0.30 | 2, rear views |
+| Bottom corner camera side: no metal or other conductive material | x 0.00–14.00, y 130.01–160.84; full product volume including side walls | x ±0.10, y ±0.30 | 2, rear views |
+| Bottom corner far side: no metal or other conductive material | x 64.07–78.07, y 130.71–160.84; full product volume including side walls | x ±0.20, y ±0.30 | 2, rear views |
+| Top band: no metal or other conductive material | x 0.00–78.07, y 0.00–15.97; full product volume including side walls | x ±0.20, y ±0.10 | 2, rear views |
+| Top corner camera side: no metal or other conductive material | x 0.00–14.00, y 0.00–35.53; full product volume including side walls | x ±0.10, y ±0.10 | 2, rear views |
+| Top corner far side: no metal or other conductive material | x 64.07–78.07, y 0.00–25.84; full product volume including side walls | x ±0.20, y ±0.10 | 2, rear views |
+| MagSafe inner: no metal, other conductive material or magnetic material | Ø 57.50 at 39.04, 80.42 | Ø ±0.20, centre ±0.10 / ±0.20 | 2, rear views |
+| MagSafe surround: no magnetic or magnetisable material, except MagSafe magnets | flat top at y ≈ 40.2, full width (x 0.00–78.07) down to y 115.52, then closed by an arc of R 52.49 around 39.04, 80.42 (lowest point y 132.91) | y ±0.30, R ±0.20 | 2, rear views (top read off) |
+| Camera block: no magnetic or magnetisable material | x 0.00–36.57, y 0.00 to ≈ 40.2; full product volume including side walls | x ±0.10 | 2, rear views (lower edge read off) |
+| Compass: no magnetic or magnetisable material | Ø ≈ 6.4 at 66.36, 9.88 | centre ±0.20 / ±0.08 | 2, rear views (Ø read off) |
+| Patch 1: no metal or other conductive material | 12.52 × 7.52, centre 43.43, 18.15 (x 37.17–49.69, y 14.39–21.91) | size ±0.10 / ±0.08, centre ±0.10 | 3, detail K (edges worked out) |
+| Patch 2: no metal or other conductive material | 9.40 × 13.22, centre 57.03, 16.04 (x 52.33–61.73, y 9.43–22.65) | size ±0.08 / ±0.10, centre ±0.20 / ±0.10 | 3, detail K (edges worked out) |
+| Patch 3: no metal or other conductive material | 26.87 × 10.05, centre 59.45, 34.05 (x 46.015–72.885, y 29.025–39.075) | size ±0.10, centre ±0.20 / ±0.10 | 3, detail K (edges worked out) |
+| Side wall, side-button side: no metal or other conductive material | 25.10 × 5.26, centred at y 103.09 (y 90.54–115.64) and at mid-depth | half-length ±0.10, width ±0.08, centre ±0.30 | 2, side view |
+
+- Conductive material includes carbon fibre, graphite and conductive (ESD) foam. Magnetisable material includes plain steel screws, magnetised or not.
+- Apple gives no depth for the compass zone. Treat it as the full depth, to be safe.
+- Over the three patches and the side wall, even non-conductive material must have the same thickness everywhere.
+- Apple does not say what sits behind the side-wall window. Our reading: a mmWave antenna.
 
 ### Keep-outs on the front
 
 | What | Size | Tolerance | Apple's sheet |
 | --- | --- | --- | --- |
-| Front camera and sensors (end radius 2.85, centre 5.32 down) | 25.36 × 5.70 | ±0.10 | 2, detail E |
-| Ambient light sensor | x 39.94–52.43, y 6.94–13.62 | ±0.20 | 2, detail E |
-| Earpiece, straight out | 11.70 × 1.38, from y 1.05 | ±0.10 | 2, detail E |
+| Front camera and sensors | 25.36 × 5.70, end radius 2.85, centre 5.32 from the top | length ±0.10, radius ±0.08, centre ±0.08 | 2, detail E |
+| Ambient light sensor | 12.49 × 6.68, right edge at x 52.43, top at y 6.94 (x 39.94–52.43, y 6.94–13.62) | width ±0.10, height and top ±0.08, right edge ±0.20 | 2, detail E |
+| Earpiece / receiver and front microphone, straight out | 11.70 × 1.38, from y 1.05 | width ±0.10, height and top ±0.05 | 2, detail E |
 
 ### Keep-out cones
 
 | What | Size | Tolerance | Apple's sheet |
 | --- | --- | --- | --- |
-| Front camera and sensors | 90.00°, 3.47 deep | — | 2 |
-| Ambient light sensor | 120.00°, 0.88 deep | — | 2 |
-| Rear camera 1, ultra-wide | 129.61°, starts 8.51 from the front glass | — | 2 |
-| Rear camera 2, main | 80.25°, starts 8.76 from the front glass | — | 2 |
-| Flash, inner | 112.01°, starts 9.05 from the front glass | — | 2 |
-| Flash, outer | 157.00°, starts 11.11 from the front glass | — | 2 |
-| Patch 1 | 80.00° | — | 3 |
-| Patch 2 | 80.00° | — | 3 |
-| Patch 3 | 120.00° | — | 3 |
+| Front camera and sensors | 90.00°, 3.47 deep | ±0.50° / ±0.08 | 2 |
+| Ambient light sensor | 120.00°, 0.88 deep | ±0.50° / ±0.05 | 2 |
+| Rear camera 1, ultra-wide | 129.61°, starts 8.51 from the front glass | ±0.50° / ±0.08 | 2 |
+| Rear camera 2, main | 80.25°, starts 8.76 from the front glass | ±0.50° / ±0.08 | 2 |
+| Flash, inner | 112.01°, starts 9.05 from the front glass | ±0.50° / ±0.08 | 2 |
+| Flash, outer | 157.00°, takes over from the inner cone at 11.11 from the front glass | ±0.50° / ±0.10 | 2 |
+| Patch 1 | 80.00° | ±0.50° | 3 |
+| Patch 2 | 80.00° | ±0.50° | 3 |
+| Patch 3 | 120.00° | ±0.50° | 3 |
+
+- The rear cones start **inside** the camera block, not at its outer glass: 8.51, 8.76, 9.05 are only 0.71, 0.96, 1.25 above the 7.80 rear glass. The plateau is at 9.65 and the camera glass at 11.22.
+- The flash cone widens at 11.11, which is 1.46 above the plateau.
+- The patch cones start at the rear glass.
 
 ### Corner shape, all four corners
 
@@ -179,6 +194,8 @@ Sheet 1, detail D.
 ### Side wall shape
 
 Sheet 1, detail B. The other half is a mirror image.
+
+These points are the housing, which spans ±3.82 (7.64). The front and rear glass stand 0.08 further out on each side, which makes the full 7.80.
 
 | From mid-depth | In from the side |
 | --- | --- |
@@ -211,5 +228,5 @@ Sheet 1, detail B. The other half is a mirror image.
 | Metal in a case must be almost non-magnetic: relative permeability 1.05 at most (ASTM A342/A342M-14) | everywhere | Fasteners are nylon or brass. |
 | Do not touch the glass | cover glass | Our pads and sensors do touch the **rear** glass. The rule is written for cases, and the note points at the front. |
 | No magnets on the rear except MagSafe's | rear | The rig has none near the phone. |
-| A case back may be 2.1 mm thick at most | rear | Not a case: wireless charging is not used. |
-| Even thickness of plastic | side-wall window and the three patches | Keep pads off them. |
+| A case back may be 2.1 mm thick at most, so that everything keeps working | rear, and the three patches again | Apple gives no detail. Our reading: it protects wireless charging, NFC and radio through the back. The rig needs none of them while recording. |
+| Even thickness of non-conductive material | side-wall window and the three patches | Keep pads off them. |
