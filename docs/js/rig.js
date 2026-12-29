@@ -1,5 +1,6 @@
 // Where everything sits in each rig: printed cradle, foam (Mode 1) or bare desk.
 import * as THREE from 'three';
+import { rig } from './data.js';
 import { FOAM_MM } from './components.js';
 import { phoneAside, state } from './state.js';
 import { PD, PL, PW, world } from './units.js';
@@ -8,7 +9,7 @@ import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
 import { cradle, cradlePhoneY, hatch, hatchCatch, padGroup, pads } from './cradle.js';
-import { POD_FLOOR, base, cardSeat, cardTray, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
+import { POD_FLOOR, arm, base, cardSeat, cardTray, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard } from './controls.js';
@@ -21,6 +22,12 @@ registerComp(foam1, 'foam');
 export const cloth = box(foamGroup, PW + 18, CLOTH, PL + 18, mat(0x74c7ec, 0.9), 0, FOAM_MM + CLOTH / 2, 0);
 registerComp(cloth, 'cloth');
 addAnchor('foam', foam1, 45, 12, 70);
+// In every rig the adapter runs straight out from the port, a little short of full stretch, so that its cable bows and never pulls.
+const adapter = rig.adapter, SOCKET_OUT = PL / 2 + adapter.overall_mm - adapter.tip_mm - adapter.slack_mm - adapter.body_mm / 2;
+const SOCKET_R = adapter.body_diameter_mm / 2;
+// On the foam the port is high above the desk, so an offcut of the same foam carries the socket at its height.
+export const adapterRest = rounded(foamGroup, 34, FOAM_MM, 26, 3, mat(0xffffff, 0.96, 0.02, { map: createFoamTexture() }), 0, FOAM_MM / 2, -SOCKET_OUT);
+registerComp(adapterRest, 'adapter_rest');
 
 // Typing finger. The group's origin is the fingertip, so it can never pass the glass.
 export const fingerGroup = group(phoneAssembly);
@@ -40,7 +47,7 @@ const bench = {
   hub: [-100, 0, -26],
   boardC: [-95, 0, 24],
   soundcard: [190, 0, -20], audioSide: 1,
-  socket: [35, 0, -185], socketTurn: Math.PI,
+  socketTurn: Math.PI,
   controls: [-195, 0, -35.5], pod: [-185, 0, 85], umc: [235, 0, -40], umc202: [262, 0, -60], uca: [258, 0, -30], mixer: [122, 0, -60], mixerTurn: 0
 };
 const LAYOUTS = {
@@ -49,11 +56,11 @@ const LAYOUTS = {
     esp: [espSeat.x, espSeat.y, espSeat.z],
     hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: [pathCSeat.x, pathCSeat.y, pathCSeat.z],
     soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], audioSide: -1,
-    socket: [30, 0, 190], socketTurn: 0,
+    socket: [0, rig.cradle.port_height_mm, SOCKET_OUT], socketTurn: 0,
     controls: [strip.x, strip.y, strip.z], pod: [-160, 0, 205], umc: [-335, 0, -90], umc202: [-250, 0, -126], uca: [-262, 0, -80], mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI / 2
   },
-  foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
-  desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
+  foam: { ...bench, socket: [0, FOAM_MM + SOCKET_R, -SOCKET_OUT], phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
+  desk: { ...bench, socket: [0, SOCKET_R, -SOCKET_OUT], phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
 };
 // Face-down beside the cradle, while the guide fixes the sensors to it.
 const ASIDE = { phoneX: 135, phoneY: PD / 2 + 0.15, phoneLift: 25 };
@@ -74,7 +81,7 @@ export function applyLayout() {
   adapterSocket.position.set(...L.socket); adapterSocket.rotation.y = L.socketTurn;
   controlBoard.position.set(...L.controls);
   podBoard.position.set(...L.pod);
-  [cradle, hatch, base, hubTray, espTray, pathCTray, pod, mixerTray, cardTray].forEach((print) => { print.position.set(0, 0, 0); });
+  [cradle, hatch, arm, base, hubTray, espTray, pathCTray, pod, mixerTray, cardTray].forEach((print) => { print.position.set(0, 0, 0); });
   podBoard.position.y += cradled ? POD_FLOOR : 0;
   if (cradled) pod.position.set(...L.pod);
   // Every audio box stands on the desk with its inputs towards you and its USB cable towards the laptop.
@@ -90,7 +97,7 @@ export function applyLayout() {
 const V = (...at) => new THREE.Vector3(...at);
 export const CRADLE_LIFT = 26;
 const SPREAD = new Map([
-  [hatch, V(0, 14 - CRADLE_LIFT, 0)], [base, V(-45, 0, 0)], [controlBoard, V(-45, 14, 0)],
+  [hatch, V(0, 14 - CRADLE_LIFT, 0)], [arm, V(0, CRADLE_LIFT, 46)], [base, V(-45, 0, 0)], [controlBoard, V(-45, 14, 0)],
   ...[hubTray, hub].map((o) => [o, V(-45, 34, 0)]), ...[espTray, esp].map((o) => [o, V(-75, 34, 0)]), ...[pathCTray, pathCBoard].map((o) => [o, V(-45, 34, -14)]),
   [pod, V(20, 0, 0)], [podBoard, V(20, 26, 0)], [cardTray, V(-85, 0, 0)], [soundcard, V(-85, 24, 0)], [mixerTray, V(-115, 0, 0)], [mixer, V(-115, 24, 0)],
   [uca, V(-120, 0, 0)], [umc, V(-85, 0, 0)], [umc202, V(-115, 0, 0)]
@@ -107,7 +114,9 @@ export function placeMovingParts(shake) {
   // The jig lies on the phone while the guide sets the sensors, and beside the cradle otherwise.
   if (phoneAside()) { jig.position.set(L.phoneX, L.phoneY, 0); jig.rotation.z = Math.PI; } else { jig.position.set(jigRest.x + 40 * e, jigRest.y, jigRest.z); jig.rotation.z = 0; }
   const lowered = state.lowering ** 2 * (3 - 2 * state.lowering);   // starts and lands gently
-  phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + lift + Math.max(e, lowered) * L.phoneLift + shake.y, shake.z);
+  const raised = lift + Math.max(e, lowered) * L.phoneLift;
+  phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + raised + shake.y, shake.z);
+  adapterSocket.position.y = L.socket[1] + raised;   // the adapter stays in the phone when that is lifted out
   sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
   padGroup.position.y = e * PAD_LIFT;
   // The pads give a little: their tops follow the phone, their undersides stay put.

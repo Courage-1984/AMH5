@@ -1,6 +1,6 @@
 // Every wire and cable, drawn from the netlist between named pins. Millimetres throughout.
 import * as THREE from 'three';
-import { netlist } from './data.js';
+import { netlist, rig } from './data.js';
 import { state } from './state.js';
 import { partOfNet, wireShown } from './components.js';
 import { world } from './units.js';
@@ -36,8 +36,8 @@ netlist.nets.forEach((net) => {
     const [from, to] = [net.ends[net.star ? 0 : i - 1], net.ends[i]];
     const curve = new Path();
     const lead = net.path === 'audio' || from.startsWith('sync_plug');   // one conductor of a shielded lead
-    const radius = net.name === 'AUDIO_OUT' ? 1.3 : cable ? 2.2 : lead ? 0.9 : 0.4;   // 30 AWG silicone is about 0.8 mm across
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable || lead ? 240 : 180, radius, 8, false), mat(COLOURS[net.colour], 0.55));
+    const radius = net.name === 'AUDIO_OUT' ? rig.adapter.cable_diameter_mm / 2 : cable ? 2.2 : lead ? 0.9 : 0.4;   // 30 AWG silicone is about 0.8 mm across
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable || lead ? 240 : 180, radius, 8, false), mat(net.name === 'AUDIO_OUT' ? 0xe4e4ea : COLOURS[net.colour], 0.55));
     wireGroup.add(mesh);
     registerComp(mesh, partOfNet(net));
     mesh.userData.net = net.name;

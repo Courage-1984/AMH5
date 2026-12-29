@@ -8,6 +8,7 @@ import math
 import pytest
 
 from amh5.config import (
+    ADAPTER,
     BUILDS,
     CONE_CUT_MM,
     CONTROLS,
@@ -1323,7 +1324,7 @@ PRINT_BOXES = """() => {
   A.world.updateMatrixWorld(true);
   const scale = A.world.getWorldScale(V).x;
   // A small part counts with the print it belongs to.
-  const NAMES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
+  const NAMES = ['cradle_shell', 'cradle_arm', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
   A.interactables.forEach((o) => {
     let owner = o; while (owner && !A.printOf.has(owner)) owner = owner.parent;
     if (!owner || !['ExtrudeGeometry', 'BoxGeometry', 'CylinderGeometry'].includes(o.geometry.type)) return;
@@ -1344,7 +1345,7 @@ def gap_between(a, b) -> float:
 def test_every_print_stands_clear_of_the_cradle_on_its_own_feet(page) -> None:
     seen = page.evaluate(PRINT_BOXES)
     assert seen["feet"] == {
-        "cradle_shell": 5,
+        "cradle_shell": 4,
         "electronics_base": 4,
         "button_pod": 4,
         "mixer_tray": 4,
@@ -1359,13 +1360,13 @@ def test_every_print_stands_clear_of_the_cradle_on_its_own_feet(page) -> None:
     base = gap_between(boxes["cradle_shell"], boxes["electronics_base"])
     assert base == pytest.approx(CRADLE.cradle_gap_mm - 5, abs=0.05)  # less the rail for the wires
     # Each print is drawn at the size the parts list and the print bed check use.
-    names = dict.fromkeys(standing, 0) | {"sensor_jig": 0.6}
+    names = dict.fromkeys(standing, 0) | {"cradle_arm": 0, "sensor_jig": 0.6}
     for name, slack in names.items():
         low, high = boxes[name]
         long, wide = CRADLE.modules_mm[name]
         assert [high[2] - low[2], high[0] - low[0]] == pytest.approx([long, wide], abs=slack + 0.05)
-    arm = boxes["cradle_shell"][1][2] - boxes["cradle_shell"][0][2]
-    assert arm == pytest.approx(CRADLE.modules_mm["phone_cradle"][0], abs=0.05)
+    long = boxes["cradle_shell"][1][2] - boxes["cradle_shell"][0][2]
+    assert long == pytest.approx(CRADLE.modules_mm["phone_cradle"][0], abs=0.05)
 
 
 def test_explode_moves_every_print_apart(page) -> None:
@@ -1397,7 +1398,7 @@ def test_nothing_of_the_sound_card_stays_behind(page, setup) -> None:
 def test_shell_off_hides_every_print(page) -> None:
     use_build(page, "uca222-card")
     prints = "() => [...window.__AMH5__.printOf.keys()].filter((g) => g.visible).length"
-    assert page.evaluate(prints) == 8  # the jig is away
+    assert page.evaluate(prints) == 9  # the jig is away
     press(page, "[data-shell='0']")
     settle(page)
     assert page.evaluate(prints) == 0
@@ -1431,7 +1432,7 @@ def test_hatch_rests_on_its_ledge_and_the_slot_is_open(page) -> None:
 
 
 @pytest.mark.still
-def test_cables_are_loose_at_the_phone_and_far_from_the_buttons(page) -> None:
+def test_cables_are_loose_and_far_from_the_buttons(page) -> None:
     for setup in ("two_input", "small_box", "one_box"):
         use_audio(page, setup)
         found = page.evaluate(
@@ -1442,16 +1443,61 @@ def test_cables_are_loose_at_the_phone_and_far_from_the_buttons(page) -> None:
               const piezo = A.wires.filter((w) => w.mesh.visible && /^(PIEZO|MIC)/.test(w.net.name));
               let near = Infinity;
               piezo.forEach((w) => { for (let i = 0; i <= 300; i++) { const p = w.curve.getPoint(i / 300); caps.forEach((c) => { near = Math.min(near, p.distanceTo(c)); }); } });
-              const cable = A.wires.find((w) => w.net.name === 'AUDIO_OUT').curve;
-              let free = 0;
-              while (free < cable.len.at(-1) && cable.getPoint(free / cable.len.at(-1)).z < A.cradle.grip.z - 4) free += 0.5;
-              return { near, free, lead: A.cableLength('pod_lead') };
+              return { near, lead: A.cableLength('pod_lead') };
             }"""
         )
         assert found["near"] - 6 >= 20, setup  # from the edge of the cap
-        assert found["free"] >= CRADLE.lightning_loop_mm
         low, high = CRADLE.button_pod_lead_mm
         assert low <= found["lead"] <= high
+
+
+# The adapter as drawn: its pieces along its own length, how far the cable has to reach, and the
+# nearest hard thing to the plug housing and to the bendy cable. *longer* stretches the cable, for
+# adapters of another length, and moves the socket to where the hand would set it.
+ADAPTER_AS_DRAWN = """async (longer) => {
+  const A = window.__AMH5__, V = A.THREE.Vector3, size = (o) => { const b = new A.THREE.Box3().setFromObject(o); return b.getSize(new V()).divideScalar(A.MM).toArray(); };
+  const socket = A.bench.adapterSocket, way = Math.sign(socket.position.z), rest = socket.position.z, cable = A.rig.adapter.cable_mm;
+  A.rig.adapter.cable_mm = cable + longer; socket.position.z = rest + way * longer;
+  A.invalidate();
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  A.scene.updateMatrixWorld(true);
+  const wire = A.wires.find((w) => w.net.name === 'AUDIO_OUT'), points = Array.from({ length: 121 }, (_, i) => wire.curve.getPoint(i / 120));
+  const housing = new A.THREE.Box3().setFromObject(A.adapterHousing); housing.min.divideScalar(A.MM); housing.max.divideScalar(A.MM);
+  const cradled = A.state.rig === 'cradle', hard = cradled ? A.cradle.solids.filter((s) => s.name !== 'pad') : [];
+  const between = (a, b) => Math.hypot(...['x', 'y', 'z'].map((k) => Math.max(a.min[k] - b.max[k], b.min[k] - a.max[k], 0)));
+  const out = {
+    housing: size(A.adapterHousing), body: size(A.bench.adapterBody), cable: wire.curve.len.at(-1), across: 2 * wire.radius, gap: points[0].distanceTo(points.at(-1)),
+    toCable: Math.min(...hard.flatMap((s) => points.map((p) => s.box.distanceToPoint(p) - wire.radius))), toHousing: Math.min(...hard.map((s) => between(s.box, housing))),
+    socketY: A.world.worldToLocal(socket.getWorldPosition(new V())).y, bodyZ: Math.abs(socket.position.z), lowest: Math.min(...points.map((p) => p.y)) - wire.radius
+  };
+  A.rig.adapter.cable_mm = cable; socket.position.z = rest; A.invalidate();
+  return out;
+}"""
+
+
+@pytest.mark.still
+def test_the_adapter_is_drawn_as_measured_and_never_pulls(page) -> None:
+    for rig in ("cradle", "foam", "desk"):
+        use_rig(page, rig)
+        for overall in (*ADAPTER.overall_range_mm, ADAPTER.overall_mm):
+            longer = overall - ADAPTER.overall_mm
+            seen = page.evaluate(ADAPTER_AS_DRAWN, longer)
+            assert seen["cable"] == pytest.approx(ADAPTER.cable_mm + longer, abs=0.1), rig
+            assert seen["across"] == ADAPTER.cable_diameter_mm
+            low, high = ADAPTER.slack_range_mm
+            assert low <= seen["cable"] - seen["gap"] <= high, (rig, overall)
+            assert seen["lowest"] > 0, rig  # above the desk
+            if rig == "cradle":
+                # Only foam is near the adapter, and the socket lies level with the settled port.
+                assert seen["toCable"] > 2 and seen["toHousing"] > 2, overall
+                assert seen["socketY"] == pytest.approx(CRADLE.port_height_mm, abs=0.01)
+        long, wide, thick = ADAPTER.housing_mm, ADAPTER.housing_width_mm, ADAPTER.housing_thick_mm
+        assert seen["housing"] == pytest.approx([wide, thick, long], abs=0.1), rig
+        assert seen["body"] == pytest.approx([7, 7, ADAPTER.body_mm], abs=0.1), rig
+        middle = PHONE.length_mm / 2 + sum(ADAPTER.body_span_mm()) / 2
+        assert seen["bodyZ"] == pytest.approx(middle, abs=0.1), rig
+    use_rig(page, "cradle")
+    assert page.evaluate(WIRE_COLLISIONS)["bad"] == []
 
 
 def test_old_links_open_the_prints_that_replaced_them(page) -> None:
@@ -1717,7 +1763,17 @@ IN_SCENE = """() => {
 
 # What each step of the guide adds, from step 2 on. Step 1 shows the finished rig.
 GUIDE_ADDS = [
-    {"cradle_shell", "cradle_feet", "electronics_base", "hub_tray", "esp32_tray", "module_foam"},
+    {
+        "cradle_shell",
+        "cradle_arm",
+        "adapter_saddle",
+        "arm_foot",
+        "cradle_feet",
+        "electronics_base",
+        "hub_tray",
+        "esp32_tray",
+        "module_foam",
+    },
     {"cradle_pads", "cradle_bumpers"},
     {"esp32", "control_board", "sync_socket"},
     {"wires_sync"},

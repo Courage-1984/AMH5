@@ -1,10 +1,10 @@
-// The other prints, built from CradleSpec: the electronics base with its trays, the button pod, the
-// trays for the mixer and the sound card, and the sensor jig. None of them touches the cradle. All in millimetres.
+// The other prints, built from CradleSpec: the adapter's arm, the electronics base with its trays, the button pod, the
+// trays for the mixer and the sound card, and the sensor jig. Only the arm touches the cradle. All in millimetres.
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
 import { box, cylinder, group, label, mat } from './parts.js';
 import { addAnchor, registerComp } from './registry.js';
-import { block, corners, feet, floorTop, hatch, outerX, outerZ, shell, shellMat, tieSlot } from './cradle.js';
+import { block, corners, feet, floorTop, hatch, outerX, outerZ, padMat, shell, shellMat, tieSlot } from './cradle.js';
 import { rowZ } from './hub.js';
 
 const c = rig.cradle, foot = c.foot_mm, wall = c.wall_mm, tape = c.foam_tape_mm;
@@ -109,6 +109,40 @@ jaws(clips, floorTop, usbX, usbY, z0 + 2, 2.2);
 jaws(clips, low, strip.x, leadY, z1 - 2, 2);
 registerComp(clips, 'cable_clips');
 
+// --- The arm carries the Lightning adapter straight out from the port. It sits on the cradle's lip and is part of it once
+// screwed on. Only soft foam touches the adapter, and only its round socket. The audio lead is held firmly at the far end. ---
+export const arm = group(world);
+const [armLong, armWide] = c.arm_mm, armFrom = outerZ + 0.4, armTo = armFrom + armLong, armTop = floorTop + c.floor_mm;
+const portZ = PL / 2, portY = c.port_height_mm, socketR = rig.adapter.body_diameter_mm / 2;
+const onArm = part(arm);
+onArm(-armWide / 2, armWide / 2, floorTop + 0.05, armTop, armFrom, armTo);
+[-1, 1].forEach((side) => onArm(...[side * armWide / 2, side * (armWide / 2 - 2.4)].sort((a, b) => a - b), armTop, armTop + 6, armFrom + 18, armTo));
+cylinder(arm, 2.7, 1.6, mat(0xe6e9ef, 0.5), 0, armTop + 0.8, outerZ + 11, 20);
+box(arm, 3.6, 0.2, 0.7, mat(0x45475a), 0, armTop + 1.62, outerZ + 11);
+// The saddle: a trough of the pads' foam, open at the top and at both ends, so the socket can lie wherever its length asks for.
+const [saddleFrom, saddleTo] = c.arm_saddle_mm.map((z) => portZ + z), UNDER = 6, BESIDE = 4;
+const saddle = group(arm), saddleFloor = portY - socketR - UNDER;
+onArm(-socketR - BESIDE - 2.4, socketR + BESIDE + 2.4, armTop, saddleFloor, saddleFrom, saddleTo);
+const foamPiece = (x0, x1, y0, y1) => box(saddle, x1 - x0, y1 - y0, saddleTo - saddleFrom, padMat, (x0 + x1) / 2, (y0 + y1) / 2, (saddleFrom + saddleTo) / 2);
+foamPiece(-socketR - BESIDE, socketR + BESIDE, saddleFloor, portY - socketR);
+[-1, 1].forEach((side) => {
+  const xs = (from, to) => [side * from, side * to].sort((a, b) => a - b);
+  foamPiece(...xs(socketR, socketR + BESIDE), portY - socketR, portY);
+  onArm(...xs(socketR + BESIDE, socketR + BESIDE + 2.4), saddleFloor, portY, saddleFrom, saddleTo);
+});
+// The strain relief: a block with two jaws and a tie, for the audio lead beyond its own plug.
+export const leadClamp = { y: 14.6, z: portZ + c.arm_clamp_mm };
+onArm(-5.8, 5.8, armTop, leadClamp.y - 2.2, leadClamp.z - 4, leadClamp.z + 4);
+[-1, 1].forEach((side) => {
+  onArm(...[side * 3.2, side * 5.8].sort((a, b) => a - b), leadClamp.y - 2.2, leadClamp.y + 2.8, leadClamp.z - 4, leadClamp.z + 4);
+  tieSlot(arm, side * 7.8, armTop, leadClamp.z, 2, 5);
+});
+registerComp(saddle, 'adapter_saddle');
+// A fifth rigid foot would make the cradle rock, so the one under the arm is soft foam.
+const [footWide, footLong] = c.arm_foot_mm;
+export const armFoot = box(arm, footWide, floorTop, footLong, padMat, 0, floorTop / 2, armTo - 14);
+registerComp(armFoot, 'arm_foot');
+
 // --- Button pod: stands on the desk, joined to the base by its lead only. ---
 export const pod = group(world);
 const [podLong, podWide] = c.button_pod_mm, px = podWide / 2, pz = podLong / 2;
@@ -170,8 +204,10 @@ const text = (parent, words, w, x, y, z) => label(parent, words, w, 3.4, x, y + 
 text(base, 'ELECTRONICS BASE', 40, trayX, floorTop, 17); text(hubTray, 'HUB TRAY', 20, hubSeat.x + 8, trayTop, trayZ + 27.8);
 text(pathCTray, 'PATH C TRAY', 24, pathCSeat.x, trayTop, pathCSeat.z + 16.8); text(mixerTray, 'MIXER TRAY', 26, mixerSeat.x, floorTop, mZ[1] - 4.4); text(cardTray, 'CARD TRAY', 24, cardSeat.x, floorTop, cZ[1] - 5);
 registerComp(hookGroup, 'board_hooks'); registerComp(cardHolder, 'card_holder');
-registerComp(base, 'electronics_base'); registerComp(hubTray, 'hub_tray'); registerComp(espTray, 'esp32_tray'); registerComp(pathCTray, 'path_c_tray');
+registerComp(arm, 'cradle_arm'); registerComp(base, 'electronics_base'); registerComp(hubTray, 'hub_tray'); registerComp(espTray, 'esp32_tray'); registerComp(pathCTray, 'path_c_tray');
 registerComp(pod, 'button_pod'); registerComp(mixerTray, 'mixer_tray'); registerComp(cardTray, 'card_tray'); registerComp(jig, 'sensor_jig');
+addAnchor('cradle_arm', group(arm, armWide / 2 - 1, armTop + 6, portZ + 40));
+addAnchor('adapter_saddle', group(arm, socketR + BESIDE, portY, saddleTo - 2));
 addAnchor('electronics_base', group(base, trayX, floorTop, z0 + 10));
 addAnchor('hub_tray', group(hubTray, hubSeat.x + 22, trayTop, trayZ - 26));
 addAnchor('esp32_tray', group(espTray, espTrayX - 14, trayTop, espTrayZ + espPeg));
@@ -180,4 +216,4 @@ addAnchor('button_pod', group(pod, px - 2, foot + 13, pz - 1));
 addAnchor('mixer_tray', group(mixerTray, mX[0] + 6, rimTop, mZ[1] - 1));
 addAnchor('card_tray', group(cardTray, cX[0] + 6, rimTop, cZ[1] - 1));
 addAnchor('sensor_jig', group(jig, -PW / 2 + 8, under, az(150)));
-export const printOf = new Map([[shell, 'cradle_shell'], [hatch, 'cradle_hatch'], [base, 'electronics_base'], [hubTray, 'hub_tray'], [espTray, 'esp32_tray'], [pathCTray, 'path_c_tray'], [pod, 'button_pod'], [mixerTray, 'mixer_tray'], [cardTray, 'card_tray'], [jig, 'sensor_jig']]);
+export const printOf = new Map([[shell, 'cradle_shell'], [hatch, 'cradle_hatch'], [arm, 'cradle_arm'], [base, 'electronics_base'], [hubTray, 'hub_tray'], [espTray, 'esp32_tray'], [pathCTray, 'path_c_tray'], [pod, 'button_pod'], [mixerTray, 'mixer_tray'], [cardTray, 'card_tray'], [jig, 'sensor_jig']]);

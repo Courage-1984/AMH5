@@ -17,6 +17,8 @@ from amh5.config import (
     Rect,
 )
 from amh5.isolation import (
+    CABLE_LIMIT_N_PER_M,
+    GRAVITY,
     level_error_db,
     lift_off_force_n,
     modes,
@@ -50,6 +52,19 @@ def test_one_foam_puts_every_swing_inside_the_target_band() -> None:
     # A foam need not be exact: this much softer still passes.
     softest = modulus_for_kpa(high) * (low / found[0].frequency_hz) ** 2
     assert modulus_for_kpa(high) / softest > 2
+
+
+def test_the_adapters_cable_may_be_this_stiff_and_no_more() -> None:
+    low, high = CRADLE.pad_resonance_hz
+    for foam in (16, 20, 30):
+        with_cable = modes(foam, cable_n_per_m=CABLE_LIMIT_N_PER_M)
+        assert low <= with_cable[0].frequency_hz and with_cable[-1].frequency_hz <= high, foam
+        # A spring more can only make every swing faster.
+        for bare, held in zip(modes(foam), with_cable, strict=True):
+            assert held.frequency_hz >= bare.frequency_hz - 1e-9
+    assert modes(30, cable_n_per_m=2 * CABLE_LIMIT_N_PER_M)[-1].frequency_hz > high
+    # The bench check says: 5 mm, and no more than 50 g on the scale.
+    assert CABLE_LIMIT_N_PER_M * 0.005 / GRAVITY * 1000 == pytest.approx(50, abs=2)
 
 
 def test_bumpers_are_what_holds_the_phone_sideways() -> None:

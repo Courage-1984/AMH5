@@ -955,10 +955,14 @@
     },
     "lightning_adapter": {
       "name": "Lightning to 3.5 mm adapter",
-      "size_mm": null,
+      "size_mm": [
+        82.0,
+        8.75,
+        7.0
+      ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "From photos of the owner's own part, not callipers. Every piece is in ADAPTER."
     },
     "sensor_connector": {
       "name": "JST XH plugs with side-entry headers, 6-way and 2-way",
@@ -1074,6 +1078,40 @@
       "notes": ""
     }
   },
+  "adapter": {
+    "tip_mm": 6.0,
+    "housing_mm": 15.0,
+    "housing_width_mm": 8.75,
+    "phone_sleeve_mm": 5.5,
+    "cable_mm": 28.5,
+    "socket_sleeve_mm": 6.0,
+    "body_mm": 21.0,
+    "sleeve_diameter_mm": 3.5,
+    "cable_diameter_mm": 2.0,
+    "body_diameter_mm": 7.0,
+    "housing_thick_mm": 5.0,
+    "tip_width_mm": 6.7,
+    "tip_thick_mm": 1.5,
+    "assumed": [
+      "housing thickness",
+      "tip width",
+      "tip thickness"
+    ],
+    "overall_range_mm": [
+      78.0,
+      86.0
+    ],
+    "slack_mm": 4.0,
+    "slack_range_mm": [
+      3.0,
+      4.5
+    ],
+    "lead_plug_mm": [
+      24.0,
+      35.0
+    ],
+    "overall_mm": 82.0
+  },
   "breadboard_pitch_mm": 2.54,
   "placement": {
     "name": "A",
@@ -1133,6 +1171,10 @@
       65.0
     ],
     "cradle_gap_mm": 20.0,
+    "settle_mm": [
+      0.75,
+      1.5
+    ],
     "wall_drop_mm": 1.5,
     "electronics_base_mm": [
       118.4,
@@ -1202,9 +1244,24 @@
       80.4
     ],
     "hub_first_row_y_mm": 112.4,
-    "cable_holder_mm": 45.0,
-    "cable_holder_x_mm": 38.0,
-    "lightning_loop_mm": 60.0,
+    "arm_lip_mm": [
+      16.0,
+      34.0
+    ],
+    "arm_mm": [
+      119.5,
+      30.0
+    ],
+    "arm_saddle_mm": [
+      56.0,
+      67.5
+    ],
+    "arm_clamp_mm": 122.0,
+    "arm_foot_mm": [
+      12.0,
+      12.0,
+      6.5
+    ],
     "pad_resonance_hz": [
       10.0,
       25.0
@@ -1252,10 +1309,15 @@
       94.07
     ],
     "height_mm": 27.3,
+    "port_height_mm": 23.775,
     "modules_mm": {
       "phone_cradle": [
-        221.84,
+        192.84,
         94.07
+      ],
+      "cradle_arm": [
+        119.5,
+        30.0
       ],
       "sensor_hatch": [
         40.4,
@@ -1500,6 +1562,7 @@
       "sound_card": false,
       "prints": [
         "phone_cradle",
+        "cradle_arm",
         "sensor_hatch",
         "hatch_catch",
         "electronics_base",
@@ -1525,6 +1588,7 @@
       "sound_card": false,
       "prints": [
         "phone_cradle",
+        "cradle_arm",
         "sensor_hatch",
         "hatch_catch",
         "electronics_base",
@@ -1552,6 +1616,7 @@
       "sound_card": true,
       "prints": [
         "phone_cradle",
+        "cradle_arm",
         "sensor_hatch",
         "hatch_catch",
         "electronics_base",
@@ -1579,6 +1644,7 @@
       "sound_card": false,
       "prints": [
         "phone_cradle",
+        "cradle_arm",
         "sensor_hatch",
         "hatch_catch",
         "electronics_base",

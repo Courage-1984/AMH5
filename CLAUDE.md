@@ -150,8 +150,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Printed cradle — planned main rig** (`printed_cradle`): eleven separate prints, of which each build needs 8 to 10 (`modules_mm`),
-  each within the Bambu Lab A1's bed. **The phone cradle stands alone:** nothing hard touches it, and
+- **Printed cradle — planned main rig** (`printed_cradle`): twelve separate prints, of which each build needs 9 to 11 (`modules_mm`),
+  each within the Bambu Lab A1's bed. **The phone cradle stands alone:** nothing but its own arm touches it, and
   only loose sensor wires cross the `20 mm` gap to the electronics base, which carries a hub tray, an
   ESP32 tray, the Path C tray (build 2) and the sync board. The button pod, the mixer tray (not with the UMC404HD) and the card tray
   (sound card only) stand apart. Every audio box stands on the desk, inputs towards the user and USB
@@ -164,6 +164,12 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   visualiser's default rig. A tap of about `0.5 N` at the
   screen's top right corner (above the camera) starts to lift the phone, by calculation: keep touch
   events there (such as Control Centre) out of cradle takes.
+- **Lightning adapter** (`ADAPTER`): the owner's own Apple part, `82 mm` overall and read from photos (`±3 mm`,
+  not final). Only `28.5 mm` of it bends, so it always runs straight out from the port. On the cradle a
+  separate arm (two pegs and a nylon screw on the cradle's lip) carries its socket in an open foam saddle at
+  the settled port's height, set by hand `4 mm` (`3–4.5`) short of full stretch, so the cable bows and never
+  pulls. The saddle takes `78–86 mm` adapters. Nothing hard may touch the adapter. The audio lead is tied at
+  the arm's end. The arm's foot is soft foam, so the four rubber feet always carry the cradle.
 - **Mode 2 — Face-Up on Split-Foam Cradle** (superseded, kept for old takes): phone face-up across two `25–30 mm`
   open-cell foam blocks (top and bottom edges) leaving an open air-gap recess
   under the lower rear glass so rear-mounted sensors hang freely while the

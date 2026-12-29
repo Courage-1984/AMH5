@@ -23,7 +23,7 @@ export const shell = group(cradle);
 export const padGroup = group(cradle);
 export const hatch = group(cradle);
 export const shellMat = mat(0x7086b8, 0.75, 0.02, { envMapIntensity: 0.4 });
-const padMat = mat(0x7f849c, 0.98, 0, { envMapIntensity: 0.4 });
+export const padMat = mat(0x7f849c, 0.98, 0, { envMapIntensity: 0.4 });
 export const solids = [];   // axis-aligned boxes that nothing but the phone may come near
 
 // A box given by its extents; it is also recorded for the clearance check.
@@ -82,25 +82,20 @@ wallBlock(-opening, opening, floorTop, rearGlassY - 3, innerZ, outerZ);
 const clipGroup = group(shell);
 export const railTop = floorTop + 5.5;
 block(clipGroup, shellMat, -outerX - 5, -outerX, foot, railTop, channel.zMin - 5, channel.zMax + 5, 'bay');
-// The Lightning cable makes a loose bend from the port to a grip beside it, on a ribbed arm with a foot of its own.
-const armX = c.cable_holder_x_mm;
-export const grip = { x: armX, y: floorTop + 5, z: outerZ + c.cable_holder_mm - 4 };
-block(clipGroup, shellMat, armX - 8, armX + 8, foot, floorTop, outerZ, outerZ + c.cable_holder_mm, 'wall');
-[-1, 1].forEach((side) => {
-  const rib = armX + side * 6.8;   // lower on the side where the cable comes in
-  block(clipGroup, shellMat, rib - 1.2, rib + 1.2, floorTop, floorTop + (side > 0 ? 9 : 3), outerZ, outerZ + c.cable_holder_mm - 9, 'wall');
-  block(clipGroup, shellMat, ...[armX + side * 1.4, armX + side * 4].sort((a, b) => a - b), floorTop, grip.y + 3.4, grip.z - 4, grip.z + 4, 'wall');
-});
+// The arm for the Lightning adapter sits on this lip, over two pegs.
+const [lipLong, lipWide] = c.arm_lip_mm;
+block(shell, shellMat, -lipWide / 2, lipWide / 2, foot, floorTop, outerZ, outerZ + lipLong, 'floor');
+[-10, 10].forEach((x) => cylinder(shell, 1.6, c.floor_mm + 1, shellMat, x, floorTop + (c.floor_mm + 1) / 2, outerZ + 5, 16));
 // Slots for the ties, beside every place where a cable is held.
 const slotMat = mat(0x181825, 0.9);
 export const tieSlot = (parent, x, y, z, w = 4, d = 2) => box(parent, w, 0.3, d, slotMat, x, y + 0.02, z);
-[-1, 1].forEach((side) => { tieSlot(clipGroup, armX + side * 6, floorTop, grip.z, 2, 5); tieSlot(clipGroup, -outerX - 2.5, railTop, (channel.zMin + channel.zMax) / 2 + side * 21, 3, 3); });
+[-1, 1].forEach((side) => { tieSlot(clipGroup, -outerX - 2.5, railTop, (channel.zMin + channel.zMax) / 2 + side * 21, 3, 3); });
 
 // Rubber feet: one near each corner of every print that stands on the desk.
 const footMat = mat(0x313244, 0.95);
 export const feet = (parent, points) => points.forEach(([x, z]) => registerComp(cylinder(parent, 4, foot, footMat, x, foot / 2, z), 'cradle_feet'));
 export const corners = (x0, x1, z0, z1, inset = 7) => [x0 + inset, x1 - inset].flatMap((x) => [z0 + inset, z1 - inset].map((z) => [x, z]));
-feet(shell, [...corners(-outerX, outerX, -outerZ, outerZ), [armX, grip.z - 1]]);
+feet(shell, corners(-outerX, outerX, -outerZ, outerZ));
 
 // Foam pads under the rear glass, soft bumpers around all four corners, and one on each long edge.
 export const pads = c.pads.map((p) => block(padGroup, padMat, ax(p.x_max_mm), ax(p.x_min_mm), floorTop, rearGlassY, az(p.y_min_mm), az(p.y_max_mm), 'pad'));
@@ -125,7 +120,7 @@ registerComp(hatch, 'cradle_hatch');
 addAnchor('cradle_shell', group(shell, innerX + wall / 2, wallTop, 20));
 addAnchor('cradle_pads', pads[2]);
 addAnchor('cradle_hatch', hatch.children[0]);
-addAnchor('cable_clips', group(clipGroup, grip.x, grip.y + 3.4, grip.z));
+addAnchor('cable_clips', group(clipGroup, -outerX - 2.5, railTop, (channel.zMin + channel.zMax) / 2));
 
 // The space around the camera that no pad or shell part may enter: down to 5 mm below the lenses.
 const [pocketX, pocketY] = c.camera_pocket_mm;

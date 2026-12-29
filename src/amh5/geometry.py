@@ -172,6 +172,7 @@ def rig_data() -> dict:
     cradle = asdict(config.CRADLE)
     cradle["bay_outside_mm"] = config.CRADLE.bay_outside_mm
     cradle["height_mm"] = config.CRADLE.height_mm
+    cradle["port_height_mm"] = config.CRADLE.port_height_mm
     cradle["modules_mm"] = config.CRADLE.modules_mm
     return {
         "device": asdict(config.DEVICE),
@@ -193,6 +194,7 @@ def rig_data() -> dict:
             "receiver": asdict(config.RECEIVER_ZONE),
         },
         "parts": {k: asdict(v) for k, v in config.PARTS.items()},
+        "adapter": asdict(config.ADAPTER) | {"overall_mm": config.ADAPTER.overall_mm},
         "breadboard_pitch_mm": config.BREADBOARD_PITCH_MM,
         "placement": asdict(config.PLACEMENT_A),
         "cradle": cradle,

@@ -53,7 +53,7 @@ const SHORT = {
   trs_plug: ['TRS plug', 'Connects the piezo to the sound card.', ['Tip signal', 'Ring empty']],
   soundcard: ['Sound card', 'Records the piezo.', [khz(rig.piezo_audio.sample_rate_hz), `${rig.piezo_audio.bit_depth}-bit`]],
   pathc_circuit: ['Path C circuit', 'Lets the ESP32-S3 record the piezo, with protection.', [`GPIO ${rig.piezo_adc.adc_gpio}`, `${rig.piezo_adc.bias_voltage} V`], `Never connect the piezo directly to GPIO ${rig.piezo_adc.adc_gpio}.`],
-  lightning_adapter: ['Lightning adapter', 'Sends audio out so the speaker stays silent.', ['Integrity rule 1']],
+  lightning_adapter: ['Lightning adapter', 'Sends audio out so the speaker stays silent.', ['Integrity rule 1', `About ${rig.adapter.overall_mm} mm long`]],
   usb_cable: ['USB cable', 'Power and data to the laptop.', ['Must carry data']],
   laptop: ['Laptop', 'Records both streams.', ['Windows']],
   wire_3v3: ['3V3 wire'], wire_gnd: ['GND wire'], wire_sck: ['SCK wire'], wire_mosi: ['MOSI wire'], wire_miso: ['MISO wire'], wire_cs: ['CS wire'],
@@ -100,8 +100,8 @@ export const COMPONENT_DB = {
     name: 'Lightning → 3.5 mm Audio Adapter',
     path: 'mech', badge: 'Isolation',
     role: 'Plugged into the Lightning port to route stimulus audio out of the phone, silencing the bottom loudspeaker so it cannot bleed acoustically into the piezo contact mic. A Bluetooth headset is the wireless alternative.',
-    spec: 'Role: kill bottom-speaker bleed (data-integrity rule 1)\nCheck: run a Haptics-OFF isolation take to confirm silence',
-    safety: 'Confirm the speaker is truly muted before every session — residual bleed corrupts the piezo onset trace.'
+    spec: `From the phone outwards, in mm: tip ${rig.adapter.tip_mm} (inside the phone), plug housing ${rig.adapter.housing_mm}, sleeve ${rig.adapter.phone_sleeve_mm}, bendy cable ${rig.adapter.cable_mm}, sleeve ${rig.adapter.socket_sleeve_mm}, round socket ${rig.adapter.body_mm}\nAcross: housing ${rig.adapter.housing_width_mm}, sleeves ${rig.adapter.sleeve_diameter_mm}, cable ${rig.adapter.cable_diameter_mm}, socket ${rig.adapter.body_diameter_mm}\nRead from photos, not callipers: about 3 mm either way in all\nAssumed: ${rig.adapter.assumed.join(', ')}`,
+    safety: 'Confirm that the speaker is truly silent before every session: record once with haptics off. The adapter must never pull on the phone.'
   },
   mems: {
     name: `${rig.default_sensor} 3-Axis MEMS Accelerometer`,

@@ -91,7 +91,7 @@ export function plug35(parent, name, part, ends) {
   ends.forEach(([end, x, y]) => pin(`${name}.${end}`, parent, x, y, 24));
   registerComp(parent, part);
 }
-export const phonePlug = group(adapterSocket, 0, 3.5, 13);
+export const phonePlug = group(adapterSocket, 0, 0, rig.adapter.body_mm / 2);
 plug35(phonePlug, 'phone_plug', 'phone_lead', [['tip', 1.5, PAIR], ['ring', -1.5, PAIR], ['sleeve', 0, -PAIR]]);
 addAnchor('phone_lead', phonePlug, 0, 3, 8);
 

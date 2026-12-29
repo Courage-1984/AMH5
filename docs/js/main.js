@@ -10,8 +10,8 @@ import { pins, pinPosition } from './parts.js';
 import * as bench from './bench.js';
 import * as cradle from './cradle.js';
 import * as phoneParts from './phone.js';
-import { applyLayout, cloth, fingerGroup, foam1, placeMovingParts } from './rig.js';
-import { printOf } from './prints.js';
+import { adapterRest, applyLayout, cloth, fingerGroup, foam1, placeMovingParts } from './rig.js';
+import { arm, leadClamp, printOf } from './prints.js';
 import { cableLength, jackets, updateWiring, wires } from './wiring.js';
 import { flowing, showSignals } from './flow.js';
 import { drawScopes, isActive, isLit, recorder, signalsNow, stepSimulation, triggerPulse } from './scope.js';
@@ -64,7 +64,7 @@ const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
     THREE, MM, toScene, cableLength, jackets, flowing, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
-    foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
+    adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
   };

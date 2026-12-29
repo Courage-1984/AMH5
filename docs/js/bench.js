@@ -158,10 +158,13 @@ export function setAudioPortSide(side) {
 registerComp(laptop, 'laptop');
 addAnchor('laptop', lidBack);
 
-// --- The far end of the Lightning adapter ---
+// --- The far end of the Lightning adapter: the second sleeve and the round socket. Its origin is the middle of the socket. ---
 export const adapterSocket = group(world);
-rounded(adapterSocket, 9, 7, 24, 2, mat(0xe8e8ee, 0.5), 0, 3.5, 0);
-cylinder(adapterSocket, 2.2, 1, mat(0x08080c), 0, 3.5, 12.4, 16).rotation.x = Math.PI / 2;
-pin('lightning_adapter.plug', adapterSocket, 0, 3.5, -12);
+const { body_mm: bodyLong, body_diameter_mm: bodyWide, socket_sleeve_mm: sleeveLong, sleeve_diameter_mm: sleeveWide } = rig.adapter;
+export const adapterBody = cylinder(adapterSocket, bodyWide / 2, bodyLong, mat(0xe8e8ee, 0.5), 0, 0, 0, 28);
+adapterBody.rotation.x = Math.PI / 2;
+cylinder(adapterSocket, sleeveWide / 2, sleeveLong, mat(0xe8e8ee, 0.7), 0, 0, -(bodyLong + sleeveLong) / 2, 20).rotation.x = Math.PI / 2;
+cylinder(adapterSocket, 2.2, 0.4, mat(0x08080c), 0, 0, bodyLong / 2, 16).rotation.x = Math.PI / 2;
+pin('lightning_adapter.plug', adapterSocket, 0, 0, -bodyLong / 2 - sleeveLong);
 registerComp(adapterSocket, 'lightning_adapter');
-addAnchor('lightning_adapter', adapterSocket, 0, 7, 0);
+addAnchor('lightning_adapter', adapterSocket, 0, bodyWide / 2, 0);

@@ -10,6 +10,7 @@ const orC = (pathC, pathB) => (state) => (state.paths.C ? pathC : pathB(state));
 export const chosen = (value, state) => (typeof value === 'function' ? value(state) : value);
 const HUB_A = ['f1', 'r10', 'r11', 'r12', 'r13', 'c2', 'c3'];
 const TEST = 'Test before fitting';
+const SADDLE = `Plug the adapter in and lay its socket in the foam saddle, ${rig.adapter.slack_mm} mm short of full stretch. Tie the audio lead at the end of the arm.`;
 // The prints that stand beside the cradle, in words.
 const standing = ({ audio, paths }) => {
   const trays = [...(audio === 'one_box' ? [] : ['the mixer tray']), ...(audio === 'small_box' && !paths.C ? ['the sound card tray'] : [])];
@@ -20,8 +21,8 @@ const printsNow = ({ audio, paths }) => Object.values(rig.builds).find((b) => b.
 export const STEPS = [
   { title: 'Check the parts', text: (state) => `This is the finished rig. Lay out every part and measure the sizes that are still assumed. It needs ${printsNow(state)} printed pieces, which have no print files yet.`,
     check: 'Every part is here and measured', ids: ['cradle_shell', 'phone'], fits: [], finished: true },
-  { title: 'Set out the prints', text: (state) => `Stick the rubber feet on. Drop the ${state.paths.C ? 'three' : 'two'} trays onto the electronics base and fix each with one nylon screw. Stand ${standing(state)} beside the cradle.`,
-    check: 'Nothing hard touches the cradle', ids: ['cradle_shell', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'], fits: ['cradle_shell', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'] },
+  { title: 'Set out the prints', text: (state) => `Stick the rubber feet on. Screw the arm to the cradle\'s lip. Drop the ${state.paths.C ? 'three' : 'two'} trays onto the electronics base and fix each with one nylon screw. Stand ${standing(state)} beside the cradle.`,
+    check: 'Apart from its arm, nothing hard touches the cradle', ids: ['cradle_shell', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'], fits: ['cradle_shell', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'] },
   { title: 'Fit the pads', text: 'Set the six soft pads on the floor of the phone cradle and the six bumpers along its walls. Use the very soft foam here, never foam tape.',
     check: 'The foam passed the weight test', ids: ['cradle_shell', 'cradle_pads'], fits: ['cradle_pads', 'cradle_bumpers'] },
   { title: 'Seat the electronics', text: 'Clip the ESP32-S3 under its three hooks. Lay the sync board in the outer strip, on foam tape. Leave USB unplugged.',
@@ -44,8 +45,8 @@ export const STEPS = [
     check: 'No tape or pressure on the white ceramic', ids: ['phone', 'mems', 'piezo', 'sensor_jig'], fits: ['mems', 'piezo', 'mount_tape'], aside: true, drawing: 'sensor-placement' },
   { title: 'Lower the phone', text: 'Lower the phone onto the pads, screen up, with the sensor wires in the open slot. Push in both plugs, tie the wires to the rail, then slide the hatch catch shut.',
     check: 'Only soft parts touch the phone', ids: ['phone', 'cradle_pads', 'sensor_connector'], fits: ['cradle_hatch'], lower: true },
-  { title: 'Connect the audio', text: per('Run the lead from the adapter to the mixer\'s PHONE socket, and the sync lead to its SYNC socket. The mixer goes to input 1 on LINE, and the piezo to input 2 on INST.', ({ paths }) => `Run the lead from the adapter to the mixer's socket. The mixer goes to the white input, and sync to the red one. ${paths.C ? 'The piezo needs no lead here: the ESP32-S3 reads it.' : 'Plug in the sound card too.'}`, 'Phone left and right go to inputs 1 and 2. The piezo goes to input 3, set to INST. Sync goes to input 4.'),
-    check: per('48 V is off, and a firm tap does not clip', ({ paths }) => (paths.C ? 'Windows lists the UCA222' : 'Windows lists both audio inputs'), '48 V is off, and a firm tap does not clip'), ids: ['umc202hd', 'umc404hd', 'uca222', 'mixer_board', 'soundcard', 'lightning_adapter'],
+  { title: 'Connect the audio', text: per(`${SADDLE} Run it on to the mixer\'s PHONE socket, and the sync lead to its SYNC socket. The mixer goes to input 1 on LINE, and the piezo to input 2 on INST.`, ({ paths }) => `${SADDLE} Run it on to the mixer's socket. The mixer goes to the white input, and sync to the red one. ${paths.C ? 'The piezo needs no lead here: the ESP32-S3 reads it.' : 'Plug in the sound card too.'}`, `${SADDLE} Phone left and right go to inputs 1 and 2. The piezo goes to input 3, set to INST. Sync goes to input 4.`),
+    check: per('The adapter\'s cable bows a little, and 48 V is off', ({ paths }) => (paths.C ? 'Windows lists the UCA222' : 'Windows lists both audio inputs'), 'The adapter\'s cable bows a little, and 48 V is off'), ids: ['adapter_saddle', 'umc202hd', 'umc404hd', 'uca222', 'mixer_board', 'soundcard', 'lightning_adapter'],
     fits: ['usb_audio', 'umc202hd', 'umc404hd', 'jack_plugs', 'uca222', 'rca_plugs', 'mixer_board', 'mixer_sync_jack', 'phone_lead', 'wires_audio', 'sync_lead', 'lightning_adapter'], drawing: per('audio-two-input', 'audio-small-box', 'audio-one-box') },
   { title: 'Confirm the build', text: 'Compare the rig with this model and finish the bench checks. The trace shows what a take will look like: the recording code is written only after you approve the rig.',
     check: 'The rig is built and confirmed', ids: ['phone', 'mems', 'piezo', 'laptop'], fits: [], demo: 'take' }

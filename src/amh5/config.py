@@ -809,7 +809,11 @@ PARTS: dict[str, PartSpec] = {
     "resistor": PartSpec("1/4 W resistor", None),
     "trs_plug": PartSpec("3.5 mm TRS screw-terminal plug", None),
     "soundcard": PartSpec("USB sound card", None),
-    "lightning_adapter": PartSpec("Lightning to 3.5 mm adapter", None),
+    "lightning_adapter": PartSpec(
+        "Lightning to 3.5 mm adapter",
+        (82.0, 8.75, 7.0),
+        notes="From photos of the owner's own part, not callipers. Every piece is in ADAPTER.",
+    ),
     "sensor_connector": PartSpec(
         "JST XH plugs with side-entry headers, 6-way and 2-way",
         (17.4, 14.5, 6.1),  # the 6-way pair: across, along the wires, high
@@ -837,6 +841,58 @@ PARTS: dict[str, PartSpec] = {
     ),
     "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
+
+
+@dataclass(frozen=True)
+class AdapterSpec:
+    """The owner's own Apple Lightning to 3.5 mm adapter, piece by piece from the phone outwards.
+
+    Read from photos beside a steel ruler, not measured with callipers: about 1 to 2 mm per piece
+    and 3 mm overall. Gate 1 of ``hardware/BENCH_CHECKS.md`` replaces these figures.
+    """
+
+    tip_mm: float = 6.0  # the metal tip, inside the phone
+    housing_mm: float = 15.0
+    housing_width_mm: float = 8.75  # 8.5 to 9
+    phone_sleeve_mm: float = 5.5
+    cable_mm: float = 28.5  # the only part that bends
+    socket_sleeve_mm: float = 6.0
+    body_mm: float = 21.0  # the round socket
+    sleeve_diameter_mm: float = 3.5
+    cable_diameter_mm: float = 2.0
+    body_diameter_mm: float = 7.0
+    #: Not measured at all: assumptions, for the drawing only.
+    housing_thick_mm: float = 5.0
+    tip_width_mm: float = 6.7
+    tip_thick_mm: float = 1.5
+    assumed: tuple[str, ...] = ("housing thickness", "tip width", "tip thickness")
+    #: The saddle has to take any adapter between these overall lengths.
+    overall_range_mm: tuple[float, float] = (78.0, 86.0)
+    #: How far short of full stretch the socket is set by hand, so that the cable never pulls:
+    #: the aim, and the range allowed. Any more, and the cable bends tighter than 4 mm.
+    slack_mm: float = 4.0
+    slack_range_mm: tuple[float, float] = (3.0, 4.5)
+    #: The plug of the audio lead that goes into it: as drawn, and the longest to allow for. Assumed.
+    lead_plug_mm: tuple[float, float] = (24.0, 35.0)
+
+    @property
+    def overall_mm(self) -> float:
+        """The whole adapter, laid out straight."""
+        return sum(
+            (self.tip_mm, self.housing_mm, self.phone_sleeve_mm, self.cable_mm,
+             self.socket_sleeve_mm, self.body_mm)
+        )  # fmt: skip
+
+    def body_span_mm(
+        self, overall_mm: float | None = None, slack_mm: float | None = None
+    ) -> tuple[float, float]:
+        """Where the socket's body starts and ends, measured straight out from the phone."""
+        overall = self.overall_mm if overall_mm is None else overall_mm
+        end = overall - self.tip_mm - (self.slack_mm if slack_mm is None else slack_mm)
+        return end - self.body_mm, end
+
+
+ADAPTER = AdapterSpec()
 
 #: Thickness of the double-sided tape between a sensor and the glass. 3M lists its 9425
 #: removable tape at 0.13 to 0.15 mm.
@@ -893,7 +949,8 @@ class CradleSpec:
     #: The cradle stands alone. No other print may come this near, so that a press or a tug
     #: elsewhere cannot reach the phone through plastic.
     cradle_gap_mm: float = 20.0
-    #: The phone settles 0.75 to 1.5 mm into its foam, so the walls end this far below the glass.
+    #: The phone settles this far into its foam. The walls end the larger amount below the glass.
+    settle_mm: tuple[float, float] = (0.75, 1.5)
     wall_drop_mm: float = 1.5
     #: The electronics base is one plate with two trays that lift out, so a board of another size
     #: costs one small reprint. The sync board lies in the strip beyond the ESP32-S3's tray.
@@ -926,9 +983,17 @@ class CradleSpec:
     vent_slot_mm: tuple[float, float] = (44.0, 3.0)  # across, along
     vent_y_mm: tuple[float, ...] = (20.4, 32.4, 44.4, 56.4, 68.4, 80.4)
     hub_first_row_y_mm: float = 112.4  # Apple y of the hub's row 1, the first sensor wire
-    cable_holder_mm: float = 45.0  # reaches out in front and grips the Lightning cable
-    cable_holder_x_mm: float = 38.0  # beside the port, so that the cable has to make a loose bend
-    lightning_loop_mm: float = 60.0  # least free cable between the plug and the grip
+    #: The arm carries the Lightning adapter straight out from the port. In one piece with the
+    #: cradle it would not fit the printer, so it sits on a lip: two pegs and a nylon screw.
+    arm_lip_mm: tuple[float, float] = (16.0, 34.0)  # along, across
+    arm_mm: tuple[float, float] = (119.5, 30.0)
+    #: Both measured straight out from the phone's bottom edge. The saddle is an open trough of soft
+    #: foam: it holds the adapter's socket loosely, wherever along it the length asks for.
+    arm_saddle_mm: tuple[float, float] = (56.0, 67.5)
+    arm_clamp_mm: float = 122.0  # middle of the strain relief on the audio lead
+    #: Soft foam under the arm's end: across, along, and as cut. It stands half a millimetre taller
+    #: than its gap, so it steadies the arm while the four rubber corner feet carry the cradle.
+    arm_foot_mm: tuple[float, float, float] = (12.0, 12.0, 6.5)
     #: Every way the phone can swing on its pads should fall in this band.
     pad_resonance_hz: tuple[float, float] = (10.0, 25.0)
     #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
@@ -951,13 +1016,20 @@ class CradleSpec:
         return (PHONE.length_mm + margin, PHONE.width_mm + margin)
 
     @property
+    def port_height_mm(self) -> float:
+        """Middle of the Lightning port above the desk, once the phone has settled in its foam."""
+        rest = self.foot_mm + self.floor_mm + self.cavity_depth_mm + PHONE.depth_mm / 2
+        return rest - sum(self.settle_mm) / 2
+
+    @property
     def modules_mm(self) -> dict[str, tuple[float, float]]:
         """Outside (length, width) of each printed module, for the printer's bed."""
         length, width = self.bay_outside_mm
         hatch = 2 * self.hatch_ledge_mm - 0.6
         cavity = self.sensor_cavity
         return {
-            "phone_cradle": (length + self.cable_holder_mm, width),
+            "phone_cradle": (length + self.arm_lip_mm[0], width),
+            "cradle_arm": self.arm_mm,
             "sensor_hatch": (
                 cavity.y_max_mm - cavity.y_min_mm + hatch,
                 cavity.x_max_mm - cavity.x_min_mm + hatch,

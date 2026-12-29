@@ -60,10 +60,10 @@ export const PARENT = {
   r8: 'mixer_board', r9: 'mixer_board', mixer_jack: 'mixer_board', mixer_sync_jack: 'mixer_board',
   hub_breadboard: 'sensor_hub', hub_jumpers: 'sensor_hub',
   button_sync: 'pod_board', button_mark: 'pod_board', status_led: 'pod_board', pod_plug: 'control_board', r5: 'control_board', r6: 'control_board', r7: 'control_board', r14: 'control_board', r15: 'control_board', sync_socket: 'control_board',
-  cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'esp32_tray', module_foam: 'electronics_base', cable_clips: 'cradle_shell'
+  adapter_saddle: 'cradle_arm', arm_foot: 'cradle_arm', cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'esp32_tray', module_foam: 'electronics_base', cable_clips: 'cradle_shell'
 };
 // Every print. They fade and hide together.
-export const MODULES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
+export const MODULES = ['cradle_shell', 'cradle_hatch', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
 export const inShell = (id) => MODULES.includes(id) || MODULES.includes(PARENT[id]);
 // Parts of the hub that exist in one way of building it only.
 export const BUILD_OF = { hub_breadboard: 'breadboard', hub_jumpers: 'breadboard' };
@@ -91,8 +91,8 @@ export const audioSetup = () => rig.audio_setups[state.audio];
 // Where the sync pulse goes through the mixer, the mixer stays while either of the two is shown.
 const SHARED = ['mixer_board', 'wires_audio', 'mixer_tray'];
 export const RIG_OF = {
-  cradle_shell: 'cradle', electronics_base: 'cradle', hub_tray: 'cradle', esp32_tray: 'cradle', path_c_tray: 'cradle', button_pod: 'cradle', mixer_tray: 'cradle', card_tray: 'cradle', sensor_jig: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', card_holder: 'cradle',
-  foam: 'foam', cloth: 'foam', breadboard: 'bench'
+  cradle_shell: 'cradle', cradle_arm: 'cradle', electronics_base: 'cradle', hub_tray: 'cradle', esp32_tray: 'cradle', path_c_tray: 'cradle', button_pod: 'cradle', mixer_tray: 'cradle', card_tray: 'cradle', sensor_jig: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', card_holder: 'cradle',
+  foam: 'foam', cloth: 'foam', adapter_rest: 'foam', breadboard: 'bench'
 };
 export const pathsOf = (id) => (SHARED.includes(id) && audioSetup().sync_on_phone_input && 'PS') || (PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : ''));
 const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.rig !== 'cradle');

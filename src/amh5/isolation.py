@@ -18,9 +18,10 @@ from itertools import pairwise
 import numpy as np
 from numpy.typing import NDArray
 
-from .config import CRADLE, DEVICE, PHONE, CradleSpec, Rect
+from .config import ADAPTER, CRADLE, DEVICE, PHONE, CradleSpec, Rect
 
 __all__ = [
+    "CABLE_LIMIT_N_PER_M",
     "Mode",
     "level_error_db",
     "lift_off_force_n",
@@ -32,6 +33,9 @@ __all__ = [
 ]
 
 GRAVITY = 9.80665
+#: Up to this stiffness the adapter's cable leaves all six swings in the target band, on foam from
+#: 16 to 30 kPa. It is 10 g for each millimetre, which a kitchen scale can check.
+CABLE_LIMIT_N_PER_M = 100.0
 AXES = ("side to side (X)", "end to end (Y)", "up and down (Z)", "pitch", "roll", "twist")
 
 
@@ -130,14 +134,21 @@ def modes(
     pads: Sequence[Rect] | None = None,
     bumpers: bool = True,
     mass_g: float | None = None,
+    cable_n_per_m: float = 0.0,
 ) -> list[Mode]:
-    """The six swinging frequencies on foam of this modulus, lowest first."""
+    """The six swinging frequencies on foam of this modulus, lowest first.
+
+    *cable_n_per_m* is how hard the Lightning adapter's cable pushes back, taken as the same in
+    every direction. The adapter's far end rests on the cradle, so its short cable is one more spring.
+    """
     mass_g = mass_g or DEVICE.mass_g + cradle.sensor_mass_g
     springs = _pad_springs(cradle.pads if pads is None else pads, cradle.cavity_depth_mm)
     if bumpers:
         springs += _bumper_springs(cradle)
     root = np.diag(1 / np.sqrt(np.diag(_mass(mass_g))))
-    values, vectors = np.linalg.eigh(root @ (_stiffness(springs) * modulus_kpa) @ root)
+    cable = _Spring((0.0, PHONE.length_mm / 2 + ADAPTER.housing_mm, 0.0), (cable_n_per_m,) * 3)
+    stiffness = _stiffness(springs) * modulus_kpa + _stiffness([cable])
+    values, vectors = np.linalg.eigh(root @ stiffness @ root)
     return [
         Mode(math.sqrt(max(v, 0.0)) / (2 * math.pi), AXES[int(np.argmax(np.abs(vectors[:, i])))])
         for i, v in enumerate(values)

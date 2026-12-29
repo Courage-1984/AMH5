@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { state } from './state.js';
 import { esp, pathCBoard } from './bench.js';
 import { controlBoard, podBoard } from './controls.js';
-import { cradle, floorTop, grip, outerX } from './cradle.js';
-import { hubSeat, lanes } from './prints.js';
+import { rig } from './data.js';
+import { cradle, floorTop, outerX } from './cradle.js';
+import { arm, hubSeat, leadClamp, lanes } from './prints.js';
 import { PLUG, hub } from './hub.js';
 import { PAIR, mixer } from './audio.js';
 import { pinPosition } from './parts.js';
@@ -169,23 +170,41 @@ export const SHEATHS = [
 
 // The two conductors of a lead run one above the other: signal on top, ground below.
 const levelOf = (end) => (/sleeve|gnd/.test(end) ? 1 : 3.4);
+// The adapter's own short cable. It is longer than the gap it spans, so it bows: down, or to the side where the desk is in the way.
+function adapterCable(a, b) {
+  const long = rig.adapter.cable_mm, way = state.rig === 'desk' ? V(1, 0, 0) : V(0, -1, 0), n = 60;
+  const bowed = (bow) => Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n, p = a.clone().lerp(b, t), ease = t * t * (3 - 2 * t);
+    p.x = a.x + (b.x - a.x) * ease; p.y = a.y + (b.y - a.y) * ease;   // level at both ends, as the sleeves hold it
+    return p.addScaledVector(way, bow * (1 - Math.cos(2 * Math.PI * t)) / 2);
+  });
+  const length = (points) => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(points[i - 1]) : 0), 0);
+  let low = 0, high = 20;
+  for (let i = 0; i < 24; i++) { const middle = (low + high) / 2; if (length(bowed(middle)) < long) low = middle; else high = middle; }
+  return bowed(low);
+}
 // Phone sound, from the 3.5 mm plug to the audio box (or by way of the mixer board).
 function phoneLead(w, a, b, cradled) {
-  const y = levelOf(w.to);
+  const y = levelOf(w.to), axis = pinPosition('phone_plug.sleeve').x, beside = a.x - axis;
+  // In the cradle the lead is held at the end of the arm, so that a tug on it stops there. On the foam it comes down to the desk.
+  const held = leadClamp.y + arm.position.y + (y < 2 ? -PAIR : PAIR), clampZ = leadClamp.z + arm.position.z;
+  const out = cradled ? [a, V(a.x, a.y, a.z + 4), V(a.x, held, clampZ - 5), V(a.x, held, clampZ + 8), V(a.x, y, clampZ + 30)]
+    : a.y > 12 ? [a, V(a.x, a.y, a.z - 10), V(a.x, y, a.z - 34)] : [a];
+  const far = cradled ? clampZ + 38 : a.z - (a.y > 12 ? 42 : 0);
   if (w.to.startsWith('umc.')) {
-    const second = w.to.includes('in2'), out = second ? 9 : 17;
-    if (cradled) return [[a, V(a.x, y, a.z + out), V(b.x, y, a.z + out), V(b.x, y, b.z + 45), V(b.x, b.y, b.z + 12), b], 8];
+    const second = w.to.includes('in2'), run = second ? 0 : 8;
+    if (cradled) return [[...out, V(a.x, y, far + run), V(b.x, y, far + run), V(b.x, y, b.z + 45), V(b.x, b.y, b.z + 12), b], 8];
     // Round the near side of the box to its front, the left channel outside the right one.
     const x = second ? 66 : 74;
-    return [[a, V(a.x, y, a.z - (second ? 9 : 17)), V(x, y, a.z - (second ? 9 : 17)), V(x, y, b.z + (second ? 24 : 15)), V(b.x, b.y, b.z + (second ? 24 : 15)), b], 8];
+    return [[...out, V(a.x, y, far - 9 - run), V(x, y, far - 9 - run), V(x, y, b.z + (second ? 24 : 15)), V(b.x, b.y, b.z + (second ? 24 : 15)), b], 8];
   }
   if (w.to.startsWith('mixer_plug')) {   // the three conductors stay side by side all the way
     if (!cradled) {
-      const z = a.z - 14 + a.x - pinPosition('phone_plug.sleeve').x;   // the outer one in the first bend is the outer one in the second
-      return [[a, V(a.x, y, z), V(b.x, y, z), V(b.x, b.y, b.z - 16), b], 8];
+      const z = far - 14 + beside;   // the outer one in the first bend is the outer one in the second
+      return [[...out, V(a.x, y, z), V(b.x, y, z), V(b.x, b.y, b.z - 16), b], 8];
     }
-    const run = 215 + a.x, x = b.x - 30 - (a.x - 30);
-    return [[a, V(a.x, y, run), V(x, y, run), V(x, y, b.z), V(b.x - 8, b.y, b.z), b], 8];
+    const run = far + beside, x = b.x - 30 - beside;
+    return [[...out, V(a.x, y, run), V(x, y, run), V(x, y, b.z), V(b.x - 8, b.y, b.z), b], 8];
   }
   // From the mixer to its box. In the cradle rig it goes over the low side of the tray, otherwise it hangs clear of the desk.
   const ground = y < 2;
@@ -217,12 +236,7 @@ export function route(w, a, b) {
     const run = Math.max(a.x, b.x + USB_RUN[name]);
     return fillet([a, V(a.x, a.y, a.z - 28), V(run, 2.3, a.z - 72), V(run, 2.3, b.z), V(b.x + 14, b.y, b.z), b], 14);
   }
-  if (name === 'AUDIO_OUT') {
-    const out = Math.sign(a.z), y = grip.y + cradle.position.y;
-    // A loose bend to the grip beside the port, so that a tug on the cable never reaches the phone.
-    if (cradled) return fillet([a, V(a.x, a.y, a.z + 15), V(grip.x, y, a.z + 15), V(grip.x, y, grip.z + 8), V(b.x, b.y, grip.z + 36), b], 11);
-    return fillet([a, V(a.x, a.y, a.z + out * 14), V(a.x + 6, 3, a.z + out * 42), V(b.x, b.y, b.z - out * 20), b], 14);
-  }
+  if (name === 'AUDIO_OUT') return adapterCable(a, b);
   // Joints on the same board are linked on its solder side.
   const board = boardOf(w.from);
   if (board && board === boardOf(w.to)) {

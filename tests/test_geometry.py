@@ -8,11 +8,13 @@ from dataclasses import replace
 import pytest
 
 from amh5.config import (
+    ADAPTER,
     AUDIO_SETUPS,
     BUILDS,
     CONTROLS,
     CRADLE,
     DEFAULT_BUILD,
+    DEVICE,
     ESP32_HEADERS,
     ESP32_PIN_SINK_MA,
     ESP32_PIN_SOURCE_MA,
@@ -188,10 +190,52 @@ def test_no_two_wires_share_a_header_pin() -> None:
 
 
 def test_cradle_fits_the_print_bed() -> None:
-    assert len(CRADLE.modules_mm) == 11
+    assert len(CRADLE.modules_mm) == 12
     assert CRADLE.cradle_gap_mm >= 10  # nothing hard reaches the phone's own print
     for name, size in CRADLE.modules_mm.items():
         assert max(size) <= PRINT_BED_MM, name
+
+
+def test_the_adapter_adds_up_and_its_saddle_takes_every_length() -> None:
+    assert ADAPTER.overall_mm == pytest.approx(82.0)
+    assert ADAPTER.overall_mm - ADAPTER.tip_mm == pytest.approx(
+        76.0
+    )  # what sticks out of the phone
+    saddle, face = CRADLE.arm_saddle_mm, PHONE.length_mm / 2
+    assert face + sum(saddle) / 2 == pytest.approx(142, abs=0.5)  # in the cradle's own frame
+    low, high = ADAPTER.slack_range_mm
+    assert low <= ADAPTER.slack_mm <= high
+    for overall in (*ADAPTER.overall_range_mm, ADAPTER.overall_mm):
+        for slack in (low, ADAPTER.slack_mm, high):
+            start, end = ADAPTER.body_span_mm(overall, slack)
+            # The whole saddle stays under the socket's body, and never reaches the bendy cable.
+            assert start <= saddle[0] and saddle[1] <= end, (overall, slack)
+            # The longest plug still ends before the strain relief, which is 8 mm long.
+            assert end + ADAPTER.lead_plug_mm[1] <= CRADLE.arm_clamp_mm - 4, (overall, slack)
+    # The arm ends just past the strain relief, and one piece with the cradle would not fit the bed.
+    lip = CRADLE.wall_gap_mm + CRADLE.wall_mm
+    assert CRADLE.arm_clamp_mm + 4 < lip + CRADLE.arm_mm[0] < CRADLE.arm_clamp_mm + 8
+    assert CRADLE.bay_outside_mm[0] + CRADLE.arm_mm[0] > PRINT_BED_MM
+
+
+def test_the_corner_feet_always_carry_the_cradle() -> None:
+    """The foam foot pushes up at the arm's end. Even an empty shell of no weight must stay down."""
+    across, along, tall = CRADLE.arm_foot_mm
+    gap = CRADLE.foot_mm + CRADLE.floor_mm
+    assert 0 < tall - gap <= 1
+    push = (
+        32e3 * (tall - gap) / tall * across * along * 1e-6
+    )  # newtons, on the firmest foam allowed
+    half = CRADLE.bay_outside_mm[0] / 2 - 7  # from the middle to the rubber feet
+    reach = PHONE.length_mm / 2 + CRADLE.arm_clamp_mm
+    assert push * (reach + half) < 0.7 * DEVICE.mass_g / 1000 * 9.81 * half
+
+
+def test_the_adapter_leaves_the_port_level() -> None:
+    port = CRADLE.foot_mm + CRADLE.floor_mm + CRADLE.cavity_depth_mm + PHONE.depth_mm / 2
+    least, most = CRADLE.settle_mm
+    assert port - most < CRADLE.port_height_mm < port - least
+    assert CRADLE.wall_drop_mm >= most
 
 
 def test_new_pins_are_safe() -> None:

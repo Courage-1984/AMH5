@@ -56,13 +56,31 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 | Rubber feet, height | 3.0 | | |
 | Foam tape, thickness once pressed | 1.5 | | |
 | 3.5 mm screw terminal | not set | | |
-| Lightning adapter plug | not set | | |
 | JST XH 6-way pair, joined | 17.4 × 14.5 × 6.1 | | |
 | JST XH 2-way pair, joined | 7.4 × 14.5 × 6.1 | | |
 | Mini breadboard | 47.0 × 35.0 × 8.5 | | |
 | Mounting tape, thickness | 0.15 | | |
 | Tactile switch, without cap | 12.0 × 12.0 × 7.3 | | |
 | SYNC socket | not set | | |
+
+### The Lightning adapter, piece by piece
+
+These come from photos of the owner's own Apple adapter beside a steel ruler: about 1 to 2 mm per piece and
+3 mm overall. They are **not** final. Measure each piece with callipers, from the phone outwards, and enter
+it in `AdapterSpec` in `config.py`.
+
+| Piece | Length, from photos | Across, from photos | Length, measured | Across, measured |
+| --- | --- | --- | --- | --- |
+| Metal tip, inside the phone | 6 | assumed 6.7 × 1.5 | | |
+| Plug housing | 15 | 8.5 to 9 wide; thickness assumed 5.0 | | |
+| Sleeve, plug end | 5.5 | 3.5 | | |
+| Bendy cable | 28.5 | 2 | | |
+| Sleeve, socket end | 6 | 3.5 | | |
+| Socket body, round | 21 | 7 | | |
+| Overall, laid out straight | 82 | | | |
+| Plug of the audio lead that goes into it | assumed 24, 35 at most | | | |
+
+The arm's saddle takes any adapter from 78 to 86 mm. Outside that range, change `arm_saddle_mm` first.
 
 After entering new sizes, run `uv run python scripts/export_site_data.py`.
 
@@ -186,6 +204,23 @@ recommended here.
 
 The tap test in gate 5 confirms the result once the accelerometer can be read.
 
+### The adapter's cable: does it hold the phone?
+
+The foam calculation counts the pads and the bumpers. The adapter is one more spring: its cable is only
+28.5 mm long, and its far end rests on the cradle. By calculation, a cable that pushes back with up to
+100 N/m, or 10 g for each millimetre, leaves all six swings between 10 and 25 Hz on foam from 16 to 30 kPa.
+Your own cable's stiffness is not known. **Do both checks before printing the cradle.**
+
+1. **Kitchen scale.** Tape the adapter's socket to the edge of a box, so that the plug hangs level in the
+   air. Slide the scale under it until the plug housing just rests on it, and set it to zero. Now push
+   something 5 mm thick under the scale. It must read **50 g or less**: ____ g.
+2. **By hand.** Lay the phone on its six pads, cut to size, on any flat board. Push it a few millimetres
+   sideways, then endways, then down at the bottom edge, and let go. Plug in the adapter and lay its socket
+   on foam at the same height, 4 mm short of full stretch. Push again in the same way. The phone must move
+   as far and come back as freely as before. Feels the same: ____ (yes / no). Date: ____
+
+If either fails, do not print the cradle yet: the foam, the saddle or the adapter needs another look.
+
 At 25 Hz the pads raise the level at 80 Hz by about 0.9 dB, inside gate 7's 1.5 dB.
 
 The phone is not fixed to its pads, so a hard enough press near an edge makes it rock. These are
@@ -242,7 +277,9 @@ Small test prints, in the final material. Each one replaces a guess before a big
 | One ESP32-S3 hook on a piece of tray | The board clicks in and out ten times without a crack | |
 | One tray corner with its peg | The tray drops on by hand and does not rattle | |
 | The sensor jig, whole | It slides on and off without scratching, and the sensor windows fit your own parts | |
-| The Lightning grip | The cable cannot slide when pulled gently, and is not squashed | |
+| The arm's root on the cradle's lip | It drops over both pegs, and does not move once screwed on | |
+| The saddle, with its foam | The adapter's socket lies loosely in it, lifts out straight up, and slides by hand | |
+| The strain relief at the arm's end | The audio lead cannot slide when pulled gently, and is not squashed | |
 
 **Never clip, screw or glue anything to the phone.** Take the jig off before the phone goes into the
 cradle.
@@ -258,6 +295,8 @@ cradle.
    swapped, so correct `sensor_to_phone`.
 4. Foam tap test: tap the phone's edge lightly from the side, the end and above. The
    ringing must stay between 10 and 25 Hz each time.
+5. Do the tap test again with the Lightning adapter unplugged. If any of the three rings more than 10 %
+   slower without it, the adapter's cable is holding the phone.
 
 ### Buttons and sync pulse
 

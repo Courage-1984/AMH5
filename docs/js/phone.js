@@ -148,11 +148,13 @@ registerComp(phone, 'phone');
 addAnchor('taptic', lraMesh);
 addAnchor('phone', display);
 
-// Lightning plug of the 3.5 mm adapter: it keeps the bottom loudspeaker silent.
+// Phone end of the Lightning to 3.5 mm adapter: the tip in the port, the flat plug housing and the first sleeve.
+const plugIn = rig.adapter, white = 0xe8e8ee;
 export const adapterPlug = group(phone, 0, 0, PL / 2);
-rounded(adapterPlug, 8, 5.5, 14, 1.5, mat(0xe8e8ee, 0.5), 0, 0, 7.2);
-box(adapterPlug, 6.6, 1.5, 4, metal(0xcdd6f4), 0, 0, -1.8);
-pin('phone.lightning', adapterPlug, 0, 0, 14);
+box(adapterPlug, plugIn.tip_width_mm, plugIn.tip_thick_mm, plugIn.tip_mm, metal(0xcdd6f4), 0, 0, -plugIn.tip_mm / 2);
+export const adapterHousing = rounded(adapterPlug, plugIn.housing_width_mm, plugIn.housing_thick_mm, plugIn.housing_mm, 1.5, mat(white, 0.5), 0, 0, plugIn.housing_mm / 2);
+cylinder(adapterPlug, plugIn.sleeve_diameter_mm / 2, plugIn.phone_sleeve_mm, mat(white, 0.7), 0, 0, plugIn.housing_mm + plugIn.phone_sleeve_mm / 2, 20).rotation.x = Math.PI / 2;
+pin('phone.lightning', adapterPlug, 0, 0, plugIn.housing_mm + plugIn.phone_sleeve_mm);
 registerComp(adapterPlug, 'lightning_adapter');
 
 // --- Sensors: Placement A, on thin double-sided tape on the rear glass ---

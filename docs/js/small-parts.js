@@ -43,7 +43,7 @@ export const SMALL_PARTS = {
     card: ['Lightning port', 'Takes the adapter that carries sound out.', ['Digital, not analogue', 'Also charges']], path: 'mech', name: 'Lightning Port',
     role: 'The only wired way in or out of this phone. The port itself is digital: a small converter inside the adapter makes the analogue sound. It offers no vibration signal, so haptics must be measured with sensors.',
     spec: `Opening: ${(phone.lightning_x_mm[1] - phone.lightning_x_mm[0]).toFixed(2)} × ${phone.lightning_height_mm.toFixed(2)} mm\nClear space needed around the plug: ${phone.lightning_keepout_mm[0]} × ${phone.lightning_keepout_mm[1]} mm, ${phone.lightning_keepout_mm[2]} mm outwards`,
-    safety: 'Push the plug in before the phone goes into the cradle, or hold the phone while you do.'
+    safety: 'Push the plug in before the phone goes into the cradle, or hold the phone while you do. The adapter lifts out together with the phone.'
   },
   phone_speaker: {
     card: ['Bottom loudspeaker', 'Must stay silent during a take.', ['Integrity rule 1']], path: 'mech', name: 'Bottom Loudspeaker Holes',
@@ -121,6 +121,26 @@ export const SMALL_PARTS = {
   d1: diode('D1', 'Sends spikes above 3.3 V to the supply.', 'When a knock drives the signal above 3.3 V, this diode opens and carries the spike away from the pin.', 'The band faces 3V3.'),
   d2: diode('D2', 'Sends spikes below zero to ground.', 'When a knock drives the signal below 0 V, this diode opens and protects the pin.', 'The band faces the GPIO 4 side, not ground.'),
   // The other prints
+  cradle_arm: {
+    card: ['Cradle arm', 'Carries the Lightning adapter straight out from the port.', ['Screws to the cradle', 'Foam saddle', 'Strain relief']], path: 'mech', name: 'Arm for the Lightning Adapter',
+    role: 'The adapter has too little cable to bend aside, so it runs straight out. The arm is a print of its own, because in one piece with the cradle it would not fit the printer. It sits over two pegs on the cradle\'s lip, and one nylon screw holds it. The audio lead is tied at its far end, beyond its own plug, so a tug stops there and not at the phone.',
+    spec: `Size: ${sizeOf('cradle_arm')}\nStrain relief: ${cradle.arm_clamp_mm} mm from the phone, which leaves room for a plug of up to ${rig.adapter.lead_plug_mm[1]} mm`, buy: PRINTED, safety: 'Nothing hard may touch the adapter. To lift the phone out, pull the audio lead out of the adapter first; the adapter lifts out with the phone.'
+  },
+  adapter_saddle: {
+    card: ['Adapter saddle', "Holds the adapter's socket loosely in soft foam.", ['Open at the top', `Fits ${rig.adapter.overall_range_mm.join('–')} mm adapters`]], path: 'mech', name: 'Foam Saddle for the Adapter',
+    role: 'A trough of the same soft foam as the pads. Only the round socket lies in it, at the height of the port once the phone has settled, so the adapter pushes the port neither up nor down. It is open at both ends, so you can slide the socket to where its own length asks for.',
+    spec: `Length: ${(cradle.arm_saddle_mm[1] - cradle.arm_saddle_mm[0]).toFixed(1)} mm\nMiddle of the socket: ${cradle.port_height_mm.toFixed(1)} mm above the desk\nSet the socket ${rig.adapter.slack_mm} mm short of full stretch (${rig.adapter.slack_range_mm.join(' to ')} mm)`, buy: 'Cut from the same soft foam as the pads', safety: 'The cable must bow a little and never pull tight. A tight cable acts as a spring and shows up in the recording.'
+  },
+  arm_foot: {
+    card: ['Foam foot', 'Steadies the arm without lifting the cradle.', ['Soft foam', `Cut ${cradle.arm_foot_mm[2]} mm tall`]], path: 'mech', name: 'Soft Foot Under the Arm',
+    role: 'Five hard feet on a stiff print would rock. This one is soft foam, so the four rubber feet at the corners always carry the cradle, and the foam only keeps the long arm from trembling.',
+    spec: `Size: ${mm(cradle.arm_foot_mm)}, squeezed to ${(cradle.foot_mm + cradle.floor_mm).toFixed(0)} mm`, buy: 'Cut from the same soft foam as the pads', safety: 'All four corner feet must touch the desk. If one lifts, cut this foot shorter.'
+  },
+  adapter_rest: {
+    card: ['Adapter rest', "Carries the adapter's socket at the port's height.", ['Foam rig only', 'Offcut of foam']], path: 'mech', name: 'Foam Rest for the Adapter',
+    role: 'On the foam block the port is about 30 mm above the desk, and the adapter\'s cable is too short to reach down. A piece of the same foam holds the socket level with it.',
+    spec: 'Size: about 34 × 26 mm, as thick as the foam block', buy: 'An offcut of the same foam', safety: 'Set the socket about 4 mm short of full stretch, as on the cradle.'
+  },
   electronics_base: {
     card: ['Electronics base', 'Holds the swappable trays and the sync board.', ['Clear of the cradle']], path: 'mech', name: 'Electronics Base',
     role: 'One plate for all the electronics. It never touches the phone cradle, so a tug or a knock here cannot reach the phone through plastic. The trays lift out, so a board of another size costs one small reprint. Path C adds a third tray, in the corner away from the antenna.',
@@ -195,7 +215,7 @@ export const SMALL_PARTS = {
   },
   cradle_feet: {
     card: ['Rubber feet', 'Stop sliding and let air in underneath.', [`${cradle.foot_mm} mm high`, 'Four per print']], path: 'mech', name: 'Rubber Feet',
-    role: 'Lift every standing print off the desk for air, stop it creeping, and keep some desk vibration out. The arm for the Lightning cable has one of its own.', spec: `Quantity: 13, and 4 more for each tray beside the base\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
+    role: 'Lift every standing print off the desk for air, stop it creeping, and keep some desk vibration out.', spec: `Quantity: 12, and 4 more for each tray beside the base\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
     buy: `One sheet of at least 25 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
   },
   board_hooks: {
@@ -203,9 +223,9 @@ export const SMALL_PARTS = {
     role: 'The board stands on two rests and clips under three small hooks, clear of its antenna and USB sockets.', spec: `Printed with the ESP32 tray\nPosts: ${cradle.esp32_post_mm} mm thick, wider at the root`, safety: 'Measure your own board first: sizes differ between makers.'
   },
   cable_clips: {
-    card: ['Cable clips', 'Take the strain off wires and cables.', ['ESP32 wires', 'USB and Lightning', 'Sensor wires']], path: 'mech', name: 'Printed Cable Clips',
-    role: 'A tugged cable would move the phone and spoil the take. Each cable is held once, by the print it leaves: the sensor wires on the rail outside the cradle, the Lightning cable on its arm, and the ESP32 wires, USB cable and pod lead on the electronics base. A slot beside each clip takes a hook-and-loop tie.',
-    spec: `Printed with the cradle and the base\nFree Lightning cable before its grip: at least ${cradle.lightning_loop_mm} mm`, safety: 'Leave loose curves on both sides of the phone: a tight cable acts as a spring.'
+    card: ['Cable clips', 'Take the strain off wires and cables.', ['ESP32 wires', 'USB', 'Sensor wires']], path: 'mech', name: 'Printed Cable Clips',
+    role: 'A tugged cable would move the phone and spoil the take. Each cable is held once, by the print it leaves: the sensor wires on the rail outside the cradle, the audio lead at the end of the cradle\'s arm, and the ESP32 wires, USB cable and pod lead on the electronics base. A slot beside each clip takes a hook-and-loop tie.',
+    spec: 'Printed with the cradle, its arm and the base', safety: 'Leave loose curves in the sensor wires: a tight wire acts as a spring.'
   },
   card_holder: {
     card: ['Card holder', 'Keeps the sound card still in its tray.', ['Two clips']], path: 'B', name: 'Sound Card Holder',
