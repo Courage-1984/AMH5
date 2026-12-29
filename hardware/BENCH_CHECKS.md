@@ -34,9 +34,11 @@ Needs only the phone, the Lightning-to-3.5 mm adapter and wired headphones.
 2. With nothing plugged in, feel the vibration.
 3. Plug the headphones in through the adapter and play the same part again.
 
-Still vibrates with the adapter: ____ (yes / no). Date: ____
+Still vibrates with the adapter: **yes**. Date: 29/12/2026
 
-If it stops, do not buy a box yet: the audio setup relies on this.
+**Passed.** The owner tested it with Apple's own Lightning-to-3.5 mm adapter and wired headphones:
+the haptics stayed active. The audio setup relies on this, so an audio box may now be chosen.
+Repeat step 3 once with the audio box in place of the headphones, as soon as it arrives.
 
 ## Gate 1: measure the parts
 

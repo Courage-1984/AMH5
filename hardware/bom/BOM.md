@@ -12,10 +12,9 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 ## Audio — small box by default
 
-> **Test this before ordering a box.** Plug wired headphones into the phone through the
-> Lightning-to-3.5 mm adapter, play a song that supports Music Haptics, and feel whether the
-> phone still vibrates. No source was found that confirms it does. If the vibration stops,
-> do not buy a box yet: music takes would need another way to keep the speaker silent.
+> **Tested on 29/12/2026: passed.** With Apple's own Lightning-to-3.5 mm adapter and wired
+> headphones plugged in, the phone's haptics stay active. Repeat it once with the audio box itself.
+> See the [bench checks](../BENCH_CHECKS.md).
 
 Prices are what South African shops listed on 29/12/2026. Check them again before buying.
 
@@ -131,7 +130,7 @@ them fit the Bambu Lab A1's 256 mm bed.
 | Sensor jig | 72 × 45 mm | Nothing: it sets both sensors in place, and comes off before a take |
 
 Leave 20 mm between the cradle's wall and the electronics base (15 mm at the wire rail). Either audio box stands on the desk by itself.
-Do not print the audio tray before the Music Haptics test in the [bench checks](../BENCH_CHECKS.md).
+Print the audio tray only if you choose the small box.
 
 **Sync between the phone's sound and the piezo.** In the small box these two have separate clocks, so
 the physical taps stay essential. Two ways round it already exist: Path C, which records the piezo with the

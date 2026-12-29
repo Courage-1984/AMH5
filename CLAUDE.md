@@ -161,7 +161,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 ## Five non-negotiable data-integrity rules
 
 1. **Kill bottom-speaker bleed** via a Lightning-to-3.5 mm adapter or Bluetooth
-   headphones (plus a Haptics-OFF isolation check).
+   headphones (plus a Haptics-OFF isolation check). Haptics stay active with Apple's adapter and
+   wired headphones plugged in (owner's test, 29/12/2026).
 2. **Start AND End sync taps** on every take, to linearly resample/correct
    ESP32-vs-USB-audio clock drift (`~20–100 ppm`).
 3. **Preserve all 3 MEMS axes** to cleanly separate lateral **X-axis** Taptic

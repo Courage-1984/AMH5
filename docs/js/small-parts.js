@@ -143,7 +143,7 @@ export const SMALL_PARTS = {
   audio_tray: {
     card: ['Audio tray', 'Holds the mixer and the sound card.', ['Small box only', 'Clear lid']], path: 'mech', name: 'Audio Tray',
     role: 'Keeps the mixer and the piezo\'s sound card in place, with their USB and sound cables leaving towards the laptop and the UCA222. The UCA222 stands on the desk beside it. With the one box you do not need this print.',
-    spec: `Size: ${sizeOf('audio_tray')}\nLow at the back, where the cables leave`, buy: `${PRINTED}. The lid can be any clear plastic`, safety: 'Do not print it before the Music Haptics test: you may not need it.'
+    spec: `Size: ${sizeOf('audio_tray')}\nLow at the back, where the cables leave`, buy: `${PRINTED}. The lid can be any clear plastic`, safety: 'Print it only if you choose the small box.'
   },
   sensor_jig: {
     card: ['Sensor jig', 'Sets both sensors in the same place every time.', ['Off before a take', `${cradle.jig_gap_mm} mm play`]], path: 'mech', name: 'Sensor Placement Jig',
@@ -259,7 +259,7 @@ export const SMALL_PARTS = {
   phone_lead: {
     card: ['Phone audio cable', "Carries the phone's sound to the audio box.", ['3.5 mm stereo']], path: 'P', name: 'Phone Audio Cable',
     role: 'Plugs into the Lightning adapter, so the recording holds exactly what the phone played beside what it did.', spec: 'Tip: left | Ring: right | Sleeve: ground\nLevel: about 1 V at full volume',
-    buy: 'One box: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m\nSmall box: 3.5 mm stereo plug to plug, shielded, 0.5–1 m', safety: 'Play a Music Haptics song with it plugged in: the phone must still vibrate.'
+    buy: 'One box: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m\nSmall box: 3.5 mm stereo plug to plug, shielded, 0.5–1 m', safety: 'Haptics stayed active with wired headphones on the adapter. Check once more with the audio box.'
   },
   umc404hd: {
     card: ['UMC404HD', 'Records phone sound, piezo and sync together.', ['4 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `One Box: ${one.model}`,
