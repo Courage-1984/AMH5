@@ -450,7 +450,7 @@ def _front_routes(x: float, top: float, bottom: float, end: float) -> dict[str, 
 def _circuit_b() -> str:
     spec = config.PIEZO_AUDIO
     sheet = Sheet(
-        "Path B with the small box: piezo to its own sound card",
+        "Path B with the UCA222: piezo to its own sound card",
         "A 48 kHz contact microphone. Without a buffer it hears onsets only.",
         1120, 520,
     )  # fmt: skip
@@ -493,7 +493,7 @@ def _circuit_b() -> str:
 def _circuit_c() -> str:
     spec = config.PIEZO_ADC
     sheet = Sheet(
-        "Path C (optional): piezo to ESP32-S3 ADC",
+        "Path C: piezo to the ESP32-S3",
         f"The piezo signal rides on a {spec.bias_voltage:g} V midpoint.",
         980, 560,
     )  # fmt: skip
@@ -514,6 +514,14 @@ def _circuit_c() -> str:
         sheet.pins[key] = (740, y)
         sheet.text(756, y + 5, label, bold=True)
         sheet.shapes.append(f'<circle cx="740" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+    for name, y in (("hub_c.1", mid), ("hub_c.2", ground)):  # the same plug as on Path B
+        sheet.pins[name] = (150, y)
+        sheet.shapes.append(
+            f'<rect x="141" y="{y - 9}" width="18" height="18" rx="3" fill="#fff" '
+            f'stroke="{INK}" stroke-width="1.5"/>'
+        )
+        sheet.text(164, y - 5, name[-1], size=12, bold=True)
+    sheet.text(150, ground + 28, "2-way plug", size=12, anchor="middle")
     sheet.routes = {
         "3V3_C": [[(240, rail), (740, rail)], [(240, rail), (240, 135)], [(540, rail), (540, 135)]],
         "NODE_A": [[(90, mid), (350, mid)], [(240, 215), (240, mid), (240, 265)]],
@@ -536,7 +544,7 @@ def _circuit_c() -> str:
         "see BENCH_CHECKS.md.",
         f"R2 and R3 bands: {bias}. R4 bands: {series}.",
         "Do not add a third 1 MΩ across the piezo: it pulls node A down to 1.10 V.",
-        "Never connect Path B and Path C to the same piezo at once.",
+        "The piezo has one plug: it goes here or into the hub, never into both.",
     ])  # fmt: skip
     return sheet.svg(_nets("C"))
 

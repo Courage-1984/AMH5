@@ -10,41 +10,83 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | MCU | ESP32-S3-N16R8 dev board, two USB-C | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. |
 | Capture host | Windows laptop/PC | 1 | Records motion and sound; RTX 4080 for Phase 2. |
 
-## Audio — small box by default
+## Choose a build
 
 > **Tested on 29/12/2026: passed.** With Apple's own Lightning-to-3.5 mm adapter and wired
-> headphones plugged in, the phone's haptics stay active. Repeat it once with the audio box itself.
-> See the [bench checks](../BENCH_CHECKS.md).
+> headphones plugged in, the phone's haptics stay active. Repeat it once with the mixer and the audio
+> box itself. See the [bench checks](../BENCH_CHECKS.md).
 
-Prices are what South African shops listed on 29/12/2026. Check them again before buying.
+Four builds, in the order of preference. They are defined in `BUILDS` in `config.py`, and the page's
+**Wiring** menu switches between them. Every build starts with the hub on the breadboard: solder it
+before recording anything that counts.
 
-| | Two inputs | Small box (default) | One box |
-| --- | --- | --- | --- |
-| Buy | Behringer UMC202HD | Behringer UCA222, plus the USB sound card, C1 and TRS plug under Path B | Behringer UMC404HD |
-| Listed price | R1,850–R2,485 | R700–R899 | R2,720–R3,660 |
-| Phone sound | Mixed to one channel (R8, R9) | Mixed to one channel (R8, R9) | Left and right |
-| Piezo | Whole haptic band: 1 MΩ instrument input | Onsets only | Whole haptic band: 1 MΩ instrument input |
-| Sync pulse | Mixed into input 1: press SYNC only while the music is stopped | Right channel | Input 4 |
-| Clocks | One for all sound | Two: physical taps stay essential | One for all sound |
-| Drawing | [UMC202HD](../schematics/audio-two-input.svg) | [UCA222](../schematics/audio-small-box.svg) | [UMC404HD](../schematics/audio-one-box.svg) |
+| | 1. UMC202HD (default) | 2. UCA222 + ESP32 | 3. UCA222 + card | 4. UMC404HD |
+| --- | --- | --- | --- | --- |
+| Paths | A and B | A and C | A and B | A and B |
+| Phone sound | One channel | One channel | One channel | Left and right |
+| Piezo | Whole haptic band, 1 MΩ input | Whole haptic band, once Path C passes its bench check | Onsets only | Whole haptic band, 1 MΩ input |
+| Sync pulse | Mixed into input 1: press SYNC only while the music is stopped | Right channel | Right channel | Input 4 |
+| Clocks to line up | ESP32-S3 and one box | ESP32-S3 (motion and piezo) and one box | ESP32-S3, box and sound card | ESP32-S3 and one box |
+| Audio box, listed price | R1,960–R2,485 | R700–R899 | R700–R899, plus a sound card | R2,950–R3,660 |
+| Printed pieces | 9 | 10 | 10 | 8 |
+| Drawing | [audio](../schematics/audio-two-input.svg) | [audio](../schematics/audio-small-box.svg), [Path C](../schematics/path-c-piezo-adc.svg) | [audio](../schematics/audio-small-box.svg), [piezo](../schematics/path-b-piezo-audio.svg) | [audio](../schematics/audio-one-box.svg) |
 
 The dearer **UMC204HD still has only two inputs**: its extra sockets are outputs. It gains nothing here.
 
-| Item | Spec | Qty | For |
-| --- | --- | --- | --- |
-| Lightning-to-3.5 mm adapter | Apple genuine, about 1 V at full volume. **Appears discontinued: check stock first** ([MacRumors, November 2024](https://www.macrumors.com/2024/11/17/lightning-to-headphone-jack-adapter-sold-out/)) | 1 | all |
-| Y-cable, 3.5 mm stereo to 2 × 6.35 mm mono | 1–2 m, shielded | 1 | one box |
-| Cable, 3.5 mm mono to 6.35 mm mono | 1–2 m, shielded | 1 | one box, sync |
-| Cable, 6.35 mm mono plug to bare ends | under 1 m, shielded | 1 | one box and two inputs, piezo |
-| Cable, 6.35 mm mono plug to bare ends | shielded, cut to about 15 cm | 1 | two inputs: mixer to input 1 |
-| Cable, 3.5 mm mono plug to plug | 0.5–1 m, shielded | 1 | two inputs: sync board to mixer |
-| Cable, 3.5 mm **stereo** plug to plug | 0.5–1 m, shielded | 1 | small box and two inputs: adapter to mixer |
-| Socket, 3.5 mm stereo, for perfboard | — | 1 (two inputs: 2) | small box and two inputs, on the mixer |
-| Perfboard | 2.54 mm pitch, 32 × 28 mm | 1 | small box and two inputs, the mixer: R8, R9 and its sockets |
-| Lead, RCA plug to bare ends | shielded | 1 | small box |
-| Cable, 3.5 mm mono to RCA | 1–2 m, shielded | 1 | small box, sync |
-| Resistors R8 and R9 | 1 kΩ | 2 | small box and two inputs |
-| USB hub, powered | 3 or more ports | 1 | small box, if the laptop lacks ports |
+### Shopping list: what differs per build
+
+Everything in the other sections of this page is needed for every build, except Path B and Path C, which
+say so themselves. A dash means: do not buy it.
+
+| Item | Spec | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| Behringer UMC202HD | USB-B cable included, powered by the laptop | 1 | — | — | — |
+| Behringer UCA222 | fixed USB cable | — | 1 | 1 | — |
+| Behringer UMC404HD | with its own power supply | — | — | — | 1 |
+| USB sound card | mic input, 48 kHz. See Path B | — | — | 1 | — |
+| C1 and the 3.5 mm TRS plug | see Path B | — | — | 1 | — |
+| Path C parts | see Path C | — | 1 set | — | — |
+| R1, D3 and D4 | 1 MΩ, 2 × 1N4148. See Path B and the hub | 1 set | — | 1 set | 1 set |
+| Resistors R8 and R9 | 1 kΩ | 2 | 2 | 2 | — |
+| Perfboard for the mixer | 2.54 mm pitch, 32 × 28 mm | 1 | 1 | 1 | — |
+| Socket, 3.5 mm stereo, for perfboard | on the mixer: PHONE, and with the UMC202HD also SYNC | 2 | 1 | 1 | — |
+| Lead, 3.5 mm **stereo** plug to plug | shielded, 0.5–1 m: adapter to mixer | 1 | 1 | 1 | — |
+| Y-lead, 3.5 mm stereo to 2 × 6.35 mm mono | shielded, 1–2 m: adapter to inputs 1 and 2 | — | — | — | 1 |
+| Lead, 6.35 mm **mono** plug to plug | shielded, about 1.5 m. Cut it in two: a short end from the mixer to input 1, the rest from the hub to input 2 | 1 | — | — | — |
+| Lead, 6.35 mm mono plug to bare ends | shielded, under 1 m: hub to input 3 | — | — | — | 1 |
+| Thin shielded cable, single core | under 1 m: hub to the TRS plug | — | — | 1 | — |
+| Lead, RCA plug to bare ends | shielded, cut to about 15 cm: mixer to the white input | — | 1 | 1 | — |
+| Sync lead, 3.5 mm plug to plug | shielded, 0.5–1 m: sync board to mixer. Mono or stereo both work here | 1 | — | — | — |
+| Sync lead, 3.5 mm mono to RCA | shielded, 1–2 m: sync board to the red input | — | 1 | 1 | — |
+| Sync lead, 3.5 mm mono to 6.35 mm mono | shielded, 1–2 m: sync board to input 4 | — | — | — | 1 |
+| Powered USB hub | 3 or more ports, only if the laptop lacks them | 2 ports | 2 ports | 3 ports | 2 ports |
+
+The UMC202HD needs two alike 3.5 mm leads. Label both ends of each: PHONE and SYNC.
+
+You already have Apple's Lightning-to-3.5 mm adapter, which every build uses. Apple's own **appears
+discontinued** ([MacRumors, November 2024](https://www.macrumors.com/2024/11/17/lightning-to-headphone-jack-adapter-sold-out/)),
+so look after it.
+
+### Where the prices come from
+
+South African shops, seen on 29/12/2026. "Page" means the shop's page was read. "Search" means that only
+the search result was seen, because the shop blocks automatic reading. Check both before buying.
+
+| Item | Shop | Price | Stock | Seen as |
+| --- | --- | --- | --- | --- |
+| UMC202HD | [A1 Sound](https://a1sound.co.za/product/behringer-umc202hd-audio-interface) | R1,960 | in stock | search |
+| UMC202HD | [Bob Shop](https://www.bobshop.co.za/behringer-u-phoria-umc202hd-2x2-usb-audio-interface/p/661015065) | R2,158 with delivery | one left, in one of its two listings | search |
+| UMC202HD | [Bounce Online](https://www.bounceonline.co.za/product/behringer-umc202hd/) | R2,485 | out of stock | page |
+| UCA222 | [Bounce Online](https://bounceonline.co.za/product/behringer-uca222-usb-audio-interface) | R700 | out of stock | page |
+| UCA222 | [Station Vibration](https://www.stationvibration.co.za/products/behringer-uca222-u-control-audio-interface-with-digital-out-put) | R899 | low stock | search |
+| UMC404HD | [Station Vibration](https://www.stationvibration.co.za/products/behringer-u-phoria-umc404hd-4-channel-soundcard) | R2,950 | in stock | search |
+| UMC404HD | [Bob Shop](https://www.bobshop.co.za/behringer-umc404hd-audio-interface/p/606391189) | R3,148 | 7 left, in one of its two listings | search |
+| UMC404HD | [Desertcart](https://www.desertcart.co.za/products/264654072-behringer-umc404hd-audiophile-4x4-24-bit-192-khz-usb-audio.md) | R3,657 | in stock, imported | search |
+| 3.5 mm stereo lead, 1 m | [RS South Africa](https://za.rs-online.com/web/p/aux-cables/1924405) | about R34 | not seen | search |
+| 6.35 mm mono to 3.5 mm mono lead, 5 m | [RS South Africa](https://za.rs-online.com/web/p/aux-cables/2368991) | about R83 | not seen | search |
+
+No South African price was found for the short 6.35 mm mono lead, the RCA lead or the Y-lead. Any music
+shop sells them.
 
 ## Buttons and sync pulse
 
@@ -94,7 +136,9 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 | Silicone hook-up wire | see the cable table | 6 | Slack and flexible, so it does not tug the phone. |
 | Insulating film | Polyimide (Kapton) tape, one layer | 1 | Under the board, so its solder joints cannot touch anything. |
 
-## Path B — analogue piezo (48 kHz contact mic)
+## Path B — analogue piezo (builds 1, 3 and 4)
+
+The piezo disc itself is needed for every build. C1, the TRS plug and the sound card are for build 3 only.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
@@ -105,7 +149,7 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 | USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. With C1 and the TRS plug. Not with the UMC202HD or UMC404HD. |
 | Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Sound card only: required for any 80–300 Hz use. A 1 MΩ instrument input does not need it. Not a classic TL072. |
 
-## Path C — optional piezo → ESP32-S3 ADC backup
+## Path C — piezo → ESP32-S3 ADC (build 2)
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
@@ -113,26 +157,28 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 | Series resistor | 10 kΩ | 1 | ADC pin protection. |
 | Clamping diodes | 1N5819 (or BAT54S) Schottky | 2 | Dual clamp to 3V3 / GND. Not final: leakage may shift the bias. |
 | Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; needs an SOT-23 adapter board. |
-| Breadboard + jumpers | — | 1 | Feeds ADC1 on GPIO 4. |
+| Perfboard | 2.54 mm pitch, 42 × 28 mm | 1 | Try the circuit on a breadboard first. It feeds ADC1 on GPIO 4. |
+| Socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Takes the piezo's own plug, which then does not go into the hub. |
 
 ## Printed parts
 
-Ten separate prints, of which no setup needs all. Nothing joins them to the phone cradle, so a knock or a tug on one does not
+Eleven separate prints, of which no build needs all. Nothing joins them to the phone cradle, so a knock or a tug on one does not
 reach the phone through plastic. Sizes are starting values: there are no print files yet. All of
 them fit the Bambu Lab A1's 256 mm bed.
 
-| Print | Size (W × L) | Holds |
-| --- | --- | --- |
-| Phone cradle | 94 × 222 mm | The phone, on foam. The slot for the sensor wires is open at the top |
-| Sensor hatch | 61 × 40 mm | Closes the opening under the sensors |
-| Hatch catch | 24 × 12 mm | Slides under the floor to hold the hatch |
-| Electronics base | 114 × 118 mm | Both trays and the sync board |
-| Hub tray | 51 × 61 mm | The breadboard, later the soldered board |
-| ESP32 tray | 34 × 111 mm | The ESP32-S3 |
-| Button pod | 62 × 46 mm | SYNC, MARK and the light. Stands on its own |
-| Mixer tray, not with the UMC404HD | 50 × 48 mm | The mixer |
-| Card tray, sound card only | 35 × 96 mm | The USB sound card |
-| Sensor jig | 72 × 45 mm | Nothing: it sets both sensors in place, and comes off before a take |
+| Print | Size (W × L) | Builds | Holds |
+| --- | --- | --- | --- |
+| Phone cradle | 94 × 222 mm | all | The phone, on foam. The slot for the sensor wires is open at the top |
+| Sensor hatch | 61 × 40 mm | all | Closes the opening under the sensors |
+| Hatch catch | 24 × 12 mm | all | Slides under the floor to hold the hatch |
+| Electronics base | 114 × 118 mm | all | Its trays and the sync board |
+| Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board |
+| ESP32 tray | 34 × 84 mm | all | The ESP32-S3 |
+| Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna |
+| Button pod | 62 × 46 mm | all | SYNC, MARK and the light. Stands on its own |
+| Mixer tray | 50 × 48 mm | 1, 2, 3 | The mixer |
+| Card tray | 35 × 96 mm | 3 | The USB sound card |
+| Sensor jig | 72 × 45 mm | all | Nothing: it sets both sensors in place, and comes off before a take |
 
 Leave 20 mm between the cradle's wall and the electronics base (15 mm at the wire rail). Every audio box
 stands on the desk by itself, with its inputs towards you and its USB cable towards the laptop.
@@ -151,7 +197,7 @@ Buy these with the rig, so that the design uses their real sizes.
 | Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 13 to 21 | Four under each print that stands on the desk, and one under the cable arm. Buy 25. They stop sliding and let air reach the vents. |
 | Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
 | Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One at each tie slot, where a cable leaves a print. |
-| Screws | Nylon, M3 × 6 mm | 2 | One holds each tray to the electronics base. Buy 10. Non-magnetic. |
+| Screws | Nylon, M3 × 6 mm | 2 or 3 | One holds each tray to the electronics base. Buy 10. Non-magnetic. |
 | Clear lid | 1 mm clear plastic, about 38 × 44 mm | 1 | Over the mixer. |
 
 ### What holds each part
@@ -160,9 +206,9 @@ Buy these with the rig, so that the design uses their real sizes.
 | --- | --- |
 | Phone | Six foam pads and six foam bumpers. Nothing hard touches it. |
 | Sensors | Thin removable double-sided tape |
-| Hub board | Four printed tabs on its tray |
+| Hub board, Path C board | Four printed tabs on their trays |
 | ESP32-S3 | Two rests and three printed hooks on its tray |
-| Both trays | Two pegs and one nylon screw each |
+| Trays on the base | Two pegs and one nylon screw each |
 | Sync board | Foam tape, in its strip of the electronics base |
 | Hatch | A 2 mm ledge, two tongues and a slide catch |
 | UMC202HD, UCA222, UMC404HD | Their own weight, on the desk |

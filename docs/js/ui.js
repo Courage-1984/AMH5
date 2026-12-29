@@ -1,7 +1,7 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
-import { BUILD_OF, DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUPS_OF, familyOf, inSetup, inShell, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
+import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, familyOf, inSetup, inShell, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
@@ -18,7 +18,7 @@ import { onAxis } from './orb.js';
 import { drawingFor, openDiagram } from './diagrams.js';
 import { VIEW_NAMES, applyLens, frameBox, goToView, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
-import { STEPS, missingAt } from './guide.js';
+import { STEPS, chosen as textFor, missingAt } from './guide.js';
 import { writeUrl } from './url.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +33,14 @@ export function hint(text, seconds = 4) {
   hintTimer = setTimeout(() => { $('hint').textContent = ''; }, seconds * 1000);
 }
 
+// --- The builds, at the top of the Wiring menu ---
+$('build-list').append(...Object.entries(rig.builds).map(([name, build]) => {
+  const button = document.createElement('button'), line = document.createElement('small');
+  button.className = 'build'; button.dataset.build = name;
+  line.textContent = build.line;
+  button.append(build.title, line);
+  return button;
+}));
 // --- Draw every control from the state ---
 const CRADLE_ONLY = 'Cradle rig only';
 export function refresh() {
@@ -41,6 +49,9 @@ export function refresh() {
   all('[data-path]').forEach((b) => press(b, state.paths[b.dataset.path]));
   all('[data-toggle]').forEach((b) => press(b, state[b.dataset.toggle]));
   all('[data-audio]').forEach((b) => press(b, b.dataset.audio === state.audio));
+  const build = buildNow();
+  all('[data-build]').forEach((b) => press(b, b.dataset.build === build));
+  $('build-tag').textContent = `Build: ${build ? rig.builds[build].title : 'Custom'}`;
   all('[data-hub]').forEach((b) => press(b, b.dataset.hub === state.hubBuild));
   all('[data-labels]').forEach((b) => press(b, b.dataset.labels === state.labels));
   all('[data-shell]').forEach((b) => press(b, Number(b.dataset.shell) === state.shellOpacity));
@@ -85,6 +96,19 @@ export function setPath(path, on) {
   if (state.selected) fillCard();   // the piezo's text depends on the path
   refocus();
   refresh();
+}
+// Switch the audio box, the paths and the hub's board together. The build guide goes on with the new build.
+export function setBuild(name) {
+  applyBuild(name);
+  applyLayout();
+  if (guideStep >= 0) before.paths = { ...state.paths };
+  if (guideStep >= 0 && !state.selected) { showStep(guideStep); return; }
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  if (state.selected) fillCard();
+  refocus();
+  if (!sideOpen()) goToView('audio');
+  refresh();
+  if (!$('parts').hidden) fillParts();
 }
 // Switch between the ways to record sound, and show the box in question.
 export function setAudio(name) {
@@ -221,13 +245,14 @@ function showStep(index) {
   if (!sideOpen()) rememberPose();
   if (guideStep < 0) { before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
   guideStep = index;
-  const step = STEPS[index], stepRig = guideRig ?? 'cradle', chosen = (value) => value?.[state.audio] ?? value;
+  const step = STEPS[index], stepRig = guideRig ?? 'cradle', chosen = (value) => textFor(value, state);
   state.selected = null;
   state.missing = missingAt(index);
   setAside(Boolean(step.aside));
   if (state.rig !== stepRig) changeRig(stepRig);
   state.lowering = step.lower && state.rig === 'cradle' && !reducedMotion() ? 1 : 0;
-  ['A', 'B'].forEach((path) => setPathState(path, true));
+  // The guide builds the whole rig, so nothing stays switched off.
+  ['A', 'P', 'S', state.paths.C ? 'C' : 'B'].forEach((path) => setPathState(path, true));
   $('guide-count').textContent = `Step ${index + 1} of ${STEPS.length}`;
   $('guide-title').textContent = step.title;
   $('guide-text').textContent = chosen(step.text);
@@ -272,9 +297,18 @@ function closeSide() {
 all('[data-close]').forEach((b) => b.addEventListener('click', closeSide));
 
 // The parts list lets the keyboard reach every part and wire, grouped by what they belong to.
-const GROUPS = ['Phone', 'Cradle', 'Accelerometer', 'Piezo', 'Path C', 'Buttons', 'Audio', 'Bench'];
+const OTHER = 'Other builds';
+const GROUPS = ['Phone', 'Cradle', 'Accelerometer', 'Piezo', 'Path C', 'Buttons', 'Audio', 'Bench', OTHER];
 const PATH_GROUP = { A: 'Accelerometer', B: 'Piezo', C: 'Path C', S: 'Buttons', P: 'Audio' };
+// Whether the chosen audio box and piezo path use a part or wire, whatever the rig and the switches.
+function inThisBuild(id) {
+  const net = netNamed(id), piezo = state.paths.C ? 'C' : 'B', other = piezo === 'C' ? 'B' : 'C';
+  if (net) return inSetup(net.setups) && net.path !== other;
+  const setups = SETUPS_OF[id] ?? SETUPS_OF[PARENT[id]], paths = pathsOf(id);
+  return inSetup(setups) && (!paths || paths !== other) && !(PARENT[id] && pathsOf(PARENT[id]) === other);
+}
 function groupOf(id) {
+  if (!inThisBuild(id)) return OTHER;
   if (id.startsWith('net:')) return PATH_GROUP[pathKey(netNamed(id))];
   if (id === 'phone' || PARENT[id] === 'phone') return 'Phone';
   if (RIG_OF[id] === 'cradle' || inShell(id)) return 'Cradle';
@@ -423,6 +457,7 @@ export function showView(name, seconds) {
 onPress('[data-rig]', (b) => setRig(b.dataset.rig));
 onPress('[data-view]', (b) => { toggleTools(false); closeMenus(true); showView(b.dataset.view); });
 onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
+onPress('[data-build]', (b) => setBuild(b.dataset.build));
 onPress('[data-audio]', (b) => setAudio(b.dataset.audio));
 onPress('[data-hub]', (b) => {
   state.hubBuild = b.dataset.hub;
@@ -473,7 +508,7 @@ onPress('[data-open=guide]', (b) => { opener = openerFor(b); closeMenus(); showS
 onPress('[data-open=parts]', (b) => {
   opener = openerFor(b); closeMenus();
   if (!sideOpen()) rememberPose();
-  leavePart(); refresh(); showSide('parts');
+  leavePart(); refresh(); fillParts(); showSide('parts');
   $('parts-list').querySelector('button').focus();
 });
 onPress('#open-shortcuts', () => { closeMenus(); $('shortcuts').showModal(); });

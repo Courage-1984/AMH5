@@ -35,6 +35,7 @@
     <button id="menu-main-button" aria-expanded="false" aria-controls="menu-main">Menu</button>
   </header>
   <div id="notes">
+    <button id="build-tag" class="surface" data-menu="menu-wiring" title="Change the build"></button>
     <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
     <ul id="keepout-legend" class="surface" aria-label="Keep-out colours" hidden>
       <li class="no-metal">No metal or conductors</li>
@@ -62,6 +63,9 @@
   </div>
 
   <div id="menu-wiring" class="menu surface" role="group" aria-label="Wiring" hidden>
+    <p class="caption" id="build-caption">Build</p>
+    <div id="build-list" role="group" aria-labelledby="build-caption"></div>
+    <hr />
     <button class="switch" data-path="A">Path A</button>
     <button class="switch" data-path="B" title="Replaces Path C">Path B</button>
     <button class="switch" data-path="C" title="Replaces Path B">Path C</button>
@@ -76,8 +80,8 @@
     </div>
     <p class="caption" id="hub-caption">Sensor board</p>
     <div class="segments wide" role="group" aria-labelledby="hub-caption">
-      <button data-hub="soldered">Soldered</button>
       <button data-hub="breadboard">Breadboard</button>
+      <button data-hub="soldered">Soldered</button>
     </div>
   </div>
 

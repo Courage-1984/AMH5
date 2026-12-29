@@ -1,4 +1,4 @@
-// The other prints, built from CradleSpec: the electronics base with its two trays, the button pod, the
+// The other prints, built from CradleSpec: the electronics base with its trays, the button pod, the
 // trays for the mixer and the sound card, and the sensor jig. None of them touches the cradle. All in millimetres.
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
@@ -14,7 +14,7 @@ const tapeMat = mat(0x313244, 0.98);
 const foam = (parent, w, d, x, y, z) => registerComp(box(parent, w, tape, d, tapeMat, x, y + tape / 2, z), 'module_foam');
 
 // --- Electronics base. From the phone outwards: the hub's tray, the ESP32-S3's tray, the sync board. ---
-export const base = group(world), hubTray = group(world), espTray = group(world);
+export const base = group(world), hubTray = group(world), espTray = group(world), pathCTray = group(world);
 const [baseLong, baseWide] = c.electronics_base_mm;
 const innerX = -outerX - c.cradle_gap_mm, farX = innerX - baseWide, z0 = outerZ - baseLong, z1 = outerZ;
 const onBase = part(base);
@@ -47,14 +47,25 @@ function tray(parent, [long, wide], x, z, pegs) {
 }
 const trayX = innerX - 2.5 - c.hub_tray_mm[1] / 2, trayZ = hubSeat.z;
 tray(hubTray, c.hub_tray_mm, trayX, trayZ, [[hubSeat.x - 14, trayZ - 28], [hubSeat.x - 14, trayZ + 28], [hubSeat.x + 24, trayZ - 27]]);
-const espTrayX = hubSeat.x - 21.4 - c.esp32_tray_mm[1] / 2, espTrayZ = z1 - 3.9 - c.esp32_tray_mm[0] / 2;
-tray(espTray, c.esp32_tray_mm, espTrayX, espTrayZ, [[espSeat.x + 9, espTrayZ - 53], [espSeat.x - 9, espTrayZ + 53], [espSeat.x - 9, espTrayZ - 52]]);
+const espTrayX = hubSeat.x - 21.4 - c.esp32_tray_mm[1] / 2, espTrayZ = z0 + 3.5 + c.esp32_tray_mm[0] / 2;
+const espPeg = c.esp32_tray_mm[0] / 2 - 2.5;
+tray(espTray, c.esp32_tray_mm, espTrayX, espTrayZ, [[espSeat.x + 9, espTrayZ - espPeg], [espSeat.x - 9, espTrayZ + espPeg], [espSeat.x - 9, espTrayZ - espPeg + 1]]);
+// The Path C board lies in the corner furthest from the ESP32-S3's antenna.
+const [pcLong, pcWide] = c.path_c_tray_mm;
+export const pathCSeat = { x: innerX - 1.7 - pcWide / 2, y: trayTop, z: z0 + wall + 1 + pcLong / 2 };
+tray(pathCTray, c.path_c_tray_mm, pathCSeat.x, pathCSeat.z, [[pathCSeat.x - 18, pathCSeat.z - 17], [pathCSeat.x + 18, pathCSeat.z + 17], [pathCSeat.x - 18, pathCSeat.z + 17]]);
 
 // Tabs at both ends of the hub's board. They stand clear of the plugs and of every row of holes.
 const boardHalf = rig.hub.board_mm[0] / 2 + 0.4;
 [-1, 1].forEach((end) => [-9, 9].forEach((dx) => {
   const z = hubSeat.z + end * (boardHalf + 1);
   part(hubTray)(hubSeat.x + dx - 3, hubSeat.x + dx + 3, trayTop, trayTop + 7, z - 1, z + 1);
+}));
+
+// The Path C board is held in the same way. On the side of the phone the tabs leave room for the plug.
+[-1, 1].forEach((end) => [-9, 9].forEach((dz) => {
+  const x = pathCSeat.x + end * 22.4;
+  part(pathCTray)(x - 1, x + 1, trayTop, trayTop + 7, pathCSeat.z + dz - 3, pathCSeat.z + dz + 3);
 }));
 
 // The ESP32-S3 stands on two bars, held down by a hook at the antenna end and two beside the USB sockets.
@@ -156,16 +167,17 @@ part(jig)(-PW / 2 - 2.5, -PW / 2 - 0.2, under, 0, az(122), az(142));
 export const jigRest = { x: 118, y: -plateY[0], z: -60 };   // on the desk when it is not in use
 
 const text = (parent, words, w, x, y, z) => label(parent, words, w, 3.4, x, y + 0.2, z, '#a6adc8');
-text(base, 'ELECTRONICS BASE', 40, trayX, floorTop, -10); text(hubTray, 'HUB TRAY', 20, hubSeat.x + 8, trayTop, trayZ + 27.8);
-text(espTray, 'ESP32 TRAY', 24, espTrayX, trayTop, 62); text(mixerTray, 'MIXER TRAY', 26, mixerSeat.x, floorTop, mZ[1] - 4.4); text(cardTray, 'CARD TRAY', 24, cardSeat.x, floorTop, cZ[1] - 5);
+text(base, 'ELECTRONICS BASE', 40, trayX, floorTop, 17); text(hubTray, 'HUB TRAY', 20, hubSeat.x + 8, trayTop, trayZ + 27.8);
+text(pathCTray, 'PATH C TRAY', 24, pathCSeat.x, trayTop, pathCSeat.z + 16.8); text(mixerTray, 'MIXER TRAY', 26, mixerSeat.x, floorTop, mZ[1] - 4.4); text(cardTray, 'CARD TRAY', 24, cardSeat.x, floorTop, cZ[1] - 5);
 registerComp(hookGroup, 'board_hooks'); registerComp(cardHolder, 'card_holder');
-registerComp(base, 'electronics_base'); registerComp(hubTray, 'hub_tray'); registerComp(espTray, 'esp32_tray');
+registerComp(base, 'electronics_base'); registerComp(hubTray, 'hub_tray'); registerComp(espTray, 'esp32_tray'); registerComp(pathCTray, 'path_c_tray');
 registerComp(pod, 'button_pod'); registerComp(mixerTray, 'mixer_tray'); registerComp(cardTray, 'card_tray'); registerComp(jig, 'sensor_jig');
 addAnchor('electronics_base', group(base, trayX, floorTop, z0 + 10));
 addAnchor('hub_tray', group(hubTray, hubSeat.x + 22, trayTop, trayZ - 26));
-addAnchor('esp32_tray', group(espTray, espTrayX, trayTop, 66));
+addAnchor('esp32_tray', group(espTray, espTrayX - 14, trayTop, espTrayZ + espPeg));
+addAnchor('path_c_tray', group(pathCTray, pathCSeat.x + 8, trayTop, pathCSeat.z - 17));
 addAnchor('button_pod', group(pod, px - 2, foot + 13, pz - 1));
 addAnchor('mixer_tray', group(mixerTray, mX[0] + 6, rimTop, mZ[1] - 1));
 addAnchor('card_tray', group(cardTray, cX[0] + 6, rimTop, cZ[1] - 1));
 addAnchor('sensor_jig', group(jig, -PW / 2 + 8, under, az(150)));
-export const printOf = new Map([[shell, 'cradle_shell'], [hatch, 'cradle_hatch'], [base, 'electronics_base'], [hubTray, 'hub_tray'], [espTray, 'esp32_tray'], [pod, 'button_pod'], [mixerTray, 'mixer_tray'], [cardTray, 'card_tray'], [jig, 'sensor_jig']]);
+export const printOf = new Map([[shell, 'cradle_shell'], [hatch, 'cradle_hatch'], [base, 'electronics_base'], [hubTray, 'hub_tray'], [espTray, 'esp32_tray'], [pathCTray, 'path_c_tray'], [pod, 'button_pod'], [mixerTray, 'mixer_tray'], [cardTray, 'card_tray'], [jig, 'sensor_jig']]);

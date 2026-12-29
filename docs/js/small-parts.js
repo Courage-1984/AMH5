@@ -122,8 +122,8 @@ export const SMALL_PARTS = {
   d2: diode('D2', 'Sends spikes below zero to ground.', 'When a knock drives the signal below 0 V, this diode opens and protects the pin.', 'The band faces the GPIO 4 side, not ground.'),
   // The other prints
   electronics_base: {
-    card: ['Electronics base', 'Holds two swappable trays and the sync board.', ['Clear of the cradle', 'Two trays']], path: 'mech', name: 'Electronics Base',
-    role: 'One plate for all the electronics. It never touches the phone cradle, so a tug or a knock here cannot reach the phone through plastic. The two trays lift out, so a board of another size costs one small reprint.',
+    card: ['Electronics base', 'Holds the swappable trays and the sync board.', ['Clear of the cradle']], path: 'mech', name: 'Electronics Base',
+    role: 'One plate for all the electronics. It never touches the phone cradle, so a tug or a knock here cannot reach the phone through plastic. The trays lift out, so a board of another size costs one small reprint. Path C adds a third tray, in the corner away from the antenna.',
     spec: `Size: ${sizeOf('electronics_base')}\nLeast gap to the cradle: ${cradle.cradle_gap_mm} mm`, buy: PRINTED, safety: 'Keep the gap to the cradle open. Only the loose sensor wires may cross it.'
   },
   hub_tray: {
@@ -135,6 +135,16 @@ export const SMALL_PARTS = {
     card: ['ESP32 tray', 'Holds the ESP32-S3 under three hooks.', ['Lifts out']], path: 'mech', name: 'ESP32-S3 Tray',
     role: 'A small print of its own, because makers cut these boards to different sizes. It sits on two pegs and one nylon screw holds it.',
     spec: `Size: ${sizeOf('esp32_tray')}`, buy: PRINTED, safety: 'Measure your own board first, and change only this tray if it does not fit.'
+  },
+  path_c_tray: {
+    card: ['Path C tray', 'Holds the Path C board by its ends.', ['Path C only', 'Lifts out']], path: 'mech', name: 'Path C Tray',
+    role: 'Four tabs hold the board, clear of the ESP32-S3\'s antenna. The piezo\'s plug goes in on the side of the phone. The tray sits on two pegs and one nylon screw holds it.',
+    spec: `Size: ${sizeOf('path_c_tray')}`, buy: PRINTED, safety: 'Print it only if the ESP32-S3 records the piezo.'
+  },
+  pathc_plug: {
+    card: ['Path C socket', "Takes the piezo's own plug.", ['2-way', 'Keyed', 'JST XH']], path: 'C', name: 'Path C Socket for the Piezo',
+    role: 'The same 2-way socket as on the hub, so changing between Path B and Path C means moving one plug. The piezo has only one, so it can never be connected to both.', spec: 'JST XH, 2.5 mm pitch\nPins 1 and 2: ceramic, brass',
+    buy: 'One 2-way JST XH side-entry header', safety: 'Unplug USB before moving the plug.'
   },
   button_pod: {
     card: ['Button pod', 'Keeps button presses away from the phone.', ['Stands on its own', `Lead ${cradle.button_pod_lead_mm.join('–')} mm`]], path: 'S', name: 'Button Pod',
@@ -169,7 +179,7 @@ export const SMALL_PARTS = {
   },
   hub_jumpers: {
     card: ['Jumper links', 'Join the rows that belong together.', ['Five links', 'Breadboard only']], path: 'mech', name: 'Breadboard Jumper Links',
-    role: 'These five links replace the joints under the soldered board.', spec: 'f1 to e1, b1 to b7: accelerometer ground\nd9 to f9: piezo signal\nd10 to d14, e14 to f14: piezo ground',
+    role: 'These five links replace the joints under the soldered board. On Path C you need only the first two.', spec: 'f1 to e1, b1 to b7: accelerometer ground\nd9 to f9: piezo signal\nd10 to d14, e14 to f14: piezo ground',
     buy: 'Short solid jumper wires, or a jumper kit', safety: 'Never link row 1 or 7 to row 10 or 14: the two grounds must stay apart.'
   },
   // Cradle details

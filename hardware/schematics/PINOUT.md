@@ -89,7 +89,15 @@ e1 and b1 to b7 (GND), d9 to f9 (piezo signal), d10 to d14 and e14 to f14 (piezo
 
 ## Audio setups
 
-Prices and cables are in [`../bom/BOM.md`](../bom/BOM.md).
+The four builds, their prices and their cables are in [`../bom/BOM.md`](../bom/BOM.md). Build 1 is the
+default.
+
+| Build | Audio box | Piezo |
+| --- | --- | --- |
+| 1. UMC202HD | [UMC202HD](#two-inputs-umc202hd) | its input 2 |
+| 2. UCA222 + ESP32 | [UCA222](#small-box-uca222) | [Path C](#path-c--piezo--esp32-s3-adc1-gpio-4) |
+| 3. UCA222 + card | [UCA222](#small-box-uca222) | [its own sound card](#path-b-with-a-sound-card--passive-piezo--35-mm-trs-48-khz) |
+| 4. UMC404HD | [UMC404HD](#one-box-umc404hd) | its input 3 |
 
 ### Two inputs: UMC202HD
 
@@ -163,7 +171,7 @@ Piezo(−) blk ──┴────────┴───────┴─�
   buffer:** a ~20 nF disc into the ~2.2 kΩ input is a high-pass near 3.7 kHz
   (about −28 dB at 150 Hz).
 
-## Path C — optional piezo → ESP32-S3 ADC1 (GPIO 4)
+## Path C — piezo → ESP32-S3 ADC1 (GPIO 4)
 
 ![Path C wiring](path-c-piezo-adc.svg)
 

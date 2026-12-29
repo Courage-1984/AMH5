@@ -52,7 +52,7 @@ const SHORT = {
   cap_1uf: ['Capacitor C1', 'Blocks DC from the sound card.', [`${rig.piezo_audio.dc_block_uf} µF film`, 'Non-polarised']],
   trs_plug: ['TRS plug', 'Connects the piezo to the sound card.', ['Tip signal', 'Ring empty']],
   soundcard: ['Sound card', 'Records the piezo.', [khz(rig.piezo_audio.sample_rate_hz), `${rig.piezo_audio.bit_depth}-bit`]],
-  pathc_circuit: ['Path C circuit', 'Backup piezo input with voltage protection.', [`GPIO ${rig.piezo_adc.adc_gpio}`, `${rig.piezo_adc.bias_voltage} V`], `Never connect the piezo directly to GPIO ${rig.piezo_adc.adc_gpio}.`],
+  pathc_circuit: ['Path C circuit', 'Lets the ESP32-S3 record the piezo, with protection.', [`GPIO ${rig.piezo_adc.adc_gpio}`, `${rig.piezo_adc.bias_voltage} V`], `Never connect the piezo directly to GPIO ${rig.piezo_adc.adc_gpio}.`],
   lightning_adapter: ['Lightning adapter', 'Sends audio out so the speaker stays silent.', ['Integrity rule 1']],
   usb_cable: ['USB cable', 'Power and data to the laptop.', ['Must carry data']],
   laptop: ['Laptop', 'Records both streams.', ['Windows']],
@@ -202,9 +202,9 @@ export const COMPONENT_DB = {
     safety: 'Do NOT substitute a 1-to-2 headphone splitter — it will not break out the mic channel.'
   },
   pathc_circuit: {
-    name: 'Path C (Optional): Piezo → ESP32-S3 ADC',
+    name: 'Path C: Piezo → ESP32-S3 ADC',
     path: 'C', badge: 'Path C: ADC',
-    role: 'Optional backup that biases the piezo to a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with dual 1N5819 Schottky diodes before GPIO 4.',
+    role: 'Lets the ESP32-S3 record the piezo itself, on the same clock as the motion. It holds the piezo at a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with dual 1N5819 Schottky diodes before GPIO 4.',
     spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~16–19 Hz cutoff (NOT 100 kΩ)\nNo extra 1 MΩ load across the piezo: it would pull the bias down to 1.10 V\nR4 = 10 kΩ series protection\nD1/D2 = dual 1N5819 Schottky → 3V3 / GND\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
     safety: 'Bare piezo drops can hit 20–50 V. Diode leakage shifts the 1.65 V midpoint, so measure it before settling on a diode.'
   },
@@ -232,14 +232,14 @@ export const COMPONENT_DB = {
   sensor_connector: {
     name: 'Keyed Plugs: Sensors to Hub',
     path: 'mech', badge: 'Sensor hub',
-    role: 'The accelerometer has a 6-way plug and the piezo its own 2-way plug, so neither can go into the other\'s socket or in backwards. Pull both, open the tie on the rail, and the phone lifts out with its sensors still on.',
+    role: 'The accelerometer has a 6-way plug and the piezo its own 2-way plug, which goes into the hub on Path B and into the Path C board on Path C. The two differ, so neither can go into the other\'s socket or in backwards. Pull both, open the tie on the rail, and the phone lifts out with its sensors still on.',
     spec: `JST XH, ${parts.sensor_connector.notes}\n6-way, pins 1 to 6: GND, SDO, SCL, SDA, CS, VIN\n2-way, pins 1 and 2: ceramic, brass`,
     safety: 'Unplug USB before joining or parting the 6-way plug. Check each pin against the drawing: ready-made leads differ in colour order.'
   },
   sensor_hub: {
     name: 'Sensor Hub: Fuse, Resistors and Clamps',
     path: 'A', badge: 'Sensor hub',
-    role: 'All eight sensor wires land here. One half carries the accelerometer: a resettable fuse and two capacitors on its 3.3 V, and a resistor in each signal wire. The other half carries the piezo: R1 and two diodes that hold down spikes. The two halves do not share a ground. Try it on a 170-point breadboard first, then solder it in the same places.',
+    role: 'All eight sensor wires land here. One half carries the accelerometer: a resettable fuse and two capacitors on its 3.3 V, and a resistor in each signal wire. On Path B the other half carries the piezo: R1 and two diodes that hold down spikes. The two halves do not share a ground. Try it on a 170-point breadboard first, then solder it in the same places.',
     spec: `Size: ${rig.hub.board_mm.join(' × ')} mm, 17 rows of holes\nFuse: holds ${rig.hub.fuse_hold_ma} mA, trips at ${rig.hub.fuse_trip_ma} mA\nWorst signal fault: ${(pins.logic_voltage / rig.hub.signal_series_ohms * 1000).toFixed(0)} mA`,
     safety: 'Do the checks before first power, in the bench list, every time you change a wire. They catch mistakes that a fuse cannot.'
   },
@@ -274,7 +274,7 @@ Object.entries(SMALL_PARTS).forEach(([id, { card: [title, line = '', facts = [],
 });
 
 // The part that owns a wire end, such as 'mems.SCL'.
-const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', mixer: 'mixer_board', mixer_in: 'mixer_jack', mixer_plug: 'phone_lead', mixer_sync: 'mixer_sync_jack', mixer_sync_plug: 'sync_lead', base: 'control_board', pod: 'pod_plug', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
+const OWNERS = { c1: 'cap_1uf', trs: 'trs_plug', mixer: 'mixer_board', mixer_in: 'mixer_jack', mixer_plug: 'phone_lead', mixer_sync: 'mixer_sync_jack', mixer_sync_plug: 'sync_lead', base: 'control_board', pod: 'pod_plug', hub: 'sensor_hub', hub_a: 'sensor_connector', hub_b: 'sensor_connector', hub_c: 'sensor_connector', phone: 'lightning_adapter', phone_plug: 'phone_lead', sync_plug: 'sync_lead', sync: 'sync_socket',
   sw1: 'button_sync', sw2: 'button_mark', led1: 'status_led', umc: 'umc404hd', umc202: 'umc202hd', uca: 'uca222' };
 export const partOfEnd = (end) => OWNERS[end.split('.')[0]] ?? end.split('.')[0];
 // The inspector entry of a net's wires.
@@ -293,7 +293,7 @@ const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo bras
   'phone.lightning': 'Lightning port', 'lightning_adapter.plug': 'Adapter', 'led1.anode': 'Light long leg', 'led1.cathode': 'Light short leg',
   'hub.mic': 'Hub signal out', 'hub.inst': 'Hub signal out', 'hub.shield': 'Hub shield out', 'mixer.gnd': 'Mixer GND', 'uca.left': 'Left centre', 'uca.left_gnd': 'Left ring', 'uca.right': 'Right centre', 'uca.right_gnd': 'Right ring' };
 const OWNER_NAMES = { base: 'Base GND', hub: 'Hub GND', sw1: 'SYNC button', sw2: 'MARK button', esp32: 'ESP32-S3', umc: 'UMC404HD', umc202: 'UMC202HD', uca: 'UCA222', soundcard: 'Sound card', laptop: 'Laptop' };
-const PLUG_NAMES = { pod: 'Pod pin', mixer_plug: 'Mixer plug', mixer_in: 'Mixer socket', mixer_sync_plug: 'Mixer plug', mixer_sync: 'Mixer sync socket', hub_a: '6-way pin', hub_b: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
+const PLUG_NAMES = { pod: 'Pod pin', mixer_plug: 'Mixer plug', mixer_in: 'Mixer socket', mixer_sync_plug: 'Mixer plug', mixer_sync: 'Mixer sync socket', hub_a: '6-way pin', hub_b: '2-way pin', hub_c: '2-way pin', phone_plug: 'Plug', sync_plug: 'Plug', sync: 'Socket' };
 function endName(end) {
   if (END_NAMES[end]) return END_NAMES[end];
   const [owner, contact] = end.split('.');

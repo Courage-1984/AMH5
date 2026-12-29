@@ -90,23 +90,33 @@ registerComp(esp, 'esp32');
 addAnchor('esp32', espPcb, 0, 4, -8);
 addAnchor('esp32_5v', hazardMarker);
 
-// --- Path C board. Holes are chosen so that no two wires come down past each other. ---
-// Path C: the alternative to Path B, never connected at the same time.
+// --- Path C board, the alternative to Path B. Its socket for the piezo's plug faces the phone. ---
 export const pathCBoard = group(world);
-perfboard(pathCBoard);
+perfboard(pathCBoard, 42);
 const cParts = group(pathCBoard, 0, BOARD_TOP, 0);
-registerComp(resistor(cParts, -11.43, 1.27, -10.16, 5), 'r2');
-registerComp(resistor(cParts, -8.89, 1.27, -5.08, 5), 'r3');
-registerComp(resistor(cParts, 1.27, 11.43, 0, 3), 'r4');
+registerComp(resistor(cParts, -16.51, -3.81, -10.16, 5), 'r2');
+registerComp(resistor(cParts, -13.97, -3.81, -5.08, 5), 'r3');
+registerComp(resistor(cParts, -3.81, 6.35, 0, 3), 'r4');
 // Cathode bands mark the end that faces 3V3.
-registerComp(axial(cParts, 1.27, 11.43, 5.08, 5.2, 1.35, 0x1b1b22, [[-1.8, 0xe6e9ef]]), 'd1');
-registerComp(axial(cParts, 1.27, 11.43, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e9ef]]), 'd2');
-[['R2', -13.6, -10.16], ['R3', -13.6, -5.08], ['R4', 14, 0], ['D1', 14, 5.08], ['D2', 14, 10.16]].forEach(([name, x, z]) =>
+registerComp(axial(cParts, -3.81, 6.35, 5.08, 5.2, 1.35, 0x1b1b22, [[-1.8, 0xe6e9ef]]), 'd1');
+registerComp(axial(cParts, -3.81, 6.35, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e9ef]]), 'd2');
+[['R2', -18.7, -10.16], ['R3', -16.2, -5.08], ['R4', -7.4, 0], ['D1', -7.4, 5.08], ['D2', -7.4, 10.16]].forEach(([name, x, z]) =>
   label(cParts, name, 4, 2, x, 0.1, z));
-[['r2.1', -11.43, -10.16], ['r2.2', 1.27, -10.16], ['r3.2', -8.89, -5.08], ['r3.1', 1.27, -5.08], ['r4.1', 1.27, 0], ['r4.2', 11.43, 0],
-  ['d1.cathode', 1.27, 5.08], ['d1.anode', 11.43, 5.08], ['d2.anode', 1.27, 10.16], ['d2.cathode', 11.43, 10.16]]
+[['r2.1', -16.51, -10.16], ['r2.2', -3.81, -10.16], ['r3.2', -13.97, -5.08], ['r3.1', -3.81, -5.08], ['r4.1', -3.81, 0], ['r4.2', 6.35, 0],
+  ['d1.cathode', -3.81, 5.08], ['d1.anode', 6.35, 5.08], ['d2.anode', -3.81, 10.16], ['d2.cathode', 6.35, 10.16]]
   .forEach(([name, x, z]) => leg(name, pathCBoard, x, z));
+// The same 2-way plug as on the hub: it moves here.
+const [pcWide, , pcHigh] = rig.parts.sensor_connector.size_mm, pcSocket = group(pathCBoard, 12.7, BOARD_TOP, 0);
+export const pathCPlug = group(pathCBoard, 12.7, BOARD_TOP, 0);
+const twoWide = pcWide - 2.5 * 4;
+box(pcSocket, 9, pcHigh, twoWide, mat(0xe6e9ef, 0.5), 3, pcHigh / 2, 0);
+box(pathCPlug, 6.5, pcHigh - 1.4, twoWide - 1.4, mat(0xbac2de, 0.5), 9.6, pcHigh / 2, 0);
+box(pathCPlug, 4, 0.9, twoWide * 0.4, mat(0xf9e2af, 0.5), 10, pcHigh - 0.3, 0);   // the key
+leg('hub_c.1', pathCBoard, 12.7, -1.25); leg('hub_c.2', pathCBoard, 12.7, 1.25);
+registerComp(pcSocket, 'pathc_plug');
+registerComp(pathCPlug, 'sensor_connector');
 registerComp(pathCBoard, 'pathc_circuit');
+addAnchor('pathc_plug', pcSocket, 0, pcHigh, 0);
 
 // --- USB sound card with the screw-terminal plug pushed into its pink jack (−X end) ---
 export const soundcard = group(world);

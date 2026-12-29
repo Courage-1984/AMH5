@@ -1143,8 +1143,12 @@
       51.0
     ],
     "esp32_tray_mm": [
-      111.0,
+      84.0,
       34.0
+    ],
+    "path_c_tray_mm": [
+      40.0,
+      49.0
     ],
     "tray_floor_mm": 1.6,
     "sync_strip_width_mm": 24.0,
@@ -1270,8 +1274,12 @@
         51.0
       ],
       "esp32_tray": [
-        111.0,
+        84.0,
         34.0
+      ],
+      "path_c_tray": [
+        40.0,
+        49.0
       ],
       "button_pod": [
         46.0,
@@ -1419,7 +1427,7 @@
       "one_clock": true,
       "line_max_vrms": 7.7459999999999996,
       "price_zar": [
-        2720,
+        2950,
         3660
       ],
       "inst_max_vrms": 0.5483748045839532,
@@ -1469,7 +1477,7 @@
       "one_clock": true,
       "line_max_vrms": 7.7459999999999996,
       "price_zar": [
-        1850,
+        1960,
         2485
       ],
       "inst_max_vrms": 0.5483748045839532,
@@ -1481,7 +1489,112 @@
       ]
     }
   },
-  "default_audio_setup": "small_box",
+  "builds": {
+    "umc202hd": {
+      "title": "UMC202HD",
+      "line": "Phone and sync mixed on input 1, piezo on input 2. One sound clock.",
+      "audio": "two_input",
+      "piezo_path": "B",
+      "hub_board": "breadboard",
+      "paths": "ABPS",
+      "sound_card": false,
+      "prints": [
+        "phone_cradle",
+        "sensor_hatch",
+        "hatch_catch",
+        "electronics_base",
+        "hub_tray",
+        "esp32_tray",
+        "button_pod",
+        "mixer_tray",
+        "sensor_jig"
+      ],
+      "drawings": [
+        "path-a-mems-spi",
+        "audio-two-input",
+        "buttons-and-sync"
+      ]
+    },
+    "uca222-esp32": {
+      "title": "UCA222 + ESP32",
+      "line": "The ESP32-S3 records the piezo, in step with the motion. No sound card.",
+      "audio": "small_box",
+      "piezo_path": "C",
+      "hub_board": "breadboard",
+      "paths": "ACPS",
+      "sound_card": false,
+      "prints": [
+        "phone_cradle",
+        "sensor_hatch",
+        "hatch_catch",
+        "electronics_base",
+        "hub_tray",
+        "esp32_tray",
+        "path_c_tray",
+        "button_pod",
+        "mixer_tray",
+        "sensor_jig"
+      ],
+      "drawings": [
+        "path-a-mems-spi",
+        "audio-small-box",
+        "path-c-piezo-adc",
+        "buttons-and-sync"
+      ]
+    },
+    "uca222-card": {
+      "title": "UCA222 + card",
+      "line": "The piezo has its own USB sound card: onsets only, and a second sound clock.",
+      "audio": "small_box",
+      "piezo_path": "B",
+      "hub_board": "breadboard",
+      "paths": "ABPS",
+      "sound_card": true,
+      "prints": [
+        "phone_cradle",
+        "sensor_hatch",
+        "hatch_catch",
+        "electronics_base",
+        "hub_tray",
+        "esp32_tray",
+        "button_pod",
+        "mixer_tray",
+        "card_tray",
+        "sensor_jig"
+      ],
+      "drawings": [
+        "path-a-mems-spi",
+        "audio-small-box",
+        "path-b-piezo-audio",
+        "buttons-and-sync"
+      ]
+    },
+    "umc404hd": {
+      "title": "UMC404HD",
+      "line": "Phone in stereo, piezo and sync each on an input. No mixer. One sound clock.",
+      "audio": "one_box",
+      "piezo_path": "B",
+      "hub_board": "breadboard",
+      "paths": "ABPS",
+      "sound_card": false,
+      "prints": [
+        "phone_cradle",
+        "sensor_hatch",
+        "hatch_catch",
+        "electronics_base",
+        "hub_tray",
+        "esp32_tray",
+        "button_pod",
+        "sensor_jig"
+      ],
+      "drawings": [
+        "path-a-mems-spi",
+        "audio-one-box",
+        "buttons-and-sync"
+      ]
+    }
+  },
+  "default_build": "umc202hd",
   "mixer": {
     "channel_ohms": 1000.0,
     "sync_ohms": 909.090909090909,

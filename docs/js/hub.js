@@ -27,12 +27,16 @@ breadboardBuild.add(holes);
 box(breadboardBuild, 3, 0.2, long - 4, mat(0xccd0da), 0, BOARD_TOP + 0.02, 0);
 // The links that the soldered board has underneath. Holes in one half-row are already joined inside the breadboard.
 const jumpers = group(breadboardBuild, 0, BOARD_TOP, 0);
-[['f1', 'e1', 0x181825], ['b1', 'b7', 0x181825], ['d9', 'f9', 0xe64553], ['d10', 'd14', 0x181825], ['e14', 'f14', 0x181825]].forEach(([from, to, colour]) => {
-  const [a, b] = [from, to].map((at) => [COLUMN[at[0]], rowZ(Number(at.slice(1)))]), ink = mat(colour, 0.5);
-  box(jumpers, Math.abs(a[0] - b[0]) + 0.7, 0.7, Math.abs(a[1] - b[1]) + 0.7, ink, (a[0] + b[0]) / 2, 1.2, (a[1] + b[1]) / 2);
-  [a, b].forEach(([x, z]) => box(jumpers, 0.6, 1.2, 0.6, ink, x, 0.5, z));
+export const piezoJumpers = group(jumpers);   // not needed when the piezo goes to the Path C board
+[['f1', 'e1', 0x181825], ['b1', 'b7', 0x181825], ['d9', 'f9', 0xe64553], ['d10', 'd14', 0x181825], ['e14', 'f14', 0x181825]].forEach(([from, to, colour], i) => {
+  const jumper = i < 2 ? jumpers : piezoJumpers, [a, b] = [from, to].map((at) => [COLUMN[at[0]], rowZ(Number(at.slice(1)))]), ink = mat(colour, 0.5);
+  box(jumper, Math.abs(a[0] - b[0]) + 0.7, 0.7, Math.abs(a[1] - b[1]) + 0.7, ink, (a[0] + b[0]) / 2, 1.2, (a[1] + b[1]) / 2);
+  [a, b].forEach(([x, z]) => box(jumper, 0.6, 1.2, 0.6, ink, x, 0.5, z));
 });
 registerComp(jumpers, 'hub_jumpers');
+const sign = label(breadboardBuild, 'SENSOR HUB', 9.6, 2.2, 0, BOARD_TOP + 0.15, rowZ(11.5), '#45475a');   // a paper strip in the middle gap
+sign.rotation.z = Math.PI / 2;
+registerComp(sign, 'sensor_hub');
 registerComp(breadboardBuild, 'hub_breadboard');
 label(soldered, 'SENSOR HUB', 16, 2.4, -5, BOARD_TOP + 0.1, rowZ(16.2));
 
@@ -80,7 +84,7 @@ hole('hub.mic', 'j11'); hole('hub.inst', 'j9'); hole('hub.shield', 'j14');
 const [sixWide, , plugH] = rig.parts.sensor_connector.size_mm;
 export const PLUG = { rise: 3.2, back: 13 };   // from a contact: up to the wires' level, out to the plug's back
 export const connector = group(hub);
-export const plugs = {};
+export const plugs = {}, sockets = {};
 [['A', 'hub_a', 1, 6], ['B', 'hub_b', 9, 2]].forEach(([path, name, first, count]) => {
   const z = (rowZ(first) + rowZ(first + count - 1)) / 2, width = sixWide - 2.5 * (6 - count);
   const socket = group(connector, COLUMN.a, BOARD_TOP, z), plug = group(connector, COLUMN.a, BOARD_TOP, z);
@@ -88,7 +92,7 @@ export const plugs = {};
   box(plug, 6.5, plugH - 1.4, width - 1.4, mat(0xbac2de, 0.5), 9.6, plugH / 2, 0);
   box(plug, 4, 0.9, width * 0.4, mat(0xf9e2af, 0.5), 10, plugH - 0.3, 0);   // the key
   for (let i = 0; i < count; i++) hole(`${name}.${i + 1}`, `a${first + i}`);
-  plugs[path] = plug;
+  plugs[path] = plug; sockets[path] = socket;
 });
 registerComp(connector, 'sensor_connector');
 registerComp(hub, 'sensor_hub');

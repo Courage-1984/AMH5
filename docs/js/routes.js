@@ -47,7 +47,7 @@ function arch(a, b, height) {
   return new THREE.CubicBezierCurve3(a, V(a.x, top, a.z), V(b.x, top, b.z), b).getPoints(48);
 }
 
-const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(r[2-4]|d[12])\./, pathCBoard], [/^(r[89]|mixer|mixer_in|mixer_sync)\./, mixer], [/^(r[5-7]|r1[45]|sync|base|pod)\./, controlBoard], [/^(sw\d|led1)\./, podBoard]];
+const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(hub_c|r[2-4]|d[12])\./, pathCBoard], [/^(r[89]|mixer|mixer_in|mixer_sync)\./, mixer], [/^(r[5-7]|r1[45]|sync|base|pod)\./, controlBoard], [/^(sw\d|led1)\./, podBoard]];
 export const boardOf = (end) => BOARDS.find(([pattern]) => pattern.test(end))?.[1] ?? null;
 export const isSensor = (end) => /^(mems|piezo)\./.test(end);
 
@@ -64,10 +64,10 @@ function throughCavity(end, s, contact) {
   const over = Math.max(level, y - 2) + 8;
   return [[...cavityStart(end, s, level, z), V(-outerX - 4, level, z), V(-outerX - 10, over, z), V(back + 7, over, z), V(back + 1.5, y, z), V(contact.x + 6, y, z), contact], 5];
 }
-// On Path C the piezo's wires pass over the hub to their own board, the brass one above the other.
-function overHub(end, s, pin) {
-  const brass = end === 'piezo.brass', z = hub.position.z + (brass ? 2.6 : 0), y = hub.position.y + (brass ? 21.4 : 18.4), level = cradle.position.y + 12.4;
-  return [[...cavityStart(end, s, level, z), V(-52, level, z), V(hub.position.x + 16, y, z), V(hub.position.x - 16, y, z), V(pin.x, y, pin.z), pin], 5];
+// On Path C the piezo's wires turn along the gap beside the cradle, below the accelerometer's, to the plug on their own board.
+function alongGap(end, s, contact) {
+  const brass = end === 'piezo.brass', level = cradle.position.y + floorTop + 6.45, y = contact.y + PLUG.rise, back = contact.x + PLUG.back, z = contact.z, x = brass ? -outerX - 13 : -outerX - 10.4;
+  return [[...cavityStart(end, s, level, z), V(x, level, pastCorner(end)), V(x, level, z + 14), V(x, y, z), V(back + 1.5, y, z), V(contact.x + 6, y, z), contact], 5];
 }
 // From a sensor on the upturned phone, over its edge and down to the hub. Each wire crosses the phone at its own height.
 const OVER_LEVEL = { 'mems.GND': 0, 'mems.SDO': 1, 'mems.SCL': 2, 'mems.SDA': 3, 'mems.CS': 4, 'mems.VIN': 5 };
@@ -82,10 +82,10 @@ function overPhone(end, s, contact) {
   const start = end.startsWith('piezo') ? belowMagnets(end, s) : [s, V(s.x - 1, over, s.z), V(-46, over, z), V(-54, over, z)];
   return [[...start, V(back + 1, y, z), V(contact.x + 6, y, z), contact], 5];
 }
-// The same on Path C, to the board in front of the hub.
-function overPhoneC(end, s, pin) {
-  const lead = end === 'piezo.brass' ? 1 : 0, y = pin.y + (lead ? 15 : 10);
-  return [[...belowMagnets(end, s), V(-60, y + 8, 2 + 3 * lead), V(pin.x + 9, y, pin.z), V(pin.x, y, pin.z), pin], 5];
+// The same on Path C, to the plug on the board in front of the hub.
+function overPhoneC(end, s, contact) {
+  const y = contact.y + PLUG.rise, back = contact.x + PLUG.back, z = contact.z, start = belowMagnets(end, s), out = start.at(-1), x = end === 'piezo.brass' ? -59 : -61.6;
+  return [[...start, V(x, out.y, out.z), V(x, y, z), V(back + 1.5, y, z), V(contact.x + 6, y, z), contact], 5];
 }
 // From the ESP32-S3 to the hub: in lanes past the board in the cradle, straight across on the bench.
 // Ground passes above the others, and 3.3 V below them.
@@ -239,10 +239,14 @@ export function route(w, a, b) {
   if (end) {
     const [s, pin] = end === w.from ? [a, b] : [b, a];
     const toHubBoard = [w.from, w.to].some((e) => boardOf(e) === hub);
-    const way = toHubBoard ? (cradled ? throughCavity : overPhone) : (cradled ? overHub : overPhoneC);
+    const way = toHubBoard ? (cradled ? throughCavity : overPhone) : (cradled ? alongGap : overPhoneC);
     const points = fillet(...way(end, s, pin));
     return end === w.from ? points : points.reverse();
   }
-  if (name === '3V3_C' && cradled) return fillet([a, V(a.x, a.y + 8, a.z), V(b.x, a.y + 8, b.z), b], 5);
+  // The other three wires of Path C pass high over the ESP32-S3, each at its own height.
+  if (cradled) {
+    const y = esp.position.y + { '3V3_C': 12.6, ADC: 14.2, GND_C: 15.8 }[name];
+    return fillet([a, V(a.x, y, a.z), V(b.x, y, b.z), b], 5);
+  }
   return arch(a, b, JUMPER_HEIGHT[name] ?? 12);
 }

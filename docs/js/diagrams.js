@@ -6,10 +6,12 @@ const DRAWINGS = [
   ['iphone-profiles', 'Phone corners'], ['iphone-zones', 'Keep-out zones'], ['iphone-cones', 'Keep-out cones']
 ];
 import { COMPONENT_DB } from './components.js';
+import { rig } from './data.js';
+import { state } from './state.js';
 
 const $ = (id) => document.getElementById(id);
 const tabs = $('diagram-tabs');
-let current = DRAWINGS[0][0];
+let current = null;
 tabs.replaceChildren(...DRAWINGS.map(([file, title]) => {
   const button = document.createElement('button');
   button.textContent = title; button.dataset.drawing = file;
@@ -26,9 +28,17 @@ function show(file) {
   $('diagram-frame').scrollTo(0, 0);
   tabs.querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
 }
+// Whether a drawing belongs to the build. Those of the other builds stay in the list, marked and at its end.
+const drawingsNow = () => Object.values(rig.builds).find((b) => b.audio === state.audio && b.piezo_path === (state.paths.C ? 'C' : 'B'))?.drawings
+  ?? ['path-a-mems-spi', `audio-${state.audio.replace('_', '-')}`, 'path-c-piezo-adc', 'buttons-and-sync'];
 export function openDiagram(file) {
+  const mine = drawingsNow(), circuits = new Set(Object.values(rig.builds).flatMap((b) => b.drawings));
+  const buttons = [...tabs.children], other = (b) => circuits.has(b.dataset.drawing) && !mine.includes(b.dataset.drawing);
+  buttons.forEach((b) => { b.classList.toggle('other', other(b)); b.title = other(b) ? 'Not in this build' : ''; });
+  const place = (b) => (other(b) ? 100 : 0) + DRAWINGS.findIndex(([name]) => name === b.dataset.drawing);
+  tabs.append(...buttons.sort((a, b) => place(a) - place(b)));
   if (!$('diagrams').open) $('diagrams').showModal();
-  show(file || current);
+  show(file || current || mine[1]);
 }
 // The drawing that shows a part, or null when there is none.
 const PHONE_DRAWING = {

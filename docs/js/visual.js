@@ -5,11 +5,11 @@ import { MM } from './units.js';
 import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
-import { adapterSocket, breadboard, desk, esp, laptop, pathCBoard, soundcard, trsPlug } from './bench.js';
+import { adapterSocket, breadboard, desk, esp, laptop, pathCBoard, pathCPlug, soundcard, trsPlug } from './bench.js';
 import { mixer, mixerSync, mixerSyncPlug, phonePlug, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard, podPlug, syncPlug } from './controls.js';
 import { printOf } from './prints.js';
-import { breadboardBuild, connector, hub, plugs, soldered } from './hub.js';
+import { breadboardBuild, connector, hub, piezoJumpers, plugs, sockets, soldered } from './hub.js';
 import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
 
@@ -64,6 +64,9 @@ export function applyVisualState() {
     .concat([[breadboardBuild, 'hub_breadboard']])
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
   soldered.visible = !breadboardBuild.visible;
+  // The piezo's one plug is in the hub or on the Path C board. A hub built for Path C has no socket for it.
+  sockets.B.visible = piezoJumpers.visible = !state.paths.C;
+  pathCPlug.visible = partShown('sensor_connector') && !sensorsAway();
   mixerSyncPlug.visible = partShown('sync_lead') && partShown('mixer_sync_jack');
   // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });

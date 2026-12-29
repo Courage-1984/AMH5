@@ -29,8 +29,9 @@ be opened as a file; to view it locally, run
 `uv run python -m http.server -d docs` and open <http://localhost:8000>.
 
 Tap a part to see what it does and follow its wires. The top bar holds the build guide,
-the parts list and the circuit drawings. It opens on the printed cradle with the small
-audio box (UCA222); **Wiring** in the tool strip switches to the UMC202HD or the UMC404HD. The address keeps the current rig,
+the parts list and the circuit drawings. It opens on the printed cradle with build 1 (UMC202HD);
+**Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
+current one. The address keeps the current rig, build,
 layers and selected part, so you can share a link to them.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run
@@ -79,8 +80,11 @@ uv run pytest -m e2e
   **3.3 V only**) reading an ADXL345 (3.2 kHz, 1.6 kHz
   bandwidth) or LIS3DH (1.344 kHz, 12-bit, only ~149 Hz bandwidth).
 - **Path B (analogue piezo):** 27 mm piezo → 1 MΩ load + **1 µF** DC-block →
-  3.5 mm TRS Tip → USB sound card at 48 kHz. Onset-only unless buffered.
-- **Path C (optional ADC backup):** 1 MΩ/1 MΩ bias (~16–19 Hz) + 10 kΩ + dual
+  3.5 mm TRS Tip → USB sound card at 48 kHz (build 3, onset-only unless buffered), or straight to a
+  1 MΩ instrument input (builds 1 and 4).
+- **Four builds:** UMC202HD, UCA222 with Path C, UCA222 with a sound card, UMC404HD. The differences and
+  a shopping list for each are in the [parts list](hardware/bom/BOM.md).
+- **Path C (piezo to the ESP32-S3, build 2):** 1 MΩ/1 MΩ bias (~16–19 Hz) + 10 kΩ + dual
   Schottky clamp (part to be settled on the bench) → ESP32-S3 ADC1 (GPIO 4).
 
 Wiring diagrams are in [`hardware/schematics/`](hardware/schematics/PINOUT.md) and the

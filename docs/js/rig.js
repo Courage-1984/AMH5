@@ -8,7 +8,7 @@ import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
 import { cradle, cradlePhoneY, hatch, hatchCatch, padGroup, pads } from './cradle.js';
-import { POD_FLOOR, base, cardSeat, cardTray, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pod, strip, trayTop } from './prints.js';
+import { POD_FLOOR, base, cardSeat, cardTray, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard } from './controls.js';
@@ -38,17 +38,16 @@ const BREADBOARD = [-150, 0, -61.2];
 const bench = {
   esp: [BREADBOARD[0], 11.8, BREADBOARD[2] + rowZ(53) - 24.67],
   hub: [-100, 0, -26],
-  boardC: [-90, 0, 24], boardCTurn: -Math.PI / 2,
+  boardC: [-95, 0, 24],
   soundcard: [190, 0, -20], audioSide: 1,
   socket: [35, 0, -185], socketTurn: Math.PI,
   controls: [-195, 0, -35.5], pod: [-185, 0, 85], umc: [235, 0, -40], umc202: [262, 0, -60], uca: [258, 0, -30], mixer: [122, 0, -60], mixerTurn: 0
 };
-const inBay = [espSeat.x, trayTop, 69];
 const LAYOUTS = {
   cradle: {
     phoneY: cradlePhoneY, flip: 0, phoneLift: 60,
     esp: [espSeat.x, espSeat.y, espSeat.z],
-    hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: inBay, boardCTurn: -Math.PI / 2,
+    hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: [pathCSeat.x, pathCSeat.y, pathCSeat.z],
     soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], audioSide: -1,
     socket: [30, 0, 190], socketTurn: 0,
     controls: [strip.x, strip.y, strip.z], pod: [-160, 0, 205], umc: [-335, 0, -90], umc202: [-250, 0, -126], uca: [-262, 0, -80], mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI / 2
@@ -69,13 +68,13 @@ export function applyLayout() {
   esp.position.set(...L.esp); esp.rotation.y = Math.PI;   // USB sockets towards the laptop
   seatEspPins(!cradled);
   hub.position.set(...L.hub); hub.position.y += state.hubBuild === 'breadboard' ? BREADBOARD_LIFT : 0;
-  pathCBoard.position.set(...L.boardC); pathCBoard.rotation.y = L.boardCTurn;
+  pathCBoard.position.set(...L.boardC);
   soundcard.position.set(...L.soundcard); soundcard.rotation.y = Math.PI / 2;   // its plug towards you as well
   setAudioPortSide(L.audioSide);
   adapterSocket.position.set(...L.socket); adapterSocket.rotation.y = L.socketTurn;
   controlBoard.position.set(...L.controls);
   podBoard.position.set(...L.pod);
-  [cradle, hatch, base, hubTray, espTray, pod, mixerTray, cardTray].forEach((print) => { print.position.set(0, 0, 0); });
+  [cradle, hatch, base, hubTray, espTray, pathCTray, pod, mixerTray, cardTray].forEach((print) => { print.position.set(0, 0, 0); });
   podBoard.position.y += cradled ? POD_FLOOR : 0;
   if (cradled) pod.position.set(...L.pod);
   // Every audio box stands on the desk with its inputs towards you and its USB cable towards the laptop.
@@ -92,7 +91,7 @@ const V = (...at) => new THREE.Vector3(...at);
 export const CRADLE_LIFT = 26;
 const SPREAD = new Map([
   [hatch, V(0, 14 - CRADLE_LIFT, 0)], [base, V(-45, 0, 0)], [controlBoard, V(-45, 14, 0)],
-  ...[hubTray, hub].map((o) => [o, V(-45, 34, 0)]), ...[espTray, esp, pathCBoard].map((o) => [o, V(-75, 34, 0)]),
+  ...[hubTray, hub].map((o) => [o, V(-45, 34, 0)]), ...[espTray, esp].map((o) => [o, V(-75, 34, 0)]), ...[pathCTray, pathCBoard].map((o) => [o, V(-45, 34, -14)]),
   [pod, V(20, 0, 0)], [podBoard, V(20, 26, 0)], [cardTray, V(-85, 0, 0)], [soundcard, V(-85, 24, 0)], [mixerTray, V(-115, 0, 0)], [mixer, V(-115, 24, 0)],
   [uca, V(-120, 0, 0)], [umc, V(-85, 0, 0)], [umc202, V(-115, 0, 0)]
 ]);

@@ -19,8 +19,8 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 Wire from these. They are generated from `config.py`, and a test fails if they drift.
 
 - [Path A: ESP32-S3 to MEMS](schematics/path-a-mems-spi.svg)
-- [Path B: piezo to sound card](schematics/path-b-piezo-audio.svg)
-- [Path C: piezo to ESP32-S3 ADC](schematics/path-c-piezo-adc.svg)
+- [Path B: piezo to sound card](schematics/path-b-piezo-audio.svg) (build 3)
+- [Path C: piezo to ESP32-S3 ADC](schematics/path-c-piezo-adc.svg) (build 2)
 - [Buttons, light and sync pulse](schematics/buttons-and-sync.svg)
 - [Audio, two inputs: UMC202HD](schematics/audio-two-input.svg)
 - [Audio, one box: UMC404HD](schematics/audio-one-box.svg)

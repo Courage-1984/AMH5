@@ -1,11 +1,11 @@
 // Keeps the rig, layers, view and open panels in the address, so a link restores them.
-import { DEFAULTS, setPathState, state } from './state.js';
+import { DEFAULTS, applyBuild, buildNow, setPathState, state } from './state.js';
 import { COMPONENT_DB } from './components.js';
-import { netlist } from './data.js';
+import { netlist, rig } from './data.js';
 import { VIEW_NAMES } from './camera.js';
 
 const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', ...Object.keys(FLAGS)];
+const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
 const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
 const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links
@@ -16,11 +16,13 @@ export function readUrl() {
   const q = new URLSearchParams(window.location.search);
   if (['cradle', 'foam', 'desk'].includes(q.get('rig'))) state.rig = q.get('rig');
   if (VIEW_NAMES.includes(q.get('view'))) state.view = q.get('view');
+  // A build first; anything that the link says about its parts then goes on top.
+  if (Object.hasOwn(rig.builds, q.get('build') ?? '')) applyBuild(q.get('build'));
   if (q.has('paths')) ['A', 'B', 'C'].forEach((p) => setPathState(p, q.get('paths').toUpperCase().includes(p)));
   if ((q.get('hide') ?? '').includes('p')) state.paths.P = false;
   if ((q.get('hide') ?? '').includes('s')) state.paths.S = false;
   if (Object.hasOwn(AUDIO, q.get('audio') ?? '')) state.audio = AUDIO[q.get('audio')];
-  if (q.get('hub') === 'breadboard') state.hubBuild = 'breadboard';
+  if (['breadboard', 'soldered'].includes(q.get('hub'))) state.hubBuild = q.get('hub');
   if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
   const part = q.get('part') ?? '', known = Object.hasOwn(RENAMED, part) ? RENAMED[part] : part;
@@ -41,12 +43,15 @@ export function writeUrl() {
     OWN.forEach((name) => q.delete(name));
     if (state.rig !== DEFAULTS.rig) q.set('rig', state.rig);
     if (state.view && state.view !== DEFAULTS.view) q.set('view', state.view);
-    const paths = ['A', 'B', 'C'].filter((p) => state.paths[p]).join('');
-    if (paths !== 'AB') q.set('paths', paths.toLowerCase());
-    const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
-    if (hidden) q.set('hide', hidden.toLowerCase());
-    if (state.audio !== DEFAULTS.audio) q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
-    if (state.hubBuild !== DEFAULTS.hubBuild) q.set('hub', state.hubBuild);
+    const build = buildNow();
+    if (build && build !== rig.default_build) q.set('build', build);
+    if (!build) {   // a mix of one's own is written out in full, so that it means the same whatever the defaults become
+      q.set('paths', ['A', 'B', 'C'].filter((p) => state.paths[p]).join('').toLowerCase());
+      const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
+      if (hidden) q.set('hide', hidden.toLowerCase());
+      q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
+      q.set('hub', state.hubBuild);
+    }
     if (state.labels !== 'off') q.set('labels', state.labels);
     if (state.selected) q.set('part', state.selected);
     if (state.shellOpacity !== 1) q.set('shell', String(state.shellOpacity * 100));

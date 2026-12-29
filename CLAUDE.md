@@ -92,7 +92,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 - A Hi-Z buffer is required for any `80–300 Hz` use: a single-supply,
   rail-to-rail CMOS op-amp with very low input current, not a classic TL072.
 
-### Path C — Optional backup (piezo → ESP32-S3 ADC1 `GPIO 4`)
+### Path C — piezo → ESP32-S3 ADC1 `GPIO 4` (build 2)
 
 - `1 MΩ / 1 MΩ` `1.65 V` midpoint bias divider (`~16–19 Hz` high-pass cutoff —
   **NOT** `100 kΩ`; no extra `1 MΩ` across the piezo, which would pull the bias
@@ -100,6 +100,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   clamping diodes to `3V3` and `GND`. The bias source is `500 kΩ`, so `1 µA` of
   diode leakage moves it `0.5 V`: the part stays open until measured, with
   **BAV199** as the low-leakage alternative (`hardware/BENCH_CHECKS.md`).
+- The piezo's one 2-way plug moves from the hub (`hub_b`) to a socket on the Path C board (`hub_c`), so the
+  two paths can never be connected together. The board has a tray of its own, away from the antenna.
 
 ### Sensor hub (`HUB`)
 
@@ -116,6 +118,11 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 
 ### Audio setups and the Sync/Mark buttons
 
+- **Four builds** (`BUILDS` in `config.py`) combine an audio setup, a piezo path and the hub's board. In
+  order: UMC202HD with paths A + B (default), UCA222 with A + C, UCA222 with A + B (USB sound card),
+  UMC404HD with A + B. Each starts on the breadboard. `Build` also gives the prints, drawings and nets.
+  The page sets all three together (`applyBuild()` in `state.js`) and says "Custom" when they match no build.
+  Links carry `build=`; a custom mix is written out in full.
 - **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
   *line* input. Three supported setups (`AUDIO_SETUPS`). `Net.setups` holds the set of setups that
   have a net, and `SETUPS_OF` (`state.js`) the same for parts; empty means all:
@@ -123,7 +130,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
     which joins the mix (`MixerSpec`) through a labelled socket of its own, opposite the phone's.
     Input 2 `INST` (`1 MΩ`, `0.55 V`): piezo. One clock. SYNC only while the music is stopped; loud
     music can bury a MARK pulse. A hard knock can overload input 2 even with D3/D4. `48 V` stays off.
-  - **Small box** (default, with the cradle): Behringer UCA222. Phone mixed to the left
+  - **Small box:** Behringer UCA222. Phone mixed to the left
     (`R8`/`R9`, on a small board in the mixer tray, with its own 3.5 mm socket), sync pulse on the right; the piezo keeps its own sound card and clock, and
     is onset-only.
   - **One box:** Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST` input (no C1,
@@ -143,10 +150,10 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Printed cradle — planned main rig** (`printed_cradle`): ten separate prints (`modules_mm`),
+- **Printed cradle — planned main rig** (`printed_cradle`): eleven separate prints, of which each build needs 8 to 10 (`modules_mm`),
   each within the Bambu Lab A1's bed. **The phone cradle stands alone:** nothing hard touches it, and
   only loose sensor wires cross the `20 mm` gap to the electronics base, which carries a hub tray, an
-  ESP32 tray and the sync board. The button pod, the mixer tray (not with the UMC404HD) and the card tray
+  ESP32 tray, the Path C tray (build 2) and the sync board. The button pod, the mixer tray (not with the UMC404HD) and the card tray
   (sound card only) stand apart. Every audio box stands on the desk, inputs towards the user and USB
   towards the laptop. No dovetails. PETG first, PLA+ second. The cradle is a shell
   holding the phone screen-up on six soft pads and corner bumpers with no hard contact. Its slot for

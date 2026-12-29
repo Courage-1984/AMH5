@@ -8,6 +8,7 @@ import math
 import pytest
 
 from amh5.config import (
+    BUILDS,
     CONE_CUT_MM,
     CONTROLS,
     CRADLE,
@@ -35,6 +36,9 @@ pytestmark = pytest.mark.e2e
 
 # Every audio setup, each with Path B and with Path C.
 SETUPS = [(setup, c) for setup in ("two_input", "small_box", "one_box") for c in (False, True)]
+
+#: The four builds, as they are named in links, and what each must switch on.
+BUILD_KEYS = [name.value for name in BUILDS]
 
 # Largest gap, in millimetres, between each visible wire's drawn ends and its pins.
 # Ends are measured from the tube's own vertices, not from the curve that made them.
@@ -79,7 +83,7 @@ WIRE_COLLISIONS = """() => {
       if (end < 3) return;
       solids.forEach((s) => {
         // The sensor wires run through their own plug.
-        if (s.part === 'sensor_connector' && /hub_[ab]/.test(w.from + w.to)) return;
+        if (/^(sensor_connector|pathc_plug)$/.test(s.part) && /hub_[abc]/.test(w.from + w.to)) return;
         if (s.part === 'pod_plug' && w.from.startsWith('pod.')) return;
         const q = p.clone().multiplyScalar(A.MM).applyMatrix4(s.inverse);
         if (s.box.distanceToPoint(q) - w.radius < -0.05) bad.push(`${w.net.name} (${w.from} to ${w.to}) in ${s.part}`);
@@ -152,6 +156,12 @@ def show_path_c(page, on: bool) -> None:
 def use_audio(page, setup: str) -> None:
     """Switch to another audio box."""
     press(page, f"[data-audio={setup}]")
+    settle(page)
+
+
+def use_build(page, name: str) -> None:
+    """Choose one of the builds."""
+    press(page, f"[data-build={name}]")
     settle(page)
 
 
@@ -952,7 +962,7 @@ def test_copy_stays_within_the_limits(page) -> None:
         "umc202hd",
     }
     buttons = page.evaluate(
-        "[...document.querySelectorAll('button')].map((b) => b.textContent.trim())"
+        "[...document.querySelectorAll('button:not([data-build]):not(#build-tag)')].map((b) => b.textContent.trim())"
     )
     parts = set(
         page.evaluate("[...document.querySelectorAll('[data-part]')].map((b) => b.textContent)")
@@ -1126,6 +1136,171 @@ def build_hub(page, build) -> set[str]:
     return set(page.evaluate(IN_SCENE)["parts"])
 
 
+# What identifies a build in the scene.
+SPECIAL = [
+    "umc202hd",
+    "uca222",
+    "umc404hd",
+    "mixer_board",
+    "mixer_sync_jack",
+    "soundcard",
+    "trs_plug",
+]
+SPECIAL += [
+    "cap_1uf",
+    "pathc_circuit",
+    "pathc_plug",
+    "r1",
+    "d3",
+    "mixer_tray",
+    "card_tray",
+    "path_c_tray",
+]
+BUILD_PARTS = {
+    "umc202hd": {"umc202hd", "mixer_board", "mixer_sync_jack", "r1", "d3", "mixer_tray"},
+    "uca222-esp32": {
+        "uca222",
+        "mixer_board",
+        "pathc_circuit",
+        "pathc_plug",
+        "mixer_tray",
+        "path_c_tray",
+    },
+    "uca222-card": {
+        "uca222",
+        "mixer_board",
+        "soundcard",
+        "trs_plug",
+        "cap_1uf",
+        "r1",
+        "d3",
+        "mixer_tray",
+        "card_tray",
+    },
+    "umc404hd": {"umc404hd", "r1", "d3"},
+}
+STATE_OF_BUILD = """() => {
+  const { audio, hubBuild, paths } = window.__AMH5__.state;
+  return { audio, hubBuild, paths: Object.keys(paths).filter((p) => paths[p]).sort().join(''), tag: document.getElementById('build-tag').textContent,
+    pressed: [...document.querySelectorAll('[data-build][aria-pressed=true]')].map((b) => b.dataset.build) };
+}"""
+
+
+def reload(page) -> None:
+    """Load the page again from its own address, once that has been written."""
+    page.wait_for_timeout(250)
+    page.reload()
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+
+
+@pytest.mark.still
+def test_a_build_sets_everything_together(page) -> None:
+    settle(page)
+    first = page.evaluate(STATE_OF_BUILD)
+    assert first["pressed"] == ["umc202hd"] and first["tag"] == "Build: UMC202HD"
+    assert "build=" not in page.url
+    for key, build in zip(BUILD_KEYS, BUILDS.values(), strict=True):
+        use_build(page, key)
+        found = page.evaluate(STATE_OF_BUILD)
+        assert found == {
+            "audio": build.audio.value,
+            "hubBuild": "breadboard",
+            "paths": "".join(sorted(build.paths)),
+            "tag": f"Build: {build.title}",
+            "pressed": [key],
+        }
+        assert set(page.evaluate(SHOWN, SPECIAL)) == BUILD_PARTS[key], key
+        # One plug for the piezo, in one place.
+        plugs = page.evaluate(
+            "() => [...new Set(window.__AMH5__.wires.filter((w) => w.mesh.visible).flatMap((w) => [w.from, w.to]).filter((e) => /^hub_[bc]/.test(e)).map((e) => e[4]))]"
+        )
+        assert plugs == [build.piezo_path.lower()]
+        prints = page.evaluate(
+            "() => [...window.__AMH5__.printOf].filter(([g]) => g.visible).map(([, id]) => id)"
+        )
+        wanted = {
+            "cradle_shell" if p == "phone_cradle" else "cradle_hatch" if "hatch" in p else p
+            for p in build.prints
+        }
+        assert set(prints) == wanted - {"sensor_jig"}, key
+
+
+@pytest.mark.still
+def test_a_changed_build_is_custom_and_reset_returns_to_the_first(page) -> None:
+    for change in ("[data-hub=soldered]", "[data-path=S]", "[data-path=C]"):
+        press(page, "#reset")
+        settle(page)
+        assert page.locator("#build-tag").inner_text() == "Build: UMC202HD"
+        press(page, change)
+        settle(page)
+        found = page.evaluate(STATE_OF_BUILD)
+        assert found["pressed"] == [] and found["tag"] == "Build: Custom", change
+    use_build(page, "umc404hd")
+    press(page, "#reset")
+    settle(page)
+    assert page.evaluate(STATE_OF_BUILD)["pressed"] == ["umc202hd"]
+    # The tag opens the menu it belongs to.
+    page.click("#build-tag")
+    assert page.locator("#menu-wiring").is_visible()
+
+
+@pytest.mark.still
+def test_every_build_and_a_custom_mix_survive_a_reload(page) -> None:
+    for key in BUILD_KEYS:
+        use_build(page, key)
+        before = page.evaluate(STATE_OF_BUILD)
+        reload(page)
+        assert page.evaluate(STATE_OF_BUILD) == before, key
+        assert ("build=" in page.url) == (key != BUILD_KEYS[0])
+    press(page, "[data-audio=two_input]")
+    show_path_c(page, True)
+    press(page, "[data-hub=soldered]")
+    press(page, "[data-path=P]")
+    before = page.evaluate(STATE_OF_BUILD)
+    assert before["tag"] == "Build: Custom"
+    reload(page)
+    assert page.evaluate(STATE_OF_BUILD) == before
+    # Written out in full, so that it does not lean on today's defaults.
+    assert all(part in page.url for part in ("audio=two", "hub=soldered", "paths=ac", "hide=p"))
+
+
+@pytest.mark.still
+@pytest.mark.parametrize(
+    ("link", "audio", "hub", "paths"),
+    [
+        ("audio=one", "one_box", "breadboard", "ABPS"),
+        ("audio=small&hub=breadboard", "small_box", "breadboard", "ABPS"),
+        ("audio=small&hub=soldered&paths=ac", "small_box", "soldered", "ACPS"),
+        ("audio=one&hub=soldered&paths=ab&hide=s", "one_box", "soldered", "ABP"),
+        ("build=uca222-esp32&hub=soldered", "small_box", "soldered", "ACPS"),
+        ("build=__proto__&audio=constructor&hub=x", "two_input", "breadboard", "ABPS"),
+    ],
+)
+def test_explicit_links_keep_their_meaning(page, link, audio, hub, paths) -> None:
+    page.goto(f"{page.url.split('?')[0]}?debug=1&{link}")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    found = page.evaluate(STATE_OF_BUILD)
+    assert (found["audio"], found["hubBuild"], found["paths"]) == (
+        audio,
+        hub,
+        "".join(sorted(paths)),
+    )
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+def test_no_build_has_a_wire_through_a_part(page, rig) -> None:
+    use_rig(page, rig)
+    for key in BUILD_KEYS:
+        use_build(page, key)
+        assert page.evaluate(WIRE_COLLISIONS)["bad"] == [], key
+        assert page.evaluate(TIGHT_BENDS, [MIN_WIRE_BEND_MM, MIN_CABLE_BEND_MM]) == [], key
+        assert page.evaluate(WIRE_GAPS)["worst"] < 0.1, key
+        if rig == "cradle":
+            assert page.evaluate("window.__AMH5__.checkClearance().contacts") == [], key
+
+
 @pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam"])
 @pytest.mark.parametrize("setup", ["two_input", "one_box", "small_box"])
@@ -1139,9 +1314,7 @@ def test_hub_can_be_a_breadboard_or_a_soldered_board(page, rig, setup) -> None:
     # The thicker board lifts everything on it, and every wire still meets its pin.
     assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
     assert page.evaluate(WIRE_COLLISIONS)["bad"] == []
-    page.wait_for_function("location.search.includes('hub=breadboard')")
-    page.reload()
-    settle(page)
+    reload(page)
     assert trial <= set(page.evaluate(IN_SCENE)["parts"])
 
 
@@ -1150,7 +1323,7 @@ PRINT_BOXES = """() => {
   A.world.updateMatrixWorld(true);
   const scale = A.world.getWorldScale(V).x;
   // A small part counts with the print it belongs to.
-  const NAMES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
+  const NAMES = ['cradle_shell', 'cradle_hatch', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'button_pod', 'mixer_tray', 'card_tray', 'sensor_jig'];
   A.interactables.forEach((o) => {
     let owner = o; while (owner && !A.printOf.has(owner)) owner = owner.parent;
     if (!owner || !['ExtrudeGeometry', 'BoxGeometry', 'CylinderGeometry'].includes(o.geometry.type)) return;
@@ -1181,7 +1354,7 @@ def test_every_print_stands_clear_of_the_cradle_on_its_own_feet(page) -> None:
     standing = ("electronics_base", "button_pod", "mixer_tray", "card_tray")
     for a, b in itertools.combinations(standing, 2):
         assert gap_between(boxes[a], boxes[b]) >= 10, (a, b)
-    for name in (*standing, "hub_tray", "esp32_tray"):
+    for name in (*standing, "hub_tray", "esp32_tray", "path_c_tray"):
         assert gap_between(boxes["cradle_shell"], boxes[name]) >= 10, name
     base = gap_between(boxes["cradle_shell"], boxes["electronics_base"])
     assert base == pytest.approx(CRADLE.cradle_gap_mm - 5, abs=0.05)  # less the rail for the wires
@@ -1222,7 +1395,7 @@ def test_nothing_of_the_sound_card_stays_behind(page, setup) -> None:
 
 
 def test_shell_off_hides_every_print(page) -> None:
-    use_audio(page, "small_box")
+    use_build(page, "uca222-card")
     prints = "() => [...window.__AMH5__.printOf.keys()].filter((g) => g.visible).length"
     assert page.evaluate(prints) == 8  # the jig is away
     press(page, "[data-shell='0']")
@@ -1567,22 +1740,29 @@ GUIDE_AUDIO = {
         "mixer_jack",
         "mixer_sync_jack",
     },
-    "one_box": {"umc404hd", "jack_plugs", "piezo_lead"},
+    "one_box": {"umc404hd", "jack_plugs"},
     "small_box": {"uca222", "rca_plugs", "mixer_board", "mixer_jack"},
 }
 
 
 @pytest.mark.still
-@pytest.mark.parametrize("setup", ["two_input", "one_box", "small_box"])
-def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
-    use_audio(page, setup)
+@pytest.mark.parametrize("build", BUILD_KEYS)
+def test_build_guide_shows_only_what_is_fitted_so_far(page, build) -> None:
+    use_build(page, build)
+    setup, path_c = page.evaluate("[window.__AMH5__.state.audio, window.__AMH5__.state.paths.C]")
     adds = [set(parts) for parts in GUIDE_ADDS]
     adds[11] |= GUIDE_AUDIO[setup]
     if setup != "one_box":
         adds[0] |= {"mixer_tray"}
-    if setup == "small_box":  # the piezo's own sound card
+    if path_c:
+        adds[0] |= {"path_c_tray"}
+        adds[6] = {"pathc_circuit", "pathc_plug", "r2", "r4", "d1", "wires_c"}
+    elif setup == "small_box":  # the piezo's own sound card
         adds[0] |= {"card_tray"}
         adds[6] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder", "piezo_lead"}
+    else:  # inside a breadboard nothing shows until the piezo and its box are plugged in
+        adds[6].remove("wires_b")
+        adds[10] |= {"wires_b"}
     everything = set().union(*adds)
     press(page, "#open-guide")
     settle(page)
@@ -1816,7 +1996,9 @@ def test_the_sync_pulse_shows_where_it_shares_the_phones_input(page) -> None:
 
 
 def test_phone_audio_has_its_own_trace(page) -> None:
+    use_audio(page, "small_box")
     page.click("#dock-toggle")
+    settle(page)
     assert page.locator("#phone-note").inner_text() == "Simulated"
     result = page.evaluate(
         """() => {

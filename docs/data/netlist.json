@@ -352,6 +352,7 @@
       "path": "C",
       "ends": [
         "piezo.ceramic",
+        "hub_c.1",
         "r2.2",
         "r3.1",
         "r4.1"
@@ -393,6 +394,7 @@
       "path": "C",
       "ends": [
         "piezo.brass",
+        "hub_c.2",
         "r3.2",
         "d2.anode",
         "esp32.J3-1"

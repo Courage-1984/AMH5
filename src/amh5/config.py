@@ -445,7 +445,7 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         piezo_input_ohms=1_000_000.0,  # Behringer: "Instrument in: 1 MΩ"
         one_clock=True,
         line_max_vrms=dbu_vrms(20),
-        price_zar=(2_720, 3_660),
+        price_zar=(2_950, 3_660),
         inst_max_vrms=dbu_vrms(-3),
     ),
     AudioSetupName.SMALL_BOX: AudioSetup(
@@ -473,13 +473,12 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         piezo_input_ohms=1_000_000.0,  # Behringer: "Instrument in: 1 MΩ"
         one_clock=True,
         line_max_vrms=dbu_vrms(20),
-        price_zar=(1_850, 2_485),
+        price_zar=(1_960, 2_485),
         inst_max_vrms=dbu_vrms(-3),
         sync_on_phone_input=True,
         unconfirmed=("size", "line input impedance", "where 48 V reaches"),
     ),
 }
-DEFAULT_AUDIO_SETUP = AudioSetupName.SMALL_BOX
 
 
 ESP32_PINS = Esp32SpiPins()
@@ -900,7 +899,9 @@ class CradleSpec:
     #: costs one small reprint. The sync board lies in the strip beyond the ESP32-S3's tray.
     electronics_base_mm: tuple[float, float] = (118.4, 114.5)  # along, across
     hub_tray_mm: tuple[float, float] = (61.0, 51.0)
-    esp32_tray_mm: tuple[float, float] = (111.0, 34.0)
+    esp32_tray_mm: tuple[float, float] = (84.0, 34.0)
+    #: In the corner of the base furthest from the ESP32-S3's antenna.
+    path_c_tray_mm: tuple[float, float] = (40.0, 49.0)
     tray_floor_mm: float = 1.6
     sync_strip_width_mm: float = 24.0
     button_pod_mm: tuple[float, float] = (46.0, 62.0)
@@ -965,6 +966,7 @@ class CradleSpec:
             "electronics_base": self.electronics_base_mm,
             "hub_tray": self.hub_tray_mm,
             "esp32_tray": self.esp32_tray_mm,
+            "path_c_tray": self.path_c_tray_mm,
             "button_pod": self.button_pod_mm,
             "mixer_tray": self.mixer_tray_mm,
             "card_tray": self.card_tray_mm,
@@ -1093,11 +1095,11 @@ NETLIST: tuple[Net, ...] = (
     Net("PIEZO-_ONE", "B", (*_PIEZO_COLD, "umc.in3_sleeve"), "black", _ONE),
     Net("PIEZO+_TWO", "B", (*_PIEZO_HOT, "hub.inst", "umc202.in2_tip"), "red", _TWO),
     Net("PIEZO-_TWO", "B", (*_PIEZO_COLD, "umc202.in2_sleeve"), "black", _TWO),
-    # Path C: the piezo plug moves from the hub to the Path C board.
-    Net("NODE_A", "C", ("piezo.ceramic", "r2.2", "r3.1", "r4.1"), "red"),
+    # Path C: the piezo's plug moves from the hub to a socket on the Path C board, hub_c.
+    Net("NODE_A", "C", ("piezo.ceramic", "hub_c.1", "r2.2", "r3.1", "r4.1"), "red"),
     Net("ADC", "C", ("r4.2", "d1.anode", "d2.cathode", "esp32.J1-4"), "yellow"),
     Net("3V3_C", "C", ("esp32.J1-2", "r2.1", "d1.cathode"), "red"),
-    Net("GND_C", "C", ("piezo.brass", "r3.2", "d2.anode", "esp32.J3-1"), "black"),
+    Net("GND_C", "C", ("piezo.brass", "hub_c.2", "r3.2", "d2.anode", "esp32.J3-1"), "black"),
     Net("AUDIO_OUT", "audio", ("phone.lightning", "lightning_adapter.plug"), "cable"),
     # Sound from the phone. *phone_plug* is the 3.5 mm plug that goes into the adapter.
     Net("PHONE_L_ONE", "audio", ("phone_plug.tip", "umc.in1_tip"), "white", _ONE),
@@ -1160,6 +1162,97 @@ NETLIST: tuple[Net, ...] = (
     Net("SYNC_TWO", "sync", ("sync_plug.tip", "mixer_sync_plug.tip"), "purple", _TWO),
     Net("SYNC_GND_TWO", "sync", ("sync_plug.sleeve", "mixer_sync_plug.sleeve"), "black", _TWO),
 )
+
+
+# --------------------------------------------------------------------------- #
+# Builds: the combinations of audio box, piezo path and sensor board on offer
+# --------------------------------------------------------------------------- #
+
+
+class BuildName(StrEnum):
+    """The builds, in the order of preference. Values appear in links to the page."""
+
+    UMC202HD = "umc202hd"
+    UCA222_ESP32 = "uca222-esp32"
+    UCA222_CARD = "uca222-card"
+    UMC404HD = "umc404hd"
+
+
+@dataclass(frozen=True)
+class Build:
+    """One complete way to build the rig."""
+
+    title: str
+    line: str  # what sets it apart
+    audio: AudioSetupName
+    piezo_path: str  # "B": to an audio input. "C": to the ESP32-S3
+    #: Every build starts on the breadboard. Solder it before recording anything that counts.
+    hub_board: str = "breadboard"
+
+    @property
+    def paths(self) -> str:
+        """The path letters that the page switches on."""
+        return f"A{self.piezo_path}PS"
+
+    @property
+    def sound_card(self) -> bool:
+        """Whether the piezo needs a USB sound card of its own."""
+        return self.piezo_path == "B" and not AUDIO_SETUPS[self.audio].piezo_hears_haptics
+
+    @property
+    def nets(self) -> tuple[Net, ...]:
+        """Every connection of this build. Path B and Path C never appear together."""
+        other = "C" if self.piezo_path == "B" else "B"
+        return tuple(n for n in NETLIST if n.in_setup(self.audio) and n.path != other)
+
+    @property
+    def prints(self) -> tuple[str, ...]:
+        """The printed modules this build needs."""
+        optional = {
+            "mixer_tray": not AUDIO_SETUPS[self.audio].phone_stereo,
+            "card_tray": self.sound_card,
+            "path_c_tray": self.piezo_path == "C",
+        }
+        return tuple(name for name in CRADLE.modules_mm if optional.get(name, True))
+
+    @property
+    def drawings(self) -> tuple[str, ...]:
+        """Its circuit drawings, by file name."""
+        audio = f"audio-{self.audio.value.replace('_', '-')}"
+        piezo = {True: ("path-b-piezo-audio",), False: ()}[self.sound_card]
+        if self.piezo_path == "C":
+            piezo = ("path-c-piezo-adc",)
+        return ("path-a-mems-spi", audio, *piezo, "buttons-and-sync")
+
+
+BUILDS: dict[BuildName, Build] = {
+    BuildName.UMC202HD: Build(
+        "UMC202HD",
+        "Phone and sync mixed on input 1, piezo on input 2. One sound clock.",
+        AudioSetupName.TWO_INPUT,
+        "B",
+    ),
+    BuildName.UCA222_ESP32: Build(
+        "UCA222 + ESP32",
+        "The ESP32-S3 records the piezo, in step with the motion. No sound card.",
+        AudioSetupName.SMALL_BOX,
+        "C",
+    ),
+    BuildName.UCA222_CARD: Build(
+        "UCA222 + card",
+        "The piezo has its own USB sound card: onsets only, and a second sound clock.",
+        AudioSetupName.SMALL_BOX,
+        "B",
+    ),
+    BuildName.UMC404HD: Build(
+        "UMC404HD",
+        "Phone in stereo, piezo and sync each on an input. No mixer. One sound clock.",
+        AudioSetupName.ONE_BOX,
+        "B",
+    ),
+}
+DEFAULT_BUILD = BuildName.UMC202HD
+DEFAULT_AUDIO_SETUP = BUILDS[DEFAULT_BUILD].audio
 
 #: Pins that must be marked as hazards wherever the board is drawn.
 HAZARD_PINS: dict[str, str] = {"esp32.J1-21": "5V: never connect. Directly beside GND."}

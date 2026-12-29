@@ -216,7 +216,17 @@ def rig_data() -> dict:
         "controls": asdict(config.CONTROLS) | {"pulse_volts": config.CONTROLS.pulse_voltage},
         "hub": asdict(config.HUB),
         "audio_setups": {k.value: asdict(v) for k, v in config.AUDIO_SETUPS.items()},
-        "default_audio_setup": config.DEFAULT_AUDIO_SETUP.value,
+        "builds": {
+            name.value: asdict(b)
+            | {
+                "paths": b.paths,
+                "sound_card": b.sound_card,
+                "prints": b.prints,
+                "drawings": b.drawings,
+            }
+            for name, b in config.BUILDS.items()
+        },
+        "default_build": config.DEFAULT_BUILD.value,
         "mixer": asdict(config.MIXER)
         | {
             "sync_volts": config.MIXER.sync_volts,

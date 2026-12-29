@@ -9,8 +9,10 @@ import pytest
 
 from amh5.config import (
     AUDIO_SETUPS,
+    BUILDS,
     CONTROLS,
     CRADLE,
+    DEFAULT_BUILD,
     ESP32_HEADERS,
     ESP32_PIN_SINK_MA,
     ESP32_PIN_SOURCE_MA,
@@ -28,6 +30,7 @@ from amh5.config import (
     PROJECT_ROOT,
     SIDE_WALL_KEEPOUT_Y_MM,
     AudioSetupName,
+    BuildName,
     Circle,
     Material,
     Rect,
@@ -39,6 +42,7 @@ from amh5.geometry import (
     site_files,
     to_scene,
 )
+from amh5.schematics import schematic_files
 
 
 def test_site_data_is_up_to_date() -> None:
@@ -184,7 +188,7 @@ def test_no_two_wires_share_a_header_pin() -> None:
 
 
 def test_cradle_fits_the_print_bed() -> None:
-    assert len(CRADLE.modules_mm) == 10
+    assert len(CRADLE.modules_mm) == 11
     assert CRADLE.cradle_gap_mm >= 10  # nothing hard reaches the phone's own print
     for name, size in CRADLE.modules_mm.items():
         assert max(size) <= PRINT_BED_MM, name
@@ -234,6 +238,56 @@ def test_two_inputs_take_every_signal() -> None:
     # The mixer's parts and leads are the small box's, not copies.
     shared = {n.name for n in NETLIST if len(n.setups) == 2}
     assert shared == {"PHONE_L", "PHONE_R", "PHONE_GND", "MIX_L", "MIX_R"}
+
+
+def test_builds_come_in_order_and_start_on_the_breadboard() -> None:
+    assert list(BUILDS) == list(BuildName) and DEFAULT_BUILD is BuildName.UMC202HD
+    assert [(b.audio.value, b.piezo_path) for b in BUILDS.values()] == [
+        ("two_input", "B"),
+        ("small_box", "C"),
+        ("small_box", "B"),
+        ("one_box", "B"),
+    ]
+    assert {b.hub_board for b in BUILDS.values()} == {"breadboard"}
+    assert [name for name, b in BUILDS.items() if b.sound_card] == [BuildName.UCA222_CARD]
+
+
+@pytest.mark.parametrize("name", list(BUILDS))
+def test_each_build_is_wired_once_and_prints_only_what_it_needs(name) -> None:
+    build = BUILDS[name]
+    ends = [end for net in build.nets for end in net.ends]
+    assert len(ends) == len(set(ends))
+    # The piezo has one plug: in the hub or on the Path C board, never in both.
+    assert ("hub_b.1" in ends, "hub_c.1" in ends) == (
+        build.piezo_path == "B",
+        build.piezo_path == "C",
+    )
+    assert ("trs.tip" in ends) == ("soundcard.USB" in ends) == build.sound_card
+    extra = set(build.prints) & {"mixer_tray", "card_tray", "path_c_tray"}
+    assert (
+        extra
+        == {
+            BuildName.UMC202HD: {"mixer_tray"},
+            BuildName.UCA222_ESP32: {"mixer_tray", "path_c_tray"},
+            BuildName.UCA222_CARD: {"mixer_tray", "card_tray"},
+            BuildName.UMC404HD: set(),
+        }[name]
+    )
+    files = set(schematic_files())
+    assert {f"{d}.svg" for d in build.drawings} <= files
+
+
+def test_the_parts_list_covers_every_build_and_print() -> None:
+    text = (PROJECT_ROOT / "hardware" / "bom" / "BOM.md").read_text(encoding="utf-8")
+    for build in BUILDS.values():
+        assert build.title in text, build.title
+    counts = next(line for line in text.splitlines() if line.startswith("| Printed pieces |"))
+    assert [int(n) for n in counts.split("|")[2:6]] == [len(b.prints) for b in BUILDS.values()]
+    for name, (long, wide) in CRADLE.modules_mm.items():
+        title = {"card_tray": "Card tray", "esp32_tray": "ESP32 tray", "path_c_tray": "Path C tray"}
+        row = f"| {title.get(name, name.replace('_', ' ').capitalize())}"
+        line = next(line for line in text.splitlines() if line.startswith(row))
+        assert f"{wide:.0f} × {long:.0f} mm" in line, name
 
 
 def test_stored_setup_names_never_change() -> None:
