@@ -60,6 +60,7 @@ const shownRect = (el) => (el ? el.getBoundingClientRect() : null);
 const sidePanel = () => [...document.querySelectorAll('.side')].find((el) => el.getClientRects().length > 0);
 // The part of the window that the bars and the open side panel leave free, in pixels.
 export function freeArea() {
+  if (document.body.classList.contains('bare')) return { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
   const w = window.innerWidth;
   const top = document.getElementById('top-bar').getBoundingClientRect().bottom;
   let bottom = document.getElementById('dock').getBoundingClientRect().top, right = narrow.matches ? w : document.getElementById('tools').getBoundingClientRect().left;

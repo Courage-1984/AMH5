@@ -25,7 +25,7 @@ import { drawingFor, openDiagram } from './diagrams.js';
 import { applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, chosen as textFor, missingAt, printKeys } from './guide.js';
-import { writeUrl } from './url.js';
+import { writeNow, writeUrl } from './url.js';
 
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
@@ -170,6 +170,7 @@ function toggleTools(open) {
   $('tools-toggle').setAttribute('aria-expanded', String(open));
 }
 function showSide(name) {
+  if (name) hidePanels(false);   // a card or the guide is asked for
   if (name) closeFlyout();   // the tools move aside for a side panel
   ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
@@ -775,6 +776,26 @@ onPress('#turn-reset', resetTurn);
 onPress('[data-face]', (b) => showFace(b.dataset.face));
 all('[data-angle]').forEach((slider) => slider.addEventListener('input', () => setAngle(slider.dataset.angle, Number(slider.value))));
 onPress('#tool-save', () => savePicture().then((name) => hint(`Saved ${name}`)));
+// The address already says what is on the screen, so that is the link.
+onPress('#tool-link', async () => {
+  writeNow();
+  try { await navigator.clipboard.writeText(window.location.href); hint('Link copied'); } catch { hint('Copy it from the address bar'); }
+});
+$('tool-full').hidden = !document.fullscreenEnabled;   // an iPhone has no full screen for pages
+onPress('#tool-full', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => hint('Not allowed here')); });
+document.addEventListener('fullscreenchange', () => press($('tool-full'), Boolean(document.fullscreenElement)));
+const bare = () => document.body.classList.contains('bare');
+function hidePanels(on) {
+  if (on === bare()) return;
+  if (on) { closeFlyout(); closeMenus(); }
+  document.body.classList.toggle('bare', on);
+  $('show-panels').hidden = !on;
+  hint(on ? 'H brings the panels back' : '', 2.5);
+  refit();
+  if (on) $('show-panels').focus({ preventScroll: true }); else if ($('tool-hide').offsetParent) $('tool-hide').focus({ preventScroll: true });
+}
+onPress('#tool-hide', () => hidePanels(true));
+onPress('#show-panels', () => hidePanels(false));
 onPress('#tools-toggle', () => toggleTools(!$('tools').classList.contains('open')));
 onPress('#show-only', () => { setOption('isolate', !state.isolate); frameFocus(); });
 onAxis.callback = (text) => { hint(text, 2.5); refresh(); };
@@ -808,7 +829,7 @@ const KEYS = {
   g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
   e: explode, f: fit, p: () => setOption('flat', !state.flat), n: () => { if (state.turning) hint('Finish rotating first'); else setMeasuring(!state.measuring); }, o: () => { if (state.turning) closeTurn(); else openTurn(); }, d: () => openDiagram(),
   i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
-  z: back, v: (e) => cycleView(e.shiftKey ? -1 : 1),
+  h: () => hidePanels(!bare()), z: back, v: (e) => cycleView(e.shiftKey ? -1 : 1),
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
   x: () => setOption('xrayMode', !state.xrayMode), s: toggleSection,
   l: cycleLabels, c: () => setPath('C', !state.paths.C),
@@ -819,7 +840,8 @@ NUMBER_KEYS.forEach((name, i) => { KEYS[i + 1] = () => showView(name); });
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
-    if (document.body.classList.contains('menu-open')) closeMenus(true);
+    if (bare()) hidePanels(false);
+    else if (document.body.classList.contains('menu-open')) closeMenus(true);
     else if (flyoutOpen()) closeFlyout();
     else if (state.turning) closeTurn();
     else if (state.measuring) setMeasuring(false);

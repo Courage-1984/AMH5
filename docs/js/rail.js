@@ -56,18 +56,24 @@ export function drawRail(steps, at, printing) {
     });
     stepButtons[at].scrollIntoView({ block: 'nearest' });
   }
-  if (show === 'rail-prints') {
-    const keys = printKeys(state);
-    $('rail-prints').replaceChildren(make('p', 'caption', `Printed ${keys.filter((key) => printsDone.has(key)).length}/${keys.length}`), ...keys.map((key, i) => {
+  if (show === 'rail-prints') drawPrints(printKeys(state));
+}
+let listed = '';
+function drawPrints(keys) {
+  if (keys.join() !== listed) {   // only for another set of prints, so that the keyboard keeps its place in the list
+    listed = keys.join();
+    $('rail-prints').replaceChildren(make('p', 'caption'), ...keys.map((key, i) => {
       const { name, quantity } = rig.prints[key], line = make('div', 'print'), tick = make('input', ''), button = row(make('i', 'number', String(i + 1)), quantity > 1 ? `${name} ×${quantity}` : name);
-      Object.assign(tick, { type: 'checkbox', checked: printsDone.has(key) });
+      tick.type = 'checkbox'; tick.checked = printsDone.has(key);
       tick.setAttribute('aria-label', `${name} is printed`); tick.dataset.printed = key;
-      tick.addEventListener('change', () => { printsDone.put(key, tick.checked); $('rail-prints').querySelector('.caption').textContent = `Printed ${keys.filter((k) => printsDone.has(k)).length}/${keys.length}`; });
+      tick.addEventListener('change', () => { printsDone.put(key, tick.checked); count(keys); });
       button.dataset.print = key; button.title = `Show the ${name.toLowerCase()} alone`;
-      if (key === state.viewing) button.setAttribute('aria-current', 'true');
       button.addEventListener('click', () => onRail.print(key));
       line.append(tick, button);
       return line;
     }));
+    count(keys);
   }
+  $('rail-prints').querySelectorAll('[data-print]').forEach((b) => { if (b.dataset.print === state.viewing) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
 }
+const count = (keys) => { $('rail-prints').querySelector('.caption').textContent = `Printed ${keys.filter((key) => printsDone.has(key)).length}/${keys.length}`; };

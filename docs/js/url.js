@@ -43,30 +43,32 @@ export function readUrl() {
 let timer = 0;
 export function writeUrl() {
   clearTimeout(timer);   // browsers limit how often the address may change
-  timer = setTimeout(() => {
-    const q = new URLSearchParams(window.location.search);
-    OWN.forEach((name) => q.delete(name));
-    if (state.rig !== DEFAULTS.rig) q.set('rig', state.rig);
-    if (state.view && state.view !== DEFAULTS.view) q.set('view', state.view);
-    const build = buildNow();
-    if (build && build !== rig.default_build) q.set('build', build);
-    if (!build) {   // a mix of one's own is written out in full, so that it means the same whatever the defaults become
-      q.set('paths', ['A', 'B', 'C'].filter((p) => state.paths[p]).join('').toLowerCase());
-      const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
-      if (hidden) q.set('hide', hidden.toLowerCase());
-      q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
-      q.set('hub', state.hubBuild);
-    }
-    if (state.labels !== 'off') q.set('labels', state.labels);
-    if (state.selected) q.set('part', state.selected);
-    if (linked('shellOpacity') !== 1) q.set('shell', String(linked('shellOpacity') * 100));
-    if (linked('explodeTarget') > 0) q.set('explode', String(Math.round(linked('explodeTarget') * 100)));
-    Object.entries(FLAGS).forEach(([name, key]) => { if (linked(key)) q.set(name, '1'); });
-    if (state.viewing) q.set('print', state.viewing);
-    if (state.viewing && state.onBed) q.set('bed', '1');
-    if (!state.showArrows) q.set('arrows', '0');
-    if (linked('sectionCut')) q.set('section', `${linked('cutAxis')}${linked('cutAt')}${linked('cutFlip') ? 'f' : ''}`);
-    const query = q.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-  }, 150);
+  timer = setTimeout(writeNow, 150);
+}
+export function writeNow() {
+  clearTimeout(timer);
+  const q = new URLSearchParams(window.location.search);
+  OWN.forEach((name) => q.delete(name));
+  if (state.rig !== DEFAULTS.rig) q.set('rig', state.rig);
+  if (state.view && state.view !== DEFAULTS.view) q.set('view', state.view);
+  const build = buildNow();
+  if (build && build !== rig.default_build) q.set('build', build);
+  if (!build) {   // a mix of one's own is written out in full, so that it means the same whatever the defaults become
+    q.set('paths', ['A', 'B', 'C'].filter((p) => state.paths[p]).join('').toLowerCase());
+    const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
+    if (hidden) q.set('hide', hidden.toLowerCase());
+    q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
+    q.set('hub', state.hubBuild);
+  }
+  if (state.labels !== 'off') q.set('labels', state.labels);
+  if (state.selected) q.set('part', state.selected);
+  if (linked('shellOpacity') !== 1) q.set('shell', String(linked('shellOpacity') * 100));
+  if (linked('explodeTarget') > 0) q.set('explode', String(Math.round(linked('explodeTarget') * 100)));
+  Object.entries(FLAGS).forEach(([name, key]) => { if (linked(key)) q.set(name, '1'); });
+  if (state.viewing) q.set('print', state.viewing);
+  if (state.viewing && state.onBed) q.set('bed', '1');
+  if (!state.showArrows) q.set('arrows', '0');
+  if (linked('sectionCut')) q.set('section', `${linked('cutAxis')}${linked('cutAt')}${linked('cutFlip') ? 'f' : ''}`);
+  const query = q.toString();
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
 }

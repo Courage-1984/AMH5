@@ -2946,6 +2946,7 @@ def test_print_checklist_follows_the_build_and_shows_a_print(page) -> None:
     page.click("#rail [data-print=hub_tray]")
     settle(page)
     assert page.evaluate(VIEWER)["key"] == "hub_tray"
+    assert page.evaluate("document.activeElement.dataset.print") == "hub_tray"
     assert page.locator("#rail [data-print=hub_tray]").get_attribute("aria-current") == "true"
     reload(page)
     assert page.locator("[data-printed=hub_tray]").is_checked()
@@ -2970,6 +2971,78 @@ def test_left_side_shrinks_and_hides(page) -> None:
     press(page, "#open-guide")
     box = rail.bounding_box()
     assert box["y"] + box["height"] <= 420
+
+
+# --- Link, full screen and hidden panels ---
+
+
+@pytest.mark.still
+def test_copied_link_opens_what_is_on_the_screen(browser, page_url) -> None:
+    context = browser.new_context(
+        viewport={"width": 1366, "height": 768},
+        reduced_motion="reduce",
+        permissions=["clipboard-read", "clipboard-write"],
+    )
+    page = context.new_page()
+    page.goto(page_url)
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    press(page, "[data-build=umc404hd]")
+    press(page, "[data-toggle=showKeepOuts]")
+    page.click("#tool-link")  # at once: the address is brought up to date first
+    page.wait_for_function("document.getElementById('hint').textContent === 'Link copied'")
+    link = page.evaluate("navigator.clipboard.readText()")
+    assert "build=umc404hd" in link and "keepouts=1" in link
+    page.goto(link)
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    state = page.evaluate("window.__AMH5__.state")
+    assert state["audio"] == "one_box" and state["showKeepOuts"]
+    context.close()
+
+
+@pytest.mark.still
+def test_hidden_panels_leave_the_scene_and_a_way_back(page) -> None:
+    showing = "() => [...document.querySelectorAll('#top-bar, #notes, #tools, #dock, .side, .panel')].filter((e) => e.getClientRects().length).map((e) => e.id)"
+    before = page.evaluate(POSE)
+    page.click("#tool-hide")
+    settle(page)
+    assert page.evaluate(showing) == []
+    assert page.locator("#show-panels").is_visible()
+    assert page.evaluate("window.__AMH5__.freeArea()") == {"x": 0, "y": 0, "w": 1366, "h": 768}
+    page.keyboard.press("v")  # views and the other keys still work
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.view") == "plan"
+    page.keyboard.press("1")
+    page.click("#show-panels")
+    settle(page)
+    assert {"top-bar", "notes", "tools", "dock"} <= set(page.evaluate(showing))
+    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
+    page.keyboard.press("h")
+    page.keyboard.press("Escape")
+    assert page.locator("#top-bar").is_visible()
+    page.keyboard.press("h")
+    page.evaluate("window.__AMH5__.select('esp32')")  # a card is of no use when it is hidden
+    assert page.locator("#card").is_visible()
+
+
+@pytest.mark.still
+def test_full_screen_button(page) -> None:
+    button = page.locator("#tool-full")
+    button.click()
+    page.wait_for_function("document.fullscreenElement !== null")
+    assert button.get_attribute("aria-pressed") == "true"
+    button.click()
+    page.wait_for_function("document.fullscreenElement === null")
+    assert button.get_attribute("aria-pressed") == "false"
+
+
+@pytest.mark.still
+def test_every_shortcut_in_the_list_does_something(page) -> None:
+    listed = page.evaluate(
+        "[...document.querySelectorAll('#shortcuts dt')].map((e) => e.textContent.trim())"
+    )
+    assert len(listed) == len(set(listed))
+    handled = set("gtbmefpndoixslcrzvh?") | {"Space", "Esc", "1–9", "⇧ V", "← →", "+ −"}
+    assert {k if len(k) > 1 else k.lower() for k in listed} == handled
 
 
 # --- The views ---
