@@ -79,6 +79,21 @@ function skin(levels) {
   geometry.computeVertexNormals();
   return geometry;
 }
+// A plate from y = 0 up to *thickness*, with a countersunk hole in the middle: *wide* across the bottom, *narrow* from *depth* up.
+export function countersunk(loop, thickness, wide, narrow, depth) {
+  const ring = (r) => Array.from({ length: 28 }, (_, i) => { const a = -i / 28 * 2 * Math.PI; return [r * Math.cos(a), r * Math.sin(a)]; });
+  const position = [], at = ([x, z], y) => [x, y, z], push = (...corners) => corners.forEach((p) => position.push(...p));
+  const wallBetween = (a, ya, b, yb) => a.forEach((_, i) => { const j = (i + 1) % a.length; push(at(a[i], ya), at(b[i], yb), at(a[j], ya)); push(at(a[j], ya), at(b[i], yb), at(b[j], yb)); });
+  wallBetween(loop, 0, loop, thickness);
+  wallBetween(ring(wide), 0, ring(narrow), depth); wallBetween(ring(narrow), depth, ring(narrow), thickness);
+  [[wide, 0], [narrow, thickness]].forEach(([r, y]) => {
+    const hole = ring(r), all = [...loop, ...hole], flat = (points) => points.map(([x, z]) => new THREE.Vector2(x, z));
+    THREE.ShapeUtils.triangulateShape(flat(loop), [flat(hole)]).forEach(([a, b, c]) => { const [p, q, s] = [a, b, c].map((i) => at(all[i], y)); if (y > 0) push(p, s, q); else push(p, q, s); });
+  });
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 // A solid whose side follows *profile*: [distance in from the loop, height], from the lowest point to the highest.
 export const profiled = (loop, profile) => skin(profile.map(([by, y]) => ({ loop: inset(loop, by), y })));
 // A solid that runs from one loop to another: *steps* are [share of the way across, height].

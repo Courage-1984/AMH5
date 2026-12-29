@@ -27,7 +27,7 @@ const poseNow = () => {
   const arm = camera.position.clone().sub(controls.target);
   return tween ? tween.end : { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };
 };
-const standing = () => ({ rig: state.rig, view: state.view, framing, pose: poseNow() });
+const standing = () => ({ rig: state.rig, view: state.view, framing, pose: poseNow(), moves: history.length });
 function note(place = standing(), step = false) {
   if (quiet) return;
   const now = performance.now(), sameRun = step && now - noted < ONE_RUN;
@@ -182,7 +182,8 @@ export function lookAtPlace(target, from, radius, seconds = 0.6) {
 export const here = standing;
 export function flyBack(place) {
   if (place.rig !== state.rig) return;
-  note();
+  history.length = Math.min(history.length, place.moves);   // what the camera did since then is over
+  onHistory.callback(history.length > 0);
   state.view = place.view; framing = place.framing;
   flyTo(0.6, framing ? undefined : place.pose);
 }
@@ -204,7 +205,7 @@ export function frameBox(box, seconds = 0.6, keepDirection = false) {
 }
 // Opening a panel moves the camera; closing it brings back what the visitor was looking at.
 let remembered = null;
-export function rememberPose() { remembered = { ...standing(), moves: history.length }; }
+export function rememberPose() { remembered = standing(); }
 export function returnToPose(seconds = 0.6) {
   const back = remembered;
   remembered = null;

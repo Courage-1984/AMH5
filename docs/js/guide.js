@@ -17,11 +17,12 @@ const standing = ({ audio, paths }) => {
   return trays.length ? `the base, ${trays.join(' and ')}`.replace(/^the base, ([^,]*)$/, (all, rest) => (rest.includes(' and ') ? all : `the base and ${rest}`)) : 'the base';
 };
 const PIEZO_HALF = 'Build the lower half of the hub. R1 goes across the piezo, then D3 and D4 facing opposite ways.';
-// How many prints the present choice needs, also where it is no build but a mix of one's own.
-export const printsNow = ({ audio, paths }) => {
+// Which prints the present choice needs, also where it is no build but a mix of one's own.
+export const printKeys = ({ audio, paths }) => {
   const needless = { mixer_tray: audio === 'one_box', card_tray: audio !== 'small_box' || paths.C, path_c_tray: !paths.C };
-  return Object.keys(rig.cradle.modules_mm).filter((name) => !needless[name]).length;
+  return Object.keys(rig.cradle.modules_mm).filter((name) => !needless[name]);
 };
+export const printsNow = (state) => printKeys(state).length;
 export const STEPS = [
   { title: 'Check the parts', text: (state) => `This is the finished rig. Lay out every part and measure the sizes that are still assumed. It needs ${printsNow(state)} different prints, each marked with its own name.`,
     check: 'Every part is here and measured', ids: ['cradle_shell', 'phone'], fits: [], finished: true },

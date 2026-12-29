@@ -1062,7 +1062,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     page.evaluate("window.__AMH5__.select('pathc_circuit')")
     settle(page)
     assert page.evaluate(clashes) == []
-    for menu in ("menu-wiring", "menu-display", "menu-more"):
+    for menu in ("menu-wiring", "menu-more"):
         if width < 900 and menu == "menu-more":  # one menu leads to the other
             page.click("#menu-main-button")
             assert page.evaluate(clashes) == [], "main menu"
@@ -2323,11 +2323,11 @@ def test_tapping_the_desk_opens_nothing(page) -> None:
 
 
 def test_a_menu_stays_open_while_its_switches_are_used(page) -> None:
-    page.click("[aria-controls=menu-display]")
-    page.click("[data-shell='0.3']")
-    assert page.locator("#menu-display").is_visible()
+    page.click("[aria-controls=menu-wiring]")
+    page.click("#menu-wiring [data-path=S]")
+    assert page.locator("#menu-wiring").is_visible()
     page.keyboard.press("Escape")
-    assert page.locator("#menu-display").is_hidden()
+    assert page.locator("#menu-wiring").is_hidden()
 
 
 def test_piezo_card_names_the_path_in_use(page) -> None:
@@ -2734,6 +2734,145 @@ def test_phone_lifts_out_with_its_sensors_and_comes_back(page) -> None:
     press(page, "[data-toggle=showArrows]")
     reload(page)
     assert page.evaluate("window.__AMH5__.state.showArrows") is False
+
+
+# --- The Prints panel ---
+
+VIEWER = """() => {
+  const A = window.__AMH5__, V = A.THREE.Vector3, t = A.turning(), box = new A.THREE.Box3().setFromObject(t.group), f = A.freeArea();
+  A.camera.updateMatrixWorld();
+  const mid = box.getCenter(new V()).project(A.camera), size = box.getSize(new V()).divideScalar(A.MM).toArray();
+  return { key: A.state.viewing, onBed: A.state.onBed, world: A.world.visible, copies: t.copies, size, low: box.min.y / A.MM,
+    off: [(mid.x * 0.5 + 0.5) * innerWidth - (f.x + f.w / 2), (-mid.y * 0.5 + 0.5) * innerHeight - (f.y + f.h / 2)],
+    q: t.quaternion.toArray(), name: document.getElementById('print-name').textContent, count: document.getElementById('print-count').textContent, facts: document.getElementById('print-facts').textContent };
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("build", ["umc202hd", "uca222-esp32"])
+def test_viewer_shows_every_print_of_a_build_alone_in_the_middle(page, build) -> None:
+    use_build(page, build)
+    settle(page)
+    before = page.evaluate(POSE)
+    page.click("#tool-prints")
+    wanted = list(BUILDS[build].prints)
+    for i, key in enumerate(wanted, start=1):
+        page.click("#print-next")
+        settle(page)
+        seen = page.evaluate(VIEWER)
+        assert (seen["key"], seen["count"]) == (key, f"{i}/{len(wanted)}")
+        assert seen["name"] == PRINTS[key].name
+        assert seen["world"] is False and seen["copies"] > 0  # nothing else is drawn
+        assert max(map(abs, seen["off"])) < 45, key  # in the middle of the free part of the screen
+        long, wide = CRADLE.modules_mm[key]
+        rail = CRADLE.wire_rail_mm[1] if key == "phone_cradle" else 0
+        assert seen["size"][0] == pytest.approx(wide + rail, abs=0.6), key
+        assert seen["size"][2] == pytest.approx(long, abs=0.6), key
+        assert (
+            f"{int(wide + 0.5)} × {int(long + 0.5)} ×" in seen["facts"]
+            and PRINTS[key].on_bed in seen["facts"]
+        )
+    page.click("#print-next")  # round to the first
+    assert page.evaluate(VIEWER)["key"] == wanted[0]
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate(VIEWER)["key"] == wanted[-1]
+    page.keyboard.press("Escape")
+    settle(page)
+    after = page.evaluate(VIEWER)
+    assert after["key"] is None and after["world"] is True and after["copies"] == 0
+    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
+    assert page.locator("#panel-prints").is_visible()  # a second Escape closes the panel
+    page.keyboard.press("Escape")
+    assert page.locator("#panel-prints").is_hidden()
+
+
+@pytest.mark.still
+def test_viewer_turns_a_print_and_lays_it_on_the_printer(page) -> None:
+    page.click("#tool-prints")
+    page.click("[data-print-set=all]")
+    assert page.locator("[data-print-set=all]").inner_text() == "All 12"
+    page.click("#print-alone")
+    settle(page)
+    start = page.evaluate(VIEWER)["q"]
+    drag_by(page, middle_of_view(page), (70, 30))
+    assert page.evaluate(VIEWER)["q"] != pytest.approx(start, abs=0.05)
+    page.click("#print-bed")
+    for key, spec in PRINTS.items():
+        settle(page)
+        seen = page.evaluate(VIEWER)
+        assert seen["key"] == key and seen["onBed"]
+        assert seen["low"] == pytest.approx(0, abs=0.1), key  # it lies on the bed
+        assert max(seen["size"][0], seen["size"][2]) <= PRINT_BED_MM
+        upside_down = abs(seen["q"][0]) > 0.99
+        assert upside_down == spec.flipped, key
+        # There it lies still: a drag takes the camera round the bed.
+        drag_by(page, middle_of_view(page), (20, 5))
+        assert page.evaluate(VIEWER)["q"] == pytest.approx(seen["q"], abs=1e-9)
+        page.click("#print-next")
+    page.click("#print-bed")  # back to the piece alone, and then to the rig
+    assert page.evaluate(VIEWER)["key"] and not page.evaluate(VIEWER)["onBed"]
+    page.click("#print-alone")
+    settle(page)
+    assert page.evaluate(VIEWER)["world"] is True
+
+
+@pytest.mark.still
+def test_viewer_ends_when_something_else_is_wanted(page) -> None:
+    ways = {
+        "part": lambda: page.evaluate("window.__AMH5__.select('esp32')"),
+        "view": lambda: page.keyboard.press("v"),
+        "rig": lambda: press(page, "[data-rig=foam]"),
+        "guide": lambda: press(page, "#open-guide"),
+        "phone panel": lambda: press(page, "#tool-phone"),
+        "previous view": lambda: page.keyboard.press("z"),
+        "reset": lambda: press(page, "#reset"),
+    }
+    for name, leave in ways.items():
+        press(page, "#reset")
+        if page.locator("#panel-prints").is_hidden():
+            page.click("#tool-prints")
+        page.click("#print-next")
+        assert page.evaluate(VIEWER)["world"] is False
+        leave()
+        settle(page)
+        seen = page.evaluate(VIEWER)
+        assert seen["key"] is None and seen["world"] is True, name
+
+
+@pytest.mark.still
+def test_print_colours_and_links(page) -> None:
+    colours = """() => { const A = window.__AMH5__, out = {};
+      A.printOf.forEach((id, group) => { const seen = new Set(); group.traverse((o) => { if (o.userData.solid) seen.add(o.material.color.getHexString()); }); out[id] = [...seen]; });
+      return out; }"""
+    before = page.evaluate(colours)
+    page.click("#tool-prints")
+    page.click("[data-toggle=printColours]")
+    after = page.evaluate(colours)
+    assert all(len(seen) == 1 for seen in after.values())
+    assert len({seen[0] for seen in after.values()}) == len(after)  # no two prints alike
+    page.click("#print-next")
+    page.click("#print-next")
+    page.click("#print-bed")
+    settle(page)
+    reload(page)
+    assert "print=cradle_arm" in page.url and "bed=1" in page.url
+    seen = page.evaluate(VIEWER)
+    assert (seen["key"], seen["onBed"], seen["world"]) == ("cradle_arm", True, False)
+    page.keyboard.press("Escape")
+    page.click("[data-toggle=printColours]")
+    assert page.evaluate(colours) == before
+
+
+@pytest.mark.still
+def test_labels_have_a_button_of_their_own(page) -> None:
+    labels = "window.__AMH5__.state.labels"
+    for wanted in ("main", "all", "off"):
+        page.click("#tool-labels")
+        assert page.evaluate(labels) == wanted
+    page.hover("#tool-labels")
+    page.click(".fly [data-labels=all]")
+    assert page.evaluate(labels) == "all"
+    assert page.locator("#tool-labels").get_attribute("aria-pressed") == "true"
 
 
 # --- The views ---
@@ -3146,7 +3285,7 @@ def test_small_screen_menu_reaches_everything(page) -> None:
     assert page.locator("#menu-more").is_visible()
     page.keyboard.press("Escape")
     page.click("#tools-toggle")
-    for menu in ("menu-wiring", "menu-display"):
+    for menu in ("menu-wiring",):
         page.click(f"[aria-controls={menu}]")
         assert page.locator(f"#{menu}").is_visible()
         page.keyboard.press("Escape")

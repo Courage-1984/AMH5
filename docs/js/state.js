@@ -24,6 +24,7 @@ export const DEFAULTS = {
   phoneOut: false,          // true: the phone is lifted out of its cradle, or off the foam
   shellOpacity: 1,          // cradle shell: 1, 0.3 or 0
   explodeTarget: 0,         // 0 to 1
+  printColours: false,      // true: every print has a colour of its own
   flat: false,              // true: no perspective, as in a technical drawing
   dockOpen: false
 };
@@ -42,6 +43,8 @@ export const state = {
   isolate: false,           // true: hide everything but the selected part
   measuring: false,         // true: taps set measuring points
   turning: null,            // the part that is being turned on its own, see turn.js
+  viewing: null,            // the print that is shown alone, a key of rig.prints
+  onBed: false,             // true: it lies on the printer's bed
   missing: null,            // part IDs that the build guide has not fitted yet
   aside: false,             // true: the guide has the phone face-down beside the cradle
   lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle

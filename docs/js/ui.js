@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
 import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, familyOf, giveBack, inSetup, inShell, lend, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state, takeOver } from './state.js';
-import { camera, container, invalidate, renderer } from './stage.js';
+import { camera, container, controls, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
 import { MM, ax } from './units.js';
@@ -15,7 +15,7 @@ import { applyVisualState, focusOn, focusOnWires, isFaded, isHidden, withPhone }
 import { cutAway, cutBox, cutDirection, cutRange, drawCut } from './cut.js';
 import { espSeat } from './prints.js';
 import { addPoint, clearMeasure } from './measure.js';
-import { angles, onTurn, outdated, overPart, resetTurn, setAngle, showFace, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
+import { angles, onTurn, outdated, overPart, resetTurn, setAngle, pieceBox, showFace, showPrint, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
 import { CRADLE_VIEWS, NUMBER_KEYS, SPOTLIGHTS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, viewsHere } from './views.js';
 import { onAxis } from './orb.js';
@@ -23,7 +23,7 @@ import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { drawingFor, openDiagram } from './diagrams.js';
 import { applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
-import { STEPS, chosen as textFor, missingAt } from './guide.js';
+import { STEPS, chosen as textFor, missingAt, printKeys } from './guide.js';
 import { writeUrl } from './url.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,6 +63,7 @@ $('fly-views').append(...VIEW_GROUPS.map(([title, views]) => {
 const CRADLE_ONLY = 'Cradle rig only';
 export function refresh() {
   if (outdated()) {   // another part, rig or build: the original comes back first, and the panel closes
+    if (state.viewing) { endViewing(); return; }
     stopTurning();
     if (!$('turn').hidden) showSide(state.selected ? 'card' : guideStep >= 0 ? 'guide' : null);
   }
@@ -93,6 +94,9 @@ export function refresh() {
   press($('tool-measure'), state.measuring);
   showCut();
   press($('tool-phone'), PHONE_OPTIONS.some((key) => state[key]));
+  press($('tool-prints'), Boolean(state.viewing) || state.printColours || state.shellOpacity < 1);
+  press($('tool-labels'), state.labels !== 'off');
+  if (!$('panel-prints').hidden) showPrintInfo();
   press($('show-only'), state.isolate);
   document.body.classList.toggle('measuring', state.measuring);
   document.body.classList.toggle('turning', Boolean(state.turning));
@@ -211,6 +215,7 @@ function frameFocus() {
 
 // Shows a part, or one wire as 'net:SCK': its card, its label, its wires, and a closer view.
 export function select(id) {
+  endViewing(false);
   if (!sideOpen()) rememberPose();
   if (!partAvailable(id)) bringIn(id);   // chosen from the list: bring it into the scene first
   if (state.shellOpacity === 0 && inShell(id)) { takeOver('shellOpacity'); state.shellOpacity = 1; }
@@ -277,6 +282,7 @@ function openTurn() {
 }
 // Everything is back in its place, and so is the card.
 function closeTurn() {
+  if (state.viewing) { endViewing(); return; }
   if (!state.turning) return;
   stopTurning();
   showSide('card');
@@ -304,6 +310,7 @@ function setAside(aside) {
   applyLayout();
 }
 function showStep(index) {
+  endViewing(false);
   if (!sideOpen()) rememberPose();
   if (guideStep < 0) { giveBack(); Object.assign(state, { phoneOnly: false, phoneOut: false }); before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
   guideStep = index;
@@ -511,10 +518,13 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, 
 const onPress = (selector, action) => all(selector).forEach((b) => b.addEventListener('click', () => {
   if (b.getAttribute('aria-disabled') === 'true') hint(b.title); else action(b);
 }));
+// Closes the card, the guide or the list, without moving the camera.
+const closeAll = () => { leavePart(); refresh(); };
 const leavePart = () => { state.selected = null; state.isolate = false; state.spotlight = null; endGuide(); refocus(); showSide(null); };
 function spotlight(view) { if (SPOTLIGHTS[view]) { state.spotlight = SPOTLIGHTS[view]; refocus(); } }
 // Goes to a view with the settings that belong to it. Those of the view before it are given back.
 function enterView(name, seconds) {
+  endViewing(false);
   lend(VIEW_SETS[name]);
   state.phoneOnly = false;
   spotlight(name);
@@ -556,10 +566,11 @@ onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
 onPress('#sound', () => { sound.on = !sound.on; refresh(); });
 onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
 // --- Panels beside the toolbar: they stay open, one at a time, while you work in the scene ---
-const PANELS = { 'panel-phone': 'tool-phone', 'panel-section': 'tool-section' };
+const PANELS = { 'panel-phone': 'tool-phone', 'panel-prints': 'tool-prints', 'panel-section': 'tool-section' };
 const roomy = window.matchMedia('(min-width: 1180px)');   // room for a side panel as well
 const openPanel = () => Object.keys(PANELS).find((id) => !$(id).hidden) ?? null;
 function showPanel(name) {
+  if (name !== 'panel-prints') endViewing();
   closeFlyout(); closeMenus();
   if (name && !roomy.matches && sideOpen()) closeSide();
   Object.entries(PANELS).forEach(([id, tool]) => { $(id).hidden = id !== name; $(tool).setAttribute('aria-expanded', String(id === name)); });
@@ -591,6 +602,57 @@ function facePhone(side) {
   refresh();
 }
 onPress('[data-phone-face]', (b) => facePhone(b.dataset.phoneFace));
+
+// --- The prints, one at a time ---
+let printSet = 'build', printAt = 'phone_cradle';   // which prints to go through, and the one that the panel is about
+let beforePrint = null;                             // where the camera was
+const printsHere = () => (printSet === 'all' ? Object.keys(rig.prints) : printKeys(state));
+function showPrintInfo() {
+  const keys = printsHere();
+  if (!keys.includes(printAt)) printAt = keys[0];
+  const print = rig.prints[printAt], [long, wide] = rig.cradle.modules_mm[printAt], high = pieceBox(printAt).getSize(point3()).y / MM;
+  $('print-name').textContent = print.name;
+  $('print-count').textContent = `${keys.indexOf(printAt) + 1}/${keys.length}`;
+  $('print-line').textContent = `${print.holds}.`;
+  $('print-facts').replaceChildren(...[`${[wide, long, high].map(Math.round).join(' × ')} mm`, print.quantity > 1 ? `Print ${print.quantity}` : 'Print one', print.on_bed].map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
+  press($('print-alone'), Boolean(state.viewing) && !state.onBed); press($('print-bed'), Boolean(state.viewing) && state.onBed);
+  all('[data-print-set]').forEach((b) => press(b, b.dataset.printSet === printSet));
+  document.querySelector('[data-print-set=all]').textContent = `All ${Object.keys(rig.prints).length}`;
+}
+// Shows one print in the middle of the screen, with nothing around it.
+export function viewPrint(key, onBed = state.onBed) {
+  const first = !state.viewing;
+  if (!printsHere().includes(key)) printSet = 'all';
+  printAt = key;
+  if (state.selected || guideStep >= 0) closeAll();
+  if (state.measuring) setMeasuring(false);
+  if (first) beforePrint = here();
+  if ($('panel-prints').hidden) showPanel('panel-prints');
+  const { radius, height } = showPrint(key, onBed);
+  refresh();
+  // Each one is seen from the side that the last one was turned to.
+  const from = first ? point3(0.45, 0.8, 0.95) : camera.position.clone().sub(controls.target);
+  lookAtPlace(point3(0, onBed ? 6 : height, 0), from, radius * 1.05, first ? 0 : 0.3);
+  refresh();
+}
+function endViewing(returns = true) {
+  if (!state.viewing) return;
+  stopTurning();
+  state.onBed = false;
+  if (returns && beforePrint) flyBack(beforePrint);
+  beforePrint = null;
+  refresh();
+}
+function stepPrint(step) {
+  const keys = printsHere();
+  viewPrint(state.viewing ? keys[(keys.indexOf(printAt) + step + keys.length) % keys.length] : printAt);
+}
+onPress('#tool-prints', () => togglePanel('panel-prints'));
+onPress('#print-back', () => stepPrint(-1));
+onPress('#print-next', () => stepPrint(1));
+onPress('#print-alone', () => { if (state.viewing && !state.onBed) endViewing(); else viewPrint(printAt, false); });
+onPress('#print-bed', () => { if (state.viewing && state.onBed) viewPrint(printAt, false); else viewPrint(printAt, true); });
+onPress('[data-print-set]', (b) => { printSet = b.dataset.printSet; showPrintInfo(); if (state.viewing) viewPrint(printAt); });
 
 // --- The section ---
 const LOOK_DOWN = 0.45, NAMES_OF_AXIS = { x: 'across', y: 'along', z: 'height' };
@@ -669,6 +731,7 @@ $('cut-at').addEventListener('input', (e) => cutAt(Number(e.target.value)));
 
 // --- Tools beside the orb ---
 function fit() {
+  if (state.viewing) { viewPrint(printAt); return; }
   if (state.selected || guideStep >= 0) { frameFocus(); return; }
   updateWiring();
   focusBox.makeEmpty();
@@ -684,12 +747,16 @@ function setMeasuring(on) {
   hint(on ? 'Tap two points' : '');
   refresh();
 }
+const cycleLabels = () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]);
+onPress('#tool-labels', cycleLabels);
+flyout($('tool-labels'), $('tool-labels').nextElementSibling);
 const explode = () => { clearMeasure(); setOption('explodeTarget', state.explodeTarget > 0 ? 0 : 1); };
 onPress('#tool-in', () => zoomBy(0.75));
 onPress('#tool-out', () => zoomBy(1 / 0.75));
 onPress('#tool-fit', fit);
 // With a panel open only the camera goes back; otherwise a named view comes back as a whole.
 const back = () => {
+  if (state.viewing) { endViewing(); return; }
   if (goBack((view) => { if (sideOpen()) goToView(view); else showView(view); })) { if (!state.view) giveBack(); refresh(); } else hint('Nothing to go back to');
 };
 $('tool-back').addEventListener('click', back);
@@ -739,7 +806,7 @@ const KEYS = {
   z: back, v: (e) => cycleView(e.shiftKey ? -1 : 1),
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
   x: () => setOption('xrayMode', !state.xrayMode), s: toggleSection,
-  l: () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]), c: () => setPath('C', !state.paths.C),
+  l: cycleLabels, c: () => setPath('C', !state.paths.C),
   r: reset, '?': () => $('shortcuts').showModal()
 };
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -755,7 +822,12 @@ window.addEventListener('keydown', (e) => {
     else if (openPanel()) closePanel();
     return;
   }
-  if (state.turning && ARROWS[e.key] && !e.target.closest('input')) {   // on a slider the arrows move that slider
+  if (state.viewing && /^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input')) {
+    e.preventDefault();
+    stepPrint(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
+  if (state.turning && !(state.viewing && state.onBed) && ARROWS[e.key] && !e.target.closest('input')) {   // on a slider the arrows move that slider
     e.preventDefault();
     const [right, down] = ARROWS[e.key], by = THREE.MathUtils.degToRad(e.shiftKey ? 1 : 5);
     turnBy(right * by, down * by);

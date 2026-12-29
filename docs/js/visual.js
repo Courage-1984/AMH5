@@ -1,6 +1,6 @@
 // The only place that sets visibility and opacity: derives them from every view option together.
 import * as THREE from 'three';
-import { netlist } from './data.js';
+import { netlist, rig } from './data.js';
 import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
@@ -54,6 +54,14 @@ export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 
 // Parts that sit inside another part's group but can be absent on their own.
 const LOOSE = new Set([...childrenOf('sensor_hub').filter((id) => !id.startsWith('hub_')), 'usb_cable', 'usb_audio', 'card_holder', 'cradle_pads', 'cradle_bumpers']);
+// Every printed piece with the key of its print, and a colour for each print that is told apart from its neighbours.
+export const PRINT_COLOURS = {
+  phone_cradle: 0x89b4fa, cradle_arm: 0x4fc3d9, sensor_hatch: 0xf38ba8, hatch_button: 0xf9e2af, electronics_base: 0x8fd18a, hub_tray: 0xfab387,
+  esp32_tray: 0xb98cf0, path_c_tray: 0x5fd6c0, button_pod: 0xe57f9a, mixer_tray: 0xf0a8dc, card_tray: 0x9aa5f5, sensor_jig: 0xd9b38c
+};
+const keyOfPart = Object.fromEntries(Object.entries(rig.prints).map(([key, print]) => [print.part, key]));
+const printed = [];
+printOf.forEach((part, print) => print.traverse((o) => { const key = o.userData.printed ?? (o.userData.solid && keyOfPart[part]); if (key) printed.push([o, key, o.material.color.clone()]); }));
 export const onVisualChange = { callback: () => {} };
 export function applyVisualState() {
   onVisualChange.callback();
@@ -80,6 +88,7 @@ export function applyVisualState() {
   desk.visible = !state.below;
   underLight.visible = state.below;
   placeCut();
+  printed.forEach(([mesh, key, own]) => { if (state.printColours) mesh.material.color.set(PRINT_COLOURS[key]); else mesh.material.color.copy(own); });
   sizeLines.visible = state.showSizes;
   sensorAxes.visible = state.showArrows && (!state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' })));
   interactables.forEach((mesh) => {

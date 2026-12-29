@@ -4,8 +4,11 @@ import * as THREE from 'three';
 import { PARENT, OVERLAYS, reducedMotion, state } from './state.js';
 import { camera, container, controls, invalidate, scene } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
-import { MM } from './units.js';
-import { pins } from './parts.js';
+import { rig } from './data.js';
+import { MM, world } from './units.js';
+import { box, label, pins } from './parts.js';
+import { createDeskGridTexture } from './textures.js';
+import { hatchButtons } from './cradle.js';
 import { printOf } from './prints.js';
 import { breadboard, esp, pathCBoard, soundcard } from './bench.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
@@ -39,6 +42,55 @@ const plain = (material) => {
   Object.assign(copy, { opacity: material.userData.baseOpacity ?? material.opacity, transparent: material.userData.baseTransparent ?? material.transparent, visible: true, clippingPlanes: null });
   return copy;
 };
+// Copies of these meshes on the pivot, around *middle*.
+function copyAll(meshes, middle) {
+  copies = meshes.map((o) => {
+    const copy = o.clone(false);
+    copy.material = Array.isArray(o.material) ? o.material.map(plain) : plain(o.material);
+    copy.matrixAutoUpdate = false;
+    copy.matrix.makeTranslation(-middle.x, -middle.y, -middle.z).multiply(o.matrixWorld);
+    pivot.add(copy);
+    return copy;
+  });
+}
+
+// --- One print by itself: only the printed piece, without its screws, feet and foam, and nothing else in the scene ---
+const bed = new THREE.Group(), BED = rig.printer_bed_mm;
+bed.scale.setScalar(MM);
+const bedTexture = createDeskGridTexture(BED, BED);
+box(bed, BED, 2, BED, new THREE.MeshStandardMaterial({ color: 0x8d93ab, map: bedTexture, roughness: 0.9 }), 0, -1.05, 0).receiveShadow = true;
+label(bed, `BAMBU LAB A1  ${BED} × ${BED} mm`, 110, 7, 0, 0.1, BED / 2 - 8, '#a6adc8');
+bed.visible = false; scene.add(bed);
+const groupOfPrint = (key) => (key === 'hatch_button' ? hatchButtons[0] : [...printOf].find(([, id]) => id === rig.prints[key].part)[0]);
+export function pieceOf(key) {
+  const meshes = [];
+  groupOfPrint(key).traverse((o) => { if (o.isMesh && (o.userData.solid || o.userData.printed === key || o.userData.nameOf === key)) meshes.push(o); });
+  return meshes.filter((o) => !o.userData.printed || o.userData.printed === key);
+}
+// Its size as it is printed, in millimetres: across, along and high.
+export function pieceBox(key) {
+  scene.updateMatrixWorld(true);
+  const box3 = new THREE.Box3(), one = new THREE.Box3();
+  pieceOf(key).filter((o) => !o.userData.nameOf).forEach((o) => box3.union(one.setFromObject(o)));
+  return box3;
+}
+// Shows the print *key* alone. Returns its radius in millimetres, and the height of its middle.
+export function showPrint(key, onBed) {
+  const turnedSoFar = state.viewing === key && !onBed && !bed.visible ? pivot.quaternion.clone() : null;
+  stopTurning();
+  const around = pieceBox(key), size = around.getSize(new THREE.Vector3());
+  copyAll(pieceOf(key), around.getCenter(new THREE.Vector3()));
+  radius = size.length() / 2;
+  pivot.position.set(0, onBed ? size.y / 2 : radius, 0);
+  pivot.quaternion.identity();
+  if (onBed && rig.prints[key].flipped) pivot.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+  if (turnedSoFar) pivot.quaternion.copy(turnedSoFar);
+  bed.visible = onBed; world.visible = false;
+  scene.add(pivot);
+  Object.assign(state, { turning: rig.prints[key].part, viewing: key, onBed });
+  began = situation();
+  return { radius: (onBed ? Math.max(radius, BED * MM * 0.62) : radius) / MM, height: pivot.position.y / MM };
+}
 export function startTurning(id) {
   stopTurning();
   const group = GROUPS.get(id), shown = [];
@@ -48,18 +100,11 @@ export function startTurning(id) {
     if (o.isMesh || o.isLine) shown.push(o);
     o.children.forEach(walk);
   })(group);
-  const box = new THREE.Box3(), one = new THREE.Box3();
-  shown.forEach((o) => box.union(one.setFromObject(o)));
-  const middle = box.getCenter(new THREE.Vector3());
-  radius = box.getSize(new THREE.Vector3()).length() / 2;
-  copies = shown.map((o) => {
-    const copy = o.clone(false);
-    copy.material = Array.isArray(o.material) ? o.material.map(plain) : plain(o.material);
-    copy.matrixAutoUpdate = false;
-    copy.matrix.makeTranslation(-middle.x, -middle.y, -middle.z).multiply(o.matrixWorld);
-    pivot.add(copy);
-    return copy;
-  });
+  const around = new THREE.Box3(), one = new THREE.Box3();
+  shown.forEach((o) => around.union(one.setFromObject(o)));
+  const middle = around.getCenter(new THREE.Vector3());
+  radius = around.getSize(new THREE.Vector3()).length() / 2;
+  copyAll(shown, middle);
   // Out of the camera's sight, with the wires that end on it. Nothing else about them changes.
   const inside = (name) => { let o = pins[name]; while (o && o !== group) o = o.parent; return Boolean(o); };
   const cut = new Set(wires.filter((w) => inside(w.from) || inside(w.to)));
@@ -88,6 +133,7 @@ export function stopTurning() {
   copies.forEach((o) => { pivot.remove(o); [o.material].flat().forEach((m) => m.dispose()); });
   hidden.forEach((o) => o.layers.enable(0));
   copies = []; hidden = []; glide = null; pointers.clear();
+  world.visible = true; bed.visible = false; state.viewing = null;
   controls.enabled = true;
   state.turning = null;
   invalidate();
@@ -148,7 +194,7 @@ export function stepTurn(dt) {
 // --- Dragging: on the part it turns the part, beside it the camera orbits as always. Two fingers zoom. ---
 const ray = new THREE.Raycaster(), at = new THREE.Vector2(), pointers = new Map();
 export function overPart(e) {
-  if (!state.turning) return false;
+  if (!state.turning || (state.viewing && state.onBed)) return false;   // on the printer it lies still, and the camera goes round it
   ray.setFromCamera(at.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1), camera);
   return ray.intersectObjects(copies.filter((o) => o.isMesh), false).length > 0;
 }

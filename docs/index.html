@@ -67,23 +67,6 @@
     </div>
   </div>
 
-  <div id="menu-display" class="menu surface" role="group" aria-label="Display" hidden>
-    <div class="row">Labels
-      <div class="segments" role="group" aria-label="Labels">
-        <button data-labels="off">Off</button>
-        <button data-labels="main">Main</button>
-        <button data-labels="all">All</button>
-      </div>
-    </div>
-    <div class="row">Shell
-      <div class="segments" role="group" aria-label="Shell">
-        <button data-shell="1" data-cradle-only>Solid</button>
-        <button data-shell="0.3" data-cradle-only>Faded</button>
-        <button data-shell="0" data-cradle-only>Off</button>
-      </div>
-    </div>
-  </div>
-
   <div id="menu-more" class="menu surface" role="group" aria-label="More" hidden>
     <button id="open-shortcuts">Shortcuts</button>
     <button id="reset">Reset</button>
@@ -111,8 +94,14 @@
       <button id="tool-views" aria-label="Next view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
       <div class="fly surface" id="fly-views" role="group" aria-label="Views" hidden></div>
       <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" title="Wiring" data-tip="Wiring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
-      <button aria-expanded="false" aria-controls="menu-display" aria-label="Display" title="Display" data-tip="Display"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
+      <button id="tool-labels" aria-label="Labels"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6.5l7.5 7.5l-6.5 6.5L3 9.5zM6.3 6.3v0.1"/></svg></button>
+      <div class="fly surface" role="group" aria-label="Labels" hidden>
+        <div class="row">Labels
+          <div class="segments"><button data-labels="off">Off</button><button data-labels="main">Main</button><button data-labels="all">All</button></div>
+        </div>
+      </div>
       <button id="tool-phone" aria-label="Phone" title="Phone" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg></button>
+      <button id="tool-prints" aria-label="Prints" title="Prints" aria-expanded="false" aria-controls="panel-prints"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9l6-3l6 3v6l-6 3l-6-3zM4 9l6 3l6-3M10 12v6M7 2h6"/></svg></button>
       <button id="tool-section" class="gap" aria-label="Section" title="Section" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
       <button id="tool-explode" aria-label="Explode"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
       <div class="fly surface" role="group" aria-label="Explode" hidden>
@@ -137,6 +126,23 @@
       <div class="switches">
       <button class="switch" data-toggle="phoneOnly">Phone only</button>
       <button class="switch" data-toggle="phoneOut">Lift out</button>
+      </div>
+    </section>
+    <section id="panel-prints" class="panel surface" aria-label="Prints" hidden>
+      <header><h2>Prints</h2><button data-close-panel aria-label="Close" title="Close">✕</button></header>
+      <div class="stepper"><button id="print-back" aria-label="Previous print">‹</button><div aria-live="polite"><strong id="print-name"></strong><span id="print-count"></span></div><button id="print-next" aria-label="Next print">›</button></div>
+      <p id="print-line"></p>
+      <ul id="print-facts" class="facts"></ul>
+      <div class="segments wide"><button id="print-alone">Show alone</button><button id="print-bed">On printer</button></div>
+      <div class="segments wide" role="group" aria-label="Which prints"><button data-print-set="build">This build</button><button data-print-set="all">All</button></div>
+      <hr />
+      <button class="switch" data-toggle="printColours">Colours</button>
+      <div class="row">Shell
+        <div class="segments" role="group" aria-label="Shell">
+          <button data-shell="1" data-cradle-only>Solid</button>
+          <button data-shell="0.3" data-cradle-only>Faded</button>
+          <button data-shell="0" data-cradle-only>Off</button>
+        </div>
       </div>
     </section>
     <section id="panel-section" class="panel surface" aria-label="Section" hidden>

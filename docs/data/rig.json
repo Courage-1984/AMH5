@@ -1402,7 +1402,8 @@
       "part": "cradle_shell",
       "holds": "The phone, on foam. The slot for the sensor wires is open at the top",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "cradle_arm": {
       "name": "Cradle arm",
@@ -1410,7 +1411,8 @@
       "part": "cradle_arm",
       "holds": "The Lightning adapter in a foam saddle, and the audio lead at its end",
       "on_bed": "Flat underside down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "sensor_hatch": {
       "name": "Sensor hatch",
@@ -1418,7 +1420,8 @@
       "part": "cradle_hatch",
       "holds": "Closes the opening under the sensors",
       "on_bed": "Outside face down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "hatch_button": {
       "name": "Hatch button",
@@ -1426,7 +1429,8 @@
       "part": "hatch_buttons",
       "holds": "Turns over the hatch to hold it shut",
       "on_bed": "Plain face down, countersink up",
-      "quantity": 2
+      "quantity": 2,
+      "flipped": true
     },
     "electronics_base": {
       "name": "Electronics base",
@@ -1434,7 +1438,8 @@
       "part": "electronics_base",
       "holds": "Its trays and the sync board",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "hub_tray": {
       "name": "Hub tray",
@@ -1442,7 +1447,8 @@
       "part": "hub_tray",
       "holds": "The breadboard, later the soldered board",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "esp32_tray": {
       "name": "ESP32 tray",
@@ -1450,7 +1456,8 @@
       "part": "esp32_tray",
       "holds": "The ESP32-S3",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "path_c_tray": {
       "name": "Path C tray",
@@ -1458,7 +1465,8 @@
       "part": "path_c_tray",
       "holds": "The Path C board, away from the ESP32-S3's antenna",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "button_pod": {
       "name": "Button pod",
@@ -1466,7 +1474,8 @@
       "part": "button_pod",
       "holds": "SYNC, MARK and the light. Stands on its own",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "mixer_tray": {
       "name": "Mixer tray",
@@ -1474,7 +1483,8 @@
       "part": "mixer_tray",
       "holds": "The mixer",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "card_tray": {
       "name": "Card tray",
@@ -1482,7 +1492,8 @@
       "part": "card_tray",
       "holds": "The USB sound card",
       "on_bed": "Floor down",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     },
     "sensor_jig": {
       "name": "Sensor jig",
@@ -1490,9 +1501,11 @@
       "part": "sensor_jig",
       "holds": "Nothing: it sets both sensors in place, and comes off before a take",
       "on_bed": "Flat plate down, hooks up",
-      "quantity": 1
+      "quantity": 1,
+      "flipped": false
     }
   },
+  "printer_bed_mm": 256.0,
   "mount_layer_mm": 0.15,
   "simulation": {
     "click_hz": 150.0,

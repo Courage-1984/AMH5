@@ -372,7 +372,8 @@ def test_the_parts_list_covers_every_build_and_print() -> None:
         title = {"card_tray": "Card tray", "esp32_tray": "ESP32 tray", "path_c_tray": "Path C tray"}
         row = f"| {title.get(name, name.replace('_', ' ').capitalize())}"
         line = next(line for line in text.splitlines() if line.startswith(row))
-        assert f"{wide:.0f} × {long:.0f} mm" in line, name
+        # Halves go up, as on the page.
+        assert f"{int(wide + 0.5)} × {int(long + 0.5)} mm" in line, name
         assert PRINTS[name].holds in line and PRINTS[name].on_bed in line, name
 
 

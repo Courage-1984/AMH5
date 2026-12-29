@@ -1087,7 +1087,12 @@ class PrintSpec:
     holds: str
     on_bed: str  # the side that lies on the printer's bed. None of them needs supports
     quantity: int = 1
+    #: Printed the other way up from how it sits in the rig.
+    flipped: bool = False
 
+
+#: The bed of the owner's Bambu Lab A1. ``PRINT_BED_MM`` leaves a margin round it.
+A1_BED_MM: float = 256.0
 
 #: Every print, each with a name of its own.
 PRINTS: dict[str, PrintSpec] = {
@@ -1119,6 +1124,7 @@ PRINTS: dict[str, PrintSpec] = {
         "Turns over the hatch to hold it shut",
         "Plain face down, countersink up",
         quantity=2,
+        flipped=True,
     ),
     "electronics_base": PrintSpec(
         "Electronics base",

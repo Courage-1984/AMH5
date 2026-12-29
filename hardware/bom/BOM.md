@@ -173,7 +173,7 @@ parts are measured (gate 1).
 | Cradle arm | 30 × 120 mm | all | The Lightning adapter in a foam saddle, and the audio lead at its end | Flat underside down |
 | Sensor hatch | 61 × 40 mm | all | Closes the opening under the sensors | Outside face down |
 | Hatch button, print two | 8 × 16 mm | all | Turns over the hatch to hold it shut | Plain face down, countersink up |
-| Electronics base | 114 × 118 mm | all | Its trays and the sync board | Floor down |
+| Electronics base | 115 × 118 mm | all | Its trays and the sync board | Floor down |
 | Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board | Floor down |
 | ESP32 tray | 34 × 78 mm | all | The ESP32-S3 | Floor down |
 | Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna | Floor down |

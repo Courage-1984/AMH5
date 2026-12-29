@@ -4,8 +4,8 @@ import { COMPONENT_DB } from './components.js';
 import { netlist, rig } from './data.js';
 import { VIEW_NAMES } from './views.js';
 
-const FLAGS = { taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', 'section', 'arrows', ...Object.keys(FLAGS)];
+const FLAGS = { colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
+const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', 'section', 'arrows', 'print', 'bed', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
 const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
 const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links
@@ -31,6 +31,7 @@ export function readUrl() {
   const explode = Number(q.get('explode'));
   if (explode > 0 && explode <= 100) state.explodeTarget = state.explodeCurrent = explode / 100;
   Object.entries(FLAGS).forEach(([name, key]) => { if (q.get(name) === '1') state[key] = true; });
+  if (Object.hasOwn(rig.prints, q.get('print') ?? '')) Object.assign(state, { viewing: q.get('print'), onBed: q.get('bed') === '1' });   // main.js opens it
   if (q.get('arrows') === '0') state.showArrows = false;
   // The section, as in y44.5 or x-12f: the axis, the place on it, and f when it is flipped. Older links only say 1.
   const cut = (q.get('section') ?? '').match(/^(?:1|([xyz])(-?\d{1,3}(?:\.\d)?)(f?))$/);
@@ -61,6 +62,8 @@ export function writeUrl() {
     if (linked('shellOpacity') !== 1) q.set('shell', String(linked('shellOpacity') * 100));
     if (linked('explodeTarget') > 0) q.set('explode', String(Math.round(linked('explodeTarget') * 100)));
     Object.entries(FLAGS).forEach(([name, key]) => { if (linked(key)) q.set(name, '1'); });
+    if (state.viewing) q.set('print', state.viewing);
+    if (state.viewing && state.onBed) q.set('bed', '1');
     if (!state.showArrows) q.set('arrows', '0');
     if (linked('sectionCut')) q.set('section', `${linked('cutAxis')}${linked('cutAt')}${linked('cutFlip') ? 'f' : ''}`);
     const query = q.toString();

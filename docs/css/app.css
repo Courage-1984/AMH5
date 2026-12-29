@@ -90,6 +90,12 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .panel .caption { padding: 6px 7px 2px; color: var(--subtext); font-size: 12px; }
 .panel .grid { display: grid; grid-template-columns: 1fr 1fr; }
 .panel .grid button { justify-content: flex-start; }
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.stepper button { flex: none; width: var(--tap); padding: 0; background: var(--surface0); font-size: 18px; }
+.stepper div { text-align: center; line-height: 1.25; }
+#print-count { display: block; color: var(--subtext); font: 12px var(--mono); }
+#print-line { min-height: 38px; margin: 5px 7px 0; }   /* two lines, so that the buttons below stay in place */
+#panel-prints .facts { min-height: 38px; margin: 2px 7px 5px; }
 .panel .segments.wide button { flex: 1; padding: 0 4px; }
 .panel [data-cut-axis="x"] { color: var(--red); } .panel [data-cut-axis="y"] { color: var(--green); } .panel [data-cut-axis="z"] { color: var(--blue); }
 .panel .row, .fly .row, .menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }
@@ -101,8 +107,8 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .menu .build small { display: block; color: var(--subtext); font-size: 12px; font-weight: 400; }
 .menu .build[aria-pressed="true"] small { color: inherit; opacity: 0.8; }
 .menu .segments.wide button { flex: 1; padding: 0 4px; font-size: 12px; }
-.menu .row .segments { margin-left: auto; }
-.menu .row .segments button { padding: 0 7px; font-size: 12px; }
+.panel .row .segments, .fly .row .segments, .menu .row .segments { margin-left: auto; }
+.panel .row .segments button, .fly .row .segments button, .menu .row .segments button { padding: 0 7px; font-size: 12px; }
 
 /* Orb and tools, beside the side panel when one is open */
 #tools { position: fixed; z-index: 8; top: calc(var(--bar) + 8px); right: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }

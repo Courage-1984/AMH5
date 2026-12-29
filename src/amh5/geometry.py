@@ -199,6 +199,7 @@ def rig_data() -> dict:
         "placement": asdict(config.PLACEMENT_A),
         "cradle": cradle,
         "prints": {k: asdict(v) for k, v in config.PRINTS.items()},
+        "printer_bed_mm": config.A1_BED_MM,
         "mount_layer_mm": config.MOUNT_LAYER_MM,
         "simulation": asdict(config.SIMULATION),
         "sensors": {

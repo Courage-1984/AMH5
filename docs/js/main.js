@@ -25,7 +25,7 @@ import { stepTurn, turning } from './turn.js';
 import * as section from './cut.js';
 import { drawPicture } from './picture.js';
 import { readUrl } from './url.js';
-import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView } from './ui.js';
+import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView, viewPrint } from './ui.js';
 
 let last = 0, frames = 0;
 let running = false;   // the last frame asked for this one, so the time between them counts
@@ -88,10 +88,13 @@ try {
   setFrame(frame);
   resizeCamera();
   refresh();
+  const print = state.viewing, onBed = state.onBed;
+  state.viewing = null;
   if (state.selected) { goToView('overview', 0); stepCamera(0); select(state.selected); }
   else if (restored || query.get('debug') === '1') showView(state.view, 0);
   else { introMove(); hint('Tap a part', 8); }
   startHistory();
+  if (print) viewPrint(print, onBed);
   document.getElementById('boot').style.display = 'none';
   window.dispatchEvent(new Event('amh5:ready'));   // boot is over: stop treating errors as fatal
 } catch (err) {
