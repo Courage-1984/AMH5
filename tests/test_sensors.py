@@ -8,7 +8,13 @@ from dataclasses import replace
 
 import pytest
 
-from amh5.capture.mems_reader import FRAME_MAGIC, FRAME_SIZE, MemsReader
+from amh5.capture.mems_reader import (
+    FRAME_MAGIC,
+    FRAME_SIZE,
+    MemsFrame,
+    MemsReader,
+    measure_timing,
+)
 from amh5.config import ESP32_PINS, MEMS_PRESETS, PROJECT_ROOT, SensorModel
 
 HEADER = (
@@ -64,5 +70,49 @@ def test_firmware_header_matches_config() -> None:
     assert _define("AMH5_ODR_ADXL345_HZ") == adxl.odr_hz
     assert _define("AMH5_LIS3DH_SHIFT") == lis.left_shift_bits
     assert _define("AMH5_ADXL345_SHIFT") == adxl.left_shift_bits
+    assert _define("AMH5_ADXL345_FULL_SCALE_G") == adxl.full_scale_g
     assert _define("AMH5_FRAME_MAGIC") == FRAME_MAGIC
     assert f"packed = {FRAME_SIZE} bytes" in HEADER
+
+
+def test_adxl345_reports_in_two_count_steps_at_its_top_rate() -> None:
+    assert MEMS_PRESETS[SensorModel.ADXL345].step_mg == pytest.approx(7.8)
+    assert MEMS_PRESETS[SensorModel.LIS3DH].step_mg == 2.0
+
+
+def _stream(rate_hz: float, count: int, start: int = 0) -> list[MemsFrame]:
+    """Frames as the firmware stamps them: up to 60 µs late, and in FIFO bursts."""
+    wrap = 1 << 32
+    return [
+        MemsFrame(
+            (start + n) % wrap, (start + round(n * 1e6 / rate_hz) + n * 37 % 60) % wrap, 0, 0, 0
+        )
+        for n in range(count)
+    ]
+
+
+@pytest.mark.parametrize("rate_hz", [3200.0, 3120.0, 1344.0])
+@pytest.mark.parametrize("start", [0, 2**32 - 1500])
+def test_true_rate_comes_from_the_time_stamps(rate_hz: float, start: int) -> None:
+    timing = measure_timing(_stream(rate_hz, 3000, start))
+    assert timing.rate_hz == pytest.approx(rate_hz, rel=2e-4)
+    assert timing.gaps == 0
+
+
+def test_lost_samples_are_counted_and_do_not_bend_the_rate() -> None:
+    frames = _stream(3200.0, 3000)
+    timing = measure_timing(frames[:400] + frames[440:2000] + frames[2001:])
+    assert timing.gaps == 2
+    assert timing.rate_hz == pytest.approx(3200.0, rel=2e-4)
+
+
+def test_unusable_timing_is_an_error() -> None:
+    frames = _stream(3200.0, 100)
+    with pytest.raises(ValueError, match="at least 3"):
+        measure_timing(frames[:2])
+    with pytest.raises(ValueError, match="restarted"):
+        measure_timing(frames + frames)
+    with pytest.raises(ValueError, match="too many gaps"):
+        measure_timing(frames[::2])
+    with pytest.raises(ValueError, match="do not advance"):
+        measure_timing([replace(f, micros=5) for f in frames])

@@ -84,7 +84,8 @@ class TapticEngineSpec:
     #: Mechanical resonant sweet-spot of the LRA, in hertz.
     resonance_min_hz: float = 110.0
     resonance_max_hz: float = 170.0
-    #: Core Haptics usable playback band, in hertz.
+    #: Core Haptics playback band, in hertz. A project assumption: Apple publishes no
+    #: figure. Sharpness maps onto it, so calibrate it from real captures.
     core_haptics_min_hz: float = 80.0
     core_haptics_max_hz: float = 300.0
 
@@ -138,6 +139,7 @@ class MemsSensorSpec:
     notes: str = ""
     bandwidth_hz: float | None = None
     left_shift_bits: int = 0
+    step_counts: int = 1  # smallest change the sensor can report, in counts
 
     def __post_init__(self) -> None:
         ranges = dict(self.mg_per_lsb_by_range)
@@ -151,6 +153,11 @@ class MemsSensorSpec:
     def sensitivity_mg_per_lsb(self) -> float:
         """Scale factor of the configured full-scale range, in mg per count."""
         return dict(self.mg_per_lsb_by_range)[self.full_scale_g]
+
+    @property
+    def step_mg(self) -> float:
+        """Smallest real change the sensor can report, in mg."""
+        return self.sensitivity_mg_per_lsb * self.step_counts
 
     def at_range(self, full_scale_g: int) -> MemsSensorSpec:
         """Return this preset at another full-scale range."""
@@ -183,9 +190,10 @@ MEMS_PRESETS: dict[SensorModel, MemsSensorSpec] = {
         mode="Full-Resolution (10–13 bit)",
         bandwidth_hz=1600.0,
         notes=(
-            "The data format at 3,200 Hz differs from lower rates; check the Analog "
-            "Devices datasheet before writing the driver."
+            "At 3,200 Hz bit 0 of every Full-Resolution sample is always 0 (datasheet, "
+            "Data Formatting of Upper Data Rates), and SPI must run at 2 MHz or faster."
         ),
+        step_counts=2,
     ),
     SensorModel.MPU6500: MemsSensorSpec(
         model=SensorModel.MPU6500,
@@ -250,9 +258,13 @@ class PiezoAdcSpec:
 
     A 1 MΩ / 1 MΩ divider sets a 1.65 V midpoint bias (~16–19 Hz high-pass cutoff
     depending on the disc — NOT 100 kΩ). The divider also discharges the piezo:
-    a further 1 MΩ load across it would pull the bias to 1.10 V. It is followed by a 10 kΩ series resistor and dual Schottky clamping
-    diodes (1N5819 / BAT54S) to 3V3 and GND, feeding ADC1 on GPIO 4. Schottky
-    diodes are preferred over leaky 3.3 V Zeners.
+    a further 1 MΩ load across it would pull the bias to 1.10 V. It is followed by a 10 kΩ
+    series resistor and dual Schottky clamping diodes (1N5819 / BAT54S) to 3V3 and
+    GND, feeding ADC1 on GPIO 4.
+
+    The bias source is 500 kΩ, so every 1 µA of diode leakage imbalance moves the
+    midpoint by 0.5 V. Measure it (``hardware/BENCH_CHECKS.md``) before settling on a
+    part; the BAV199 is the low-leakage alternative.
     """
 
     adc_gpio: int = 4
@@ -261,6 +273,7 @@ class PiezoAdcSpec:
     highpass_cutoff_hz: float = 19.0
     series_resistor_ohms: float = 10_000.0
     clamp_diodes: tuple[str, ...] = ("1N5819", "BAT54S")
+    low_leakage_diode: str = "BAV199"
     clamp_rails: tuple[str, ...] = ("3V3", "GND")
 
 

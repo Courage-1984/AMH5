@@ -497,6 +497,7 @@
       "resolution_bits": 12,
       "full_scale_g": 4,
       "sensitivity_mg_per_lsb": 2.0,
+      "step_mg": 2.0,
       "mode": "12-bit High-Resolution"
     },
     "ADXL345": {
@@ -505,6 +506,7 @@
       "resolution_bits": 13,
       "full_scale_g": 16,
       "sensitivity_mg_per_lsb": 3.9,
+      "step_mg": 7.8,
       "mode": "Full-Resolution (10–13 bit)"
     },
     "MPU-6500": {
@@ -513,6 +515,7 @@
       "resolution_bits": 16,
       "full_scale_g": 4,
       "sensitivity_mg_per_lsb": 0.1220703125,
+      "step_mg": 0.1220703125,
       "mode": "ACCEL_FCHOICE_B = 1 (DLPF bypassed)"
     }
   },
@@ -561,6 +564,7 @@
       "1N5819",
       "BAT54S"
     ],
+    "low_leakage_diode": "BAV199",
     "clamp_rails": [
       "3V3",
       "GND"

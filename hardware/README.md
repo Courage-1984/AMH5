@@ -9,36 +9,53 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 - [`bom/`](bom/) — bill of materials ([`bom/BOM.md`](bom/BOM.md)).
 - [`schematics/`](schematics/) — pinouts and circuit references
   ([`schematics/PINOUT.md`](schematics/PINOUT.md)).
-- [`cad/`](cad/) — placeholder for the 3D-printable split-foam jig / iPhone 14
-  Plus alignment frame.
-- [`reference/`](reference/) — rendered reference diagrams (see below).
+- [`BENCH_CHECKS.md`](BENCH_CHECKS.md) — the measurements and gates to pass before
+  anything is printed.
+- [`cad/`](cad/) — print files for the cradle. Empty until gate 3 passes.
+- [`reference/`](reference/) — two illustrations (see below).
 
-## Reference diagrams
+## Diagrams
 
-- `reference/system-overview-dataflow.jpeg` — end-to-end Phase 1 → Phase 2 flow.
-- `reference/bench-rig-setup-mode1-face-down.jpeg` — physical bench rig (Mode 1).
-- `reference/mechanical-mounting-modes.jpeg` — Mode 1 and Mode 2 mounting.
-- `reference/circuit-a-esp32s3-mems-spi.jpeg` — Path A (SPI MEMS).
-- `reference/circuit-b-piezo-trs-audio.jpeg` — Path B (piezo → 3.5 mm TRS).
-- `reference/circuit-c-piezo-esp32s3-adc.jpeg` — Path C (piezo → ESP32-S3 ADC).
-- [Apple's iPhone 14 Plus dimensional drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/iphone-14-plus.pdf)
-  — linked, not stored here: its title block forbids copying or publishing it.
+Wire from these. They are generated from `config.py`, and a test fails if they drift.
 
-> **Do not wire from these images.** They contain known errors and will be
-> redrawn. Use [`schematics/PINOUT.md`](schematics/PINOUT.md) instead.
->
-> - Circuit A: header pin labels are garbled and duplicated.
-> - Circuit B: the inset joins piezo (+) to Ring and draws the 1 MΩ in series.
-> - Circuit C: shows an extra 1 MΩ (R1) that pulls the bias to 1.10 V.
-> - Circuits B and C: resistor colour bands do not show 1 MΩ (brown-black-green).
-> - All: the Taptic Engine is not at the bottom edge, and the LIS3DH bandwidth
->   (~149 Hz) is not stated.
+- [Path A: ESP32-S3 to MEMS](schematics/path-a-mems-spi.svg)
+- [Path B: piezo to sound card](schematics/path-b-piezo-audio.svg)
+- [Path C: piezo to ESP32-S3 ADC](schematics/path-c-piezo-adc.svg)
+- [Sensor placement, to scale](schematics/sensor-placement.svg)
+
+```mermaid
+flowchart TD
+  phone["iPhone 14 Plus, bare<br/>Taptic Engine"]
+  phone --> mems["ADXL345<br/>3,200 Hz, 3 axes"]
+  phone --> piezo["Piezo disc, 27 mm"]
+  mems -->|SPI2| esp["ESP32-S3"]
+  piezo -->|Path B| card["USB sound card<br/>48 kHz, onsets only"]
+  piezo -.->|"Path C, instead of B"| esp
+  esp -->|USB| take["Take on the laptop"]
+  card -->|USB| take
+  take --> clean["Clock correction,<br/>gravity and offset removal"]
+  clean --> targets["Intensity, sharpness, onsets"]
+  targets --> model["Phase 2 model"]
+```
+
+## Illustrations
+
+These show the idea only. Do not take positions or wiring from them.
+
+- `reference/bench-rig-setup-mode1-face-down.jpeg` — the bench in Mode 1.
+- `reference/mechanical-mounting-modes.jpeg` — Mode 1, and the superseded Mode 2. The
+  printed cradle replaces Mode 2.
+
+Both put the Taptic Engine at the bottom edge; it is about 30 mm above it. The second
+gives the haptic band as 80–230 Hz; the project assumes 80–300 Hz.
+
+[Apple's iPhone 14 Plus dimensional drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/iphone-14-plus.pdf)
+is linked, not stored here: its title block forbids copying or publishing it.
 
 ## Safety first
 
 - **3.3 V logic ONLY** for the MEMS breakout and ESP32-S3. 5 V permanently
   damages the sensor.
 - Never wire a bare piezo straight to an ESP32 ADC pin — piezos can produce
-  20–50 V spikes. Use Path C's dual 1N5819 Schottky clamp and bias/series
-  resistors.
+  20–50 V spikes. Use Path C's two clamp diodes and bias/series resistors.
 - Avoid ESP32-S3 PSRAM pins (GPIO 35–37) and strapping pins (0, 3, 45, 46).

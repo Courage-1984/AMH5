@@ -74,7 +74,7 @@ Derived per take from the calibrated, drift-corrected signals:
 | Target | Range | Source |
 | --- | --- | --- |
 | **Intensity** | 0–1 | Hilbert / RMS amplitude envelope. |
-| **Sharpness** | 0–1 | Instantaneous frequency / spectral centroid, mapped from the 80–300 Hz Core Haptics band. |
+| **Sharpness** | 0–1 | Instantaneous frequency / spectral centroid, mapped from the 80–300 Hz Core Haptics band (a project assumption, to be calibrated). |
 | **Onset** | events | Transient onset spikes (sample indices / times). |
 
 These feed both the `.ahap` exporter (`src/amh5/exporters/ahap.py`) and model

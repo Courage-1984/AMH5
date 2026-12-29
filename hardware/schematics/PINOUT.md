@@ -1,13 +1,18 @@
 # AMH5 Pinouts & Circuit Reference
 
 Authoritative wiring for the three sensor paths. Mirrors `src/amh5/config.py` and
-`firmware/esp32s3-mems-streamer/include/amh5_pins.h`. Rendered diagrams are in
-[`../reference/`](../reference/).
+`firmware/esp32s3-mems-streamer/include/amh5_pins.h`. The diagrams are drawn from the
+netlist in `config.py` by `scripts/export_site_data.py`, which refuses to draw a wire
+that the netlist does not contain.
+
+[Sensor placement](sensor-placement.svg) shows where the sensors go.
 
 > **SAFETY:** 3.3 V logic ONLY for the MEMS breakout and ESP32-S3. Avoid PSRAM
 > pins (GPIO 35–37) and strapping pins (0, 3, 45, 46).
 
 ## Path A — ESP32-S3 → 3-axis MEMS (SPI2)
+
+![Path A wiring](path-a-mems-spi.svg)
 
 ```text
 ESP32-S3            Wire       MEMS breakout (ADXL345 / LIS3DH)
@@ -26,11 +31,14 @@ GPIO 10    ───────  purple ──► CS / NCS       (chip select, 
   is only ODR/9 ≈ 149 Hz, inside the 80–300 Hz target band. Do **not** use the
   5.376 kHz 8-bit Low-Power mode.
 - **ADXL345:** 3.2 kHz ODR, Full-Resolution (10–13 bit, 3.9 mg/LSB),
-  1.6 kHz bandwidth. Preferred for ground truth.
+  1.6 kHz bandwidth. Preferred for ground truth. At this rate bit 0 is always 0, so
+  the real step is 7.8 mg.
 - **MPU-6500:** up to 4 kHz via SPI with `ACCEL_FCHOICE_B = 1`.
 - Host link: native **USB-CDC** over USB-C to the laptop.
 
 ## Path B — passive piezo → 3.5 mm TRS (48 kHz)
+
+![Path B wiring](path-b-piezo-audio.svg)
 
 ```text
 Piezo(+) red ──┬────[ 1 µF film ]──── TIP    (signal)
@@ -50,6 +58,8 @@ Piezo(−) blk ──┴──────────────────�
   (about −28 dB at 150 Hz).
 
 ## Path C — optional piezo → ESP32-S3 ADC1 (GPIO 4)
+
+![Path C wiring](path-c-piezo-adc.svg)
 
 ```text
          3V3                  3V3
@@ -72,8 +82,11 @@ Piezo(−) ─┴────────────────────┴
 - Board pins: 3V3 from **J1-2**, GND from **J3-1**, GPIO 4 is **J1-4**. The MEMS already
   uses J1-1 and J1-22, and a breadboard leaves one free hole beside each pin.
 - Never connect Path B and Path C to the same piezo at once.
-- D1/D2 (dual **1N5819** Schottky) clamp spikes to −0.3…+3.6 V — preferred over a
-  leaky 3.3 V Zener. Piezos can emit 20–50 V spikes if tapped/dropped.
+- D1/D2 clamp spikes to about 0.3 V outside the rails. Piezos can emit 20–50 V spikes
+  if tapped/dropped.
+- The diode part is **not settled**. The bias source is 500 kΩ, so 1 µA of leakage
+  imbalance moves the midpoint by 0.5 V. Measure it with
+  [`../BENCH_CHECKS.md`](../BENCH_CHECKS.md) first.
 
 ## Audio isolation (rule 1)
 

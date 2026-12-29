@@ -1,0 +1,57 @@
+"""The generated wiring diagrams, and the check that keeps them honest."""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from amh5.config import PIEZO_ADC, Net
+from amh5.schematics import SCHEMATICS_DIR, Sheet, resistor_bands, schematic_files
+
+
+@pytest.mark.parametrize("name", sorted(schematic_files()))
+def test_drawings_are_valid_and_up_to_date(name: str) -> None:
+    """Fails when config changed without running scripts/export_site_data.py."""
+    text = schematic_files()[name]
+    ET.fromstring(text)
+    assert (SCHEMATICS_DIR / name).read_text(encoding="utf-8") == text
+
+
+def test_resistor_colour_bands() -> None:
+    assert resistor_bands(PIEZO_ADC.bias_resistor_ohms) == ("brown", "black", "green", "gold")
+    assert resistor_bands(PIEZO_ADC.series_resistor_ohms) == ("brown", "black", "orange", "gold")
+    assert resistor_bands(4700) == ("yellow", "violet", "red", "gold")
+
+
+NETS = [Net("SIG", "B", ("a.1", "b.1"), "red"), Net("GND", "B", ("a.2", "b.2"), "black")]
+GOOD = {"SIG": [[(0, 0), (100, 0)]], "GND": [[(0, 50), (100, 50)]]}
+
+
+def _sheet(routes: dict, **extra_pins: tuple[float, float]) -> Sheet:
+    pins = {"a.1": (0, 0), "b.1": (100, 0), "a.2": (0, 50), "b.2": (100, 50)}
+    pins |= {name.replace("_", "."): at for name, at in extra_pins.items()}
+    return Sheet("test", "", 200, 100, pins=pins, routes=routes)
+
+
+def test_a_correct_sheet_passes_and_wires_may_cross() -> None:
+    _sheet(GOOD).check(NETS)
+    crossing = GOOD | {"GND": [[(0, 50), (50, 50), (50, -20), (150, -20), (150, 50), (100, 50)]]}
+    _sheet(crossing).check(NETS)
+
+
+@pytest.mark.parametrize(
+    ("routes", "pins", "message"),
+    [
+        ({"SIG": GOOD["SIG"]}, {}, "nets drawn differ"),
+        (GOOD | {"SIG": [[(0, 0), (60, 0)]]}, {}, "SIG: joins"),
+        (GOOD | {"SIG": [[(0, 0), (40, 0)], [(60, 0), (100, 0)]]}, {}, "separate pieces"),
+        (GOOD | {"SIG": [[(0, 0), (100, 0)], [(50, 0), (50, 50)]]}, {}, "SIG touches GND"),
+        (GOOD | {"SIG": [[(0, 0), (100, 10)]]}, {}, "horizontal or vertical"),
+        # The old Path B picture: a signal wire running through the Ring terminal.
+        (GOOD, {"trs_ring": (50, 0)}, "SIG: joins"),
+    ],
+)
+def test_wrong_wiring_is_refused(routes: dict, pins: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        _sheet(routes, **pins).check(NETS)

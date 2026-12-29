@@ -86,15 +86,18 @@ uv run pytest -m e2e
 
 - **Target:** bare iPhone 14 Plus (160.8 × 78.1 × 7.80 mm, 203 g, Lightning),
   Taptic Engine (LRA) at the lower right from the rear, ~30 mm above the bottom
-  edge, assumed to oscillate laterally on the **X-axis** (~110–170 Hz resonance; 80–300 Hz Core Haptics band).
+  edge, assumed to oscillate laterally on the **X-axis** (~110–170 Hz resonance; 80–300 Hz
+  assumed Core Haptics band).
 - **Path A (digital MEMS):** ESP32-S3 over SPI2 (CS 10, MOSI 11, SCK 12, MISO 13,
   **3.3 V only**) reading an ADXL345 (3.2 kHz, 1.6 kHz
   bandwidth) or LIS3DH (1.344 kHz, 12-bit, only ~149 Hz bandwidth).
-- **Path B (analogue piezo):** 27/35 mm piezo → 1 MΩ load + **1 µF** DC-block →
+- **Path B (analogue piezo):** 27 mm piezo → 1 MΩ load + **1 µF** DC-block →
   3.5 mm TRS Tip → USB sound card at 48 kHz. Onset-only unless buffered.
 - **Path C (optional ADC backup):** 1 MΩ/1 MΩ bias (~16–19 Hz) + 10 kΩ + dual
-  1N5819 Schottky clamp → ESP32-S3 ADC1 (GPIO 4).
+  Schottky clamp (part to be settled on the bench) → ESP32-S3 ADC1 (GPIO 4).
 
+Wiring diagrams are in [`hardware/schematics/`](hardware/schematics/PINOUT.md) and the
+checks to do before printing are in [`hardware/BENCH_CHECKS.md`](hardware/BENCH_CHECKS.md).
 Full pinouts, mounting modes and the five data-integrity rules are in
 [`CLAUDE.md`](CLAUDE.md); the canonical dataset layout is in
 [`docs/architecture/DATA_SCHEMA.md`](docs/architecture/DATA_SCHEMA.md).

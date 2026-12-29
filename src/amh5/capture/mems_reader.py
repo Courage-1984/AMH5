@@ -9,8 +9,8 @@ without it so the rest of the pipeline can be developed and tested offline.
 Binary frame layout (little-endian), matching ``amh5_pins.h``::
 
     magic   : uint16   0xA3D5  (frame sync word)
-    seq     : uint32   monotonic frame counter (for drop detection)
-    micros  : uint32   ESP32 microsecond timestamp
+    seq     : uint32   frame counter; a gap means samples were lost
+    micros  : uint32   ESP32 microsecond time at which the sample was taken
     ax,ay,az: int16 x3 right-justified acceleration counts
 
 The LIS3DH left-justifies its samples in the 16-bit registers. The **firmware** shifts
@@ -22,8 +22,10 @@ from __future__ import annotations
 
 import struct
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+
+import numpy as np
 
 from ..config import DEFAULT_MEMS, ESP32_PINS, MemsSensorSpec
 
@@ -49,6 +51,46 @@ class MemsFrame:
         """Convert raw counts to g using the sensor's mg/LSB sensitivity."""
         scale = sensor.sensitivity_mg_per_lsb / 1000.0
         return (self.ax * scale, self.ay * scale, self.az * scale)
+
+
+@dataclass(frozen=True)
+class StreamTiming:
+    """What a run of frames says about its own timing."""
+
+    rate_hz: float  # true sample rate, on the ESP32's clock
+    gaps: int  # places where samples were lost
+
+
+def measure_timing(frames: Sequence[MemsFrame]) -> StreamTiming:
+    """Derive the true sample rate from the ``micros`` stamps, and count gaps.
+
+    The sensor's clock is only near its nominal rate, so conversions must use this
+    figure and not ``odr_hz``. The rate is a straight-line fit over the longest run
+    without a gap, so jitter in single stamps averages out. Both counters may wrap.
+
+    Raises:
+        ValueError: If there are too few frames, or the board restarted part-way.
+    """
+    if len(frames) < 3:
+        raise ValueError("need at least 3 frames to measure the sample rate")
+    wrap = 1 << 32
+    seq = np.diff(np.array([f.seq for f in frames], dtype=np.int64)) % wrap
+    if np.any((seq == 0) | (seq > wrap // 2)):
+        raise ValueError("frame counter went backwards: the board restarted")
+    breaks = np.flatnonzero(seq != 1)
+    edges = np.concatenate(([0], breaks + 1, [len(frames)]))
+    longest = int(np.argmax(np.diff(edges)))
+    start, stop = int(edges[longest]), int(edges[longest + 1])
+    if stop - start < 3:
+        raise ValueError("too many gaps to measure the sample rate")
+    stamps = np.array([f.micros for f in frames[start:stop]], dtype=np.int64)
+    # Signed steps, because a late stamp can overtake the one after it.
+    steps = (np.diff(stamps) + wrap // 2) % wrap - wrap // 2
+    elapsed = np.concatenate(([0], np.cumsum(steps)))
+    period_us = np.polyfit(np.arange(len(elapsed)), elapsed, 1)[0]
+    if period_us <= 0:
+        raise ValueError("time stamps do not advance")
+    return StreamTiming(rate_hz=1e6 / float(period_us), gaps=len(breaks))
 
 
 @dataclass

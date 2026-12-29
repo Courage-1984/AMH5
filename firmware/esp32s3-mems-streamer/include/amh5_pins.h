@@ -30,8 +30,10 @@
 /* Do NOT use the 5.376 kHz 8-bit Low-Power mode for ML-grade data.           */
 #define AMH5_ODR_LIS3DH_HZ 1344
 /* ADXL345: 3.2 kHz in Full-Resolution mode (10-13 bit, 3.9 mg/LSB),          */
-/* 1.6 kHz bandwidth. Preferred for ground truth.                             */
+/* 1.6 kHz bandwidth. The default. At this rate bit 0 of every sample is 0, so  */
+/* the smallest real step is 2 counts (7.8 mg).                               */
 #define AMH5_ODR_ADXL345_HZ 3200
+#define AMH5_ADXL345_FULL_SCALE_G 16
 
 /* ---- Binary framing protocol ---- */
 /* Frame sync word; must match FRAME_MAGIC in mems_reader.py.                  */
@@ -40,8 +42,8 @@
 /*
  * One streamed sample frame (little-endian, packed = 16 bytes):
  *   magic  : uint16  frame sync word (AMH5_FRAME_MAGIC)
- *   seq    : uint32  monotonic counter (host-side drop detection)
- *   micros : uint32  ESP32 micros() timestamp
+ *   seq    : uint32  monotonic counter; a gap means samples were lost
+ *   micros : uint32  ESP32 micros() when the sample was taken
  *   ax,ay,az : int16 right-justified acceleration counts
  *
  * The LIS3DH left-justifies samples in its 16-bit registers: pass them through

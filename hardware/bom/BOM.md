@@ -23,7 +23,7 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Piezo disc | 27 mm (or 35 mm) brass/ceramic, passive | 1 | Prestik on brass rim only; never active buzzer. |
+| Piezo disc | 27 mm brass/ceramic, passive | 1 | A 35 mm disc does not fit beside the MEMS board. Prestik on brass rim only; never active buzzer. |
 | Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
 | 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
@@ -36,14 +36,26 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | --- | --- | --- | --- |
 | Bias resistors | 1 MΩ (×2) | 2 | 1.65 V midpoint divider; ~16–19 Hz cutoff. NOT 100 kΩ. No third 1 MΩ across the piezo. |
 | Series resistor | 10 kΩ | 1 | ADC pin protection. |
-| Clamping diodes | 1N5819 (or BAT54S) Schottky | 2 | Dual clamp to 3V3 / GND. Preferred over 3.3 V Zener. |
+| Clamping diodes | 1N5819 (or BAT54S) Schottky | 2 | Dual clamp to 3V3 / GND. Not final: leakage may shift the bias. |
+| Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; needs an SOT-23 adapter board. |
 | Breadboard + jumpers | — | 1 | Feeds ADC1 on GPIO 4. |
+
+## Printed cradle
+
+Buy these with the rig, so that the design uses their real sizes.
+
+| Item | Spec | Qty | Notes |
+| --- | --- | --- | --- |
+| Keyed connector pair | 8-way or more, for 28–30 AWG wire | 1 | Between sensors and electronics bay. Cannot be plugged in backwards. |
+| Cable clips / anchors | — | 3 | Sound card, USB cable, Lightning adapter. |
+| Fasteners | Nylon or brass, M2–M3 | — | Non-magnetic. |
+| Soft foam pads | open-cell, cut to size | 5 | The phone touches only these. |
 
 ## Mechanical / isolation
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Open-cell acoustic foam | 20–30 mm thick | 1–2 | Mode 1 pad; Mode 2 split blocks. |
+| Open-cell acoustic foam | 20–30 mm thick | 1 | Mode 1 pad, the measurement reference. |
 | Microfibre cloth | clean, lint-free | 1 | Protects screen in Mode 1. |
 | Prestik (adhesive putty) | thin dabs | — | Mounts sensors to rear glass. |
 | Lightning-to-3.5 mm adapter | Apple genuine | 1 | Kills bottom-speaker bleed (rule 1). |

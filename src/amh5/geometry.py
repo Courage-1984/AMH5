@@ -91,6 +91,7 @@ def rig_data() -> dict:
                 "resolution_bits": spec.resolution_bits,
                 "full_scale_g": spec.full_scale_g,
                 "sensitivity_mg_per_lsb": spec.sensitivity_mg_per_lsb,
+                "step_mg": spec.step_mg,
                 "mode": spec.mode,
             }
             for model, spec in config.MEMS_PRESETS.items()

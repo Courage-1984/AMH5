@@ -203,7 +203,7 @@ export const COMPONENT_DB = {
     path: 'C', badge: 'Path C: ADC',
     role: 'Optional backup that biases the piezo to a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with dual 1N5819 Schottky diodes before GPIO 4.',
     spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~16–19 Hz cutoff (NOT 100 kΩ)\nNo extra 1 MΩ load across the piezo: it would pull the bias down to 1.10 V\nR4 = 10 kΩ series protection\nD1/D2 = dual 1N5819 Schottky → 3V3 / GND\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
-    safety: 'Bare piezo drops can hit 20–50 V. Dual 1N5819 Schottky diodes are preferred over a leaky 3.3 V Zener.'
+    safety: 'Bare piezo drops can hit 20–50 V. Diode leakage shifts the 1.65 V midpoint, so measure it before settling on a diode.'
   },
   cradle_shell: {
     name: 'Printed Cradle: Shell',
