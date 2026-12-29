@@ -1298,6 +1298,7 @@ def test_breadboard_has_830_holes(page) -> None:
 
 
 def test_engine_pads_and_sensors_respond_on_one_clock(page) -> None:
+    settle(page)  # a slow first frame after loading would swallow the short click
     seen = page.evaluate(
         """async () => {
           const A = window.__AMH5__, pad = A.cradle.pads[2], rest = pad.position.x, engine = A.lraMesh.position.x;
