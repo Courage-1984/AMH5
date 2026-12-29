@@ -6,7 +6,7 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Target device | Bare iPhone 14 Plus (no case) | 1 | 160.8 × 78.1 × 7.80 mm, 203 g, Lightning. |
+| Target device | Bare iPhone 14 Plus (no case) | 1 | 160.84 × 78.07 × 7.80 mm, 203 g, Lightning. |
 | MCU | ESP32-S3-N16R8 dev board, two USB-C | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. |
 | Capture host | Windows laptop/PC | 1 | Records motion and sound; RTX 4080 for Phase 2. |
 
@@ -127,7 +127,7 @@ Buy these with the rig, so that the design uses their real sizes.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Foam for pads and bumpers | open-cell polyurethane, very soft: 17–38 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
+| Foam for pads and bumpers | open-cell polyurethane, very soft: 17–34 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
 | Soft foam pads | cut to size, 15 mm tall | 5 | Under the rear glass. The phone touches only these and the bumpers. |
 | Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
 | Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 16 | Four per module, or 12 without the dock. Buy 20. They stop sliding and let air reach the vents. |
@@ -156,11 +156,11 @@ Buy these with the rig, so that the design uses their real sizes.
 | --- | --- |
 | Inside the joints between modules | **Yes.** It stops rattles and passes less of a button press on. |
 | Under the UCA222, mixer and button board | **Yes.** It stops them sliding and buzzing. |
-| Under the phone | **No.** It is far firmer than the 17–38 kPa the pads need. |
+| Under the phone | **No.** It is far firmer than the 17–34 kPa the pads need. |
 | Between a sensor and the glass | **No.** It is made to absorb the vibration we want to measure. |
 
-The padding was checked again for this layout. The phone cradle kept its five pads and six
-bumpers, and the phone's weight has not changed, so the amount and places stay as they were. The
+There are five pads and six bumpers. None of them covers Apple's three patches on the rear or the
+window in the side wall, where even plastic and foam should have the same thickness everywhere. The
 foam's softness matters most: do the weight test in the [bench checks](../BENCH_CHECKS.md).
 
 ### Print material

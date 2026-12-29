@@ -68,6 +68,7 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #keepout-legend { list-style: none; line-height: 1.6; }
 #keepout-legend li::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; background: var(--red); }
 #keepout-legend .no-magnets::before { background: var(--mauve); }
+#keepout-legend .keep-open::before { background: var(--yellow, #f9e2af); }
 
 /* Menus */
 .menu { position: fixed; z-index: 20; top: var(--from-top, 48px); right: var(--from-right, 8px); width: 220px; max-height: calc(100dvh - var(--bar) - 16px); overflow-y: auto; padding: 4px; }

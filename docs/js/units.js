@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rig } from './data.js';
 import { scene } from './stage.js';
 
-export const MM = 4.40 / 78.1;   // scene units per millimetre
+export const MM = 4.40 / rig.phone.width_mm;   // scene units per millimetre
 
 // Everything physical is built in millimetres under this one scaled root.
 export const world = new THREE.Group();

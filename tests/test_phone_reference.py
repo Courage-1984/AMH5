@@ -10,11 +10,10 @@ import pytest
 
 from amh5 import config
 from amh5.config import PHONE, PROJECT_ROOT
+from amh5.geometry import BODY, smooth
 from amh5.schematics import (
-    BODY,
     FILES,
     SPEC_PATH,
-    _smooth,
     _tolerance,
     reference_files,
     spec_table,
@@ -49,7 +48,7 @@ def test_drawing_works_as_a_plain_image(name: str) -> None:
 def test_curves_stay_inside_the_phone() -> None:
     """Between Apple's points the outline only ever moves one way, so it cannot bulge out."""
     for points in (PHONE.corner_profile_mm, PHONE.edge_profile_mm):
-        curve = _smooth(points, 200)
+        curve = smooth(points, 200)
         assert min(min(p) for p in curve) >= 0
         for axis in (0, 1):
             steps = [b[axis] - a[axis] for a, b in zip(curve, curve[1:], strict=False)]

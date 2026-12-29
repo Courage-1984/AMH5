@@ -7,18 +7,22 @@ import math
 import pytest
 
 from amh5.config import (
+    CONE_CUT_MM,
     CRADLE,
     DEFAULT_MEMS,
     DEVICE,
     ESP32_PINS,
+    FULL_DEPTH_ZONES,
     KEEP_OUTS,
     MEMS_PRESETS,
     MIN_CABLE_BEND_MM,
     MIN_WIRE_BEND_MM,
     NETLIST,
+    OPTICAL_KEEP_OUTS,
     PARTS,
     PHONE,
     PLACEMENT_A,
+    SIDE_WALL_KEEPOUT_WIDTH_MM,
     SIMULATION,
     SensorModel,
 )
@@ -312,13 +316,17 @@ def test_bend_and_keep_out_checks_notice_a_bad_wire(page) -> None:
 def test_keep_out_overlay_stays_on_the_phone_and_has_a_legend(page) -> None:
     assert page.locator("#keepout-legend").is_hidden()
     press(page, "[data-toggle=showKeepOuts]")
-    assert page.locator("#keepout-legend li").all_inner_texts() == ["No metal", "No magnets"]
+    assert page.locator("#keepout-legend li").all_inner_texts() == [
+        "No metal",
+        "No magnets",
+        "Keep open",
+    ]
     # How far each zone reaches past the outline: negative area side of any outline edge.
     zones = page.evaluate(
         """() => {
           const A = window.__AMH5__, V = A.THREE.Vector3;
           A.scene.updateMatrixWorld(true);
-          return Object.fromEntries(A.keepOutGroup.children.map((m) => [m.name, Math.max(...Array.from({ length: m.geometry.attributes.position.count }, (_, i) => {
+          return Object.fromEntries(A.keepOutGroup.children.filter((m) => !/^(cone_|plug_space)/.test(m.name)).map((m) => [m.name, Math.max(...Array.from({ length: m.geometry.attributes.position.count }, (_, i) => {
             const p = A.phone.worldToLocal(m.localToWorld(new V().fromBufferAttribute(m.geometry.attributes.position, i)));
             return Math.max(...A.phoneLoop.map(([x, z], k) => {
               const [u, w] = A.phoneLoop[(k + 1) % A.phoneLoop.length], length = Math.hypot(u - x, w - z);
@@ -327,9 +335,47 @@ def test_keep_out_overlay_stays_on_the_phone_and_has_a_legend(page) -> None:
           }))]));
         }"""
     )
-    assert set(zones) == {z.name for z in KEEP_OUTS} | {"side_wall"}
+    fronts = {"front_camera", "ambient_light", "receiver"}
+    walls = {f"{name}_wall" for name in FULL_DEPTH_ZONES}
+    assert set(zones) == {z.name for z in KEEP_OUTS} | {"side_wall"} | fronts | walls
     assert zones.pop("side_wall") == pytest.approx(0.25, abs=0.01)
     assert max(zones.values()) < 0.01
+
+
+def test_cones_and_plug_space_match_the_table(page) -> None:
+    """Size of each at its far end, and how far it reaches from the front glass."""
+    found = page.evaluate(
+        """() => Object.fromEntries(window.__AMH5__.keepOutGroup.children.map((m) => {
+          m.geometry.computeBoundingBox();
+          const b = m.geometry.boundingBox.clone().applyMatrix4(m.matrix);
+          return [m.name, { x: [b.min.x, b.max.x], y: [b.min.y, b.max.y], z: [b.min.z, b.max.z] }];
+        }))"""
+    )
+    span = lambda name, axis: found[name][axis][1] - found[name][axis][0]  # noqa: E731
+    cones = {c.name: c for c in OPTICAL_KEEP_OUTS}
+    flare = lambda c, far: 2 * far * math.tan(math.radians(c.angle_deg / 2))  # noqa: E731
+    front = PHONE.depth_mm / 2
+    for i, camera in enumerate(PHONE.cameras, start=1):
+        c, name = cones[f"rear_camera_{i}"], f"cone_camera_{i}"
+        wide = c.base_mm + flare(c, CONE_CUT_MM - c.base_depth_mm)
+        assert span(name, "x") == pytest.approx(wide, abs=0.05)
+        assert found[name]["y"] == pytest.approx(
+            [front - CONE_CUT_MM, front - c.base_depth_mm], abs=0.01
+        )
+        x, z = to_scene(camera.x_mm, camera.y_mm)
+        assert [sum(found[name][a]) / 2 for a in "xz"] == pytest.approx([x, z], abs=0.01)
+    assert found["cone_flash"]["y"][1] == pytest.approx(front - 9.05, abs=0.01)
+    face, light = cones["front_camera"], cones["ambient_light"]
+    assert found["cone_front_camera"]["y"][1] == pytest.approx(front + 3.47, abs=0.01)
+    assert span("cone_front_camera", "x") == pytest.approx(25.36 + flare(face, 3.47), abs=0.1)
+    # The light sensor's cone widens to exactly the zone that Apple hatches.
+    assert span("cone_ambient_light", "x") == pytest.approx(12.49, abs=0.01)
+    assert 12.49 - flare(light, 0.88) == pytest.approx(light.base_mm, abs=0.01)
+    # On the front, x is measured from the volume-button side, which is the page's -x.
+    assert found["ambient_light"]["x"][1] == pytest.approx(52.43 - PHONE.width_mm / 2, abs=0.01)
+    wide, high, out = PHONE.lightning_keepout_mm
+    assert [span("plug_space", a) for a in "xyz"] == pytest.approx([wide, high, out], abs=0.01)
+    assert span("side_wall", "y") == pytest.approx(SIDE_WALL_KEEPOUT_WIDTH_MM, abs=0.01)
 
 
 def test_collision_check_notices_a_bad_wire(page) -> None:
@@ -596,6 +642,67 @@ def test_phone_is_modelled_at_its_configured_size(page) -> None:
     assert size["breadboard"] == pytest.approx([bb[1], bb[2], bb[0]], abs=0.2)
 
 
+def test_phone_model_matches_the_spec_table(page) -> None:
+    """Every printed size, measured on the drawn meshes in the phone's own frame."""
+    boxes = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, box = (m) => {
+            m.updateMatrix(); m.geometry.computeBoundingBox();
+            const b = m.geometry.boundingBox.clone().applyMatrix4(m.matrix);
+            return ['x', 'y', 'z'].map((k) => [b.min[k], b.max[k]]);
+          };
+          return { frame: box(A.frame), rear: box(A.rearGlass), front: box(A.frontScreen), display: box(A.display),
+            bump: box(A.camBump), lenses: A.lenses.map(box), ear: box(A.earpiece), port: box(A.lightningPort),
+            holes: A.ports.map(box), edges: Object.fromEntries(Object.entries(A.edgeFeatures).map(([k, m]) => [k, box(m)])) };
+        }"""
+    )
+    near = lambda value, tol=0.01: pytest.approx(value, abs=tol)  # noqa: E731
+    size = lambda box: [b - a for a, b in box]  # noqa: E731
+    p, half_w, half_l, half_d = PHONE, PHONE.width_mm / 2, PHONE.length_mm / 2, PHONE.depth_mm / 2
+    housing = 2 * p.edge_profile_mm[-1][0]
+    assert size(boxes["frame"]) == near([p.width_mm, housing, p.length_mm])
+    for glass in ("rear", "front"):
+        assert [size(boxes[glass])[i] for i in (0, 2)] == near(list(p.glass_mm))
+    assert boxes["rear"][1][0] == near(-half_d) and boxes["front"][1][1] == near(half_d)
+    assert [size(boxes["display"])[i] for i in (0, 2)] == near(list(p.display_mm))
+    assert half_d < boxes["display"][1][1] < half_d + 0.05  # level with the glass
+    x0, z0 = to_scene(p.camera_plateau.x_max_mm, p.camera_plateau.y_min_mm)
+    side = p.camera_plateau.x_max_mm - p.camera_plateau.x_min_mm
+    lift, lens = p.camera_plateau_height_mm, p.camera_lens_height_mm
+    assert boxes["bump"][0] == near([x0, x0 + side]) and boxes["bump"][2] == near([z0, z0 + side])
+    assert boxes["bump"][1] == near([-half_d - lift, -half_d])
+    for box, c in zip(boxes["lenses"], p.cameras, strict=True):
+        assert size(box)[0] == near(c.diameter_mm, 0.02)
+        assert box[1][0] == near(-half_d - lens)
+    ear_w, ear_h, ear_y = p.receiver_mm
+    assert [size(boxes["ear"])[i] for i in (0, 2)] == near([ear_w, ear_h])
+    assert sum(boxes["ear"][2]) / 2 == near(ear_y - half_l)
+    for f, out, wide in zip(
+        p.edge_features, p.edge_feature_out_mm, p.edge_feature_width_mm, strict=True
+    ):
+        across, high, along = boxes["edges"][f.name]
+        proud = (across[1] if f.x_mm == 0 else -across[0]) - half_w
+        # The flush tray stands out just enough to see.
+        assert proud == near(out, 0.01 if out else 0.07), f.name
+        assert [high[1] - high[0], along[1] - along[0]] == near([wide, f.length_mm]), f.name
+        assert sum(along) / 2 == near(f.y_mm - half_l), f.name
+    port = p.lightning_x_mm[1] - p.lightning_x_mm[0]
+    assert size(boxes["port"])[:2] == near([port, p.lightning_height_mm])
+    for box in [boxes["port"], *boxes["holes"]]:
+        assert half_l < box[2][1] < half_l + 0.05  # level with the bottom edge
+    assert size(boxes["holes"][0])[0] == near(p.bottom_port_diameter_mm)
+
+
+def test_microphones_and_speaker_holes_are_told_apart(page) -> None:
+    """Counted from the volume-button side: microphone 1 is hole 2 of 4, microphone 2 hole 6 of 6."""
+    holes = page.evaluate(
+        "window.__AMH5__.ports.map((m) => [window.__AMH5__.rig.phone.width_mm / 2 - m.position.x, m.userData.compId])"
+    )
+    kinds = [kind for _, kind in sorted(holes, reverse=True)]
+    speaker = ["phone_speaker"] * 5
+    assert kinds == ["phone", "phone_mics", "phone", "phone", *speaker, "phone_mics"]
+
+
 def test_phone_outline_matches_apples_corner_points(page) -> None:
     loops = page.evaluate("window.__AMH5__.phoneLoop")
     for sx in (1, -1):
@@ -606,7 +713,7 @@ def test_phone_outline_matches_apples_corner_points(page) -> None:
                     _to_segment(point, a, b)
                     for a, b in zip(loops, loops[1:] + loops[:1], strict=True)
                 )
-                assert gap < 0.3, (x, y)
+                assert gap < 0.01, (x, y)
 
 
 def _to_segment(p, a, b) -> float:
@@ -717,7 +824,7 @@ def test_card_numbers_come_from_config(page) -> None:
         return text
 
     phone = card("phone")
-    assert f"{DEVICE.length_mm} × {DEVICE.width_mm}" in phone and f"{DEVICE.mass_g:g} g" in phone
+    assert f"{PHONE.length_mm} × {PHONE.width_mm}" in phone and f"{DEVICE.mass_g:g} g" in phone
     lis = MEMS_PRESETS[SensorModel.LIS3DH]
     mems = card("mems")
     assert f"±{lis.full_scale_g} g at {lis.sensitivity_mg_per_lsb:g} mg/LSB" in mems

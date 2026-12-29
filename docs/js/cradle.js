@@ -57,12 +57,13 @@ export const vents = c.vent_y_mm.map(az);
 // Side walls as runs of [z from, z to, bottom, top]: scallops for buttons, thumb notches, channel.
 const [vol0, vol1] = c.button_scallop_y_mm.map(az);
 const [side0, side1] = c.side_button_scallop_y_mm.map(az);
+const windowZ = az(rig.side_wall_keepout_y_mm[0]);   // beside Apple's side-wall window the wall stays the same height
 const scallop = rearGlassY - 3, thumb = rearGlassY;
 const runs = (list, x0, x1) => list.forEach(([z0, z1, y0, y1]) => wallBlock(x0, x1, y0, y1, z0, z1));
 runs([[-outerZ, vol0, floorTop, wallTop], [vol0, vol1, floorTop, scallop], [vol1, -2, floorTop, wallTop], [-2, 14, floorTop, thumb],
   [14, channel.zMin, floorTop, wallTop], [channel.zMin, channel.zMax, rearGlassY, wallTop], [channel.zMax, outerZ, floorTop, wallTop]], -outerX, -innerX);
-runs([[-outerZ, side0, floorTop, wallTop], [side0, side1, floorTop, scallop], [side1, -2, floorTop, wallTop], [-2, 14, floorTop, thumb],
-  [14, outerZ, floorTop, wallTop]], innerX, outerX);
+runs([[-outerZ, side0, floorTop, wallTop], [side0, side1, floorTop, scallop], [side1, -2, floorTop, wallTop], [-2, windowZ, floorTop, thumb],
+  [windowZ, outerZ, floorTop, wallTop]], innerX, outerX);
 // Top wall, and the bottom wall with the Lightning opening.
 const [lightW] = rig.phone.lightning_keepout_mm;
 const opening = lightW / 2 + 1.5;
@@ -213,7 +214,8 @@ export const cameraPocket = new THREE.Box3(
   new THREE.Vector3(ax(pocketX), rearGlassY - rig.phone.camera_lens_height_mm - c.min_clearance_mm, az(0)),
   new THREE.Vector3(ax(0), rearGlassY, az(pocketY)));
 
-// Apple's no-metal zone on the side wall at x = 0: no wire or sensor may sit beside it.
+// Apple's no-metal zone on the side wall at x = 0: no wire or sensor may sit beside it. The zone is
+// narrower than the phone is thick, but the check uses the full thickness to be safe.
 const [sideFrom, sideTo] = rig.side_wall_keepout_y_mm;
 export const sideWallZone = new THREE.Box3(new THREE.Vector3(PW / 2, rearGlassY, az(sideFrom)), new THREE.Vector3(outerX, rearGlassY + PD, az(sideTo)));
 

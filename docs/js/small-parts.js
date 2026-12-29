@@ -35,31 +35,31 @@ export const SMALL_PARTS = {
   phone_cameras: {
     card: ['Rear cameras', 'Raised lenses that no pad may touch.', [`${phone.camera_lens_height_mm} mm proud`]], path: 'mech', name: 'Rear Cameras and Flash',
     role: 'The two lenses and the flash stand proud of the rear glass. The cradle leaves a pocket around them, so the phone never rests on a lens.',
-    spec: `Lens height above the glass: ${phone.camera_lens_height_mm} mm\nPlateau height: ${phone.camera_plateau_height_mm} mm\nPocket in the cradle: ${cradle.camera_pocket_mm.join(' × ')} mm`,
+    spec: `Lens height above the glass: ${phone.camera_lens_height_mm} mm\nLenses: ${phone.cameras[0].diameter_mm} mm across, both\nPlateau: ${(phone.camera_plateau.x_max_mm - phone.camera_plateau.x_min_mm).toFixed(2)} mm square, ${phone.camera_plateau_height_mm} mm high\nPocket in the cradle: ${cradle.camera_pocket_mm.join(' × ')} mm`,
     safety: 'Look from below: nothing may touch the lenses.'
   },
   phone_port: {
     card: ['Lightning port', 'Takes the adapter that carries sound out.', ['Digital, not analogue', 'Also charges']], path: 'mech', name: 'Lightning Port',
     role: 'The only wired way in or out of this phone. The port itself is digital: a small converter inside the adapter makes the analogue sound. It offers no vibration signal, so haptics must be measured with sensors.',
-    spec: `Clear space needed around the plug: ${phone.lightning_keepout_mm[0]} × ${phone.lightning_keepout_mm[1]} mm, ${phone.lightning_keepout_mm[2]} mm outwards`,
+    spec: `Opening: ${(phone.lightning_x_mm[1] - phone.lightning_x_mm[0]).toFixed(2)} × ${phone.lightning_height_mm.toFixed(2)} mm\nClear space needed around the plug: ${phone.lightning_keepout_mm[0]} × ${phone.lightning_keepout_mm[1]} mm, ${phone.lightning_keepout_mm[2]} mm outwards`,
     safety: 'Push the plug in before the phone goes into the cradle, or hold the phone while you do.'
   },
   phone_speaker: {
     card: ['Bottom loudspeaker', 'Must stay silent during a take.', ['Integrity rule 1']], path: 'mech', name: 'Bottom Loudspeaker Holes',
     role: 'Sound from this speaker shakes the glass and would be recorded as if it were haptics. Plugging in the Lightning adapter sends the sound elsewhere.',
-    spec: `Holes: ${phone.bottom_ports_speaker_x_mm[2]}, each ${phone.bottom_port_diameter_mm} mm wide`,
+    spec: `Holes: ${phone.bottom_ports_speaker_x_mm[2] - 1}, each ${phone.bottom_port_diameter_mm} mm wide\nThe sixth hole in the row is a microphone`,
     safety: 'Record once with haptics off. The piezo trace must stay flat.'
   },
   phone_mics: {
-    card: ['Microphones', 'Keep pads and tape off these holes.', ['Bottom and rear']], path: 'mech', name: 'Phone Microphones',
-    role: 'Small holes at the bottom edge and beside the cameras. They are not used for the capture, but they must not be blocked.',
-    spec: `Bottom holes: ${phone.bottom_ports_mic_x_mm[2]}, each ${phone.bottom_port_diameter_mm} mm wide\nRear hole: ${phone.rear_mic.diameter_mm} mm wide`,
+    card: ['Microphones', 'Keep pads and tape off these holes.', ['Front, bottom, rear']], path: 'mech', name: 'Phone Microphones',
+    role: 'Two holes at the bottom edge, one beside the cameras, and one in the earpiece slot. They are not used for the capture, but they must not be blocked.',
+    spec: `Microphone 1: second hole from the volume-button side\nMicrophone 2: last hole of the row of six\nBottom holes: ${phone.bottom_port_diameter_mm} mm wide\nEarpiece slot: ${phone.receiver_mm[0]} × ${phone.receiver_mm[1]} mm\nRear hole: ${phone.rear_mic.diameter_mm} mm wide`,
     safety: 'No foam or tape over the holes.'
   },
   phone_buttons: {
     card: ['Phone buttons', 'The cradle wall dips so you can press them.', ['Volume, mute, side']], path: 'mech', name: 'Side, Volume and Mute Controls',
     role: 'The volume buttons and mute switch are on one long edge, the side button on the other. The cradle walls are lower beside them.',
-    spec: `Lowered wall by the volume buttons: ${cradle.button_scallop_y_mm.join('–')} mm from the top\nLowered wall by the side button: ${cradle.side_button_scallop_y_mm.join('–')} mm from the top`,
+    spec: `Stand out: buttons ${phone.edge_feature_out_mm[1]} mm, switch ${phone.edge_feature_out_mm[0].toFixed(2)} mm\nLowered wall by the volume buttons: ${cradle.button_scallop_y_mm.join('–')} mm from the top\nLowered wall by the side button: ${cradle.side_button_scallop_y_mm.join('–')} mm from the top`,
     safety: 'Set the mute switch the same way for every take: it can change which haptics play.'
   },
   sim_tray: {
@@ -68,13 +68,13 @@ export const SMALL_PARTS = {
   },
   magsafe: {
     card: ['MagSafe ring', 'Magnets inside the phone, behind the glass.', ['Switch: tool strip']], path: 'mech', name: 'MagSafe Magnet Ring',
-    role: 'A ring of magnets under the rear glass. Steel or magnets near it would pull on the phone and disturb the measurement, so the sensors sit below it.',
+    role: 'A ring of magnets under the rear glass. Steel or magnets near it would pull on the phone and disturb the measurement, so the sensors sit below it. The size drawn here is a sketch: Apple prints none.',
     spec: "Drawn inside Apple's 57.5 mm keep-out circle", safety: 'Use nylon or brass screws near the phone, never steel.'
   },
   keep_outs: {
-    card: ['Keep-out zones', 'Areas to keep clear of metal, other conductors or magnets.', ['Red: nothing conductive', 'Purple: nothing magnetic']], path: 'mech', name: "Apple's Keep-Out Zones",
-    role: 'Antennas, wireless charging and the compass sit behind these areas. Red also rules out carbon fibre, graphite and conductive foam; purple also rules out plain steel screws. The sensors and their wires stay outside every one.',
-    spec: `Zones on the rear: ${rig.keep_outs.length}\nZone on the camera-side edge: ${rig.side_wall_keepout_y_mm.join('–')} mm from the top`,
+    card: ['Keep-out zones', 'Areas to keep clear of metal, other conductors or magnets.', ['Red: nothing conductive', 'Purple: nothing magnetic', 'Yellow: leave open']], path: 'mech', name: "Apple's Keep-Out Zones",
+    role: 'Antennas, wireless charging and the compass sit behind these areas. Red also rules out carbon fibre, graphite and conductive foam; purple also rules out plain steel screws. The sensors and their wires stay outside every red zone. They do overlap the large purple one, so nothing on them may be steel or magnetic. Yellow shows what must stay open: the views of the cameras and sensors, and the space around the Lightning plug.',
+    spec: `Zones on the rear: ${rig.keep_outs.length}\nZone on the camera-side edge: ${rig.side_wall_keepout_y_mm.join('–')} mm from the top, ${rig.side_wall_keepout_width_mm} mm wide\nRear cones: cut off here ${(rig.cone_cut_mm - phone.depth_mm).toFixed(1)} mm out. Apple gives no length`,
     safety: 'Turn on Keep-outs in the tool strip before moving a sensor.'
   },
   mount_tape: {
@@ -282,7 +282,7 @@ export const BUY = {
   phone: 'Your own phone, without its case',
   taptic: 'Built into the phone',
   cradle_shell: 'Printed: no print files yet. Nylon or brass M2–M3 screws',
-  cradle_pads: 'Very soft open-cell foam, 17–38 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
+  cradle_pads: 'Very soft open-cell foam, 17–34 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
   cradle_hatch: 'Printed with the cradle',
   sensor_connector: 'JST XH: one 6-way and one 2-way set, each with a side-entry header, housing and crimped leads. Buy ready-crimped leads unless you own the crimping tool',
   foam: 'Open-cell acoustic foam, 20–30 mm thick',

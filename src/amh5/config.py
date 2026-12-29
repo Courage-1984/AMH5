@@ -29,17 +29,13 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 
 @dataclass(frozen=True)
 class DeviceSpec:
-    """Physical specification of the target device.
+    """Physical specification of the target device. Every size is in :class:`PhoneGeometry`.
 
     The device is captured bare (no case) so there is zero mechanical damping
     between the Taptic Engine and the rear glass where the sensors are mounted.
     """
 
     name: str = "iPhone 14 Plus"
-    #: Outer dimensions in millimetres: length (Y) x width (X) x depth (Z).
-    length_mm: float = 160.8
-    width_mm: float = 78.1
-    depth_mm: float = 7.80
     mass_g: float = 203.0
     port: str = "Lightning"
     front: str = "Ceramic Shield"
@@ -56,7 +52,7 @@ class TapticEngineSpec:
     the rear glass, beside the battery and above the bottom loudspeaker. Its
     centre is about 30 mm above the bottom edge (scaled from Apple's repair
     photo, ±2 mm). Its primary oscillation is assumed to be lateral along the
-    X-axis (across the 78.1 mm width); confirm this on the first real take.
+    X-axis (across the 78.07 mm width); confirm this on the first real take.
     """
 
     actuator_type: str = "LRA (Linear Resonant Actuator)"
@@ -610,6 +606,8 @@ class PhoneGeometry:
     #: The switch's width is that of its pocket. The SIM tray is flush.
     edge_feature_out_mm: tuple[float, ...] = (0.60, 0.45, 0.45, 0.0, 0.45)
     edge_feature_width_mm: tuple[float, ...] = (2.35, 3.31, 3.31, 2.56, 3.31)
+    #: Plastic antenna gaps in both long side walls: from, to. Read off, not dimensioned.
+    antenna_bands_y_mm: tuple[tuple[float, float], ...] = ((16.0, 17.3), (143.4, 144.7))
     # Bottom edge. Apple measures these from the far edge; here x = 78.07 - value.
     # Its figures for the holes, 20.16 to 28.46 and 49.62 to 62.42, are the outer edges of each
     # row; these are the centres of the first and last hole.
@@ -620,6 +618,9 @@ class PhoneGeometry:
     bottom_port_diameter_mm: float = 1.53
     bottom_ports_mic_x_mm: tuple[float, float, int] = (50.375, 57.145, 4)  # first, last, count
     bottom_ports_speaker_x_mm: tuple[float, float, int] = (16.415, 27.685, 6)  # with mic 2
+    #: Microphone 1 is the second hole of the four and microphone 2 the last of the six, counted
+    #: from the volume-button side.
+    bottom_mics_x_mm: tuple[float, float] = (54.888, 16.415)
     bottom_screws_x_mm: tuple[float, float] = (32.64, 45.43)
     bottom_screw_diameter_mm: float = 1.50
     taptic_engine: Rect = Rect.centred(65.0, 130.5, 15.0, 16.0)
@@ -702,6 +703,8 @@ OPTICAL_KEEP_OUTS: tuple[OpticalKeepOut, ...] = (
     OpticalKeepOut("patch_2", 80.0, 7.80, None, 13.22),
     OpticalKeepOut("patch_3", 120.0, 7.80, None, 10.05),
 )
+#: Apple gives no length for the rear cones. Ours are cut off this far from the front glass.
+CONE_CUT_MM: float = 13.0
 #: Front keep-outs of detail E, in the front view's own frame: x from the left of the screen.
 FRONT_CAMERA_ZONE: Rect = Rect.centred(39.04, 5.32, 25.36, 5.70)
 AMBIENT_LIGHT_ZONE: Rect = Rect(52.43 - 12.49, 6.94, 52.43, 6.94 + 6.68)
@@ -826,7 +829,7 @@ class CradleSpec:
     #: Soft corner bumpers follow Apple's corner profile between these two of its points.
     #: They stop the phone sliding any way, and stay clear of the ports.
     corner_bumper_points: tuple[int, int] = (2, 5)
-    side_bumper_y_mm: float = 100.4  # one more on each long edge
+    side_bumper_y_mm: float = 73.2  # one more on each long edge, clear of buttons and the window
     side_bumper_length_mm: float = 8.0
     bumper_height_mm: float = 5.0
     bumper_centre_mm: float = 3.5  # above the rear glass
@@ -840,13 +843,13 @@ class CradleSpec:
     #: Every way the phone can swing on its pads should fall in this band.
     pad_resonance_hz: tuple[float, float] = (10.0, 25.0)
     #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
-    #: camera pocket, the sensor cavity and the wire channel. Their sizes put the
+    #: camera pocket, the three patches, the sensor cavity and the wire channel. Their sizes put the
     #: centre of support under the middle of the phone, so that it sits level. Each is at
     #: least 10 mm wide: a 15 mm tall strip any thinner bends sideways too easily.
     pads: tuple[Rect, ...] = (
-        Rect(47.0, 3.0, 75.0, 13.0),
-        Rect(63.0, 83.0, 75.0, 99.0),
-        Rect(3.0, 46.0, 15.0, 79.0),
+        Rect(63.0, 3.0, 75.0, 26.0),
+        Rect(63.0, 83.0, 75.0, 96.0),
+        Rect(3.0, 44.0, 15.0, 79.0),
         Rect(3.0, 145.0, 19.0, 157.0),
         Rect(62.0, 145.0, 75.0, 157.0),
     )

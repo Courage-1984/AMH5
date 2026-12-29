@@ -228,4 +228,4 @@ These points are the housing, which spans ±3.82 (7.64). The front and rear glas
 | Do not touch the glass | cover glass | Our pads and sensors do touch the **rear** glass. The rule is written for cases, and the note points at the front. |
 | No magnets on the rear except MagSafe's | rear | The rig has none near the phone. |
 | A case back may be 2.1 mm thick at most, so that everything keeps working | rear, and the three patches again | Apple gives no detail. Our reading: it protects wireless charging, NFC and radio through the back. The rig needs none of them while recording. |
-| Even thickness of non-conductive material | side-wall window and the three patches | Keep pads off them. |
+| Even thickness of non-conductive material | side-wall window and the three patches | No pad, bumper or wall notch lies over them. |

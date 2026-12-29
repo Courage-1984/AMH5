@@ -24,6 +24,8 @@ from amh5.config import (
     PIEZO_ADC,
     PLACEMENT_A,
     PRINT_BED_MM,
+    PROJECT_ROOT,
+    SIDE_WALL_KEEPOUT_Y_MM,
     Circle,
     Material,
     Rect,
@@ -217,3 +219,32 @@ def test_cradle_pads_support_only_the_perimeter() -> None:
         assert clearance_mm(pad, CRADLE.sensor_cavity) > 0
         assert 0 < pad.x_min_mm < pad.x_max_mm < PHONE.width_mm
         assert 0 < pad.y_min_mm < pad.y_max_mm < PHONE.length_mm
+
+
+def test_foam_keeps_off_the_patches_and_the_side_wall_window() -> None:
+    """There, even foam must have the same thickness everywhere."""
+    patches = [z for z in KEEP_OUTS if z.name.startswith("patch_")]
+    assert len(patches) == 3
+    for pad in CRADLE.pads:
+        for patch in patches:
+            assert clearance_mm(pad, patch.shape) > 1, patch.name
+    half = CRADLE.side_bumper_length_mm / 2
+    low, high = CRADLE.side_bumper_y_mm - half, CRADLE.side_bumper_y_mm + half
+    assert high < SIDE_WALL_KEEPOUT_Y_MM[0]
+    # Behind the bumpers the walls are at full height: past the lowered part beside the buttons.
+    assert low > max(CRADLE.button_scallop_y_mm[1], CRADLE.side_button_scallop_y_mm[1])
+    for f in PHONE.edge_features:
+        assert abs(f.y_mm - CRADLE.side_bumper_y_mm) > f.length_mm / 2 + half, f.name
+
+
+def test_microphones_are_two_of_the_bottom_holes() -> None:
+    four, six = PHONE.bottom_ports_mic_x_mm, PHONE.bottom_ports_speaker_x_mm
+    second = four[1] - (four[1] - four[0]) / (four[2] - 1)
+    assert PHONE.bottom_mics_x_mm == pytest.approx((second, six[0]), abs=0.001)
+
+
+@pytest.mark.parametrize("name", ["README.md", "CLAUDE.md", "hardware/bom/BOM.md"])
+def test_documents_state_the_phones_exact_size(name: str) -> None:
+    text = (PROJECT_ROOT / name).read_text(encoding="utf-8")
+    assert f"{PHONE.length_mm} × {PHONE.width_mm} × {PHONE.depth_mm:.2f}" in text
+    assert "160.8 " not in text and "78.1 " not in text

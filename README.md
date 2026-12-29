@@ -71,7 +71,7 @@ uv run pytest -m e2e
 
 ## Hardware (summary)
 
-- **Target:** bare iPhone 14 Plus (160.8 × 78.1 × 7.80 mm, 203 g, Lightning),
+- **Target:** bare iPhone 14 Plus (160.84 × 78.07 × 7.80 mm, 203 g, Lightning),
   Taptic Engine (LRA) at the lower right from the rear, ~30 mm above the bottom
   edge, assumed to oscillate laterally on the **X-axis** (~110–170 Hz resonance; 80–300 Hz
   assumed Core Haptics band).

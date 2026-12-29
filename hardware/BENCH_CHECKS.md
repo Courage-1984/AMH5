@@ -130,18 +130,18 @@ foam must be neither too firm nor too soft. This is calculated in `amh5.isolatio
 
 | Foam firmness | Slowest and fastest swing | Verdict |
 | --- | --- | --- |
-| 20 kPa | 11 and 18 Hz | good |
-| 30 kPa | 13 and 22 Hz | good |
-| 40 kPa | 16 and 26 Hz | just too firm |
-| 100 kPa | 25 and 40 Hz | too firm |
-| 300 kPa | 43 and 70 Hz | disturbs the haptic band |
+| 20 kPa | 11 and 19 Hz | good |
+| 30 kPa | 13 and 23 Hz | good |
+| 40 kPa | 15 and 27 Hz | just too firm |
+| 100 kPa | 24 and 42 Hz | too firm |
+| 300 kPa | 42 and 73 Hz | disturbs the haptic band |
 
 Firm packing foam is often above 100 kPa. Sorbothane is firmer still: a published figure for
 its hardest grade is about 830 kPa. Its softest grade was not found, so it is not
 recommended here.
 
 1. **Weight test.** Cut a block 50 × 50 mm and 15 mm tall. Rest a 1 kg weight on it (a
-   full 1-litre bottle on a flat plate). It should sink between 1.5 and 3.5 mm.
+   full 1-litre bottle on a flat plate). It should sink between 1.7 and 3.4 mm.
 2. Repeat it after a week. Foam slackens, so replace pads that have changed clearly.
 
 The tap test in gate 5 confirms the result once the accelerometer can be read.

@@ -4,11 +4,10 @@ import { rig } from './data.js';
 import { PL, PW } from './units.js';
 
 // A loop is a closed run of [x, z] points in mm, turning from +X towards +Z.
-// Apple gives seven points per corner, measured in from the two straight edges.
-export const cornerProfile = new THREE.CatmullRomCurve3(rig.phone.corner_profile_mm.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
-  .getPoints(36).map((p) => [p.x, p.y]);
+// The smooth corner through Apple's seven points comes from Python, which draws the diagrams with it too.
+export const cornerProfile = rig.outline.corner;
 // Lay one corner's points, given as distances in from the edges, into all four corners.
-function fourCorners(points, width, length) {
+export function fourCorners(points, width, length) {
   const at = (sx, sz, list) => list.map(([x, z]) => [sx * (width / 2 - x), sz * (length / 2 - z)]);
   const back = [...points].reverse();
   return [...at(1, 1, points), ...at(-1, 1, back), ...at(-1, -1, points), ...at(1, -1, back)];
@@ -56,6 +55,34 @@ export function withCutout(loop) {
   const after = loop.length - loop.length / 4;   // the top edge runs from the third corner to the fourth
   return [...loop.slice(0, after), ...cut, ...loop.slice(after)];
 }
+
+// Skin a closed solid over *levels*, from the lowest to the highest: each is {loop, y}, all with as many points.
+function skin(levels) {
+  const count = levels[0].loop.length, position = [], uv = [], index = [], xs = levels[0].loop.map((p) => p[0]), zs = levels[0].loop.map((p) => p[1]);
+  const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, l = Math.max(...zs) - z0;
+  const ring = ({ loop, y }) => loop.forEach(([x, z]) => { position.push(x, y, z); uv.push((x - x0) / w, 1 - (z - z0) / l); });
+  levels.forEach(ring);
+  for (let r = 0; r < levels.length - 1; r++) for (let i = 0; i < count; i++) {
+    const a = r * count + i, b = r * count + (i + 1) % count;
+    index.push(a, a + count, b, b, a + count, b + count);
+  }
+  // The flat ends have points of their own, so the shading keeps a crisp edge there.
+  [levels[0], levels.at(-1)].forEach((level, top) => {
+    const first = position.length / 3;
+    ring(level);
+    THREE.ShapeUtils.triangulateShape(level.loop.map(([x, z]) => new THREE.Vector2(x, z)), []).forEach(([a, b, c]) => index.push(...(top ? [a, c, b] : [a, b, c]).map((v) => first + v)));
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+// A solid whose side follows *profile*: [distance in from the loop, height], from the lowest point to the highest.
+export const profiled = (loop, profile) => skin(profile.map(([by, y]) => ({ loop: inset(loop, by), y })));
+// A solid that runs from one loop to another: *steps* are [share of the way across, height].
+export const between = (from, to, steps) => skin(steps.map(([t, y]) => ({ loop: from.map(([x, z], i) => [x + (to[i][0] - x) * t, z + (to[i][1] - z) * t]), y })));
 
 // A plate *thickness* high, centred on y = 0, whose top and bottom edges are rounded by *round*.
 export function plate(loop, thickness, round = 0) {

@@ -3,12 +3,12 @@ import { rig, netlist } from './data.js';
 import { BUY, SMALL_PARTS } from './small-parts.js';
 import { PARENT, childrenOf, familyOf, partShown, sensorsAway, state } from './state.js';
 
-const { device, taptic, sensors, esp32_pins: pins } = rig;
+const { device, phone, taptic, sensors, esp32_pins: pins } = rig;
 const lra = rig.phone.taptic_engine;
 const lraFromBottom = Math.round(rig.phone.length_mm - (lra.y_min_mm + lra.y_max_mm) / 2);
 const [foamMin, foamMax] = rig.mounting_modes.face_down_foam.foam_thickness_mm;
 export const FOAM_MM = (foamMin + foamMax) / 2;
-export const PHONE_SIZE = `${device.length_mm} × ${device.width_mm} × ${device.depth_mm.toFixed(2)}`;
+export const PHONE_SIZE = `${phone.length_mm} × ${phone.width_mm} × ${phone.depth_mm.toFixed(2)}`;
 const BAND = `${taptic.core_haptics_min_hz}–${taptic.core_haptics_max_hz} Hz`;
 
 const khz = (hz) => `${hz / 1000} kHz`;

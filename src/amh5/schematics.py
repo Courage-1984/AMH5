@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import config
 from .config import KEEP_OUTS, PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
+from .geometry import BODY, GLASS_IN, PLATEAU, PLATEAU_TOP, WALL, inset, smooth
 
 __all__ = [
     "SCHEMATICS_DIR",
@@ -725,93 +726,90 @@ def _audio_small_box() -> str:
 
 
 def _placement() -> str:
-    place, scale, left, top = config.PLACEMENT_A, 4.0, 60, 90
-    sheet = Sheet(
-        f"Sensor placement {place.name}, seen from the rear",
-        "To scale. The camera is at the top left. All sizes are in millimetres.",
-        980, 780,
-    )  # fmt: skip
+    place, lra = config.PLACEMENT_A, PHONE.taptic_engine
+    s = Draft(f"Sensor placement {place.name}, seen from the rear", "To scale. The camera is at "
+              "the top left. All sizes are in millimetres.", 1100, 850)  # fmt: skip
+    s.shapes.append(f"<defs>{_hatch('r', RED)}{_hatch('p', PURPLE, 8, -45)}</defs>")
+    v = View(s, 150, 100, 4)
+    v.rear()
+    purple = {"ink": PURPLE, "width": 1, "fill": "url(#p)"}
+    red = {"ink": RED, "width": 1, "fill": "url(#r)"}
+    s.shapes.append(v.clip(BODY))
+    v.loop(_surround(), **purple)
+    # One path, so that the bands and corners do not darken where they overlap.
+    d = ""
+    for z in (z.shape for z in KEEP_OUTS if z.name.startswith(("top", "bottom"))):
+        (x0, y0), (x1, y1) = v.at(z.x_min_mm, z.y_min_mm), v.at(z.x_max_mm, z.y_max_mm)
+        d += f"M{x0:.2f} {y0:.2f}H{x1:.2f}V{y1:.2f}H{x0:.2f}Z"
+    s.shapes.append(f'<path d="{d}" fill="{RED}" fill-opacity="0.13"/>')
+    for zone in KEEP_OUTS:
+        if zone.name in PATCHES:
+            v.rect(zone.shape, PATCHES[zone.name], **red)
+        elif zone.name == "magsafe_inner":
+            v.circle(zone.shape, **red)
+        elif zone.name == "camera_block":
+            v.rect(zone.shape, ink=PURPLE, width=1, dash="6 4")
+        elif zone.name == "compass":
+            v.circle(zone.shape, **purple)
+    s.shapes.append("</g>")
+    a, b = config.SIDE_WALL_KEEPOUT_Y_MM
+    v.rect(Rect(-2, a, -0.6, b), ink=RED, fill=RED)
+    tray = next(f for f in PHONE.edge_features if f.name == "sim_tray")
+    half = tray.length_mm / 2
+    v.rect(Rect(W - 0.5, tray.y_mm - half, W, tray.y_mm + half), fill="#eef1f6", width=0.9)
+    v.rect(lra, 1, BLUE, 1.2, "#cfe0f7")
+    v.rect(place.mems, 1, "#2e8b3d", 2, "#cfe8d3")
+    v.circle(place.piezo, "#8a6d10", 2, "#f0dfac")
 
-    def outline(shape: Rect | Circle, style: str, radius: float = 0) -> None:
-        if isinstance(shape, Circle):
-            sheet.shapes.append(
-                f'<circle cx="{left + shape.x_mm * scale:g}" cy="{top + shape.y_mm * scale:g}" '
-                f'r="{shape.diameter_mm / 2 * scale:g}" {style}/>'
-            )
-            return
-        sheet.shapes.append(
-            f'<rect x="{left + shape.x_min_mm * scale:g}" y="{top + shape.y_min_mm * scale:g}" '
-            f'width="{(shape.x_max_mm - shape.x_min_mm) * scale:g}" '
-            f'height="{(shape.y_max_mm - shape.y_min_mm) * scale:g}" rx="{radius}" {style}/>'
-        )
+    m, p = place.mems, place.piezo
+    mx, my = (m.x_min_mm + m.x_max_mm) / 2, (m.y_min_mm + m.y_max_mm) / 2
+    ly = (lra.y_min_mm + lra.y_max_mm) / 2
+    v.cross(mx, my)
+    v.cross(p.x_mm, p.y_mm)
+    foot, side, far = v.at(0, L)[1], v.at(0, 0)[0], v.at(W, 0)[0]
+    s.across(side, v.at(p.x_mm, 0)[0], foot + 26, f"{p.x_mm:.2f}", start=foot)
+    s.across(side, v.at(mx, 0)[0], foot + 50, f"{mx:.2f}", start=foot)
+    s.across(side, far, foot + 74, f"{W:.2f}", start=foot)
+    s.down(v.at(0, p.y_mm)[1], foot, side - 34, f"{L - p.y_mm:.2f}", start=side)
+    s.down(v.at(0, 0)[1], foot, side - 100, f"{L:.2f}", start=side)
+    s.down(v.at(0, my)[1], foot, far + 24, f"{L - my:.2f}", start=far)
 
-    def callout(x_mm: float, y_mm: float, y: float, title: str, lines: list[str]) -> None:
-        x0, y0 = left + x_mm * scale, top + y_mm * scale
-        sheet.shapes.append(
-            f'<path d="M{x0:g} {y0:g}L420 {y:g}H436" fill="none" stroke="{MUTED}"/>'
-            f'<circle cx="{x0:g}" cy="{y0:g}" r="3" fill="{INK}"/>'
-        )
-        sheet.text(444, y + 5, title, size=15, bold=True)
-        for i, line in enumerate(lines):
-            sheet.text(444, y + 25 + i * 18, line, ink=MUTED)
-
-    # The phone's outline: a smooth curve through Apple's points in each corner, straight between.
-    w, h, corner = PHONE.width_mm, PHONE.length_mm, PHONE.corner_profile_mm
-    body = ""
-    for points in (
-        [(x, y) for x, y in corner],
-        [(w - x, y) for x, y in reversed(corner)],
-        [(w - x, h - y) for x, y in corner],
-        [(x, h - y) for x, y in reversed(corner)],
-    ):
-        p = [(left + x * scale, top + y * scale) for x, y in points]
-        p = [p[0], *p, p[-1]]
-        body += f"{'L' if body else 'M'}{p[1][0]:g} {p[1][1]:g}"
-        for a, b, c, d in zip(p, p[1:], p[2:], p[3:], strict=False):
-            body += (
-                f"C{b[0] + (c[0] - a[0]) / 6:.1f} {b[1] + (c[1] - a[1]) / 6:.1f} "
-                f"{c[0] - (d[0] - b[0]) / 6:.1f} {c[1] - (d[1] - b[1]) / 6:.1f} {c[0]:g} {c[1]:g}"
-            )
-    body = f'<path d="{body}Z"'
-    sheet.shapes.append(f'{body} fill="{PANEL}" stroke="{INK}" stroke-width="2"/>')
-    sheet.shapes.append(f'<clipPath id="body">{body}/></clipPath>')
-    sheet.shapes.append('<g clip-path="url(#body)">')
-    for zone in config.KEEP_OUTS:
-        if Material.METAL in zone.forbids:
-            outline(zone.shape, 'fill="#d32f2f" fill-opacity="0.13"')
-    sheet.shapes.append("</g>")
-    lra = PHONE.taptic_engine
-    magsafe = next(z.shape for z in config.KEEP_OUTS if z.name == "magsafe_inner")
-    outline(magsafe, f'fill="none" stroke="{MUTED}" stroke-dasharray="6 5"')
-    outline(lra, 'fill="#1f6fd6" fill-opacity="0.35" stroke="#1f6fd6"', 4)
-    outline(place.mems, 'fill="#2e8b3d" fill-opacity="0.3" stroke="#2e8b3d" stroke-width="2"', 4)
-    outline(place.piezo, 'fill="#d9b44a" fill-opacity="0.5" stroke="#8a6d10" stroke-width="2"')
-
-    mems_x = (place.mems.x_min_mm + place.mems.x_max_mm) / 2
-    mems_y = (place.mems.y_min_mm + place.mems.y_max_mm) / 2
-    lra_y = (lra.y_min_mm + lra.y_max_mm) / 2
-    bottom = PHONE.length_mm
-    callout(magsafe.x_mm + 20, magsafe.y_mm - 20, 290, "MagSafe zone", [
-        "Keep metal and magnets out.",
-    ])  # fmt: skip
-    callout(72, 9, 130, "Red areas: no metal", ["From Apple's drawing: antennas and camera."])
-    callout(place.mems.x_max_mm - 2, place.mems.y_min_mm + 2, 400, "MEMS board", [
-        f"Centre {mems_x:g} from the camera side, {bottom - mems_y:.1f} from the bottom edge.",
-        f"Drawn {place.mems.x_max_mm - place.mems.x_min_mm:g} × "
-        f"{place.mems.y_max_mm - place.mems.y_min_mm:g}. Measure the real board.",
-    ])  # fmt: skip
-    callout(lra.x_max_mm - 1, lra_y, 530, "Taptic Engine (inside the phone)", [
-        f"Centre about {bottom - lra_y:.0f} from the bottom edge, ±2.",
-        "Scaled from Apple's repair photo, not measured.",
-    ])  # fmt: skip
-    callout(place.piezo.x_mm + 4, place.piezo.y_mm + 12, 700, "Piezo disc", [
-        f"{place.piezo.diameter_mm:g} mm. Centre {place.piezo.x_mm:g} from the camera side,",
-        f"{bottom - place.piezo.y_mm:.1f} from the bottom edge.",
-        "A 35 mm disc does not fit beside the MEMS board.",
-    ])  # fmt: skip
-    sheet.text(left, top + bottom * scale + 30,
-               f"Phone {PHONE.width_mm:g} × {PHONE.length_mm:g}", ink=MUTED)  # fmt: skip
-    return sheet.svg()
+    to = far + 84
+    s.tag(
+        v.at(74, 22),
+        (to, 130),
+        "Plain red: no metal",
+        "Antennas. Full depth, side walls too.",
+        ink=RED,
+    )
+    s.tag(
+        v.at(70, 34),
+        (to, 186),
+        "Hatched red: no metal",
+        "Three patches and the MagSafe circle.",
+        ink=RED,
+    )
+    s.tag(v.at(74, 72), (to, 330), "Purple: no magnets, no steel",
+          "The sensors overlap it, so nothing on them may be magnetic.", ink=PURPLE)  # fmt: skip
+    s.tag(v.at(m.x_max_mm - 2, m.y_min_mm + 2), (to, 500), "Accelerometer board",
+          f"{m.x_max_mm - m.x_min_mm:g} × {m.y_max_mm - m.y_min_mm:g}. Measure the real board.")  # fmt: skip
+    s.tag(v.at(lra.x_max_mm - 1, ly), (to, 625), "Taptic Engine, inside the phone",
+          f"About {L - ly:.0f} from the bottom edge, ±2. Scaled from a repair photo.")  # fmt: skip
+    s.tag(v.at(p.x_mm + 5, p.y_mm + 11), (to, 735), f"Piezo disc, Ø {p.diameter_mm:g}",
+          "A 35 mm disc does not fit beside the board.")  # fmt: skip
+    for i, text in enumerate(("Side wall:", "no metal", f"{a:.2f}–{b:.2f}")):
+        s.put(side - 48, v.at(0, 100)[1] + i * 15, text, size=11, ink=RED, anchor="middle")
+    s.put(
+        to + 19,
+        806,
+        "Dashed: camera block, no magnets or steel.",
+        size=12,
+        anchor="start",
+        ink=MUTED,
+    )
+    s.put(to + 19, 824, "Positions are ours. The phone and its zones follow Apple's drawing.",
+          size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
 
 
 # --------------------------------------------------------------------------- #
@@ -826,8 +824,20 @@ DIM, RED, PURPLE, BLUE, GOLD = "#1f5fbf", "#d32f2f", "#7b3fb8", "#1f6fd6", "#c98
 GLASS, METAL, DARK = "#e9edf3", "#cfd5de", "#2a303a"
 #: Named on every label, because some viewers ignore what the root element says.
 FONTS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-BAND_Y = ((16.0, 17.3), (143.4, 144.7))  # antenna bands in the side wall. Read off
+BAND_Y = PHONE.antenna_bands_y_mm
 ZONE = {zone.name: zone for zone in KEEP_OUTS}
+#: Corner radius of each patch.
+PATCHES = {f"patch_{i}": r for i, r in enumerate(config.PATCH_RADII_MM, start=1)}
+
+
+def _surround() -> list[Point]:
+    """The zone around MagSafe: full width between two heights, then closed by an arc."""
+    ring, (y0, y1) = ZONE["magsafe_surround"].shape, config.MAGSAFE_SURROUND_Y_MM
+    r = ring.diameter_mm / 2
+    a0 = math.asin((y1 - ring.y_mm) / r)
+    arc = [a0 + (math.pi - 2 * a0) * i / 40 for i in range(41)]
+    curve = [(ring.x_mm + r * math.cos(t), ring.y_mm + r * math.sin(t)) for t in arc]
+    return [(0, y0), (W, y0), (W, y1), *curve, (0, y1)]
 
 
 def tolerance_mm(value: float) -> float:
@@ -841,75 +851,7 @@ def tolerance_mm(value: float) -> float:
 # --------------------------------------------------------------------------- #
 
 
-def _smooth(points: tuple[Point, ...], steps: int = 10) -> list[Point]:
-    """A curve through *points* that never passes them: a monotone cubic along its length.
-
-    Both ends run on into a straight side, so the coordinate that changes least there stands still.
-    """
-    long = [math.dist(a, b) for a, b in pairwise(points)]
-    rise = [[(b[i] - a[i]) / h for (a, b), h in zip(pairwise(points), long, strict=True)]
-            for i in (0, 1)]  # fmt: skip
-    slopes = []
-    for i in (0, 1):
-        ends = [0.0 if abs(rise[i][e]) < abs(rise[1 - i][e]) else rise[i][e] for e in (0, -1)]
-        inner = []
-        for (m, n), (g, h) in zip(pairwise(rise[i]), pairwise(long), strict=True):
-            mean, limit = (h * m + g * n) / (g + h), 3 * min(abs(m), abs(n))
-            inner.append(0.0 if m * n <= 0 else max(-limit, min(limit, mean)))
-        slopes.append([ends[0], *inner, ends[1]])
-    out = [points[0]]
-    for j, (a, b) in enumerate(pairwise(points)):
-        for k in range(1, steps + 1):
-            t = k / steps
-            out.append(tuple(
-                (1 + 2 * t) * (1 - t) ** 2 * a[i] + t**2 * (3 - 2 * t) * b[i]
-                + long[j] * t * (1 - t) * ((1 - t) * slopes[i][j] - t * slopes[i][j + 1])
-                for i in (0, 1)
-            ))  # fmt: skip
-    return out
-
-
-def _corners(corner: list[Point], x0: float, y0: float, x1: float, y1: float) -> list[Point]:
-    """Lay one corner, as distances in from the side and the end, into all four."""
-    back = corner[::-1]
-    return [
-        *((x0 + a, y0 + b) for a, b in corner),
-        *((x1 - a, y0 + b) for a, b in back),
-        *((x1 - a, y1 - b) for a, b in corner),
-        *((x0 + a, y1 - b) for a, b in back),
-    ]
-
-
-def _inset(loop: list[Point], by: float) -> list[Point]:
-    """The same distance in from a loop, all the way round. The loop runs clockwise on screen."""
-    out = []
-    for i, (x, y) in enumerate(loop):
-        (ax, ay), (bx, by_) = loop[i - 1], loop[(i + 1) % len(loop)]
-        n = math.hypot(bx - ax, by_ - ay) or 1
-        out.append((x - (by_ - ay) / n * by, y + (bx - ax) / n * by))
-    return out
-
-
-def _soft(extent: float, handle: float, steps: int = 16) -> list[Point]:
-    """A corner that eases into its straight sides, as on the camera plateau. Read off."""
-    p = ((0.0, extent), (0.0, handle), (handle, 0.0), (extent, 0.0))
-    out = []
-    for k in range(steps + 1):
-        t = k / steps
-        w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t**2 * (1 - t), t**3)
-        out.append(tuple(sum(wi * q[i] for wi, q in zip(w, p, strict=True)) for i in (0, 1)))
-    return out
-
-
-BODY = _corners(_smooth(PHONE.corner_profile_mm), 0, 0, W, L)
 _o, _i = PHONE.camera_plateau, PHONE.camera_plateau_inner
-#: Half of the edge, as (in from the side, from mid-depth): the housing, then the glass, which
-#: starts 1.05 in and is flat from 1.15.
-GLASS_IN = (W - PHONE.glass_mm[0]) / 2
-WALL = [(a, d) for d, a in _smooth(PHONE.edge_profile_mm)]
-WALL += [(GLASS_IN, WALL[-1][1]), (PHONE.flat_from_edge_mm, D / 2)]
-PLATEAU = _corners(_soft(15.3, 3.9), _o.x_min_mm, _o.y_min_mm, _o.x_max_mm, _o.y_max_mm)
-PLATEAU_TOP = _corners(_soft(12.7, 2.8), _i.x_min_mm, _i.y_min_mm, _i.x_max_mm, _i.y_max_mm)
 
 
 # --------------------------------------------------------------------------- #
@@ -1070,7 +1012,7 @@ class View:
     def rear(self, *, plain: bool = False) -> None:
         self.buttons()
         self.loop(BODY, width=1.8, fill=METAL)
-        self.loop(_inset(BODY, (W - PHONE.glass_mm[0]) / 2), width=0.9, fill="#f6f8fb")
+        self.loop(inset(BODY, (W - PHONE.glass_mm[0]) / 2), width=0.9, fill="#f6f8fb")
         self.cameras(plain=plain)
 
     def cross(self, x: float, y: float, size: float = 7) -> None:
@@ -1104,9 +1046,9 @@ def _front() -> str:
     v = View(s, 270, 150, 4.4, mirrored=True)
     v.buttons()
     v.loop(BODY, width=1.8, fill=METAL)
-    v.loop(_inset(BODY, (W - PHONE.glass_mm[0]) / 2), width=0.9, fill="#11151c")
+    v.loop(inset(BODY, (W - PHONE.glass_mm[0]) / 2), width=0.9, fill="#11151c")
     # The lit area, with the notch taken out of it.
-    lit = _inset(BODY, PHONE.bezel_mm)
+    lit = inset(BODY, PHONE.bezel_mm)
     (cw, ch), (r1, r2), top = PHONE.display_cutout_mm, PHONE.display_cutout_radii_mm, PHONE.bezel_mm
     n0, n1 = W / 2 - cw / 2, W / 2 + cw / 2
 
@@ -1158,7 +1100,7 @@ def _front() -> str:
     left, right = W / 2 - 16, W / 2 + 16
     s.shapes.append(z.clip([(left, 0), (right, 0), (right, 15), (left, 15)]))
     z.loop(BODY, width=2, fill=METAL)
-    z.loop(_inset(BODY, 1.05), width=1, fill="#fff")
+    z.loop(inset(BODY, 1.05), width=1, fill="#fff")
     z.loop([(left - 9, top), *notch, (right + 9, top), (right + 9, 20), (left - 9, 20)], "#5f7fae",
            1, "#eaf1fb")  # fmt: skip
     z.rect(Rect.centred(W / 2, ry, rw, rh), 0.5, INK, 1.2, PANEL)
@@ -1210,7 +1152,7 @@ def _rear() -> str:
     z = View(s, 720, 210, 11)
     s.shapes.append(z.clip([(-2, -2), (40, -2), (40, 42), (-2, 42)]))
     z.loop(BODY, width=2, fill=METAL)
-    z.loop(_inset(BODY, 1.05), width=1, fill="#f6f8fb")
+    z.loop(inset(BODY, 1.05), width=1, fill="#f6f8fb")
     s.shapes.append("</g>")
     z.cameras()
     (c1, c2), flash, mic, p, q = PHONE.cameras, PHONE.flash, PHONE.rear_mic, _o, _i
@@ -1397,7 +1339,7 @@ def _profiles() -> str:
               "All four corners are the same.", 1290, 740)  # fmt: skip
     k, left, top = 21, 190, 210
     s.heading(60, 110, "Corner, seen from the front or rear")
-    corner = _smooth(PHONE.corner_profile_mm)
+    corner = smooth(PHONE.corner_profile_mm)
     curve = [(left + a * k, top + b * k) for a, b in corner]
     s.line([(left, top + 19 * k), *curve, (left + 21 * k, top), (left + 21 * k, top + 19 * k)],
            "none", 0, fill=METAL)  # fmt: skip
@@ -1490,11 +1432,8 @@ def _zones() -> str:
                                                            "camera_block", "compass"))  # fmt: skip
     y0, y1 = config.MAGSAFE_SURROUND_Y_MM
     r = ring.diameter_mm / 2
-    a0 = math.asin((y1 - ring.y_mm) / r)
-    arc = [a0 + (math.pi - 2 * a0) * i / 40 for i in range(41)]
-    curve = [(ring.x_mm + r * math.cos(t), ring.y_mm + r * math.sin(t)) for t in arc]
     s.shapes.append(v.clip(BODY))
-    v.loop([(0, y0), (W, y0), (W, y1), *curve, (0, y1)], **purple)
+    v.loop(_surround(), **purple)
     v.rect(block, **purple)
     s.shapes.append("</g>")
     v.circle(compass, **purple)
@@ -1589,7 +1528,7 @@ def _cones() -> str:
     s.heading(60, 330, "Rear cameras and flash, cut through", "Front glass at the bottom. Every "
               "height is measured from it. The cones start inside the camera block, not at its "
               "outer glass.")  # fmt: skip
-    k, ground, top = 11, 560, 13.0
+    k, ground, top = 11, 560, config.CONE_CUT_MM
     (c1, c2), flash = PHONE.cameras, PHONE.flash
     for left, name, title, spot, x0, x1 in (
         (130, "rear_camera_1", "Rear camera 1, ultra-wide", c1, -1, 24),
@@ -1708,7 +1647,7 @@ def _overview() -> str:
         s.line([at(*a, high) for a in top], INK, 1.4, fill=face, close=True)
 
     slab(BODY, 0.6, D - 0.6, "#b9c1cd", METAL)
-    slab(BODY, D - 0.6, D, "#c6cdd7", "#f3f6fa", _inset(BODY, 1.05))
+    slab(BODY, D - 0.6, D, "#c6cdd7", "#f3f6fa", inset(BODY, 1.05))
     # Antenna bands and buttons, on whichever long wall faces the viewer.
     wall = W if at(W, 0, 0)[1] > at(0, 0, 0)[1] else 0
     for a, b in BAND_Y:
@@ -2045,7 +1984,8 @@ def spec_table() -> str:
         "| A case back may be 2.1 mm thick at most, so that everything keeps working | rear, and the three "
         "patches again | Apple gives no detail. Our reading: it protects wireless charging, NFC and radio "
         "through the back. The rig needs none of them while recording. |",
-        "| Even thickness of non-conductive material | side-wall window and the three patches | Keep pads off them. |",
+        "| Even thickness of non-conductive material | side-wall window and the three patches | No pad, bumper or "
+        "wall notch lies over them. |",
         "",
     ]  # fmt: skip
     return "\n".join(lines)
