@@ -321,9 +321,9 @@ export const SMALL_PARTS = {
   },
   uca222: {
     card: ['UCA222', 'Records phone sound and the sync pulse.', ['2 channels', 'Lower cost']], path: 'P', name: `Small Box: ${small.model}`,
-    role: 'A small stereo box. The phone is mixed to one channel because the other carries the sync pulse. The piezo keeps its own sound card, so there are two audio clocks to line up.',
+    role: 'A small stereo box. The phone is mixed to one channel because the other carries the sync pulse. It has no input that suits the piezo: either the ESP32-S3 records that (Path C), or a USB sound card does, which adds a second sound clock.',
     spec: `${inputs(small)}\nLoudest line input: ${volts(small.line_max_vrms)}\nSize: ${mm(parts.uca222.size_mm)}`,
-    buy: `${small.model}\nListed at ${rand(small.price_zar)}\nAlso needs the sound card, C1 and the TRS plug`, safety: 'Tap the phone at the start and end of every take: it is what lines up the two clocks.'
+    buy: `${small.model}\nListed at ${rand(small.price_zar)}\nWith Path B it also needs the sound card, C1 and the TRS plug`, safety: 'Tap the phone at the start and end of every take: that is what lines up the clocks.'
   },
   rca_plugs: {
     card: ['RCA plugs', 'White is phone sound, red is sync.', ['Two']], path: 'P', name: 'RCA Plugs', role: 'White goes to the left input and red to the right.', spec: 'Centre pin: signal | Outer ring: ground',

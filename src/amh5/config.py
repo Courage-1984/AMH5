@@ -251,7 +251,7 @@ class PiezoAudioSpec:
 
 @dataclass(frozen=True)
 class PiezoAdcSpec:
-    """Optional backup piezo-to-ESP32-S3 ADC front end (Path C).
+    """Piezo-to-ESP32-S3 ADC front end (Path C), used by build 2.
 
     A 1 MΩ / 1 MΩ divider sets a 1.65 V midpoint bias (~16–19 Hz high-pass cutoff
     depending on the disc — NOT 100 kΩ). The divider also discharges the piezo:
@@ -952,7 +952,7 @@ class CradleSpec:
     #: The phone settles this far into its foam. The walls end the larger amount below the glass.
     settle_mm: tuple[float, float] = (0.75, 1.5)
     wall_drop_mm: float = 1.5
-    #: The electronics base is one plate with two trays that lift out, so a board of another size
+    #: The electronics base is one plate with trays that lift out, so a board of another size
     #: costs one small reprint. The sync board lies in the strip beyond the ESP32-S3's tray.
     electronics_base_mm: tuple[float, float] = (118.4, 114.5)  # along, across
     hub_tray_mm: tuple[float, float] = (61.0, 51.0)

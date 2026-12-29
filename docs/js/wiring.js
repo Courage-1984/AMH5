@@ -29,7 +29,6 @@ export class Path extends THREE.Curve {
 }
 
 export const wires = [];
-const laneCount = {};
 netlist.nets.forEach((net) => {
   const cable = net.colour === 'cable';
   for (let i = 1; i < net.ends.length; i++) {
@@ -41,11 +40,7 @@ netlist.nets.forEach((net) => {
     wireGroup.add(mesh);
     registerComp(mesh, partOfNet(net));
     mesh.userData.net = net.name;
-    const wire = { net, from, to, curve, mesh, radius, a: V(Infinity, 0, 0), b: V(Infinity, 0, 0), lane: 0 };
-    if (!cable && !(boardOf(from) && boardOf(from) === boardOf(to))) {
-      laneCount[net.path] = (laneCount[net.path] ?? 0) + 1;
-      wire.lane = laneCount[net.path] - 1;
-    }
+    const wire = { net, from, to, curve, mesh, radius, a: V(Infinity, 0, 0), b: V(Infinity, 0, 0) };
     wires.push(wire);
   }
 });

@@ -137,6 +137,9 @@ the box. The board sits in its own tray.
 | Every Sleeve | The outer contact of the plug to the box |
 | The mix | Input 1 of the UMC202HD (6.35 mm mono), or the white input of the UCA222 (RCA) |
 
+With the UMC202HD the phone's sound also reaches GPIO 15 backwards, through R6. That is under 0.1 mA even
+at full volume, which is harmless.
+
 The two sockets are on opposite sides of the board, and each is labelled. Calculated in
 `MixerSpec` in `config.py`, before the input loads the mix:
 

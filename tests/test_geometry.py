@@ -307,6 +307,12 @@ def test_the_mixer_leaves_a_clear_sync_pulse() -> None:
     assert MIXER.output_ohms / (MIXER.output_ohms + 10_000) < 0.05
 
 
+def test_the_phones_sound_cannot_hurt_the_sync_pin() -> None:
+    """In the mix it reaches GPIO 15 backwards through R6. Worst case: both channels at full volume."""
+    loudest = 2 * MIXER.phone_gain * LIGHTNING_ADAPTER_VRMS * math.sqrt(2)
+    assert loudest / CONTROLS.pulse_series_ohms < 0.1e-3
+
+
 def test_two_inputs_take_every_signal() -> None:
     two = AUDIO_SETUPS[AudioSetupName.TWO_INPUT]
     assert (two.phone_stereo, two.one_clock, two.sync_on_phone_input) == (False, True, True)

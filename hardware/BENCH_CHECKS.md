@@ -38,7 +38,7 @@ Still vibrates with the adapter: **yes**. Date: 29/12/2026
 
 **Passed.** The owner tested it with Apple's own Lightning-to-3.5 mm adapter and wired headphones:
 the haptics stayed active. The audio setup relies on this, so an audio box may now be chosen.
-Repeat step 3 once with the audio box in place of the headphones, as soon as it arrives.
+Repeat step 3 once with the mixer and the audio box in place of the headphones, as soon as they arrive.
 
 ## Gate 1: measure the parts
 
@@ -98,14 +98,18 @@ USB unplugged, nothing on the phone. Set the multimeter to beep for a connection
    about 220 Ω, and 3V3 reads 7–22 Ω (the fuse).
 5. No beep between the accelerometer's ground and the piezo's ground on the hub. Unplug every
    USB cable, the sync lead and the piezo's lead first: the grounds meet in the laptop, and with
-   a UMC202HD or a UMC404HD in that box as well.
-6. The bands of D3 and D4 point opposite ways.
+   a UMC202HD or a UMC404HD in that box as well. (Not for build 2: on Path C the piezo shares the
+   ESP32-S3's ground.)
+6. Builds 1, 3 and 4: the bands of D3 and D4 point opposite ways.
+   Build 2: D1's band faces 3V3 and D2's band faces the GPIO 4 side. From node A to the GPIO 4 pin reads
+   about 10 kΩ (R4). If it beeps, the wire is on the wrong side of R4: do not plug in.
 
 Then plug in USB with **no sensor connected**:
 
 7. Pin 6 to pin 1 of the 6-way socket reads 3.2–3.4 V. Every other pin stays below 3.4 V.
 8. After one minute nothing is warm to the touch. If something is, unplug at once.
 9. Unplug USB, connect the accelerometer, plug in again. Pin 6 still reads 3.2–3.4 V.
+10. Build 2: node A on the Path C board reads about 1.6 V with a normal multimeter.
 
 If the fuse trips, the voltage at pin 6 collapses. Unplug, find the short, and wait a few
 minutes for the fuse to cool.
@@ -128,8 +132,8 @@ minutes for the fuse to cool.
 
 ### Piezo
 
-1. With the sound card: check that Ring is open. Always: R1 reads 1 MΩ **before** D3 and D4 are
-   fitted.
+1. Builds 1, 3 and 4: R1 reads 1 MΩ **before** D3 and D4 are fitted. Build 3: Ring is open.
+   For build 2, see [which diode](#path-c-which-diode).
 2. Record in Audacity and tap the disc. The onset must be sharp, without clipping.
 3. UMC202HD (input 2) and UMC404HD (input 3), set to INST. Set the level with a **firm** tap,
    harder than any you will use in a take:

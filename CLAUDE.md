@@ -237,6 +237,7 @@ uv run python -m http.server -d docs       # view at http://localhost:8000
 uv sync --extra dev --extra e2e     # add the browser checks, then once:
 uv run playwright install chromium
 uv run pytest -m e2e                # browser checks of docs/index.html
+uv run --with pytest-xdist pytest -m e2e -n 8   # the same in parallel, in about two minutes
 uv run ruff check . ; uv run ruff format .
 ```
 

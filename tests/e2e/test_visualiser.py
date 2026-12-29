@@ -1749,6 +1749,13 @@ def test_bad_address_values_are_ignored(page) -> None:
 
 
 def test_build_guide_walks_through_every_step(page) -> None:
+    # The first step counts the prints, also for a mix that is no build.
+    counted = page.evaluate(
+        """async () => { const { printsNow } = await import('./js/guide.js'), { rig } = window.__AMH5__;
+          const of = (audio, C) => printsNow({ audio, paths: { C } });
+          return { builds: Object.values(rig.builds).map((b) => [of(b.audio, b.piezo_path === 'C'), b.prints.length]), mix: of('two_input', true) }; }"""
+    )
+    assert all(shown == real for shown, real in counted["builds"]) and counted["mix"] == 11
     page.click("#open-guide")
     titles = []
     for step in range(1, 15):

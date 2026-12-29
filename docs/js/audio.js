@@ -95,7 +95,7 @@ export const phonePlug = group(adapterSocket, 0, 0, rig.adapter.body_mm / 2);
 plug35(phonePlug, 'phone_plug', 'phone_lead', [['tip', 1.5, PAIR], ['ring', -1.5, PAIR], ['sleeve', 0, -PAIR]]);
 addAnchor('phone_lead', phonePlug, 0, 3, 8);
 
-// R8 and R9 mix the phone's left and right into one channel, on a small board that lies in the audio tray.
+// R8 and R9 mix the phone's left and right into one channel, on a small board in a tray of its own.
 // The phone's lead plugs in on the -Z side; the mixed sound leaves on the +X side. With the UMC202HD the sync pulse
 // joins the mix through a socket of its own on the +Z side, as far from the phone's as the board allows.
 export const mixer = group(world);
