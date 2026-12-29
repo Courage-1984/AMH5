@@ -23,6 +23,7 @@ Wire from these. They are generated from `config.py`, and a test fails if they d
 - [Path C: piezo to ESP32-S3 ADC](schematics/path-c-piezo-adc.svg)
 - [Buttons, light and sync pulse](schematics/buttons-and-sync.svg)
 - [Audio, one box](schematics/audio-one-box.svg)
+- [iPhone 14 Plus sizes and keep-out zones](reference/IPHONE_14_PLUS.md), with eight drawings
 - [Audio, small box](schematics/audio-small-box.svg)
 - [Sensor placement, to scale](schematics/sensor-placement.svg)
 
@@ -54,6 +55,8 @@ These show the idea only. Do not take positions or wiring from them.
 
 Both put the Taptic Engine at the bottom edge; it is about 30 mm above it. The second
 gives the haptic band as 80–230 Hz; the project assumes 80–300 Hz.
+
+Phone sizes, keep-out zones and drawings: [`reference/IPHONE_14_PLUS.md`](reference/IPHONE_14_PLUS.md).
 
 [Apple's iPhone 14 Plus dimensional drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/iphone-14-plus.pdf)
 is linked, not stored here: its title block forbids copying or publishing it.

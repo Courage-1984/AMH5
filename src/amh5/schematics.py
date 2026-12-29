@@ -1,4 +1,4 @@
-"""Draws the wiring diagrams and the sensor placement as SVG, from ``config.py``.
+"""Draws the wiring diagrams, the sensor placement and the iPhone as SVG, from ``config.py``.
 
 Every wire is a route for one net of :data:`amh5.config.NETLIST`. :meth:`Sheet.check`
 traces the drawn lines and refuses a sheet that joins anything the netlist does not, so
@@ -7,23 +7,29 @@ a diagram cannot disagree with the wiring the way a hand-drawn picture can.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from html import escape
 from itertools import pairwise
 from pathlib import Path
 
 from . import config
-from .config import PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
+from .config import KEEP_OUTS, PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
 
 __all__ = [
     "SCHEMATICS_DIR",
     "SITE_DIAGRAMS_DIR",
+    "SPEC_PATH",
     "Sheet",
+    "reference_files",
     "resistor_bands",
     "schematic_files",
+    "spec_table",
+    "tolerance_mm",
     "write_schematics",
 ]
 
+SPEC_PATH = config.PROJECT_ROOT / "hardware" / "reference" / "IPHONE_14_PLUS.md"
 SCHEMATICS_DIR: Path = PROJECT_ROOT / "hardware" / "schematics"
 #: The page can only show files from ``docs/``, so it gets its own copies.
 SITE_DIAGRAMS_DIR: Path = PROJECT_ROOT / "docs" / "diagrams"
@@ -807,6 +813,1022 @@ def _placement() -> str:
     return sheet.svg()
 
 
+# --------------------------------------------------------------------------- #
+# Our own iPhone 14 Plus reference: dimensioned drawings and a table.
+#
+# Everything is drawn from the numbers in config.py, to scale. Nothing is traced from Apple's
+# artwork, which may not be published here; hardware/README.md links to it.
+# --------------------------------------------------------------------------- #
+
+W, L, D = PHONE.width_mm, PHONE.length_mm, PHONE.depth_mm
+DIM, RED, PURPLE, BLUE, GOLD = "#1f5fbf", "#d32f2f", "#7b3fb8", "#1f6fd6", "#c98a00"
+GLASS, METAL, DARK = "#e9edf3", "#cfd5de", "#2a303a"
+BAND_Y = ((16.0, 17.3), (143.4, 144.7))  # antenna bands in the side wall. Read off
+ZONE = {zone.name: zone for zone in KEEP_OUTS}
+
+
+def tolerance_mm(value: float) -> float:
+    """Apple's general tolerance for a dimension of this size (sheet 1, title block)."""
+    limits = ((2, 0.05), (10, 0.08), (50, 0.10), (100, 0.20), (200, 0.30))
+    return next((t for limit, t in limits if value < limit), 0.40)
+
+
+# --------------------------------------------------------------------------- #
+# Shapes, in millimetres
+# --------------------------------------------------------------------------- #
+
+
+def _smooth(points: tuple[Point, ...], steps: int = 10) -> list[Point]:
+    """A Catmull-Rom curve through *points*."""
+    p = [points[0], *points, points[-1]]
+    out = [points[0]]
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:], strict=False):
+        for k in range(1, steps + 1):
+            t = k / steps
+            out.append(tuple(
+                0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t**2
+                       + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t**3)
+                for i in (0, 1)
+            ))  # fmt: skip
+    return out
+
+
+def _corners(corner: list[Point], x0: float, y0: float, x1: float, y1: float) -> list[Point]:
+    """Lay one corner, as distances in from the side and the end, into all four."""
+    back = corner[::-1]
+    return [
+        *((x0 + a, y0 + b) for a, b in corner),
+        *((x1 - a, y0 + b) for a, b in back),
+        *((x1 - a, y1 - b) for a, b in corner),
+        *((x0 + a, y1 - b) for a, b in back),
+    ]
+
+
+def _inset(loop: list[Point], by: float) -> list[Point]:
+    """The same distance in from a loop, all the way round. The loop runs clockwise on screen."""
+    out = []
+    for i, (x, y) in enumerate(loop):
+        (ax, ay), (bx, by_) = loop[i - 1], loop[(i + 1) % len(loop)]
+        n = math.hypot(bx - ax, by_ - ay) or 1
+        out.append((x - (by_ - ay) / n * by, y + (bx - ax) / n * by))
+    return out
+
+
+def _soft(extent: float, handle: float, steps: int = 16) -> list[Point]:
+    """A corner that eases into its straight sides, as on the camera plateau. Read off."""
+    p = ((0.0, extent), (0.0, handle), (handle, 0.0), (extent, 0.0))
+    out = []
+    for k in range(steps + 1):
+        t = k / steps
+        w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t**2 * (1 - t), t**3)
+        out.append(tuple(sum(wi * q[i] for wi, q in zip(w, p, strict=True)) for i in (0, 1)))
+    return out
+
+
+BODY = _corners(_smooth(PHONE.corner_profile_mm), 0, 0, W, L)
+_o, _i = PHONE.camera_plateau, PHONE.camera_plateau_inner
+PLATEAU = _corners(_soft(15.3, 3.9), _o.x_min_mm, _o.y_min_mm, _o.x_max_mm, _o.y_max_mm)
+PLATEAU_TOP = _corners(_soft(12.7, 2.8), _i.x_min_mm, _i.y_min_mm, _i.x_max_mm, _i.y_max_mm)
+
+
+# --------------------------------------------------------------------------- #
+# Drawing tools
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class Draft(Sheet):
+    """A sheet with dimension lines."""
+
+    clips: int = field(default=0)
+
+    def put(self, x: float, y: float, text: str, *, size: float = 13, ink: str = INK,
+            anchor: str = "middle", bold: bool = False, turn: bool = False) -> None:  # fmt: skip
+        """Text with a white edge, so that lines behind it do not hurt."""
+        self.labels.append(
+            f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size:g}" fill="{ink}" text-anchor="{anchor}"'
+            f"{' font-weight="700"' if bold else ''}"
+            f"{f' transform="rotate(-90 {x:.1f} {y:.1f})"' if turn else ''}"
+            f' stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">'
+            f"{escape(text)}</text>"
+        )
+
+    def line(self, points: list[Point], ink: str = DIM, width: float = 1, dash: str = "",
+             fill: str = "none", close: bool = False, more: str = "") -> None:  # fmt: skip
+        d = "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in points) + ("Z" if close else "")
+        dashes = f' stroke-dasharray="{dash}"' if dash else ""
+        self.shapes.append(
+            f'<path d="{d}" fill="{fill}" stroke="{ink}" stroke-width="{width:g}"{dashes}{more}/>'
+        )
+
+    def arrow(self, tip: Point, angle: float) -> None:
+        a = [(tip[0] - 9 * math.cos(angle + s), tip[1] - 9 * math.sin(angle + s))
+             for s in (0.2, -0.2)]  # fmt: skip
+        self.line([tip, *a], fill=DIM, close=True, width=0.5)
+
+    def across(self, x0: float, x1: float, y: float, text: str, *, start: float | None = None,
+               name: str = "", right: bool = False) -> None:  # fmt: skip
+        """A horizontal dimension at height *y*; its extension lines come from *start*."""
+        if start is not None:
+            over = 5 if y > start else -5
+            for x in (x0, x1):
+                self.line([(x, start + over), (x, y + over)], width=0.7)
+        if x1 - x0 > 26:
+            self.line([(x0, y), (x1, y)])
+            self.arrow((x0, y), math.pi)
+            self.arrow((x1, y), 0)
+        else:
+            self.line([(x0 - 20, y), (x1 + 20, y)])
+            self.arrow((x0, y), 0)
+            self.arrow((x1, y), math.pi)
+        wide = x1 - x0 > 7 * len(text) + 24 and not right
+        at, anchor = ((x0 + x1) / 2, "middle") if wide else (x1 + 25, "start")
+        self.put(at, y + 4.5, text, ink=DIM, anchor=anchor, bold=True)
+        if name:
+            self.put(at, y + 19, name, size=11, ink=MUTED, anchor=anchor)
+
+    def down(self, y0: float, y1: float, x: float, text: str, *, start: float | None = None,
+             name: str = "") -> None:  # fmt: skip
+        """A vertical dimension at *x*; its extension lines come from *start*."""
+        if start is not None:
+            over = 5 if x > start else -5
+            for y in (y0, y1):
+                self.line([(start + over, y), (x + over, y)], width=0.7)
+        if y1 - y0 > 26:
+            self.line([(x, y0), (x, y1)])
+            self.arrow((x, y0), -math.pi / 2)
+            self.arrow((x, y1), math.pi / 2)
+        else:
+            self.line([(x, y0 - 20), (x, y1 + 20)])
+            self.arrow((x, y0), math.pi / 2)
+            self.arrow((x, y1), -math.pi / 2)
+        label = f"{text}  {name}" if name else text
+        if y1 - y0 > 7.4 * len(label) + 24:
+            self.put(x + 4.5, (y0 + y1) / 2, label, ink=DIM, bold=True, turn=True)
+        else:
+            self.put(x + 8, (y0 + y1) / 2 + 4, label, ink=DIM, anchor="start", bold=True)
+
+    def tag(self, at: Point, to: Point, text: str, detail: str = "", *, left: bool = False,
+            ink: str = INK) -> None:  # fmt: skip
+        """A label joined to a point on the drawing. *left* puts the text left of *to*."""
+        step = -14 if left else 14
+        self.line([at, to, (to[0] + step, to[1])], ink=MUTED, width=0.9)
+        self.shapes.append(f'<circle cx="{at[0]:.1f}" cy="{at[1]:.1f}" r="2.6" fill="{MUTED}"/>')
+        x, anchor = to[0] + step + (-5 if left else 5), "end" if left else "start"
+        self.put(x, to[1] + 4.5, text, anchor=anchor, bold=True, ink=ink)
+        if detail:
+            self.put(x, to[1] + 20, detail, size=12, anchor=anchor, ink=DIM)
+
+    def heading(self, x: float, y: float, text: str, detail: str = "") -> None:
+        self.put(x, y, text, size=15, anchor="start", bold=True)
+        if detail:
+            self.put(x, y + 17, detail, size=12, anchor="start", ink=MUTED)
+
+
+@dataclass(frozen=True)
+class View:
+    """Where a view of the phone sits on its sheet, and how large it is."""
+
+    sheet: Draft
+    left: float
+    top: float
+    scale: float
+    mirrored: bool = False  # the front is the rear seen through the phone
+
+    def at(self, x: float, y: float) -> Point:
+        return (self.left + (W - x if self.mirrored else x) * self.scale, self.top + y * self.scale)
+
+    def loop(self, points: list[Point], ink: str = INK, width: float = 1.2, fill: str = "none",
+             dash: str = "", more: str = "") -> None:  # fmt: skip
+        self.sheet.line([self.at(*p) for p in points], ink, width, dash, fill, True, more)
+
+    def circle(self, c: Circle, ink: str = INK, width: float = 1.2, fill: str = "none",
+               more: str = "") -> None:  # fmt: skip
+        x, y = self.at(c.x_mm, c.y_mm)
+        self.sheet.shapes.append(
+            f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{c.diameter_mm / 2 * self.scale:.2f}" '
+            f'fill="{fill}" stroke="{ink}" stroke-width="{width:g}"{more}/>'
+        )
+
+    def rect(self, r: Rect, radius: float = 0, ink: str = INK, width: float = 1.2,
+             fill: str = "none", dash: str = "", more: str = "") -> None:  # fmt: skip
+        (x0, y0), (x1, y1) = self.at(r.x_min_mm, r.y_min_mm), self.at(r.x_max_mm, r.y_max_mm)
+        dashes = f' stroke-dasharray="{dash}"' if dash else ""
+        self.sheet.shapes.append(
+            f'<rect x="{min(x0, x1):.2f}" y="{y0:.2f}" width="{abs(x1 - x0):.2f}" '
+            f'height="{y1 - y0:.2f}" rx="{radius * self.scale:.2f}" fill="{fill}" stroke="{ink}" '
+            f'stroke-width="{width:g}"{dashes}{more}/>'
+        )
+
+    def buttons(self) -> None:
+        for f, out in zip(PHONE.edge_features, PHONE.edge_feature_out_mm, strict=True):
+            if out:
+                side = (f.x_mm - 0.2, f.x_mm + out) if f.x_mm else (-out, 0.2)
+                half = f.length_mm / 2
+                self.rect(Rect(side[0], f.y_mm - half, side[1], f.y_mm + half), 0.2, fill=METAL)
+
+    def cameras(self, *, plain: bool = False) -> None:
+        """The plateau, both cameras, the flash and the rear microphone."""
+        ink, wash = (MUTED, "none") if plain else (INK, GLASS)
+        self.loop(PLATEAU, ink, fill=wash)
+        self.loop(PLATEAU_TOP, ink, 0.8)
+        for c in PHONE.cameras:
+            self.circle(c, ink, fill="none" if plain else METAL)
+            for part, fill in ((0.88, "#dfe5ee"), (0.80, DARK), (0.36, "#4a5568")):
+                fill = "none" if plain else fill
+                self.circle(Circle(c.x_mm, c.y_mm, c.diameter_mm * part), ink, 0.7, fill)
+        self.circle(PHONE.flash, ink, fill="none" if plain else "#fff3cf")
+        self.circle(PHONE.rear_mic, ink, 0.9, "none" if plain else DARK)
+
+    def rear(self, *, plain: bool = False) -> None:
+        self.buttons()
+        self.loop(BODY, width=1.8, fill=METAL)
+        self.loop(_inset(BODY, (W - PHONE.glass_mm[0]) / 2), width=0.9, fill="#f6f8fb")
+        self.cameras(plain=plain)
+
+    def cross(self, x: float, y: float, size: float = 7) -> None:
+        cx, cy = self.at(x, y)
+        self.sheet.line([(cx - size, cy), (cx + size, cy)], width=0.8)
+        self.sheet.line([(cx, cy - size), (cx, cy + size)], width=0.8)
+
+    def clip(self, loop: list[Point]) -> str:
+        """Start a group cut to *loop*. Close it with ``</g>``."""
+        self.sheet.clips += 1
+        name = f"cut{self.sheet.clips}"
+        d = "M" + "L".join("{:.2f} {:.2f}".format(*self.at(*p)) for p in loop) + "Z"
+        return f'<clipPath id="{name}"><path d="{d}"/></clipPath><g clip-path="url(#{name})">'
+
+
+def _hatch(name: str, ink: str, gap: int = 8, angle: int = 45) -> str:
+    return (
+        f'<pattern id="{name}" width="{gap}" height="{gap}" patternUnits="userSpaceOnUse" '
+        f'patternTransform="rotate({angle})"><rect width="{gap}" height="{gap}" fill="{ink}" '
+        f'fill-opacity="0.10"/><path d="M0 0V{gap}" stroke="{ink}" stroke-width="1.6"/></pattern>'
+    )
+
+
+# --------------------------------------------------------------------------- #
+# The drawings
+# --------------------------------------------------------------------------- #
+
+
+def _front() -> str:
+    s = Draft("iPhone 14 Plus: front", "To scale. All sizes in millimetres.", 1240, 960)
+    v = View(s, 270, 150, 4.4, mirrored=True)
+    v.buttons()
+    v.loop(BODY, width=1.8, fill=METAL)
+    v.loop(_inset(BODY, (W - PHONE.glass_mm[0]) / 2), width=0.9, fill="#11151c")
+    # The lit area, with the notch taken out of it.
+    lit = _inset(BODY, PHONE.bezel_mm)
+    (cw, ch), (r1, r2), top = PHONE.display_cutout_mm, PHONE.display_cutout_radii_mm, PHONE.bezel_mm
+    n0, n1 = W / 2 - cw / 2, W / 2 + cw / 2
+
+    def arc(cx: float, cy: float, r: float, a0: int, a1: int) -> list[Point]:
+        turn = [math.radians(a0 + (a1 - a0) * k / 8) for k in range(9)]
+        return [(cx + r * math.cos(t), cy + r * math.sin(t)) for t in turn]
+
+    notch = [
+        *arc(n0 - r1, top + r1, r1, -90, 0), *arc(n0 + r2, top + ch - r2, r2, 180, 90),
+        *arc(n1 - r2, top + ch - r2, r2, 90, 0), *arc(n1 + r1, top + r1, r1, 180, 270),
+    ]  # fmt: skip
+    first = max(i for i, p in enumerate(lit) if p[1] < top + 0.02 and p[0] < W / 2)
+    v.loop([*lit[: first + 1], *notch, *lit[first + 1 :]], ink="#5f7fae", width=0.9, fill="#dbe7f8")
+    rw, rh, ry = PHONE.receiver_mm
+    v.rect(Rect.centred(W / 2, ry, rw, rh), rh / 2, ink="#9aa3af", width=0.9, fill="#3b4454")
+    x0, x1, y0, y1 = *(v.left + a * v.scale for a in (0, W)), v.top, v.top + L * v.scale
+    gx, gy = (W - PHONE.glass_mm[0]) / 2 * v.scale, (L - PHONE.glass_mm[1]) / 2 * v.scale
+    b = PHONE.bezel_mm * v.scale
+    s.across(x0, x1, y0 - 58, f"{W}", start=y0, name="")
+    s.across(v.left + n0 * 4.4, v.left + n1 * 4.4, y0 - 26, f"{cw}", start=y0 + b)
+    s.across(x0 + b, x1 - b, y1 + 28, f"{PHONE.display_mm[0]}", start=y1 - b)
+    s.across(x0 + gx, x1 - gx, y1 + 58, f"{PHONE.glass_mm[0]}", start=y1 - gy)
+    s.down(y0 + b, y1 - b, x1 + 34, f"{PHONE.display_mm[1]:.2f}", start=x1 - b, name="lit area")
+    s.down(y0 + gy, y1 - gy, x1 + 66, f"{PHONE.glass_mm[1]}", start=x1 - gx, name="glass")
+    s.down(y0, y1, x1 + 98, f"{L}", start=x1, name="overall")
+    s.put(x0 - 12, y1 + 32, "lit area", size=12, ink=MUTED, anchor="end")
+    s.put(x0 - 12, y1 + 62, "glass", size=12, ink=MUTED, anchor="end")
+    s.put(x0 - 12, y0 - 54, "overall", size=12, ink=MUTED, anchor="end")
+    names = ("Ring/silent switch", "Volume up", "Volume down", "", "Side button")
+    for f, out, name in zip(PHONE.edge_features, PHONE.edge_feature_out_mm, names, strict=True):
+        if name and f.x_mm:
+            y = y0 + f.y_mm * v.scale
+            s.tag((x0 - out * 2, y), (x0 - 40, y), name, f"stands out {out:.2f}", left=True)
+    side = PHONE.edge_features[4]
+    y = y0 + side.y_mm * v.scale
+    s.tag((x1 + 1, y), (x1 + 128, 240), "Side button", "stands out 0.45")
+    y = y0 + 118 * v.scale
+    s.tag((x0 + b, y), (x0 - 40, y), "Lit area starts", f"{top} in from the edge, all round",
+          left=True)  # fmt: skip
+    y += 62
+    s.tag((x0 + PHONE.flat_from_edge_mm * v.scale, y), (x0 - 40, y), "Flat glass starts",
+          f"{PHONE.flat_from_edge_mm} in from the edge, all round", left=True)  # fmt: skip
+
+    # The top of the front, enlarged.
+    s.heading(800, 330, "Notch and sensors, enlarged", "Hatched: keep clear in front of the glass.")
+    s.shapes.append(f"<defs>{_hatch('g', GOLD)}{_hatch('p', PURPLE, 8, -45)}"
+                    f"{_hatch('r', RED, 6)}</defs>")  # fmt: skip
+    z = View(s, 990 - 39.04 * 12, 400, 12)
+    left, right = W / 2 - 16, W / 2 + 16
+    s.shapes.append(z.clip([(left, 0), (right, 0), (right, 15), (left, 15)]))
+    z.loop(BODY, width=2, fill=METAL)
+    z.loop(_inset(BODY, 1.05), width=1, fill="#fff")
+    z.loop([(left - 9, top), *notch, (right + 9, top), (right + 9, 20), (left - 9, 20)], "#5f7fae",
+           1, "#eaf1fb")  # fmt: skip
+    z.rect(Rect.centred(W / 2, ry, rw, rh), 0.5, INK, 1.2, PANEL)
+    cam, light, ear = config.FRONT_CAMERA_ZONE, config.AMBIENT_LIGHT_ZONE, config.RECEIVER_ZONE
+    z.rect(cam, 2.85, GOLD, 1.4, "url(#g)")
+    z.rect(light, 0, PURPLE, 1.4, "url(#p)")
+    z.rect(ear, 0, RED, 1.2, "url(#r)")
+    s.shapes.append("</g>")
+    px = lambda r: (*z.at(r.x_min_mm, r.y_min_mm), *z.at(r.x_max_mm, r.y_max_mm))  # noqa: E731
+    cx0, cy0, cx1, cy1 = px(cam)
+    lx0, ly0, lx1, ly1 = px(light)
+    s.across(cx0, cx1, 610, "25.36", start=cy1)
+    s.across(lx0, lx1, 580, "12.49", start=ly1)
+    s.down(ly0, ly1, 1200, "6.68", start=lx1)
+    s.down(z.top, cy0 + 2.85 * 12, 780, "5.32", start=cx0)
+    s.put(990, 634, "Centred on 39.04", size=12, ink=DIM)
+    for i, (ink, name, text) in enumerate((
+        (RED, "Earpiece keep-out", "11.70 × 1.38, from 1.05 below the top. Slot: 11.95 × 1.38"),
+        (GOLD, "Front camera and sensors", "25.36 × 5.70, end radius 2.85, centre 5.32 below the top"),
+        (PURPLE, "Ambient light sensor", "12.49 × 6.68, from 6.94 below the top, right side at 52.43"),
+    )):  # fmt: skip
+        y = 670 + i * 44
+        s.shapes.append(f'<rect x="780" y="{y - 11}" width="14" height="14" fill="{ink}" '
+                        f'fill-opacity="0.35" stroke="{ink}"/>')  # fmt: skip
+        s.put(804, y, name, anchor="start", bold=True)
+        s.put(804, y + 17, text, size=12, anchor="start", ink=DIM)
+    s.put(
+        780, 820, f"Notch: {cw} × {ch:.2f}, radius {r1} at the top and {r2} below.", anchor="start"
+    )
+    s.put(780, 842, "The lit area's corner radius is not printed; it follows the edge here.",
+          size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _rear() -> str:
+    s = Draft("iPhone 14 Plus: rear and cameras", "To scale. All sizes in millimetres, "
+              "measured from the camera side and the top edge.", 1240, 960)  # fmt: skip
+    v = View(s, 150, 130, 4.4)
+    v.rear()
+    x1, y1 = v.at(W, L)
+    s.across(150, x1, y1 + 32, f"{W}", start=y1)
+    s.down(130, y1, x1 + 40, f"{L}", start=x1)
+    cx, cy = v.at(W / 2, L / 2)
+    v.cross(W / 2, L / 2, 12)
+    s.tag((cx, cy), (cx + 50, cy + 60), "Centre", "39.04, 80.42")
+    s.shapes.append(f'<circle cx="{v.at(19, 19)[0]:.1f}" cy="{v.at(19, 19)[1]:.1f}" r="108" '
+                    f'fill="none" stroke="{MUTED}" stroke-dasharray="10 4 2 4"/>')  # fmt: skip
+    s.heading(640, 118, "Camera block, enlarged")
+    z = View(s, 720, 210, 11)
+    s.shapes.append(z.clip([(-2, -2), (40, -2), (40, 42), (-2, 42)]))
+    z.loop(BODY, width=2, fill=METAL)
+    z.loop(_inset(BODY, 1.05), width=1, fill="#f6f8fb")
+    s.shapes.append("</g>")
+    z.cameras()
+    (c1, c2), flash, mic, p, q = PHONE.cameras, PHONE.flash, PHONE.rear_mic, _o, _i
+    for c in (c1, c2, flash, mic):
+        z.cross(c.x_mm, c.y_mm, 9)
+    # Distances from the camera side, below; from the top, to the right.
+    for i, (x, y, text) in enumerate((
+        (p.x_min_mm, 19, "1.28"), (q.x_min_mm, 19, "3.88"), (mic.x_mm, mic.y_mm, "11.29"),
+        (c1.x_mm, c1.y_mm, "12.55"), (c2.x_mm, c2.y_mm, "25.30"), (flash.x_mm, flash.y_mm, "26.97"),
+        (q.x_max_mm, 19, "33.97"), (p.x_max_mm, 19, "36.57"),
+    )):  # fmt: skip
+        px, py = z.at(x, y)
+        spread = (726, 756, 834, 864, 990, 1020, 1092, 1122)[i]
+        s.line([(px, py), (px, 640), (spread, 668), (spread, 678)], width=0.7)
+        s.put(spread + 4.5, 700, text, ink=DIM, bold=True, turn=True)
+    for i, (x, y, text) in enumerate((
+        (19, p.y_min_mm, "1.28"), (19, q.y_min_mm, "3.88"), (flash.x_mm, flash.y_mm, "10.87"),
+        (c1.x_mm, c1.y_mm, "12.55"), (c2.x_mm, c2.y_mm, "25.30"), (mic.x_mm, mic.y_mm, "26.56"),
+        (19, q.y_max_mm, "33.97"), (19, p.y_max_mm, "36.57"),
+    )):  # fmt: skip
+        px, py = z.at(x, y)
+        spread = (216, 250, 318, 346, 484, 510, 580, 612)[i]
+        s.line([(px, py), (1140, py), (1165, spread), (1175, spread)], width=0.7)
+        s.put(1180, spread + 4.5, text, ink=DIM, anchor="start", bold=True)
+    rows = (
+        (
+            "Ultra-wide (upper) and main camera",
+            "2 × Ø 14.38. Glass stands 3.42 above the rear glass.",
+        ),
+        ("Flash", "Ø 6.28"),
+        ("Rear microphone", "Ø 2.10"),
+        ("Camera plateau", "35.29 × 35.29, 1.85 above the rear glass. Sloped edge 2.60 wide."),
+    )
+    for i, (name, text) in enumerate(rows):
+        s.put(660, 770 + i * 40, name, anchor="start", bold=True)
+        s.put(660, 787 + i * 40, text, size=12, anchor="start", ink=DIM)
+    s.put(660, 926, "The plateau's corner shape and the lens rings are read off, not printed.",
+          size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _edge_view(s: Draft, x0: float, top: float, k: float, *, cameras_left: bool) -> None:
+    """A long edge, upright. The rear glass and the camera bump are on one side."""
+    out = -1 if cameras_left else 1
+    rear = x0 if cameras_left else x0 + D * k
+    lift, lens = PHONE.camera_plateau_height_mm, PHONE.camera_lens_height_mm
+    at = lambda depth, y: (rear + out * depth * k, top + y * k)  # noqa: E731
+    p, q = _o, _i
+    s.line([at(0, p.y_min_mm), at(lift * 0.3, q.y_min_mm - 0.6), at(lift, q.y_min_mm),
+            at(lift, q.y_max_mm), at(lift * 0.3, q.y_max_mm + 0.6), at(0, p.y_max_mm)],
+           INK, 1.2, fill=GLASS, close=True)  # fmt: skip
+    for c in PHONE.cameras:
+        r = c.diameter_mm / 2
+        s.line([at(lift, c.y_mm - r), at(lens, c.y_mm - r + 0.4), at(lens, c.y_mm + r - 0.4),
+                at(lift, c.y_mm + r)], INK, 1, fill=DARK, close=True)  # fmt: skip
+    s.shapes.append(f'<rect x="{x0:g}" y="{top:g}" width="{D * k:g}" height="{L * k:g}" '
+                    f'rx="{0.9 * k:g}" fill="{METAL}" stroke="{INK}" stroke-width="1.8"/>')  # fmt: skip
+    for inner in (3.9 - 2.71, 3.9 + 2.71):
+        s.line([(x0 + inner * k, top + 2), (x0 + inner * k, top + L * k - 2)], "#8b95a5", 0.7)
+    for a, b in BAND_Y:
+        s.shapes.append(f'<rect x="{x0:g}" y="{top + a * k:g}" width="{D * k:g}" '
+                        f'height="{(b - a) * k:g}" fill="#aab3c0" stroke="{INK}" '
+                        f'stroke-width="0.6"/>')  # fmt: skip
+
+
+def _edges() -> str:
+    s = Draft("iPhone 14 Plus: long edges", "To scale. All sizes in millimetres, "
+              "measured from the top edge. Every button sits at mid-depth, 3.90.", 1240, 970)  # fmt: skip
+    k, top = 4.7, 130
+    for x0, on_left in ((330, True), (820, False)):
+        _edge_view(s, x0, top, k, cameras_left=on_left)
+        mid = x0 + D / 2 * k
+        s.line([(mid, top - 12), (mid, top + L * k + 12)], MUTED, 0.7, "12 4 2 4")
+        shown = [f for f in zip(PHONE.edge_features, PHONE.edge_feature_width_mm, strict=True)
+                 if bool(f[0].x_mm) == on_left]  # fmt: skip
+        for i, (f, wide) in enumerate(shown):
+            y, h, w = top + f.y_mm * k, f.length_mm * k, wide * k
+            s.shapes.append(f'<rect x="{mid - w / 2:.2f}" y="{y - h / 2:.2f}" width="{w:.2f}" '
+                            f'height="{h:.2f}" rx="{w / 2:.2f}" fill="#eef1f6" stroke="{INK}" '
+                            f'stroke-width="1.5"/>')  # fmt: skip
+            s.down(top, y, x0 - 60 - 45 * i, f"{f.y_mm:.2f}", start=x0)
+            title = {"ring_silent_switch": "Ring/silent switch", "volume_up": "Volume up",
+                     "volume_down": "Volume down", "sim_tray": "SIM tray",
+                     "side_button": "Side button"}[f.name]  # fmt: skip
+            s.tag((mid + w / 2, y), (x0 + D * k + 50, y), title, f"{f.length_mm:.2f} × {wide}")
+    # On the camera-side edge: the window that metal must not cover.
+    x0, (a, b) = 820, config.SIDE_WALL_KEEPOUT_Y_MM
+    w = config.SIDE_WALL_KEEPOUT_WIDTH_MM * k
+    s.shapes.append(f"<defs>{_hatch('r', RED)}</defs>")
+    s.shapes.append(f'<rect x="{x0 + (D * k - w) / 2:.2f}" y="{top + a * k:.2f}" width="{w:.2f}" '
+                    f'height="{(b - a) * k:.2f}" fill="url(#r)" stroke="{RED}"/>')  # fmt: skip
+    s.tag((x0 + D * k / 2 + w / 2, top + 103.09 * k), (x0 + D * k + 50, top + 103.09 * k),
+          "No metal here", "25.10 × 5.26, centred at 103.09", ink=RED)  # fmt: skip
+    s.across(x0, x0 + D * k, top + L * k + 40, f"{D:.2f}", start=top + L * k, right=True)
+    rear = x0 + D * k
+    for reach, y, text in ((1.85, top - 14, "1.85 plateau"), (3.42, top - 40, "3.42 camera glass")):
+        s.across(rear, rear + reach * k, y, text, start=top + 30)
+    s.heading(190, top + L * k + 34, "Volume side")
+    s.heading(660, top + L * k + 34, "Side-button side")
+    s.put(190, 950, "Grey bands: antenna gaps at about 16–17 and 143–145, read off. "
+          "Heights above the rear glass.", size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _bottom() -> str:
+    s = Draft("iPhone 14 Plus: bottom edge", "To scale, screen up. All sizes in millimetres, "
+              "measured from the volume-button side.", 1240, 620)  # fmt: skip
+    k, left, top = 13, 110, 230
+    at = lambda x, y: (left + x * k, top + y * k)  # noqa: E731
+    flip = lambda x: W - x  # noqa: E731
+    lift, lens = PHONE.camera_plateau_height_mm, PHONE.camera_lens_height_mm
+    p, q = _o, _i
+    s.line([at(flip(p.x_max_mm), D), at(flip(q.x_max_mm) - 0.6, D + lift * 0.3),
+            at(flip(q.x_max_mm), D + lift), at(flip(q.x_min_mm), D + lift),
+            at(flip(q.x_min_mm) + 0.6, D + lift * 0.3), at(flip(p.x_min_mm), D)],
+           INK, 1.2, fill=GLASS, close=True)  # fmt: skip
+    for c in PHONE.cameras:
+        x, r = flip(c.x_mm), c.diameter_mm / 2
+        s.line([at(x - r, D + lift), at(x - r + 0.4, D + lens), at(x + r - 0.4, D + lens),
+                at(x + r, D + lift)], INK, 1, fill=DARK, close=True)  # fmt: skip
+    edge = [(a, 3.9 - d) for d, a in _smooth(PHONE.edge_profile_mm)]
+    body = [*((a, y) for a, y in edge), *((W - a, y) for a, y in edge[::-1]),
+            *((W - a, D - y) for a, y in edge), *((a, D - y) for a, y in edge[::-1])]  # fmt: skip
+    s.line([at(*xy) for xy in body], INK, 1.8, fill=METAL, close=True)
+    s.shapes.append(f"<defs>{_hatch('g', GOLD)}</defs>")
+    kw, kh, reach = PHONE.lightning_keepout_mm
+    r = PHONE.lightning_keepout_radius_mm
+    slot = [flip(x) for x in PHONE.lightning_x_mm][::-1]
+    for wide, high, radius, ink, fill in (
+        (kw, kh, r, GOLD, "url(#g)"),
+        (slot[1] - slot[0], PHONE.lightning_height_mm, 1.35, INK, DARK),
+    ):
+        x, y = at(W / 2 - wide / 2, D / 2 - high / 2)
+        s.shapes.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{wide * k:.2f}" '
+                        f'height="{high * k:.2f}" rx="{radius * k:.2f}" fill="{fill}" '
+                        f'stroke="{ink}" stroke-width="1.4"/>')  # fmt: skip
+    holes = []
+    for a, b, n in (PHONE.bottom_ports_mic_x_mm, PHONE.bottom_ports_speaker_x_mm):
+        holes.append(sorted(flip(a + (b - a) * i / (n - 1)) for i in range(n)))
+    for x in (*holes[0], *holes[1]):
+        s.shapes.append('<circle cx="{:.2f}" cy="{:.2f}" r="{:.2f}" fill="{}"/>'.format(
+            *at(x, D / 2), PHONE.bottom_port_diameter_mm / 2 * k, DARK))  # fmt: skip
+    for x in PHONE.bottom_screws_x_mm:
+        cx, cy = at(x, D / 2)
+        r = PHONE.bottom_screw_diameter_mm / 2 * k
+        s.shapes.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" fill="#eef1f6" '
+                        f'stroke="{INK}" stroke-width="1.4"/>')  # fmt: skip
+        for t in range(5):
+            a = math.tau * t / 5 - math.pi / 2
+            s.line([(cx, cy), (cx + r * 0.6 * math.cos(a), cy + r * 0.6 * math.sin(a))], INK, 1.6)
+    half = PHONE.bottom_port_diameter_mm / 2
+    ordinates = (holes[0][0] - half, holes[0][-1] + half, PHONE.bottom_screws_x_mm[0], slot[0],
+                 slot[1], PHONE.bottom_screws_x_mm[1], holes[1][0] - half, holes[1][-1] + half)  # fmt: skip
+    printed = ("20.16", "28.46", "32.64", "34.81", "43.26", "45.43", "49.62", "62.42")
+    for x, text in zip(ordinates, printed, strict=True):
+        px, _ = at(x, 0)
+        s.line([(px, top + D / 2 * k), (px, top - 46)], width=0.7)
+        s.put(px + 4.5, top - 72, text, ink=DIM, bold=True, turn=True)
+    s.line([at(0, 0), (left, top - 46)], width=0.7)
+    s.put(left + 4.5, top - 66, "0.00", ink=DIM, bold=True, turn=True)
+    s.down(top, top + D / 2 * k, left - 40, "3.90", start=left)
+    s.down(top, top + D * k, left + W * k + 40, "7.80", start=left + W * k)
+    y = top + D / 2 * k
+    s.tag(at(holes[0][1], D / 2), (270, 420), "Microphone 1", "second hole of four")
+    s.tag(at(holes[1][-1], D / 2), (left + 64 * k, 440), "Microphone 2", "last hole of six")
+    s.tag(at(holes[1][1], D / 2), (left + 45 * k, 440), "Loudspeaker", "first five holes")
+    s.tag(at(slot[0] + 3, D / 2 + 0.6), (left + 40 * k, 520), "Lightning", "8.45 × 2.70")
+    s.tag((at(W / 2 - kw / 2, 0)[0] + 14, y + 32), (left + 22 * k, 470), "Plug keep-out",
+          f"{kw} × {kh}, radius {PHONE.lightning_keepout_radius_mm:.2f}, {reach:g} outward")  # fmt: skip
+    s.put(110, 578, "Ten holes, Ø 1.53. Two screws, Ø 1.50. The figures for the holes are the outer "
+          "edges of each row.", anchor="start")  # fmt: skip
+    s.put(110, 600, "Port and screws are centred on the width at 39.04 and on the depth at 3.90.",
+          size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _profiles() -> str:
+    s = Draft("iPhone 14 Plus: corner and edge shape", "To scale. All sizes in millimetres. "
+              "All four corners are the same.", 1240, 710)  # fmt: skip
+    k, left, top = 21, 190, 210
+    s.heading(60, 110, "Corner, seen from the front or rear")
+    corner = _smooth(PHONE.corner_profile_mm)
+    curve = [(left + a * k, top + b * k) for a, b in corner]
+    s.line([(left, top + 19 * k), *curve, (left + 21 * k, top), (left + 21 * k, top + 19 * k)],
+           "none", 0, fill=METAL)  # fmt: skip
+    s.line([(left, top + 19 * k), *curve, (left + 21 * k, top)], INK, 2.2)
+    s.line([(left, top - 10), (left, top + 19 * k)], width=0.7, dash="6 4")
+    s.line([(left - 10, top), (left + 21 * k, top)], width=0.7, dash="6 4")
+    for i, (a, b) in enumerate(PHONE.corner_profile_mm):
+        x, y = left + a * k, top + b * k
+        s.line([(x - 7, y), (x + 7, y)], RED, 1.6)
+        s.line([(x, y - 7), (x, y + 7)], RED, 1.6)
+        sx = max(x, left + i * 24 - 8)
+        s.line([(x, y), (x, top - 14), (sx, top - 26)], width=0.7)
+        s.put(sx + 4.5, top - 32, f"{a:.2f}", ink=DIM, bold=True, turn=True, anchor="start")
+        sy = max(y, top + (6 - i) * 20 - 2)
+        s.line([(x, y), (left - 14, y), (left - 30, sy)], width=0.7)
+        s.put(left - 36, sy + 4.5, f"{b:.2f}", ink=DIM, bold=True, anchor="end")
+    k, left, mid = 58, 810, 385
+    s.heading(720, 110, "Side wall, cut through")
+    prof = _smooth(PHONE.edge_profile_mm)
+    wall = [(left + a * k, mid - d * k) for d, a in prof[::-1]]
+    wall += [(left + a * k, mid + d * k) for d, a in prof]
+    s.line([(left + 3.6 * k, mid - 3.82 * k), *wall, (left + 3.6 * k, mid + 3.82 * k)], INK, 2.2,
+           fill=METAL)  # fmt: skip
+    for sign in (-1, 1):
+        s.line([(left + 1.15 * k, mid + sign * 3.82 * k), (left + 1.15 * k, mid + sign * 3.9 * k),
+                (left + 3.6 * k, mid + sign * 3.9 * k)], INK, 1.2, fill=GLASS)  # fmt: skip
+    s.line([(left - 60, mid), (left + 3.9 * k, mid)], MUTED, 0.8, "12 4 2 4")
+    s.put(left - 66, mid + 4.5, "0.00", ink=DIM, bold=True, anchor="end")
+    for i, (d, a) in enumerate(PHONE.edge_profile_mm):
+        x, sy = left + a * k, mid - 2.5 * k - i * 24
+        for sign in (-1, 1):
+            y = mid + sign * d * k
+            s.line([(x - 6, y), (x + 6, y)], RED, 1.6)
+            s.line([(x, y - 6), (x, y + 6)], RED, 1.6)
+        s.line([(x, mid - d * k), (left - 14, mid - d * k), (left - 40, sy)], width=0.7)
+        s.put(left - 46, sy + 4.5, f"{d:.2f}", ink=DIM, bold=True, anchor="end")
+        if a:
+            sx = left - 8 + i * 28
+            s.line([(x, mid + d * k), (x, mid + 3.98 * k), (sx, mid + 4.2 * k)], width=0.7)
+            s.put(sx + 4.5, mid + 4.2 * k + 34, f"{a:.2f}", ink=DIM, bold=True, turn=True)
+    s.down(mid - 3.9 * k, mid + 3.9 * k, left + 3.6 * k + 40, "7.80", start=left + 3.6 * k)
+    s.tag((left + 2.6 * k, mid - 3.86 * k), (left + 3.6 * k + 80, mid - 3.2 * k), "Glass",
+          "flat from 1.15 in")  # fmt: skip
+    s.put(720, 696, "The lower half mirrors the upper half. Red crosses are printed points.",
+          size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _zones() -> str:
+    s = Draft("iPhone 14 Plus: keep-out zones on the rear", "To scale. All sizes in millimetres, "
+              "measured from the camera side and the top edge.", 1240, 760)  # fmt: skip
+    k = 3.35
+    s.shapes.append(f"<defs>{_hatch('r', RED)}{_hatch('p', PURPLE, 8, -45)}</defs>")
+    red = {"ink": RED, "width": 1, "fill": "url(#r)"}
+    purple = {"ink": PURPLE, "width": 1, "fill": "url(#p)"}
+    views = [View(s, x, 140, k) for x in (70, 500, 890)]
+    bottom = views[0].at(0, L)[1]
+
+    v = views[0]
+    s.heading(v.left, 108, "No metal: antennas")
+    v.rear(plain=True)
+    s.shapes.append(v.clip(BODY))
+    top, bot = ZONE["top_band"].shape, ZONE["bottom_band"].shape
+    (tl, tr, bl, br) = (ZONE[n].shape for n in ("top_corner_camera_side", "top_corner_far_side",
+                        "bottom_corner_camera_side", "bottom_corner_far_side"))  # fmt: skip
+    v.loop([(0, 0), (W, 0), (W, tr.y_max_mm), (tr.x_min_mm, tr.y_max_mm), (tr.x_min_mm, top.y_max_mm),
+            (tl.x_max_mm, top.y_max_mm), (tl.x_max_mm, tl.y_max_mm), (0, tl.y_max_mm)], **red)  # fmt: skip
+    v.loop([(0, L), (W, L), (W, br.y_min_mm), (br.x_min_mm, br.y_min_mm), (br.x_min_mm, bot.y_min_mm),
+            (bl.x_max_mm, bot.y_min_mm), (bl.x_max_mm, bl.y_min_mm), (0, bl.y_min_mm)], **red)  # fmt: skip
+    s.shapes.append("</g>")
+    x1 = v.at(W, 0)[0]
+    for y in (top.y_max_mm, tr.y_max_mm, br.y_min_mm, bot.y_min_mm):
+        s.line([v.at(W - 5, y), (x1 + 14, v.at(0, y)[1])], width=0.7)
+        s.put(x1 + 18, v.at(0, y)[1] + 4.5, f"{y:.2f}", ink=DIM, bold=True, anchor="start")
+    for y in (tl.y_max_mm, bl.y_min_mm):
+        s.line([v.at(5, y), (v.left - 10, v.at(0, y)[1])], width=0.7)
+        s.put(v.left - 13, v.at(0, y)[1] + 4.5, f"{y:.2f}", ink=DIM, bold=True, anchor="end")
+    for x in (14.00, 64.07):
+        s.line([v.at(x, L - 4), (v.at(x, 0)[0], bottom + 14)], width=0.7)
+        s.put(v.at(x, 0)[0], bottom + 30, f"{x:.2f}", ink=DIM, bold=True)
+    s.put(v.left, bottom + 56, "Full depth, side walls included.", size=12, anchor="start")
+
+    v = views[1]
+    s.heading(v.left, 108, "No magnets or magnetic metal")
+    v.rear(plain=True)
+    ring, inner, block, compass = (ZONE[n].shape for n in ("magsafe_surround", "magsafe_inner",
+                                                           "camera_block", "compass"))  # fmt: skip
+    y0, y1 = config.MAGSAFE_SURROUND_Y_MM
+    r = ring.diameter_mm / 2
+    a0 = math.asin((y1 - ring.y_mm) / r)
+    arc = [a0 + (math.pi - 2 * a0) * i / 40 for i in range(41)]
+    curve = [(ring.x_mm + r * math.cos(t), ring.y_mm + r * math.sin(t)) for t in arc]
+    s.shapes.append(v.clip(BODY))
+    v.loop([(0, y0), (W, y0), (W, y1), *curve, (0, y1)], **purple)
+    v.rect(block, **purple)
+    s.shapes.append("</g>")
+    v.circle(compass, **purple)
+    v.circle(inner, RED, 1.6, "url(#r)")
+    v.cross(ring.x_mm, ring.y_mm, 9)
+    x1 = v.at(W, 0)[0]
+    s.tag(v.at(compass.x_mm, compass.y_mm), (x1 + 12, v.at(0, 6)[1]), "Compass", "66.36, 9.88")
+    s.tag(v.at(inner.x_mm + 18, inner.y_mm), (x1 + 12, v.at(0, 72)[1]), "Ø 57.50",
+          "no metal either", ink=RED)  # fmt: skip
+    for y, text in ((y0, "40.2 *"), (y1, "115.52")):
+        s.line([v.at(W, y), (x1 + 12, v.at(0, y)[1])], width=0.7)
+        s.put(x1 + 16, v.at(0, y)[1] + 4.5, text, ink=DIM, bold=True, anchor="start")
+    s.tag(v.at(ring.x_mm + 20, ring.y_mm + math.sqrt(r * r - 400)), (x1 + 12, v.at(0, 140)[1]),
+          "R 52.49", "same centre")  # fmt: skip
+    s.tag(v.at(6, 36), (v.left - 14, v.at(0, 52)[1]), "", left=True)
+    s.put(v.left - 18, v.at(0, 52)[1] + 4.5, "36.57 wide", ink=DIM, bold=True, anchor="end")
+    s.put(v.left, bottom + 30, "Purple: MagSafe magnets are allowed around the ring.", size=12,
+          anchor="start")  # fmt: skip
+    s.put(v.left, bottom + 48, "* Read off, as are the compass circle's size and the", size=12,
+          anchor="start", ink=MUTED)  # fmt: skip
+    s.put(v.left, bottom + 64, "corner radii of the three patches.", size=12, anchor="start",
+          ink=MUTED)  # fmt: skip
+
+    v = views[2]
+    s.heading(v.left, 108, "No metal: three patches")
+    v.rear(plain=True)
+    x1 = v.at(W, 0)[0]
+    for i, radius in enumerate(config.PATCH_RADII_MM, start=1):
+        p = ZONE[f"patch_{i}"].shape
+        v.rect(p, radius, **red)
+        cx, cy = (p.x_min_mm + p.x_max_mm) / 2, (p.y_min_mm + p.y_max_mm) / 2
+        s.put(v.at(cx, 0)[0], v.at(0, cy)[1] + 5, str(i), bold=True, ink=RED, size=15)
+        y = v.at(0, 70)[1] + (i - 1) * 62
+        s.put(v.at(9, 0)[0], y, f"{i}", bold=True, ink=RED, size=15)
+        size = f"{p.x_max_mm - p.x_min_mm:.2f} × {p.y_max_mm - p.y_min_mm:.2f}"
+        s.put(v.at(14, 0)[0], y, size, bold=True, ink=DIM, anchor="start")
+        s.put(
+            v.at(14, 0)[0], y + 17, f"centre {cx:.2f}, {cy:.2f}", size=12, ink=DIM, anchor="start"
+        )
+    s.put(v.left, bottom + 30, "A case must have an even thickness here.", size=12, anchor="start")
+    return s.svg()
+
+
+def _cones() -> str:
+    s = Draft("iPhone 14 Plus: keep-out cones", "What a case or cradle must leave open in front of "
+              "each camera and sensor. All sizes in millimetres.", 1240, 760)  # fmt: skip
+    s.shapes.append(f"<defs>{_hatch('g', GOLD)}{_hatch('b', '#7c8798', 9)}</defs>")
+    cones = {c.name: c for c in config.OPTICAL_KEEP_OUTS}
+
+    def cone(x: float, y: float, k: float, base: float, angle: float, reach: float, text: str,
+             up: bool = False) -> float:  # fmt: skip
+        """One cone from its base line at *y*. Returns the half-width at its far end, in mm."""
+        turn = math.radians(angle / 2)
+        sign, far = (-1 if up else 1), base / 2 + reach * math.tan(turn)
+        s.line([(x - base / 2 * k, y), (x - far * k, y + sign * reach * k),
+                (x + far * k, y + sign * reach * k), (x + base / 2 * k, y)],
+               GOLD, 1.5, fill="url(#g)", close=True)  # fmt: skip
+        s.put(x, y + sign * reach * k + (-10 if up else 20), text, bold=True, ink=DIM)
+        return far
+
+    s.heading(60, 112, "Front, seen from the top edge", "Screen down.")
+    k = 3.6
+    for x, name, title, text in (
+        (60, "front_camera", "Front camera and sensors", "90°, 3.47 deep"),
+        (450, "receiver", "Earpiece", "11.70 wide, straight out"),
+        (840, "ambient_light", "Ambient light sensor", "120°, 0.88 deep"),
+    ):
+        s.shapes.append(f'<rect x="{x}" y="190" width="{W * k:g}" height="{D * k:g}" rx="4" '
+                        f'fill="{METAL}" stroke="{INK}" stroke-width="1.6"/>')  # fmt: skip
+        s.put(x + W * k / 2, 176, title, bold=True)
+        base = 190 + D * k
+        if name == "receiver":
+            s.shapes.append(f'<rect x="{x + (39.04 - 5.85) * k:g}" y="{base:g}" '
+                            f'width="{11.7 * k:g}" height="{4 * k:g}" fill="url(#g)" '
+                            f'stroke="{GOLD}" stroke-width="1.5"/>')  # fmt: skip
+            s.put(x + W * k / 2, base + 4 * k + 20, text, bold=True, ink=DIM)
+            continue
+        c = cones[name]
+        zone = config.FRONT_CAMERA_ZONE if name == "front_camera" else config.AMBIENT_LIGHT_ZONE
+        cone(x + (zone.x_min_mm + zone.x_max_mm) / 2 * k, base, k, c.base_mm, c.angle_deg,
+             c.reach_mm, text)  # fmt: skip
+
+    s.heading(60, 330, "Rear cameras and flash, cut through", "Each depth is measured from the front "
+              "glass to where the cone starts.")  # fmt: skip
+    k, ground = 9, 590
+    for x, name, title in ((200, "rear_camera_1", "Ultra-wide camera"), (560, "rear_camera_2",
+                           "Main camera"), (960, "flash_inner", "Flash")):  # fmt: skip
+        c = cones[name]
+        half = 11
+        s.shapes.append(f'<rect x="{x - half * k}" y="{ground - c.base_depth_mm * k:g}" '
+                        f'width="{2 * half * k}" height="{c.base_depth_mm * k:g}" fill="url(#b)" '
+                        f'stroke="{INK}" stroke-width="1.4"/>')  # fmt: skip
+        y = ground - c.base_depth_mm * k
+        reach = c.reach_mm or 3
+        text = "" if name == "flash_inner" else f"{c.angle_deg}°"
+        far = cone(x, y, k, c.base_mm, c.angle_deg, reach, text, up=True)
+        if name == "flash_inner":
+            outer = cones["flash_outer"]
+            cone(x, y - reach * k, k, far * 2, outer.angle_deg, 1.3, "157.00° outer", up=True)
+            s.tag((x + 28, y - 9), (x + 120, y - 28), "112.01° inner", "up to 11.11")
+        s.down(y, ground, x - half * k - 26, f"{c.base_depth_mm}", start=x - half * k)
+        s.put(x, ground + 22, title, bold=True)
+        s.put(x + half * k + 6, ground - 2, "front glass", size=11, anchor="start", ink=MUTED)
+
+    s.heading(60, 660, "Three patches on the rear")
+    for i in (1, 2, 3):
+        c = cones[f"patch_{i}"]
+        cone(200 + 380 * (i - 1), 722, 4, c.base_mm, c.angle_deg, 4, "", up=True)
+        s.put(200 + 380 * (i - 1), 742, f"Patch {i}: {c.angle_deg:g}°", bold=True, ink=DIM)
+    s.put(1180, 112, "Cone widths at the rear cameras are read off, not printed.", size=12,
+          anchor="end", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _overview() -> str:
+    s = Draft("iPhone 14 Plus: overview", "Seen from the rear and one side. Not for measuring.",
+              1240, 760)  # fmt: skip
+    turn, tilt, k = math.radians(-52), math.radians(38), 5.2
+
+    def at(x: float, y: float, up: float) -> Point:
+        a = (x - W / 2) * math.cos(turn) - (y - L / 2) * math.sin(turn)
+        b = (x - W / 2) * math.sin(turn) + (y - L / 2) * math.cos(turn)
+        return (610 + a * k, 420 + b * math.sin(tilt) * k - up * math.cos(tilt) * k)
+
+    def slab(loop: list[Point], low: float, high: float, side: str, face: str,
+             upper: list[Point] | None = None) -> None:  # fmt: skip
+        """A plate between two heights: its wall as strips, then its top."""
+        top = upper or loop
+        for i, a in enumerate(loop):
+            j = (i + 1) % len(loop)
+            quad = [at(*a, low), at(*loop[j], low), at(*top[j], high), at(*top[i], high)]
+            s.line(quad, side, 1.4, fill=side, close=True)
+        s.line([at(*a, low) for a in loop], INK, 1.2, close=True)
+        for i, a in enumerate(loop):
+            j = (i + 1) % len(loop)
+            (ax, ay), (bx, by) = at(*a, low), at(*loop[j], low)
+            if bx < ax:  # this part of the wall faces the viewer, so it hides the outline
+                quad = [(ax, ay), (bx, by), at(*top[j], high), at(*top[i], high)]
+                s.line(quad, side, 1.4, fill=side, close=True)
+                s.line([(ax, ay), (bx, by)], INK, 1.6)
+        s.line([at(*a, high) for a in top], INK, 1.4, fill=face, close=True)
+
+    slab(BODY, 0.6, D - 0.6, "#b9c1cd", METAL)
+    slab(BODY, D - 0.6, D, "#c6cdd7", "#f3f6fa", _inset(BODY, 1.05))
+    # Buttons, on whichever wall faces the viewer.
+    seen = [f for f in PHONE.edge_features if (f.x_mm > 0) == (at(W, 0, 0)[1] > at(0, 0, 0)[1])]
+    for f in seen:
+        wide = PHONE.edge_feature_width_mm[PHONE.edge_features.index(f)]
+        a0, a1, r = f.y_mm - f.length_mm / 2, f.y_mm + f.length_mm / 2, wide / 2
+        ends = [(a1 - r, -90, 90), (a0 + r, 90, 270)]
+        loop = [(c + r * math.cos(math.radians(t)), D / 2 + r * math.sin(math.radians(t)))
+                for c, t0, t1 in ends for t in range(t0, t1 + 1, 15)]  # fmt: skip
+        s.line([at(f.x_mm, y, h) for y, h in loop], INK, 1.2, fill="#eef1f6", close=True)
+    lift, lens = PHONE.camera_plateau_height_mm, PHONE.camera_lens_height_mm
+    slab(PLATEAU, D, D + lift, "#dfe4eb", GLASS, PLATEAU_TOP)
+
+    def ring(c: Circle, part: float = 1) -> list[Point]:
+        r = c.diameter_mm / 2 * part
+        return [(c.x_mm + r * math.cos(t * math.tau / 60), c.y_mm + r * math.sin(t * math.tau / 60))
+                for t in range(60)]  # fmt: skip
+
+    for c in PHONE.cameras:
+        slab(ring(c), D + lift, D + lens, "#8b95a5", METAL)
+        s.line([at(*p, D + lens) for p in ring(c, 0.8)], INK, 1, fill=DARK, close=True)
+        s.line([at(*p, D + lens) for p in ring(c, 0.36)], "#6b7687", 1, fill="#4a5568", close=True)
+    s.line([at(*p, D + lift) for p in ring(PHONE.flash)], INK, 1.1, fill="#fff3cf", close=True)
+    s.line([at(*p, D + lift) for p in ring(PHONE.rear_mic)], INK, 1, fill=DARK, close=True)
+    names = {"ring_silent_switch": "Ring/silent switch", "volume_up": "Volume up",
+             "volume_down": "Volume down", "sim_tray": "SIM tray", "side_button": "Side button"}  # fmt: skip
+    for i, f in enumerate(seen):
+        x, y = at(f.x_mm, f.y_mm, D / 2)
+        s.tag((x, y), (x + 30, y + 110 - 12 * i), names[f.name])
+    c1, c2 = PHONE.cameras
+    for spot, up, to, text, left in (
+        ((c1.x_mm, c1.y_mm), D + lens, (250, 200), "Ultra-wide camera", True),
+        ((c2.x_mm, c2.y_mm), D + lens, (520, 170), "Main camera", False),
+        ((PHONE.flash.x_mm, PHONE.flash.y_mm), D + lift, (430, 130), "Flash", False),
+        ((PHONE.rear_mic.x_mm, PHONE.rear_mic.y_mm), D + lift, (230, 640), "Rear microphone", True),
+        ((60, 100), D, (930, 190), "Rear glass", False),
+    ):
+        s.tag(at(*spot, up), to, text, left=left)
+    s.put(60, 700, f"{W} × {L} × {D:.2f} mm", size=18, anchor="start", bold=True, ink=DIM)
+    s.put(60, 724, "203 g (Apple's product page, not on the drawing)", anchor="start", ink=MUTED)
+    return s.svg()
+
+
+# --------------------------------------------------------------------------- #
+# The table
+# --------------------------------------------------------------------------- #
+
+
+def _rows() -> dict[str, list[tuple[str, str, float | None, str]]]:
+    """Section → (what, value as text, the size that sets its tolerance, where it is printed)."""
+    p, f = PHONE, {e.name: e for e in PHONE.edge_features}
+    out = dict(zip((e.name for e in p.edge_features), p.edge_feature_out_mm, strict=True))
+    wide = dict(zip((e.name for e in p.edge_features), p.edge_feature_width_mm, strict=True))
+    one = lambda what, v, where: (what, f"{v:.2f}", v, where)  # noqa: E731
+    pair = lambda what, a, b, where: (what, f"{a:.2f} × {b:.2f}", max(a, b), where)  # noqa: E731
+    (c1, c2), lit = p.cameras, p.display_mm
+    half = p.bottom_port_diameter_mm / 2
+
+    def button(name: str, title: str) -> list[tuple[str, str, float | None, str]]:
+        e, sheet = f[name], "1, side views"
+        rows = [one(f"{title}: centre from the top", e.y_mm, sheet),
+                pair(f"{title}: length × width", e.length_mm, wide[name], sheet)]  # fmt: skip
+        return [*rows, one(f"{title}: stands out", out[name], "1, front")] if out[name] else rows
+
+    zones = []
+    for z in KEEP_OUTS:
+        c, name = z.shape, z.name.replace("_", " ").capitalize().replace("Magsafe", "MagSafe")
+        bans = ("no metal, no magnets" if len(z.forbids) == 2 else
+                "no metal" if Material.METAL in z.forbids else "no magnets")  # fmt: skip
+        size = (f"Ø {c.diameter_mm:.2f} at {c.x_mm:.2f}, {c.y_mm:.2f}" if isinstance(c, Circle) else
+                f"x {c.x_min_mm:.2f}–{c.x_max_mm:.2f}, y {c.y_min_mm:.2f}–{c.y_max_mm:.2f}")  # fmt: skip
+        where = "3, detail K" if "patch" in z.name else "2, rear views"
+        note = {"compass": " (size read off)", "camera_block": " (lower edge read off)"}
+        zones.append((f"{name}: {bans}", size, None, where + note.get(z.name, "")))
+    titles = {"front_camera": "Front camera and sensors", "ambient_light": "Ambient light sensor",
+              "rear_camera_1": "Rear camera 1, ultra-wide", "rear_camera_2": "Rear camera 2, main",
+              "flash_inner": "Flash, inner", "flash_outer": "Flash, outer"}  # fmt: skip
+    cones = []
+    for c in config.OPTICAL_KEEP_OUTS:
+        name = titles.get(c.name, c.name.replace("_", " ").capitalize())
+        start = (f", starts {c.base_depth_mm:.2f} from the front glass"
+                 if c.base_depth_mm and "patch" not in c.name else "")  # fmt: skip
+        deep = f", {c.reach_mm:.2f} deep" if c.reach_mm and not c.base_depth_mm else ""
+        where = "3" if "patch" in c.name else "2"
+        cones.append((name, f"{c.angle_deg:.2f}°{start}{deep}", None, where))
+    s0, s1 = config.SIDE_WALL_KEEPOUT_Y_MM
+    return {
+        "Body": [
+            one("Width", W, "1, front"), one("Length", L, "1, front"),
+            one("Thickness, without cameras", D, "1, side views"),
+            pair("Glass", *p.glass_mm, "1, front"), pair("Lit screen area", *lit, "1, front"),
+            one("Edge to lit area, all round", p.bezel_mm, "1, front"),
+            one("Edge to flat glass, all round", p.flat_from_edge_mm, "1, front"),
+            pair("Notch", *p.display_cutout_mm, "1, front"),
+            ("Notch radii: top, bottom", " and ".join(f"{r:.2f}" for r in p.display_cutout_radii_mm),
+             2.1, "1, front"),
+            pair("Earpiece slot", *p.receiver_mm[:2], "1, detail D"),
+            one("Earpiece slot: centre from the top", p.receiver_mm[2], "1, detail D"),
+        ],
+        "Cameras": [
+            ("Ultra-wide camera: centre", f"{c1.x_mm:.2f}, {c1.y_mm:.2f}", c1.x_mm, "1, detail A"),
+            ("Main camera: centre", f"{c2.x_mm:.2f}, {c2.y_mm:.2f}", c2.x_mm, "1, detail A"),
+            one("Both cameras: diameter", c1.diameter_mm, "1, detail A"),
+            ("Flash: centre", f"{p.flash.x_mm:.2f}, {p.flash.y_mm:.2f}", p.flash.x_mm, "1, detail A"),
+            one("Flash: diameter", p.flash.diameter_mm, "1, detail A"),
+            ("Rear microphone: centre", f"{p.rear_mic.x_mm:.2f}, {p.rear_mic.y_mm:.2f}",
+             p.rear_mic.y_mm, "1, detail A"),
+            one("Rear microphone: diameter", p.rear_mic.diameter_mm, "1, detail A"),
+            ("Plateau: outer edge, both ways", "1.28 to 36.57", 36.57, "1, detail A"),
+            ("Plateau: inner edge, both ways", "3.88 to 33.97", 33.97, "1, detail A"),
+            one("Rear glass to plateau", p.camera_plateau_height_mm, "1, side views"),
+            one("Rear glass to camera glass", p.camera_lens_height_mm, "1, side views"),
+        ],
+        "Buttons and SIM tray": [
+            *button("ring_silent_switch", "Ring/silent switch"), *button("volume_up", "Volume up"),
+            *button("volume_down", "Volume down"), *button("side_button", "Side button"),
+            *button("sim_tray", "SIM tray"),
+            one("All: centre from the front or rear face", D / 2, "1, side views"),
+        ],
+        "Bottom edge": [
+            ("Lightning opening", "34.81 to 43.26 (8.45 wide)", 43.26, "1, bottom view"),
+            one("Lightning opening: height", p.lightning_height_mm, "1, detail C"),
+            pair("Plug keep-out", *p.lightning_keepout_mm[:2], "1, detail C"),
+            one("Plug keep-out: radius", p.lightning_keepout_radius_mm, "1, detail C"),
+            one("Plug keep-out: outward", p.lightning_keepout_mm[2], "1, detail C"),
+            ("Row of 4 holes, outer edges", "20.16 to 28.46", 28.46, "1, bottom view"),
+            ("Row of 6 holes, outer edges", "49.62 to 62.42", 62.42, "1, bottom view"),
+            one("Holes: diameter, 10 of them", half * 2, "1, bottom view"),
+            ("Screws: centres", "32.64 and 45.43", 45.43, "1, bottom view"),
+            one("Screws: diameter", p.bottom_screw_diameter_mm, "1, bottom view"),
+        ],
+        "Keep-out zones on the rear": [
+            *zones,
+            ("Around MagSafe: full width between", f"y {config.MAGSAFE_SURROUND_Y_MM[0]} and 115.52",
+             None, "2, rear views (upper edge read off)"),
+            ("Side wall, side-button side: no metal",
+             f"y {s0:.2f}–{s1:.2f}, {config.SIDE_WALL_KEEPOUT_WIDTH_MM} wide", None, "2, side view"),
+        ],
+        "Keep-outs on the front": [
+            pair("Front camera and sensors (end radius 2.85, centre 5.32 down)", 25.36, 5.70,
+                 "2, detail E"),
+            ("Ambient light sensor", "x 39.94–52.43, y 6.94–13.62", 52.43, "2, detail E"),
+            ("Earpiece, straight out", "11.70 × 1.38, from y 1.05", 11.70, "2, detail E"),
+        ],
+        "Keep-out cones": cones,
+    }  # fmt: skip
+
+
+FILES = (
+    ("overview", "Overview"), ("front", "Front, notch and front sensors"),
+    ("rear", "Rear and cameras"), ("edges", "Long edges and buttons"),
+    ("bottom", "Bottom edge and Lightning port"), ("profiles", "Corner and edge shape"),
+    ("zones", "Keep-out zones on the rear"), ("cones", "Keep-out cones"),
+)  # fmt: skip
+
+
+def spec_table() -> str:
+    """The whole specification as one Markdown page."""
+    lines = [
+        "# iPhone 14 Plus: sizes and keep-out zones",
+        "",
+        "<!-- Generated by scripts/export_site_data.py. Do not edit by hand. -->",
+        "",
+        "Our own table and drawings, made from the numbers in `src/amh5/config.py`. The numbers were",
+        "read from [Apple's dimensional drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/iphone-14-plus.pdf)",
+        "of 21/09/2022, sheets 1 to 3. Apple's own artwork is not in this repo.",
+        "",
+        "- All sizes are in millimetres.",
+        "- On the rear, x is measured from the camera side and y from the top edge. On the front and the",
+        "  bottom edge, x is measured from the volume-button side.",
+        "- **Read off** means Apple prints no figure, so the value was measured from the drawing. Apple",
+        "  says not to scale the drawing, so treat those as approximate.",
+        "- Apple only says rear camera 1 and 2. Which is which is worked out from their cones: 129.61° suits",
+        "  the ultra-wide camera and 80.25° the main one.",
+        "- The ambient light zone is the hatched rectangle of detail E, which Apple does not name. Its place",
+        "  matches the light sensor's cone.",
+        "- The Taptic Engine is on neither drawing. Its place is an estimate from a repair photo, ±2 mm.",
+        "",
+        "## Drawings",
+        "",
+    ]
+    for name, title in FILES:
+        lines += [f"### {title}", "", f"![{title}](../schematics/iphone-{name}.svg)", ""]
+    lines += ["## Sizes", ""]
+    for section, rows in _rows().items():
+        lines += [f"### {section}", "", "| What | Size | Tolerance | Apple's sheet |",
+                  "| --- | --- | --- | --- |"]  # fmt: skip
+        for what, value, size, where in rows:
+            tolerance = f"±{tolerance_mm(size):.2f}" if size is not None else "—"
+            lines.append(f"| {what} | {value} | {tolerance} | {where} |")
+        lines.append("")
+    lines += [
+        "### Corner shape, all four corners", "", "Sheet 1, detail D.", "",
+        "| In from the side | In from the end |", "| --- | --- |",
+        *(f"| {a:.2f} | {b:.2f} |" for a, b in PHONE.corner_profile_mm), "",
+        "### Side wall shape", "", "Sheet 1, detail B. The other half is a mirror image.", "",
+        "| From mid-depth | In from the side |", "| --- | --- |",
+        *(f"| {a:.2f} | {b:.2f} |" for a, b in PHONE.edge_profile_mm), "",
+        "### General tolerances", "",
+        "| Size | Tolerance |", "| --- | --- |", "| under 2 | ±0.05 |", "| 2 to 10 | ±0.08 |",
+        "| 10 to 50 | ±0.10 |", "| 50 to 100 | ±0.20 |", "| 100 to 200 | ±0.30 |",
+        "| over 200 | ±0.40 |", "| angles | ±0.50° |", "",
+        "## Apple's rules for cases, in our words", "",
+        "| Rule | Applies to | What it means for the cradle |", "| --- | --- | --- |",
+        "| No metal may touch the phone | everywhere | Only foam and tape touch it. |",
+        "| Leave ports open | Lightning, microphones, speaker, earpiece | No bumper covers them. |",
+        "| Leave cameras and flash open | front and rear | The camera pocket stays open. |",
+        "| Leave the front sensors open | notch | The phone lies screen-up. |",
+        "| Metal in a case must be almost non-magnetic: relative permeability 1.05 at most "
+        "(ASTM A342/A342M-14) | everywhere | Fasteners are nylon or brass. |",
+        "| Do not touch the glass | cover glass | Our pads and sensors do touch the **rear** glass. "
+        "The rule is written for cases, and the note points at the front. |",
+        "| No magnets on the rear except MagSafe's | rear | The rig has none near the phone. |",
+        "| A case back may be 2.1 mm thick at most | rear | Not a case: wireless charging is not used. |",
+        "| Even thickness of plastic | side-wall window and the three patches | Keep pads off them. |",
+        "",
+    ]  # fmt: skip
+    return "\n".join(lines)
+
+
+def reference_files() -> dict[str, str]:
+    """File name to exact content of every drawing."""
+    makers = (_overview, _front, _rear, _edges, _bottom, _profiles, _zones, _cones)
+    return {f"iphone-{name}.svg": make() for (name, _), make in zip(FILES, makers, strict=True)}
+
+
 def schematic_files() -> dict[str, str]:
     """File name to exact expected content, for writing and for the drift test."""
     return {
@@ -817,14 +1839,16 @@ def schematic_files() -> dict[str, str]:
         "audio-one-box.svg": _audio_one_box(),
         "audio-small-box.svg": _audio_small_box(),
         "sensor-placement.svg": _placement(),
+        **reference_files(),
     }
 
 
 def write_schematics(
     directories: tuple[Path, ...] = (SCHEMATICS_DIR, SITE_DIAGRAMS_DIR),
 ) -> list[Path]:
-    """Regenerate the drawings, also for the web page, and return their paths."""
-    paths = []
+    """Regenerate the drawings, also for the web page, and the iPhone table."""
+    SPEC_PATH.write_text(spec_table(), encoding="utf-8", newline="\n")
+    paths = [SPEC_PATH]
     for directory in directories:
         directory.mkdir(parents=True, exist_ok=True)
         for name, text in schematic_files().items():

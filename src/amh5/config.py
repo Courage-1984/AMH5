@@ -582,7 +582,18 @@ class PhoneGeometry:
     edge_round_mm: float = 0.91  # between the side wall and the glass (detail B)
     display_cutout_mm: tuple[float, float] = (26.83, 5.60)  # camera housing: width, height
     display_cutout_radii_mm: tuple[float, float] = (0.83, 3.71)  # at the edge, at the bottom
+    flat_from_edge_mm: float = 1.15  # where the flat part of the front starts
+    #: Edge of the housing (detail B): distance from mid-depth, distance in from the side.
+    edge_profile_mm: tuple[tuple[float, float], ...] = (
+        (2.71, 0.0),
+        (3.14, 0.01),
+        (3.55, 0.14),
+        (3.79, 0.49),
+        (3.82, 0.91),
+    )
+    receiver_mm: tuple[float, float, float] = (11.95, 1.38, 1.74)  # width, height, centre y
     camera_plateau: Rect = Rect(1.28, 1.28, 36.57, 36.57)
+    camera_plateau_inner: Rect = Rect(3.88, 3.88, 33.97, 33.97)  # top of its sloped edge
     camera_plateau_height_mm: float = 1.85  # above the rear glass
     camera_lens_height_mm: float = 3.42  # above the rear glass
     cameras: tuple[Circle, ...] = (Circle(12.55, 12.55, 14.38), Circle(25.30, 25.30, 14.38))
@@ -595,13 +606,22 @@ class PhoneGeometry:
         EdgeFeature("sim_tray", 78.07, 110.70, 15.94),
         EdgeFeature("side_button", 0.0, 52.53, 18.34),
     )
+    #: How far each stands out from the side wall, and its width across the phone's depth.
+    #: The switch's width is that of its pocket. The SIM tray is flush.
+    edge_feature_out_mm: tuple[float, ...] = (0.60, 0.45, 0.45, 0.0, 0.45)
+    edge_feature_width_mm: tuple[float, ...] = (2.35, 3.31, 3.31, 2.56, 3.31)
     # Bottom edge. Apple measures these from the far edge; here x = 78.07 - value.
+    # Its figures for the holes, 20.16 to 28.46 and 49.62 to 62.42, are the outer edges of each
+    # row; these are the centres of the first and last hole.
     lightning_x_mm: tuple[float, float] = (34.81, 43.26)  # symmetric either way
+    lightning_height_mm: float = 2.70
     lightning_keepout_mm: tuple[float, float, float] = (13.65, 6.85, 14.0)  # w, h, outward
+    lightning_keepout_radius_mm: float = 3.40
     bottom_port_diameter_mm: float = 1.53
-    bottom_ports_mic_x_mm: tuple[float, float, int] = (49.61, 57.91, 4)  # first, last, count
-    bottom_ports_speaker_x_mm: tuple[float, float, int] = (15.65, 28.45, 6)
+    bottom_ports_mic_x_mm: tuple[float, float, int] = (50.375, 57.145, 4)  # first, last, count
+    bottom_ports_speaker_x_mm: tuple[float, float, int] = (16.415, 27.685, 6)  # with mic 2
     bottom_screws_x_mm: tuple[float, float] = (32.64, 45.43)
+    bottom_screw_diameter_mm: float = 1.50
     taptic_engine: Rect = Rect.centred(65.0, 130.5, 15.0, 16.0)
 
 
@@ -636,17 +656,53 @@ KEEP_OUTS: tuple[KeepOut, ...] = (
     KeepOut("top_corner_camera_side", Rect(0, 0, 14.00, 35.53), _METAL),
     KeepOut("top_corner_far_side", Rect(64.07, 0, 78.07, 25.84), _METAL),
     KeepOut("magsafe_inner", Circle(39.04, 80.42, 57.50), (Material.METAL, Material.MAGNETIC)),
-    # Above y = 115.52 this zone spans the full width; its top edge is not dimensioned.
+    # Between MAGSAFE_SURROUND_Y_MM this zone spans the full width; below that it is this circle.
     KeepOut("magsafe_surround", Circle(39.04, 80.42, 2 * 52.49), _MAGNETIC),
-    KeepOut("camera_block", Rect(0, 0, 36.57, 36.57), _MAGNETIC),
-    KeepOut("compass", Circle(66.36, 9.88, 6.0), _MAGNETIC),  # size read off, not dimensioned
+    KeepOut("camera_block", Rect(0, 0, 36.57, 40.2), _MAGNETIC),  # its lower edge is read off
+    KeepOut("compass", Circle(66.36, 9.88, 6.4), _MAGNETIC),  # size read off, not dimensioned
     KeepOut("patch_1", Rect.centred(43.43, 18.15, 12.52, 7.52), _METAL),
     KeepOut("patch_2", Rect.centred(57.03, 16.04, 9.40, 13.22), _METAL),
     KeepOut("patch_3", Rect.centred(59.45, 34.05, 26.87, 10.05), _METAL),
 )
 
+#: Full-width part of the zone around MagSafe. The upper value is read off, not dimensioned.
+MAGSAFE_SURROUND_Y_MM: tuple[float, float] = (40.2, 115.52)
+#: Corner radii of patch_1 to patch_3. Read off, not dimensioned.
+PATCH_RADII_MM: tuple[float, ...] = (2.0, 2.0, 3.2)
+
+
+@dataclass(frozen=True)
+class OpticalKeepOut:
+    """A cone in front of a camera or sensor that a case must leave open (sheets 2 and 3)."""
+
+    name: str
+    angle_deg: float
+    #: Where the cone starts, measured from the front glass. 0 for those on the front.
+    base_depth_mm: float
+    #: How far out the drawing follows it, where it says so.
+    reach_mm: float | None = None
+    base_mm: float | None = None  # width at its start. Read off for the rear cameras
+
+
+OPTICAL_KEEP_OUTS: tuple[OpticalKeepOut, ...] = (
+    OpticalKeepOut("front_camera", 90.0, 0.0, 3.47, 25.36),
+    OpticalKeepOut("ambient_light", 120.0, 0.0, 0.88, 9.44),
+    OpticalKeepOut("rear_camera_1", 129.61, 8.51, None, 2.9),
+    OpticalKeepOut("rear_camera_2", 80.25, 8.76, None, 4.3),
+    OpticalKeepOut("flash_inner", 112.01, 9.05, 11.11 - 9.05, 6.28),
+    OpticalKeepOut("flash_outer", 157.00, 11.11, None, None),
+    OpticalKeepOut("patch_1", 80.0, 7.80, None, 7.52),
+    OpticalKeepOut("patch_2", 80.0, 7.80, None, 13.22),
+    OpticalKeepOut("patch_3", 120.0, 7.80, None, 10.05),
+)
+#: Front keep-outs of detail E, in the front view's own frame: x from the left of the screen.
+FRONT_CAMERA_ZONE: Rect = Rect.centred(39.04, 5.32, 25.36, 5.70)
+AMBIENT_LIGHT_ZONE: Rect = Rect(52.43 - 12.49, 6.94, 52.43, 6.94 + 6.68)
+RECEIVER_ZONE: Rect = Rect(39.04 - 11.70 / 2, 1.05, 39.04 + 11.70 / 2, 1.05 + 1.38)
+
 #: Side wall on the side-button edge (x = 0): no metal between these y values.
 SIDE_WALL_KEEPOUT_Y_MM: tuple[float, float] = (103.09 - 12.55, 103.09 + 12.55)
+SIDE_WALL_KEEPOUT_WIDTH_MM: float = 5.26
 
 
 @dataclass(frozen=True)

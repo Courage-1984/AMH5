@@ -78,6 +78,7 @@ def rig_data() -> dict:
         "taptic": asdict(config.TAPTIC),
         "phone": asdict(PHONE),
         "keep_outs": [asdict(z) for z in config.KEEP_OUTS],
+        "magsafe_surround_y_mm": config.MAGSAFE_SURROUND_Y_MM,
         "side_wall_keepout_y_mm": config.SIDE_WALL_KEEPOUT_Y_MM,
         "parts": {k: asdict(v) for k, v in config.PARTS.items()},
         "breadboard_pitch_mm": config.BREADBOARD_PITCH_MM,

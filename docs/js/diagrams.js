@@ -1,7 +1,9 @@
-// The circuit drawings, generated from the same netlist as the 3D wires.
+// The circuit drawings, generated from the same netlist as the 3D wires, and the phone's own drawings.
 const DRAWINGS = [
   ['path-a-mems-spi', 'Accelerometer'], ['audio-small-box', 'Small box'], ['audio-one-box', 'One box'], ['buttons-and-sync', 'Buttons'],
-  ['path-b-piezo-audio', 'Piezo'], ['path-c-piezo-adc', 'Path C'], ['sensor-placement', 'Sensor placement']
+  ['path-b-piezo-audio', 'Piezo'], ['path-c-piezo-adc', 'Path C'], ['sensor-placement', 'Sensor placement'],
+  ['iphone-overview', 'Phone'], ['iphone-front', 'Phone front'], ['iphone-rear', 'Phone rear'], ['iphone-edges', 'Phone sides'], ['iphone-bottom', 'Phone bottom'],
+  ['iphone-profiles', 'Phone corners'], ['iphone-zones', 'Keep-out zones'], ['iphone-cones', 'Keep-out cones']
 ];
 import { COMPONENT_DB } from './components.js';
 
@@ -18,7 +20,7 @@ function show(file) {
   current = file;
   const title = DRAWINGS.find(([name]) => name === file)[1];
   $('diagram-image').src = `diagrams/${file}.svg`;
-  $('diagram-image').alt = `Circuit drawing: ${title}`;
+  $('diagram-image').alt = `Drawing: ${title}`;
   $('diagram-file').href = `diagrams/${file}.svg`;
   tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.drawing === file)));
   $('diagram-frame').scrollTo(0, 0);
@@ -27,8 +29,13 @@ export function openDiagram(file) {
   show(file || current);
   if (!$('diagrams').open) $('diagrams').showModal();
 }
-// The drawing that shows a part, or null for parts without wiring.
+// The drawing that shows a part, or null when there is none.
+const PHONE_DRAWING = {
+  phone: 'iphone-overview', phone_cameras: 'iphone-rear', phone_buttons: 'iphone-edges', sim_tray: 'iphone-edges', phone_port: 'iphone-bottom',
+  phone_speaker: 'iphone-bottom', phone_mics: 'iphone-bottom', magsafe: 'iphone-zones', keep_outs: 'iphone-zones'
+};
 export function drawingFor(id, setup) {
+  if (PHONE_DRAWING[id]) return PHONE_DRAWING[id];
   const audio = setup === 'one_box' ? 'audio-one-box' : 'audio-small-box';
   if (id === 'taptic') return 'sensor-placement';
   if (id === 'lightning_adapter' || id === 'laptop') return audio;

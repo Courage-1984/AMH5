@@ -73,7 +73,7 @@ cameraTrim.push(flash);
 
 // Bottom edge: Lightning opening, both port groups and screws.
 const dark = mat(0x08080c, 0.7);
-const lightningPort = box(phone, spec.lightning_x_mm[1] - spec.lightning_x_mm[0], 2.6, 0.4, dark, ax((spec.lightning_x_mm[0] + spec.lightning_x_mm[1]) / 2), 0, PL / 2);
+const lightningPort = box(phone, spec.lightning_x_mm[1] - spec.lightning_x_mm[0], spec.lightning_height_mm, 0.4, dark, ax((spec.lightning_x_mm[0] + spec.lightning_x_mm[1]) / 2), 0, PL / 2);
 export const ports = [];
 [spec.bottom_ports_mic_x_mm, spec.bottom_ports_speaker_x_mm].forEach(([first, last, count]) => {
   for (let i = 0; i < count; i++) {
@@ -81,7 +81,7 @@ export const ports = [];
     port.rotation.x = Math.PI / 2; ports.push(port);
   }
 });
-spec.bottom_screws_x_mm.forEach((x) => { cylinder(phone, 0.75, 0.4, metal(0x9399b2), ax(x), 0, PL / 2, 12).rotation.x = Math.PI / 2; });
+spec.bottom_screws_x_mm.forEach((x) => { cylinder(phone, spec.bottom_screw_diameter_mm / 2, 0.4, metal(0x9399b2), ax(x), 0, PL / 2, 12).rotation.x = Math.PI / 2; });
 
 // MagSafe ring: internal, so it is an overlay that is off by default. Drawn inside Apple's 57.5 mm keep-out circle.
 export const magsafe = add(phone, new THREE.RingGeometry(23, 27.5, 64), mat(0x9399b2, 0.5, 0.4, { transparent: true, opacity: 0.45 }),
@@ -174,8 +174,11 @@ function overlay(geometry, colour, name) {
   mesh.renderOrder = 5;   // seen through the phone, whichever way up it is
   return mesh;
 }
+// The zone around MagSafe spans the full width between two heights, and ends in an arc below them.
+const [surroundTop, arcFrom] = rig.magsafe_surround_y_mm;
+const surround = (s) => clipTo([[ax(0), az(surroundTop)], ...circle(s).filter(([, z]) => z > az(arcFrom)), [ax(spec.width_mm), az(surroundTop)]], phoneLoop);
 rig.keep_outs.forEach((zone, i) => {
-  const shape = new THREE.Shape(flat(zoneLoop(zone.shape)));
+  const shape = new THREE.Shape(flat(zone.name === 'magsafe_surround' ? surround(zone.shape) : zoneLoop(zone.shape)));
   // The surround is a ring outside the inner circle.
   if (zone.name === 'magsafe_surround') shape.holes.push(new THREE.Path(flat(zoneLoop(rig.keep_outs.find((z) => z.name === 'magsafe_inner').shape))));
   const mesh = overlay(new THREE.ShapeGeometry(shape), zone.forbids.includes('metal') ? NO_METAL : NO_MAGNETS, zone.name);

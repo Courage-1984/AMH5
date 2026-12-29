@@ -1807,7 +1807,7 @@ def test_saved_picture_shows_the_scene_and_its_labels(page) -> None:
 def test_diagrams_open_on_the_page(page) -> None:
     page.click("#open-diagrams")
     tabs = page.locator("#diagram-tabs button")
-    assert tabs.count() == 7
+    assert tabs.count() == 15
     for i in range(tabs.count()):
         tabs.nth(i).click()
         page.wait_for_function(
@@ -1820,6 +1820,7 @@ def test_diagrams_open_on_the_page(page) -> None:
         ("control_board", "Buttons"),
         ("mems", "Accelerometer"),
         ("umc404hd", "One box"),
+        ("phone_cameras", "Phone rear"),
     ]:
         page.evaluate(f"window.__AMH5__.select('{part}')")
         page.click("#open-details")

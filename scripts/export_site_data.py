@@ -1,4 +1,4 @@
-"""Regenerate ``docs/data/*.json`` and the SVG schematics from ``src/amh5/config.py``.
+"""Regenerate ``docs/data/*.json``, the SVG drawings and the iPhone table from ``src/amh5/config.py``.
 
 Run after changing any constant they show; a test fails if you forget::
 

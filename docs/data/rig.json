@@ -72,11 +72,45 @@
       0.83,
       3.71
     ],
+    "flat_from_edge_mm": 1.15,
+    "edge_profile_mm": [
+      [
+        2.71,
+        0.0
+      ],
+      [
+        3.14,
+        0.01
+      ],
+      [
+        3.55,
+        0.14
+      ],
+      [
+        3.79,
+        0.49
+      ],
+      [
+        3.82,
+        0.91
+      ]
+    ],
+    "receiver_mm": [
+      11.95,
+      1.38,
+      1.74
+    ],
     "camera_plateau": {
       "x_min_mm": 1.28,
       "y_min_mm": 1.28,
       "x_max_mm": 36.57,
       "y_max_mm": 36.57
+    },
+    "camera_plateau_inner": {
+      "x_min_mm": 3.88,
+      "y_min_mm": 3.88,
+      "x_max_mm": 33.97,
+      "y_max_mm": 33.97
     },
     "camera_plateau_height_mm": 1.85,
     "camera_lens_height_mm": 3.42,
@@ -134,30 +168,47 @@
         "length_mm": 18.34
       }
     ],
+    "edge_feature_out_mm": [
+      0.6,
+      0.45,
+      0.45,
+      0.0,
+      0.45
+    ],
+    "edge_feature_width_mm": [
+      2.35,
+      3.31,
+      3.31,
+      2.56,
+      3.31
+    ],
     "lightning_x_mm": [
       34.81,
       43.26
     ],
+    "lightning_height_mm": 2.7,
     "lightning_keepout_mm": [
       13.65,
       6.85,
       14.0
     ],
+    "lightning_keepout_radius_mm": 3.4,
     "bottom_port_diameter_mm": 1.53,
     "bottom_ports_mic_x_mm": [
-      49.61,
-      57.91,
+      50.375,
+      57.145,
       4
     ],
     "bottom_ports_speaker_x_mm": [
-      15.65,
-      28.45,
+      16.415,
+      27.685,
       6
     ],
     "bottom_screws_x_mm": [
       32.64,
       45.43
     ],
+    "bottom_screw_diameter_mm": 1.5,
     "taptic_engine": {
       "x_min_mm": 57.5,
       "y_min_mm": 122.5,
@@ -267,7 +318,7 @@
         "x_min_mm": 0,
         "y_min_mm": 0,
         "x_max_mm": 36.57,
-        "y_max_mm": 36.57
+        "y_max_mm": 40.2
       },
       "forbids": [
         "magnetic"
@@ -278,7 +329,7 @@
       "shape": {
         "x_mm": 66.36,
         "y_mm": 9.88,
-        "diameter_mm": 6.0
+        "diameter_mm": 6.4
       },
       "forbids": [
         "magnetic"
@@ -320,6 +371,10 @@
         "metal"
       ]
     }
+  ],
+  "magsafe_surround_y_mm": [
+    40.2,
+    115.52
   ],
   "side_wall_keepout_y_mm": [
     90.54,
