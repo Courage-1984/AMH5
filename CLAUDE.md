@@ -103,13 +103,16 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   series with each button (`R14`/`R15`), a cap on the `5V` pin. Nets ending in `_S` are the
   sensor's side. The piezo's ground is never joined to the ESP32-S3's on the hub.
 
+- `state.hubBuild` in the page shows either the trial breadboard (with its five jumper links) or the
+  soldered board.
+
 ### Audio setups and the Sync/Mark buttons
 
 - **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
   *line* input. Two supported setups (`AUDIO_SETUPS`), and the netlist marks which nets
   belong to which:
   - **Small box** (default, with the cradle): Behringer UCA222. Phone mixed to the left
-    (`R8`/`R9`), sync pulse on the right; the piezo keeps its own sound card and clock, and
+    (`R8`/`R9`, on a small boxed board with its own 3.5 mm socket), sync pulse on the right; the piezo keeps its own sound card and clock, and
     is onset-only.
   - **One box:** Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST` input (no C1,
     no sound card, not onset-only), sync pulse. One clock. `48 V` stays off.
@@ -127,7 +130,10 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `20–30 mm` open-cell acoustic foam; sensors on the lower rear glass beside
   the Taptic Engine, overlapping its edge (below the MagSafe ring). For Audio, Video and Apple
   Music Haptics.
-- **Printed cradle — planned main rig** (`printed_cradle`): 3D-printed shell
+- **Printed cradle — planned main rig** (`printed_cradle`): four separate prints (`modules_mm`),
+  each within the Bambu Lab A1's bed: phone cradle, sensor hub, electronics bay, audio dock (small
+  box only). Dovetails lock them, thin foam tape fills the `1.5 mm` joints, and each stands on four
+  rubber feet. PETG first, PLA+ second. Module 1 is a shell
   holding the phone screen-up on soft pads and corner bumpers with no hard contact;
   a keyed connector lets the phone lift out with its sensors on. Starting
   parameters are `CradleSpec` in `config.py`; no print files yet. Its foam must be very soft

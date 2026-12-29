@@ -27,6 +27,9 @@ const clamp = (name, way) => ({
   spec: `Type: ${hub.piezo_clamp_diode}\nThis one: ${way}\nThe black band marks the cathode`, buy: `One ${hub.piezo_clamp_diode}`, safety: 'The two bands must point opposite ways. The same way round would clip half of every spike only.'
 });
 
+const PRINTED = 'Printed: no print files yet. PETG first choice, PLA+ second';
+const sizeOf = (module) => cradle.modules_mm[module].map((v) => Math.round(v)).reverse().join(' × ') + ' mm';
+
 export const SMALL_PARTS = {
   // On the phone
   phone_cameras: {
@@ -116,6 +119,43 @@ export const SMALL_PARTS = {
   r4: resistor('R4', '10 kΩ', 'Limits the current into the input pin.', 'Sits between the piezo and GPIO 4, so a voltage spike cannot push much current into the pin.', 'brown, black, orange', 'C'),
   d1: diode('D1', 'Sends spikes above 3.3 V to the supply.', 'When a knock drives the signal above 3.3 V, this diode opens and carries the spike away from the pin.', 'The band faces 3V3.'),
   d2: diode('D2', 'Sends spikes below zero to ground.', 'When a knock drives the signal below 0 V, this diode opens and protects the pin.', 'The band faces the GPIO 4 side, not ground.'),
+  // The other three modules, and what joins them
+  hub_module: {
+    card: ['Hub module', 'Holds the sensor hub beside the phone.', ['Module 2 of 4', 'Breadboard or soldered']], path: 'mech', name: 'Module 2: Sensor Hub Holder',
+    role: 'Four tabs hold the hub board by its ends. The 170-point breadboard and the soldered board have the same outline, so either drops into the same place.',
+    spec: `Size: ${sizeOf('sensor_hub')}\nHeight of the walls: 15 mm`, buy: PRINTED, safety: 'Trim a breadboard\'s side lugs if it has any: they would not fit between the tabs.'
+  },
+  bay_module: {
+    card: ['Electronics bay', 'Holds the ESP32-S3 and both buttons.', ['Module 3 of 4']], path: 'mech', name: 'Module 3: Electronics Bay',
+    role: 'The ESP32-S3 clips in under three hooks, and the button board lies in the outer strip. Being a separate piece on foam-taped joints, it passes less of a button press on to the phone.',
+    spec: `Size: ${sizeOf('electronics_bay')}`, buy: PRINTED, safety: 'Measure your own board first: sizes differ between makers.'
+  },
+  audio_dock: {
+    card: ['Audio dock', 'Holds the audio box, mixer and sound card.', ['Module 4 of 4', 'Small box only']], path: 'mech', name: 'Module 4: Audio Dock',
+    role: 'Keeps the UCA222, the mixer box and the piezo\'s sound card in one place, with short, tidy leads between them. The larger UMC404HD does not fit: it stands on the desk in its place.',
+    spec: `Size: ${sizeOf('audio_dock')}\nWalls are low where a cable leaves`, buy: PRINTED, safety: 'Tie each cable to its gap in the wall, so that a tug never reaches a plug.'
+  },
+  dovetails: {
+    card: ['Dovetails', 'Lock the modules together. They drop in from above.', ['Two per joint']], path: 'mech', name: 'Dovetail Joints',
+    role: 'A tail on one module slides down between two jaws on the next. Lift a module straight up to take it out: no screws, and nothing magnetic near the phone.',
+    spec: 'Starting gap: 0.3 mm on each side\nTwo on each joint, three joints', buy: PRINTED, safety: 'Print one joint as a test piece first. Never force it with the phone in place.'
+  },
+  module_foam: {
+    card: ['Foam tape', 'Fills the joints and lies under the UCA222.', [`${cradle.joint_mm} mm thick`]], path: 'mech', name: 'Thin Foam Tape',
+    role: 'Takes up the play in the joints, so that they do not rattle, and keeps some of a button press away from the phone. It is far too firm to go under the phone.',
+    spec: `Thickness: ${cradle.joint_mm} mm once pressed`, buy: 'One roll of thin single-sided foam tape, 1.5 to 2 mm, about 10 mm wide', safety: 'Never use it as a phone pad: it would pass vibration straight through.'
+  },
+  hub_breadboard: {
+    card: ['Mini breadboard', 'For trying the hub before you solder it.', ['170 points', 'Trial only']], path: 'mech', name: '170-Point Mini Breadboard',
+    role: 'The hub is laid out for its 17 rows, so that every part goes in the same hole later on the soldered board. The five holes in each half-row are already joined inside.',
+    spec: `Size: ${mm(parts.hub_breadboard.size_mm)}\nIt is ${(parts.hub_breadboard.size_mm[2] - 4.6).toFixed(1)} mm higher than the soldered board`, buy: 'One 170-point mini breadboard',
+    safety: 'Its grip can loosen with vibration. Solder the hub before recording anything that counts.'
+  },
+  hub_jumpers: {
+    card: ['Jumper links', 'Join the rows that belong together.', ['Five links', 'Breadboard only']], path: 'mech', name: 'Breadboard Jumper Links',
+    role: 'These five links replace the joints under the soldered board.', spec: 'f1 to e1, b1 to b7: accelerometer ground\nd9 to f9: piezo signal\nd10 to d14, e14 to f14: piezo ground',
+    buy: 'Short solid jumper wires, or a jumper kit', safety: 'Never link row 1 or 7 to row 10 or 14: the two grounds must stay apart.'
+  },
   // Cradle details
   cradle_bumpers: {
     card: ['Bumpers', 'Stop the phone sliding sideways.', ['Four corners', 'Two long edges']], path: 'mech', name: 'Printed Cradle: Soft Bumpers',
@@ -128,21 +168,22 @@ export const SMALL_PARTS = {
     spec: `Slots: ${cradle.vent_y_mm.length}, each ${mm(cradle.vent_slot_mm)}`, safety: 'Do not stand the cradle on a cloth: it blocks the air.'
   },
   cradle_feet: {
-    card: ['Rubber feet', 'Stop sliding and let air in underneath.', [`${cradle.foot_mm} mm high`]], path: 'mech', name: 'Rubber Feet',
-    role: 'Lift the cradle off the desk for air, and keep desk vibration out.', spec: `Quantity: 5\nHeight: ${cradle.foot_mm} mm`, buy: `Five self-adhesive rubber feet, ${cradle.foot_mm} mm high`, safety: 'All five must touch the desk.'
+    card: ['Rubber feet', 'Stop sliding and let air in underneath.', [`${cradle.foot_mm} mm high`, 'Four per module']], path: 'mech', name: 'Rubber Feet',
+    role: 'Lift every module off the desk for air, stop it creeping, and keep some desk vibration out.', spec: `Quantity: 16, or 12 without the audio dock\nHeight: ${cradle.foot_mm} mm\nWidth: 8 mm`,
+    buy: `One sheet of at least 20 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
   },
   board_hooks: {
     card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Three hooks', 'Two rests']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
-    role: 'The board stands on two rests and clips under three small hooks, clear of its antenna and USB sockets.', spec: 'Printed with the shell', safety: 'Measure your own board first: sizes differ between makers.'
+    role: 'The board stands on two rests and clips under three small hooks, clear of its antenna and USB sockets.', spec: 'Printed with the electronics bay', safety: 'Measure your own board first: sizes differ between makers.'
   },
   cable_clips: {
     card: ['Cable clips', 'Take the strain off wires and cables.', ['Sensor wires', 'USB and Lightning']], path: 'mech', name: 'Printed Cable Clips',
     role: 'A tugged cable would move the phone and spoil the take. The clips hold the sensor wires, the USB cable and the Lightning cable.',
-    spec: 'Printed with the shell\nThree places', safety: 'Leave a loose curve of cable between the clip and the phone.'
+    spec: 'Printed with the modules\nSensor wires, USB cable, Lightning cable', safety: 'Leave a loose curve of cable between the clip and the phone.'
   },
   card_holder: {
-    card: ['Card holder', 'Keeps the sound card still on the desk.', ['Small box only']], path: 'B', name: 'Sound Card Holder',
-    role: 'A separate printed clip, so the piezo lead cannot drag the sound card about.', spec: 'Printed separately from the cradle', safety: 'Measure the sound card before printing it.'
+    card: ['Card holder', 'Keeps the sound card still in the dock.', ['Small box only']], path: 'B', name: 'Sound Card Holder',
+    role: 'Two clips on the floor of the audio dock, so the piezo lead cannot drag the sound card about.', spec: 'Printed with the audio dock', safety: 'Measure the sound card before printing it.'
   },
   // Buttons and sync
   control_board: {
@@ -188,7 +229,7 @@ export const SMALL_PARTS = {
   phone_lead: {
     card: ['Phone audio cable', "Carries the phone's sound to the audio box.", ['3.5 mm stereo']], path: 'P', name: 'Phone Audio Cable',
     role: 'Plugs into the Lightning adapter, so the recording holds exactly what the phone played beside what it did.', spec: 'Tip: left | Ring: right | Sleeve: ground\nLevel: about 1 V at full volume',
-    buy: 'One box: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m\nSmall box: 3.5 mm stereo plug to bare ends', safety: 'Play a Music Haptics song with it plugged in: the phone must still vibrate.'
+    buy: 'One box: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m\nSmall box: 3.5 mm stereo plug to plug, shielded, 0.5–1 m', safety: 'Play a Music Haptics song with it plugged in: the phone must still vibrate.'
   },
   umc404hd: {
     card: ['UMC404HD', 'Records phone sound, piezo and sync together.', ['4 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `One Box: ${one.model}`,
@@ -211,14 +252,24 @@ export const SMALL_PARTS = {
     buy: 'They come with the cables', safety: 'Use the sockets marked INPUT, not OUTPUT.'
   },
   mixer_board: {
-    card: ['Mixer board', 'Joins left and right into one channel.', ['Small box only']], path: 'P', name: 'Phone Mixer Board',
-    role: 'Two equal resistors add the phone\'s left and right together, which leaves the second channel free for the sync pulse.', spec: `R8 and R9: ${kilo(1000)} each`, buy: 'A small piece of perfboard',
+    card: ['Mixer', 'Joins left and right into one channel.', ['Small box only']], path: 'P', name: 'Phone Mixer Board',
+    role: 'Two equal resistors add the phone\'s left and right together, which leaves the second channel free for the sync pulse. The phone\'s lead plugs into its socket, and a short lead goes on to the white input of the UCA222.', spec: `R8 and R9: ${kilo(1000)} each`, buy: 'A small piece of perfboard, 32 × 28 mm',
     safety: 'Never twist left and right together without the resistors.'
+  },
+  mixer_box: {
+    card: ['Mixer box', 'Protects the mixer board and holds its socket.', ['Clear lid']], path: 'P', name: 'Mixer Box',
+    role: 'Keeps fingers and loose wires off the bare joints, and takes the pull of the phone\'s cable.', spec: 'Size: 40 × 38 × 17 mm\nOne low side, where the lead to the UCA222 leaves', buy: 'Printed with the audio dock. The lid can be any clear plastic',
+    safety: 'If you hear hum, line the box with copper tape joined to the mixer\'s ground.'
+  },
+  mixer_jack: {
+    card: ['Mixer socket', "Takes the phone's audio cable.", ['3.5 mm stereo']], path: 'P', name: 'Mixer Input Socket',
+    role: 'A proper socket instead of bare wire ends, so the phone\'s lead can be unplugged and never pulls on a soldered joint.', spec: 'Tip: left | Ring: right | Sleeve: ground', buy: 'One 3.5 mm stereo socket for perfboard',
+    safety: 'Do not plug it into the SYNC socket by mistake: label both.'
   },
   r8: resistor('R8', '1 kΩ', "Feeds the phone's left channel into the mix.", 'With R9 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
   r9: resistor('R9', '1 kΩ', "Feeds the phone's right channel into the mix.", 'With R8 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
   wires_audio: {
-    card: ['Phone audio wires'], path: 'P', name: 'Phone Audio Conductors', role: 'The separate conductors inside the phone audio cable, drawn apart so you can follow them.', spec: 'White: left | Red: right | Black: ground', buy: 'Part of the phone audio cable', safety: 'Use shielded cable: plain wire picks up hum.'
+    card: ['Phone audio wires'], path: 'P', name: 'Phone Audio Conductors', role: 'The conductors inside the phone audio cable, drawn apart so you can follow them, and the short lead from the mixer to the UCA222.', spec: 'White: left | Red: right | Black: ground\nGreen: both mixed', buy: 'Part of the phone audio cable', safety: 'Use shielded cable: plain wire picks up hum.'
   },
   usb_audio: {
     card: ['Audio USB cable', 'Takes the recorded sound to the laptop.', []], path: 'P', name: 'USB Cable for Audio', role: 'Carries the sound and powers the smaller devices.',

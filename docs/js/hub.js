@@ -1,6 +1,7 @@
 // The sensor hub: where the sensor wires plug in, with the parts that protect the sensors. Millimetres.
 // It is laid out like a 170-point mini breadboard, 17 rows of a–e and f–j, so that the soldered board
 // can copy the breadboard hole for hole. Column a faces the phone, column j the ESP32-S3.
+import * as THREE from 'three';
 import { rig } from './data.js';
 import { world } from './units.js';
 import { BOARD_TOP, axial, box, cylinder, group, label, leg, mat, metal, perfboard, resistor, rounded } from './parts.js';
@@ -13,9 +14,27 @@ const hole = (name, at) => leg(name, hub, COLUMN[at[0]], rowZ(Number(at.slice(1)
 
 export const hub = group(world);
 const [long, wide] = rig.hub.board_mm;
-perfboard(hub, wide, long, 1.25, 1.4);
+// Two boards to choose from, with their top surfaces at the same local height.
+export const soldered = group(hub), breadboardBuild = group(hub);
+perfboard(soldered, wide, long, 1.25, 1.4);
 const on = group(hub, 0, BOARD_TOP, 0);
-label(on, 'SENSOR HUB', 16, 2.4, -5, 0.1, rowZ(16.2));
+const breadboardHigh = rig.parts.hub_breadboard.size_mm[2];
+export const BREADBOARD_LIFT = breadboardHigh - BOARD_TOP;   // it is thicker, so everything on it sits higher
+box(breadboardBuild, wide, breadboardHigh, long, mat(0xe6e9ef, 0.6), 0, BOARD_TOP - breadboardHigh / 2, 0);
+const xs = Object.values(COLUMN), holes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.2, 1.1), mat(0x2b2d3a), 17 * xs.length);
+for (let row = 0; row < 17; row++) xs.forEach((x, i) => holes.setMatrixAt(row * xs.length + i, new THREE.Matrix4().makeTranslation(x, BOARD_TOP + 0.02, rowZ(row + 1))));
+breadboardBuild.add(holes);
+box(breadboardBuild, 3, 0.2, long - 4, mat(0xccd0da), 0, BOARD_TOP + 0.02, 0);
+// The links that the soldered board has underneath. Holes in one half-row are already joined inside the breadboard.
+const jumpers = group(breadboardBuild, 0, BOARD_TOP, 0);
+[['f1', 'e1', 0x181825], ['b1', 'b7', 0x181825], ['d9', 'f9', 0xe64553], ['d10', 'd14', 0x181825], ['e14', 'f14', 0x181825]].forEach(([from, to, colour]) => {
+  const [a, b] = [from, to].map((at) => [COLUMN[at[0]], rowZ(Number(at.slice(1)))]), ink = mat(colour, 0.5);
+  box(jumpers, Math.abs(a[0] - b[0]) + 0.7, 0.7, Math.abs(a[1] - b[1]) + 0.7, ink, (a[0] + b[0]) / 2, 1.2, (a[1] + b[1]) / 2);
+  [a, b].forEach(([x, z]) => box(jumpers, 0.6, 1.2, 0.6, ink, x, 0.5, z));
+});
+registerComp(jumpers, 'hub_jumpers');
+registerComp(breadboardBuild, 'hub_breadboard');
+label(soldered, 'SENSOR HUB', 16, 2.4, -5, BOARD_TOP + 0.1, rowZ(16.2));
 
 // Accelerometer half, rows 1 to 7. Each signal crosses the middle through its own resistor.
 hole('hub.gnd', 'j1');
@@ -53,6 +72,8 @@ export const capBody = rounded(on, 5.0, 10, 7.2, 0.8, mat(0xc0392b, 0.5), COLUMN
 registerComp(label(on, '1µF', 4.6, 3, COLUMN.g, 10.3, rowZ(10)), 'cap_1uf');
 registerComp(capBody, 'cap_1uf');
 hole('c1.1', 'g9'); hole('c1.2', 'g11');
+// Where the recorded signal leaves: from C1 for the small box, straight from the piezo for the one box.
+hole('hub.mic', 'j11'); hole('hub.inst', 'j9'); hole('hub.shield', 'j14');
 
 // The keyed plugs: 6-way for the accelerometer and 2-way for the piezo, so neither fits the other's socket.
 // The sockets stay on the hub; the plugs stay on the sensors' wires.

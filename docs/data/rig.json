@@ -581,8 +581,12 @@
       40.0,
       65.0
     ],
+    "joint_mm": 1.5,
     "hub_width_mm": 56.0,
     "electronics_bay_width_mm": 36.0,
+    "audio_dock_width_mm": 183.0,
+    "side_module_length_mm": 118.4,
+    "audio_dock_length_mm": 128.4,
     "corner_bumper_points": [
       2,
       5
@@ -648,10 +652,24 @@
       94.07
     ],
     "height_mm": 28.8,
-    "footprint_mm": [
-      209.84,
-      210.07
-    ]
+    "modules_mm": {
+      "phone_cradle": [
+        209.84,
+        94.07
+      ],
+      "sensor_hub": [
+        118.4,
+        54.5
+      ],
+      "electronics_bay": [
+        118.4,
+        58.5
+      ],
+      "audio_dock": [
+        128.4,
+        181.5
+      ]
+    }
   },
   "mount_layer_mm": 0.15,
   "simulation": {

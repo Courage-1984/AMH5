@@ -63,7 +63,11 @@ Layout, on 17 rows of five holes either side of the middle gap. Columns a–e fa
 | 2, 3, 4, 5 | MISO, SCK, MOSI, CS. Each resistor crosses the gap, from e to g |
 | 6 | 3.3 V. F1 crosses the gap, C2 and C3 go from row 6 to row 7 |
 | 7 | GND, joined to row 1 |
+| 11 and 14, column j | The recorded signal and its ground leave here for the sound card (from row 9 with the one box) |
 | 9 to 14 | Piezo: plug in rows 9 and 10; R1, D3 and D4 from row 9 to row 14; C1 from row 9 to row 11 |
+
+On the 170-point breadboard, five jumper links replace the joints under the soldered board: f1 to
+e1 and b1 to b7 (GND), d9 to f9 (piezo signal), d10 to d14 and e14 to f14 (piezo ground).
 
 ## Buttons, status light and sync pulse
 
@@ -91,6 +95,16 @@ The small box is the default.
 ![Small box](audio-small-box.svg)
 
 ![One box](audio-one-box.svg)
+
+With the small box, the phone's sound goes: Lightning adapter, shielded 3.5 mm lead, mixer
+socket, R8 (left) and R9 (right), then the UCA222's white input. The mixer sits in its own small
+box in the audio dock:
+
+| Mixer socket | Goes to |
+| --- | --- |
+| Tip (left) | R8, 1 kΩ, then the white plug's centre |
+| Ring (right) | R9, 1 kΩ, then the same centre |
+| Sleeve | The white plug's outer ring |
 
 The phone's sound comes from the Lightning-to-3.5 mm adapter at up to about 1 V, so it
 needs a line input. A microphone input would distort.

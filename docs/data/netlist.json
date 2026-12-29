@@ -217,6 +217,7 @@
         "r1.2",
         "d3.cathode",
         "d4.anode",
+        "hub.shield",
         "trs.sleeve"
       ],
       "colour": "black",
@@ -228,6 +229,7 @@
       "path": "B",
       "ends": [
         "c1.2",
+        "hub.mic",
         "trs.tip"
       ],
       "colour": "white",
@@ -254,6 +256,7 @@
         "r1.1",
         "d3.anode",
         "d4.cathode",
+        "hub.inst",
         "umc.in3_tip"
       ],
       "colour": "red",
@@ -269,6 +272,7 @@
         "r1.2",
         "d3.cathode",
         "d4.anode",
+        "hub.shield",
         "umc.in3_sleeve"
       ],
       "colour": "black",
@@ -387,7 +391,7 @@
       "path": "audio",
       "ends": [
         "phone_plug.tip",
-        "r8.1"
+        "mixer_plug.tip"
       ],
       "colour": "white",
       "setup": "small_box",
@@ -398,6 +402,39 @@
       "path": "audio",
       "ends": [
         "phone_plug.ring",
+        "mixer_plug.ring"
+      ],
+      "colour": "red",
+      "setup": "small_box",
+      "star": false
+    },
+    {
+      "name": "PHONE_GND",
+      "path": "audio",
+      "ends": [
+        "phone_plug.sleeve",
+        "mixer_plug.sleeve"
+      ],
+      "colour": "black",
+      "setup": "small_box",
+      "star": false
+    },
+    {
+      "name": "MIX_L",
+      "path": "audio",
+      "ends": [
+        "mixer_in.tip",
+        "r8.1"
+      ],
+      "colour": "white",
+      "setup": "small_box",
+      "star": false
+    },
+    {
+      "name": "MIX_R",
+      "path": "audio",
+      "ends": [
+        "mixer_in.ring",
         "r9.1"
       ],
       "colour": "red",
@@ -417,10 +454,11 @@
       "star": false
     },
     {
-      "name": "PHONE_GND",
+      "name": "MIX_GND",
       "path": "audio",
       "ends": [
-        "phone_plug.sleeve",
+        "mixer_in.sleeve",
+        "mixer.gnd",
         "uca.left_gnd"
       ],
       "colour": "black",

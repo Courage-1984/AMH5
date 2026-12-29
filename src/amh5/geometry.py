@@ -72,7 +72,7 @@ def rig_data() -> dict:
     cradle = asdict(config.CRADLE)
     cradle["bay_outside_mm"] = config.CRADLE.bay_outside_mm
     cradle["height_mm"] = config.CRADLE.height_mm
-    cradle["footprint_mm"] = config.CRADLE.footprint_mm
+    cradle["modules_mm"] = config.CRADLE.modules_mm
     return {
         "device": asdict(config.DEVICE),
         "taptic": asdict(config.TAPTIC),

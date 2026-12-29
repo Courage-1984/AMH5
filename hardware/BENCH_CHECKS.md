@@ -9,7 +9,7 @@ Until then use a multimeter, callipers and free recording software such as Audac
 | --- | --- | --- | --- |
 | 1. Parts locked | no | Every part below is bought, measured and entered in `config.py` | |
 | 2. Circuits checked | no | Every no-code check below passes | |
-| 3. Fit coupons | no | Small prints fit: a phone corner, the Lightning slot, a button scallop, a board standoff | |
+| 3. Fit coupons | no | Small prints fit: a phone corner, the Lightning slot, a button scallop, a board standoff, one dovetail joint | |
 | 4. Rig built | no | All steps of the build guide are done, and only soft parts touch the phone | |
 | **Owner's approval** | | **The rig is built and confirmed. Coding may start.** Signed: ____ | |
 | 5. Circuits proven | yes | Every chosen path records a clean take | |
@@ -48,6 +48,10 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 | ADXL345 breakout | 25.0 × 19.0 × 3.1 | | |
 | Piezo disc, diameter | 27.0 | | |
 | Sound card | not set | | |
+| Behringer UCA222 | 88.0 × 60.0 × 22.0 | | |
+| Mixer socket | not set | | |
+| Rubber feet, height | 3.0 | | |
+| Foam tape, thickness once pressed | 1.5 | | |
 | 3.5 mm screw terminal | not set | | |
 | Lightning adapter plug | not set | | |
 | JST XH 6-way pair, joined | 17.4 × 14.5 × 6.1 | | |
@@ -111,10 +115,13 @@ With USB unplugged, each button must join its pin to GND only while pressed, thr
 
 ### Phone sound
 
-1. Set the phone to full volume. The recording must not clip on a loud song.
-2. Pause the song. Listen for hum, with and without the laptop's charger. If it hums only with
+1. Small box, nothing plugged in. On the mixer: Tip to Ring reads about 2 kΩ, Tip and Ring to
+   the white plug's centre about 1 kΩ each, and Sleeve beeps to its outer ring. Tip or Ring to
+   Sleeve must not beep.
+2. Set the phone to full volume. The recording must not clip on a loud song.
+3. Pause the song. Listen for hum, with and without the laptop's charger. If it hums only with
    the charger, record on battery. If that does not help, add the isolator from the parts list.
-3. One box only: input 3 on INST, the others on LINE, 48 V off.
+4. One box only: input 3 on INST, the others on LINE, 48 V off.
 
 ### Foam: is it soft enough?
 
@@ -208,4 +215,5 @@ the resonance is between 110 and 170 Hz.
 
 `hardware/cad/` gets the parametric source, STEP, STL and 3MF files, and a one-page
 print sheet: material, orientation, layer height, walls, infill, supports and quantities.
-Start with PETG and 0.2–0.4 mm of clearance per side, then adjust from the gate 3 coupons.
+One file per module, for a Bambu Lab A1. Start with PETG and 0.2–0.4 mm of clearance per side,
+then adjust from the gate 3 coupons. Materials are compared in the [parts list](bom/BOM.md).

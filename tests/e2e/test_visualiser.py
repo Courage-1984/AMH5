@@ -905,6 +905,54 @@ def test_all_labels_name_every_visible_part_without_overlap(page) -> None:
     assert page.evaluate("window.__AMH5__.state.labels") == "off"
 
 
+def build_hub(page, build) -> set[str]:
+    """Show the hub on its trial breadboard or on the soldered board; return the parts drawn."""
+    page.evaluate("b => document.querySelector(`[data-hub=${b}]`).click()", build)
+    settle(page)
+    return set(page.evaluate(IN_SCENE)["parts"])
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+@pytest.mark.parametrize("setup", ["one_box", "small_box"])
+def test_hub_can_be_a_breadboard_or_a_soldered_board(page, rig, setup) -> None:
+    use_rig(page, rig)
+    use_audio(page, setup)
+    trial = {"hub_breadboard", "hub_jumpers"}
+    assert not trial & build_hub(page, "soldered")
+    parts = build_hub(page, "breadboard")
+    assert trial | {"f1", "r10", "sensor_connector"} <= parts
+    # The thicker board lifts everything on it, and every wire still meets its pin.
+    assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
+    assert page.evaluate(WIRE_COLLISIONS)["bad"] == []
+    page.wait_for_function("location.search.includes('hub=breadboard')")
+    page.reload()
+    settle(page)
+    assert trial <= set(page.evaluate(IN_SCENE)["parts"])
+
+
+def test_modules_stand_apart_and_on_their_own_feet(page) -> None:
+    """Only dovetails and foam tape join the four prints; each stands on four feet."""
+    seen = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, V = new A.THREE.Vector3(), feet = {}, box = {};
+          const NAMES = ['cradle_shell', 'hub_module', 'bay_module', 'audio_dock'];
+          A.world.updateMatrixWorld(true);
+          const scale = A.world.getWorldScale(V).x;
+          A.interactables.forEach((o) => {
+            const id = o.userData.compId, b = new A.THREE.Box3().setFromObject(o);
+            if (id === 'cradle_feet') { const key = o.parent.uuid; feet[key] = (feet[key] ?? 0) + 1; }
+            if (!NAMES.includes(id)) return;
+            const x = [b.min.x / scale, b.max.x / scale];
+            box[id] = box[id] ? [Math.min(box[id][0], x[0]), Math.max(box[id][1], x[1])] : x;
+          });
+          return { feet: Object.values(feet), box: NAMES.map((n) => box[n]) };
+        }"""
+    )
+    assert seen["feet"] == [4, 4, 4, 4]
+    for near, far in zip(seen["box"], seen["box"][1:], strict=False):
+        assert near[0] - far[1] == pytest.approx(CRADLE.joint_mm, abs=0.05)
+
+
 def test_everything_visible_has_an_explanation(page) -> None:
     """Nothing in the scene may be left without a part of its own, and its full text."""
     seen = set()
@@ -925,6 +973,7 @@ def test_everything_visible_has_an_explanation(page) -> None:
             )
             assert nameless == [], (rig, setup)
             seen |= set(page.evaluate(IN_SCENE)["parts"])
+    seen |= build_hub(page, "breadboard")
     texts = page.evaluate(
         """async () => Object.fromEntries(Object.entries((await import('./js/components.js')).COMPONENT_DB)
               .map(([id, m]) => [id, [m.label, m.name, m.role, m.spec, m.buy, m.safety]]))"""
@@ -1122,14 +1171,14 @@ def test_bad_address_values_are_ignored(page) -> None:
 def test_build_guide_walks_through_every_step(page) -> None:
     page.click("#open-guide")
     titles = []
-    for step in range(1, 12):
-        assert page.locator("#guide-count").inner_text() == f"Step {step} of 11"
+    for step in range(1, 13):
+        assert page.locator("#guide-count").inner_text() == f"Step {step} of 12"
         titles.append(page.locator("#guide-title").inner_text())
         assert page.locator("#guide-check").inner_text()
         assert page.evaluate("window.__AMH5__.state.focus.parts.size") > 0
         page.locator("#guide-done").check()
         page.click("#guide-next")
-    assert len(set(titles)) == 11
+    assert len(set(titles)) == 12
     assert page.locator("#guide").is_hidden()
     assert page.evaluate("window.__AMH5__.state.focus") is None
     # A part opened during the guide gives way to the guide again.
@@ -1153,7 +1202,8 @@ IN_SCENE = """() => {
 
 # What each step of the guide adds, from step 2 on. Step 1 shows the finished rig.
 GUIDE_ADDS = [
-    {"cradle_shell", "cradle_feet", "cradle_pads", "cradle_bumpers"},
+    {"cradle_shell", "cradle_feet", "hub_module", "bay_module", "dovetails", "module_foam"},
+    {"cradle_pads", "cradle_bumpers"},
     {"esp32", "control_board", "button_sync"},
     {"wires_sync"},
     {"sensor_hub", "sensor_connector", "f1", "r10", "c2", "wire_3v3", "wire_sck"},
@@ -1166,7 +1216,7 @@ GUIDE_ADDS = [
 ]
 GUIDE_AUDIO = {
     "one_box": {"umc404hd", "jack_plugs"},
-    "small_box": {"uca222", "rca_plugs", "mixer_board"},
+    "small_box": {"uca222", "rca_plugs", "mixer_board", "mixer_box", "mixer_jack"},
 }
 
 
@@ -1174,9 +1224,10 @@ GUIDE_AUDIO = {
 def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
     use_audio(page, setup)
     adds = [set(parts) for parts in GUIDE_ADDS]
-    adds[8] |= GUIDE_AUDIO[setup]
+    adds[9] |= GUIDE_AUDIO[setup]
     if setup == "small_box":  # the piezo's own sound card
-        adds[4] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder"}
+        adds[0] |= {"audio_dock"}
+        adds[5] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder"}
     everything = set().union(*adds)
     press(page, "#open-guide")
     settle(page)
@@ -1190,7 +1241,7 @@ def test_build_guide_shows_only_what_is_fitted_so_far(page, setup) -> None:
         assert fitted <= set(scene["parts"]), step
         assert not (everything - fitted) & set(scene["parts"]), step
         assert scene["rig"] == "cradle", step
-        assert scene["faceDown"] == (step == 8), step
+        assert scene["faceDown"] == (step == 9), step
         faded = page.evaluate(
             "window.__AMH5__.interactables.filter((o) => o.material.opacity < 0.5 && !o.material.userData.baseTransparent && !['taptic', 'magsafe', 'keep_outs'].includes(o.userData.compId)).length"
         )
@@ -1203,16 +1254,16 @@ def test_sensor_wires_come_with_the_sensors(page) -> None:
     drawn = """() => window.__AMH5__.wires.filter((w) => w.mesh.visible
       && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).length"""
     press(page, "#open-guide")
-    for _ in range(5):
+    for _ in range(6):
         press(page, "#guide-next")
-    settle(page)  # step 6: the hub is wired, its sockets are still empty
+    settle(page)  # step 7: the hub is wired, its sockets are still empty
     assert page.evaluate(drawn) == 0
     for _ in range(2):
         press(page, "#guide-next")
-    settle(page)  # step 8: the sensors are on the phone, beside the cradle
+    settle(page)  # step 9: the sensors are on the phone, beside the cradle
     assert page.evaluate(drawn) == 0
     press(page, "#guide-next")
-    settle(page)  # step 9: six for the accelerometer, two for the piezo
+    settle(page)  # step 10: six for the accelerometer, two for the piezo
     assert page.evaluate(drawn) == 8
     assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
 
@@ -1221,7 +1272,7 @@ def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
     use_audio(page, "one_box")
     press(page, "#open-guide")
     assert page.locator("#guide-drawing").is_hidden()
-    for _ in range(9):
+    for _ in range(10):
         press(page, "#guide-next")
     assert "input 3" in page.locator("#guide-text").inner_text()
     page.click("#guide-drawing")
@@ -1249,7 +1300,7 @@ def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     use_rig(page, "desk")
     page.evaluate("window.__AMH5__.setPath('C', true)")
     press(page, "#open-guide")
-    for _ in range(7):
+    for _ in range(8):
         press(page, "#guide-next")
     settle(page)
     heights = page.evaluate(
@@ -1464,7 +1515,7 @@ def test_piezo_card_names_the_path_in_use(page) -> None:
 
 def test_last_guide_step_shows_a_whole_take(page) -> None:
     press(page, "#open-guide")
-    for _ in range(10):
+    for _ in range(11):
         press(page, "#guide-next")
     assert page.locator("#event-name").text_content() == "Tap, haptics, tap"
     settle(page)

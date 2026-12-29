@@ -6,6 +6,7 @@ export const DEFAULTS = {
   view: 'overview',         // a camera view, or null once the visitor has moved the camera
   labels: 'off',            // 'off', 'main' or 'all'
   audio: rig.default_audio_setup,   // 'small_box' or 'one_box': how sound reaches the laptop
+  hubBuild: 'soldered',     // 'breadboard' for the trial, 'soldered' for the finished hub
   xrayMode: false,
   sectionCut: false,
   showKeepOuts: false,
@@ -45,10 +46,16 @@ export const PARENT = {
   phone_cameras: 'phone', phone_port: 'phone', phone_speaker: 'phone', phone_mics: 'phone', phone_buttons: 'phone', sim_tray: 'phone', magsafe: 'phone', keep_outs: 'phone', taptic: 'phone',
   f1: 'sensor_hub', r10: 'sensor_hub', r11: 'sensor_hub', r12: 'sensor_hub', r13: 'sensor_hub', c2: 'sensor_hub', c3: 'sensor_hub', r1: 'sensor_hub', d3: 'sensor_hub', d4: 'sensor_hub', cap_1uf: 'sensor_hub',
   r2: 'pathc_circuit', r3: 'pathc_circuit', r4: 'pathc_circuit', d1: 'pathc_circuit', d2: 'pathc_circuit',
-  r8: 'mixer_board', r9: 'mixer_board',
+  r8: 'mixer_board', r9: 'mixer_board', mixer_box: 'mixer_board', mixer_jack: 'mixer_board',
+  hub_breadboard: 'sensor_hub', hub_jumpers: 'sensor_hub',
   button_sync: 'control_board', button_mark: 'control_board', status_led: 'control_board', r5: 'control_board', r6: 'control_board', r7: 'control_board', r14: 'control_board', r15: 'control_board', sync_socket: 'control_board',
-  cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'cradle_shell', cable_clips: 'cradle_shell'
+  cradle_vents: 'cradle_shell', cradle_feet: 'cradle_shell', board_hooks: 'bay_module', dovetails: 'cradle_shell', module_foam: 'cradle_shell', cable_clips: 'cradle_shell'
 };
+// The four printed modules. They fade and hide together.
+export const MODULES = ['cradle_shell', 'hub_module', 'bay_module', 'audio_dock'];
+export const inShell = (id) => MODULES.includes(id) || MODULES.includes(PARENT[id]);
+// Parts of the hub that exist in one way of building it only.
+export const BUILD_OF = { hub_breadboard: 'breadboard', hub_jumpers: 'breadboard' };
 // Drawn only when switched on, or when selected.
 export const OVERLAYS = ['taptic', 'magsafe', 'keep_outs'];
 export const childrenOf = (id) => Object.keys(PARENT).filter((child) => PARENT[child] === id);
@@ -64,10 +71,10 @@ const PATHS_OF = {
 };
 export const SETUP_OF = {
   umc404hd: 'one_box', jack_plugs: 'one_box',
-  uca222: 'small_box', rca_plugs: 'small_box', mixer_board: 'small_box', cap_1uf: 'small_box', trs_plug: 'small_box', soundcard: 'small_box', card_holder: 'small_box'
+  uca222: 'small_box', rca_plugs: 'small_box', mixer_board: 'small_box', cap_1uf: 'small_box', trs_plug: 'small_box', soundcard: 'small_box', card_holder: 'small_box', audio_dock: 'small_box'
 };
 export const RIG_OF = {
-  cradle_shell: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', card_holder: 'cradle',
+  cradle_shell: 'cradle', hub_module: 'cradle', bay_module: 'cradle', audio_dock: 'cradle', cradle_pads: 'cradle', cradle_bumpers: 'cradle', cradle_hatch: 'cradle', card_holder: 'cradle',
   foam: 'foam', cloth: 'foam', breadboard: 'bench'
 };
 export const pathsOf = (id) => PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : '');
@@ -75,6 +82,7 @@ const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.ri
 // Mechanical parts belong to no path and are always shown, unless the build guide has yet to fit them.
 export function partShown(id) {
   if (state.missing?.has(id) || !inRig(RIG_OF[id])) return false;
+  if (BUILD_OF[id] && BUILD_OF[id] !== state.hubBuild) return false;
   if (SETUP_OF[id] && SETUP_OF[id] !== state.audio) return false;
   if (PARENT[id] && !partShown(PARENT[id])) return false;
   const paths = pathsOf(id);

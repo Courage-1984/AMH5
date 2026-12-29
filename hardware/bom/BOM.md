@@ -35,7 +35,9 @@ Prices are what South African shops listed on 29/12/2026. Check them again befor
 | Y-cable, 3.5 mm stereo to 2 × 6.35 mm mono | 1–2 m, shielded | 1 | one box |
 | Cable, 3.5 mm mono to 6.35 mm mono | 1–2 m, shielded | 1 | one box, sync |
 | Cable, 6.35 mm mono plug to bare ends | under 1 m, shielded | 1 | one box, piezo |
-| Lead, 3.5 mm stereo plug to bare ends | shielded | 1 | small box |
+| Cable, 3.5 mm **stereo** plug to plug | 0.5–1 m, shielded | 1 | small box: adapter to mixer |
+| Socket, 3.5 mm stereo, for perfboard | — | 1 | small box, on the mixer |
+| Perfboard | 2.54 mm pitch, 32 × 28 mm | 1 | small box, the mixer: R8, R9 and the socket |
 | Lead, RCA plug to bare ends | shielded | 1 | small box |
 | Cable, 3.5 mm mono to RCA | 1–2 m, shielded | 1 | small box, sync |
 | Resistors R8 and R9 | 1 kΩ | 2 | small box |
@@ -107,18 +109,73 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 | Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; needs an SOT-23 adapter board. |
 | Breadboard + jumpers | — | 1 | Feeds ADC1 on GPIO 4. |
 
-## Printed cradle
+## Printed modules
+
+Four separate prints that lock together with dovetails. Sizes are starting values: there are no
+print files yet. All of them fit the Bambu Lab A1's 256 mm bed.
+
+| Module | Size (W × L) | Holds |
+| --- | --- | --- |
+| 1. Phone cradle | 94 × 210 mm | The phone, on foam |
+| 2. Sensor hub | 55 × 118 mm | The breadboard, later the soldered board |
+| 3. Electronics bay | 59 × 118 mm | ESP32-S3, SYNC and MARK buttons |
+| 4. Audio dock, small box only | 182 × 128 mm | UCA222, mixer box, USB sound card |
+
+The one box (UMC404HD) is too large for the dock and stands on the desk beside module 3.
 
 Buy these with the rig, so that the design uses their real sizes.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Cable clips / anchors | — | 3 | Sound card, USB cable, Lightning adapter. |
-| Fasteners | Nylon or brass, M2–M3 | — | Non-magnetic. |
 | Foam for pads and bumpers | open-cell polyurethane, very soft: 17–38 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
 | Soft foam pads | cut to size, 15 mm tall | 5 | Under the rear glass. The phone touches only these and the bumpers. |
 | Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
-| Rubber feet | 3 mm high, self-adhesive | 5 | Let air reach the vents. |
+| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 16 | Four per module, or 12 without the dock. Buy 20. They stop sliding and let air reach the vents. |
+| Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | In the three joints and under the UCA222. |
+| Reusable cable ties | hook-and-loop, 10 mm wide | 10 | One where each cable leaves a module. |
+| Adhesive cable-tie mounts | about 20 × 20 mm | 5 | Anchors for those ties. |
+| Fasteners | Nylon or brass, M2–M3 | — | Only if a part needs one. Non-magnetic. |
+
+### What holds each part
+
+| Part | Held by |
+| --- | --- |
+| Phone | Five foam pads and six foam bumpers. Nothing hard touches it. |
+| Sensors | Thin removable double-sided tape |
+| Hub board | Four printed tabs |
+| ESP32-S3 | Two rests and three printed hooks |
+| Button board | Lies in its strip. Add a strip of foam tape underneath if it moves. |
+| UCA222 | Two printed rails, foam tape underneath |
+| USB sound card | Two printed clips |
+| Mixer | Its own small box, stuck down with foam tape |
+| Cables | Printed clips and cable ties at each exit |
+
+### Where foam tape helps, and where it does harm
+
+| Place | Foam tape? |
+| --- | --- |
+| Inside the joints between modules | **Yes.** It stops rattles and passes less of a button press on. |
+| Under the UCA222, mixer and button board | **Yes.** It stops them sliding and buzzing. |
+| Under the phone | **No.** It is far firmer than the 17–38 kPa the pads need. |
+| Between a sensor and the glass | **No.** It is made to absorb the vibration we want to measure. |
+
+The padding was checked again for this layout. The phone cradle kept its five pads and six
+bumpers, and the phone's weight has not changed, so the amount and places stay as they were. The
+foam's softness matters most: do the weight test in the [bench checks](../BENCH_CHECKS.md).
+
+### Print material
+
+| Choice | Use it for | Why |
+| --- | --- | --- |
+| **PETG**, first choice | All four modules | Tough, slightly springy, so hooks and dovetails do not snap. Softens at about 65–75 °C. |
+| **PLA+**, second choice | Test pieces, or all modules if PETG gives trouble | Easiest to print, stiff and accurate. Softens at about 52–55 °C and can sag slowly under a steady load, so keep it out of the sun and a hot car. |
+| **TPU 95A**, small parts only | Cable grips and liners | Rubbery. **Not** for phone pads: it is much too firm. |
+
+ASA stands the most heat, but the A1 has an open frame and ASA warps without a closed one. The
+rig stays indoors, so it is not needed. Brands differ: follow the temperatures on the spool.
+
+One 1 kg spool is planned for all four modules; the slicer will show the real weight once the
+print files exist. South African shops listed PETG at about R250–R350 per kilogram on 29/12/2026.
 
 ## Mechanical / isolation
 
@@ -140,12 +197,14 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 | Piezo → hub | The disc's own leads, or 30 AWG silicone, twisted together | ~12 cm | Twisting keeps hum out. |
 | Hub → ESP32-S3 | 6 silicone wires, 26–28 AWG | ~8 cm | Short wires keep the fast clock clean. |
 | Hub → sound card, or input 3 | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
-| Phone adapter → audio box | Shielded stereo audio cable | 1–2 m | |
+| Phone adapter → mixer (small box) | Shielded, 3.5 mm **stereo** plug at both ends | 0.5–1 m | Unplugs at both ends, so a tug never reaches a soldered joint. |
+| Mixer → UCA222, white input | Shielded RCA lead, cut short | ~10 cm | Its screen goes to the mixer's ground. |
+| Phone adapter → UMC404HD (one box) | Shielded Y-cable | 1–2 m | |
 | SYNC socket → audio box | Shielded, 3.5 mm **mono** plug | 1–2 m | |
 | ESP32-S3 → laptop | USB-C cable that carries **data** | 1 m or less | A charge-only cable gives power but no COM port. |
 | Audio box → laptop | The cable that comes with it | — | |
 
-Fix each cable to the cradle where it leaves, and leave a loose curve before the phone.
+Tie each cable to its module where it leaves, and leave a loose curve before the phone.
 
 **Only if you hear hum** in the phone-sound check: a 3.5 mm ground-loop isolator in the phone's
 audio cable. South African shops listed them at R215–R377 on 29/12/2026. Small ones can weaken

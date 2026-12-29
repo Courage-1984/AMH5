@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM } from './units.js';
-import { OVERLAYS, PARENT, childrenOf, familyOf, partShown, sensorsAway, state } from './state.js';
+import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
 import { adapterSocket, breadboard, desk, esp, laptop, pathCBoard, soundcard, trsPlug } from './bench.js';
 import { mixer, phonePlug, uca, umc } from './audio.js';
 import { controlBoard, syncPlug } from './controls.js';
-import { hatch, shell } from './cradle.js';
-import { connector, hub, plugs } from './hub.js';
+import { bayModule, dock, hatch, hubModule, shell } from './cradle.js';
+import { breadboardBuild, connector, hub, plugs, soldered } from './hub.js';
 import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phone, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
 
@@ -55,13 +55,15 @@ export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5 || isHi
 export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 
 // Parts that sit inside another part's group but can be absent on their own.
-const LOOSE = new Set([...childrenOf('sensor_hub'), 'usb_cable', 'usb_audio', 'card_holder']);
+const LOOSE = new Set([...childrenOf('sensor_hub').filter((id) => !id.startsWith('hub_')), 'usb_cable', 'usb_audio', 'card_holder', 'cradle_pads', 'cradle_bumpers']);
 export function applyVisualState() {
   Object.entries(plugs).forEach(([path, plug]) => { plug.visible = state.paths[path] && !sensorsAway(); });
   [[phoneAssembly, 'phone'], [hatch, 'cradle_hatch'], [connector, 'sensor_connector'], [memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [hub, 'sensor_hub'], [pathCBoard, 'pathc_circuit'],
     [controlBoard, 'control_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [uca, 'uca222'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
     [breadboard, 'breadboard'], [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
+    .concat([[hubModule, 'hub_module'], [bayModule, 'bay_module'], [dock, 'audio_dock'], [breadboardBuild, 'hub_breadboard']])
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
+  soldered.visible = !breadboardBuild.visible;
   // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
   lraMesh.userData.wanted = state.xrayMode || Boolean(state.focus?.parts.has('taptic'));
@@ -74,11 +76,11 @@ export function applyVisualState() {
   underLight.visible = state.below;
   sensorAxes.visible = !state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' }));
   interactables.forEach((mesh) => {
-    const { compId, net } = mesh.userData, inShell = compId === 'cradle_shell' || PARENT[compId] === 'cradle_shell';
+    const { compId, net } = mesh.userData, printed = inShell(compId);
     if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId);
     const factor = Math.min(inFocus(mesh.userData) ? 1 : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
-      inShell ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
-    const cut = sectionOn() && (inShell || compId.startsWith('cradle_') || phoneMeshes.has(mesh));
+      printed ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
+    const cut = sectionOn() && (printed || compId.startsWith('cradle_') || phoneMeshes.has(mesh));
     const glow = Boolean(net && state.focus?.nets.has(net) && !state.focus.plain), visible = isolated(mesh.userData);
     [mesh.material].flat().forEach((m) => {
       m.visible = visible;

@@ -7,8 +7,8 @@ import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
-import { bayCentreX, bayFloorY, cardSeat, cradle, cradlePhoneY, espSeat, hubSeat, padGroup, pads, strip } from './cradle.js';
-import { hub } from './hub.js';
+import { bayCentreX, bayFloorY, cardSeat, mixerSeat, ucaSeat, cradle, cradlePhoneY, espSeat, hubSeat, padGroup, pads, strip } from './cradle.js';
+import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc } from './audio.js';
 import { controlBoard } from './controls.js';
 import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
@@ -40,7 +40,7 @@ const bench = {
   boardC: [-90, 0, 24], boardCTurn: -Math.PI / 2,
   soundcard: [190, 0, -43], soundcardTurn: 0, audioSide: 1,
   socket: [35, 0, -185], socketTurn: Math.PI,
-  controls: [-195, 0, -19.8], umc: [330, 0, 0], uca: [260, 0, 40], boxTurn: -Math.PI / 2, mixer: [80, 0, -240], mixerTurn: 0
+  controls: [-195, 0, -19.8], umc: [330, 0, 0], uca: [260, 0, 40], boxTurn: -Math.PI / 2, mixer: [100, 0, -238], mixerTurn: Math.PI / 2
 };
 const inBay = [bayCentreX, bayFloorY, 69];
 const LAYOUTS = {
@@ -50,8 +50,8 @@ const LAYOUTS = {
     hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: inBay, boardCTurn: -Math.PI / 2,
     soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], soundcardTurn: Math.PI, audioSide: -1,
     socket: [30, 0, 190], socketTurn: 0,
-    // The boxes stand beside the buttons, so that no lead crosses another.
-    controls: [strip.x, strip.y, strip.z], umc: [-358, 0, 0], uca: [-290, 0, -10], boxTurn: Math.PI / 2, mixer: [-70, 0, 240], mixerTurn: Math.PI
+    // The one box stands on the desk where the audio dock would be.
+    controls: [strip.x, strip.y, strip.z], umc: [-358, 0, 0], uca: [ucaSeat.x, ucaSeat.y, ucaSeat.z], boxTurn: Math.PI / 2, mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI
   },
   foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
@@ -68,7 +68,7 @@ export function applyLayout() {
   foamGroup.visible = state.rig === 'foam';
   esp.position.set(...L.esp); esp.rotation.y = Math.PI;   // USB sockets towards the laptop
   seatEspPins(!cradled);
-  hub.position.set(...L.hub);
+  hub.position.set(...L.hub); hub.position.y += state.hubBuild === 'breadboard' ? BREADBOARD_LIFT : 0;
   pathCBoard.position.set(...L.boardC); pathCBoard.rotation.y = L.boardCTurn;
   soundcard.position.set(...L.soundcard); soundcard.rotation.y = L.soundcardTurn;
   setAudioPortSide(L.audioSide);

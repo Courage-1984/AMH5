@@ -188,7 +188,9 @@ def test_no_two_wires_share_a_header_pin() -> None:
 
 
 def test_cradle_fits_the_print_bed() -> None:
-    assert max(CRADLE.footprint_mm) <= PRINT_BED_MM
+    assert len(CRADLE.modules_mm) == 4
+    for name, size in CRADLE.modules_mm.items():
+        assert max(size) <= PRINT_BED_MM, name
 
 
 def test_new_pins_are_safe() -> None:

@@ -1,7 +1,7 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
-import { DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUP_OF, familyOf, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
+import { BUILD_OF, DEFAULTS, OVERLAYS, PARENT, RIG_OF, SETUP_OF, familyOf, inShell, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state } from './state.js';
 import { camera, container, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
@@ -41,6 +41,7 @@ export function refresh() {
   all('[data-path]').forEach((b) => press(b, state.paths[b.dataset.path]));
   all('[data-toggle]').forEach((b) => press(b, state[b.dataset.toggle]));
   all('[data-audio]').forEach((b) => press(b, b.dataset.audio === state.audio));
+  all('[data-hub]').forEach((b) => press(b, b.dataset.hub === state.hubBuild));
   all('[data-labels]').forEach((b) => press(b, b.dataset.labels === state.labels));
   all('[data-shell]').forEach((b) => press(b, Number(b.dataset.shell) === state.shellOpacity));
   all('[data-cradle-only]').forEach((b) => {
@@ -123,6 +124,7 @@ function bringIn(id) {
   const net = netNamed(id), part = partOfSelection(id), root = PARENT[part] ?? part;
   const setup = net ? net.setup : SETUP_OF[part] ?? SETUP_OF[root];
   if (setup) state.audio = setup;
+  if (BUILD_OF[part]) { state.hubBuild = BUILD_OF[part]; applyLayout(); }
   if (RIG_OF[root] && RIG_OF[root] !== state.rig) changeRig(RIG_OF[root] === 'bench' ? 'foam' : RIG_OF[root]);
   if (partAvailable(id)) return;
   const paths = net ? [pathKey(net)] : [...pathsOf(root)].slice(0, 1);
@@ -155,7 +157,7 @@ function frameFocus() {
 export function select(id) {
   if (!sideOpen()) rememberPose();
   if (!partAvailable(id)) bringIn(id);   // chosen from the list: bring it into the scene first
-  if (state.shellOpacity === 0 && familyOf('cradle_shell').includes(id)) state.shellOpacity = 1;
+  if (state.shellOpacity === 0 && inShell(id)) state.shellOpacity = 1;
   state.selected = id;
   state.spotlight = null;
   refocus();
@@ -275,7 +277,7 @@ const PATH_GROUP = { A: 'Accelerometer', B: 'Piezo', C: 'Path C', S: 'Buttons', 
 function groupOf(id) {
   if (id.startsWith('net:')) return PATH_GROUP[pathKey(netNamed(id))];
   if (id === 'phone' || PARENT[id] === 'phone') return 'Phone';
-  if (RIG_OF[id] === 'cradle' || PARENT[id] === 'cradle_shell') return 'Cradle';
+  if (RIG_OF[id] === 'cradle' || inShell(id)) return 'Cradle';
   if (id === 'lightning_adapter') return 'Audio';
   return id === 'breadboard' ? 'Bench' : PATH_GROUP[COMPONENT_DB[id].path] ?? 'Bench';
 }
@@ -418,6 +420,11 @@ onPress('[data-rig]', (b) => setRig(b.dataset.rig));
 onPress('[data-view]', (b) => { closeMenus(true); showView(b.dataset.view); });
 onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
 onPress('[data-audio]', (b) => setAudio(b.dataset.audio));
+onPress('[data-hub]', (b) => {
+  state.hubBuild = b.dataset.hub;
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  applyLayout(); refresh();
+});
 onPress('[data-labels]', (b) => setOption('labels', b.dataset.labels));
 onPress('#open-details', openDetails);
 onPress('[data-toggle]', (b) => setOption(b.dataset.toggle, !state[b.dataset.toggle]));

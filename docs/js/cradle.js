@@ -17,11 +17,14 @@ const innerX = PW / 2 + gap, outerX = innerX + wall, innerZ = PL / 2 + gap, oute
 const cavity = c.sensor_cavity;
 // The wire channel through the volume-button wall sits level with the sensor cavity.
 const channel = { zMin: az(cavity.y_min_mm), zMax: az(cavity.y_max_mm) };
-// Beside the phone, from right to left: the sensor hub, the electronics bay and the button strip.
-const hubOuterX = -outerX - c.hub_width_mm, bayOuterX = hubOuterX - c.electronics_bay_width_mm, stripOuterX = bayOuterX - c.button_shelf_width_mm, bayZ = [-30, outerZ], bayWall = foot + 15;
+// Four separate prints. Beside the phone, from right to left: the sensor hub, the electronics bay with its button strip, and the audio dock.
+const joint = c.joint_mm, bayZ = [outerZ - c.side_module_length_mm, outerZ], bayWall = foot + 15;
+const hubOuterX = -outerX - c.hub_width_mm, bayOuterX = hubOuterX - c.electronics_bay_width_mm, stripOuterX = bayOuterX - c.button_shelf_width_mm;
+const dockOuterX = stripOuterX - c.audio_dock_width_mm, dockZ = [outerZ - c.audio_dock_length_mm, outerZ];
 
 export const cradle = group(world);
 export const shell = group(cradle);
+export const hubModule = group(shell), bayModule = group(shell), dock = group(shell);
 export const padGroup = group(cradle);
 export const hatch = group(cradle);
 const shellMat = mat(0x7086b8, 0.75, 0.02, { envMapIntensity: 0.4 });
@@ -68,16 +71,57 @@ wallBlock(-innerX, -opening, floorTop, wallTop, innerZ, outerZ);
 wallBlock(opening, innerX, floorTop, wallTop, innerZ, outerZ);
 wallBlock(-opening, opening, floorTop, rearGlassY - 3, innerZ, outerZ);
 
-// Electronics bay on the volume-button side.
-const bay = (...extents) => block(shell, shellMat, ...extents, 'bay');
-bay(bayOuterX, -outerX, foot, floorTop, ...bayZ);
+// A low lip along each joint holds the foam tape; it stays below every wire.
+const lipTop = floorTop + 2.5;
+const module = (parent) => (...extents) => block(parent, shellMat, ...extents, 'bay');
+const hubPart = module(hubModule), bay = module(bayModule), dockPart = module(dock);
+const hubInnerX = -outerX - joint, bayInnerX = hubOuterX - joint, dockInnerX = stripOuterX - joint;
+// Sensor hub: tabs hold the breadboard, or the soldered board that takes its place.
+hubPart(hubOuterX, hubInnerX, foot, floorTop, ...bayZ);
+[bayZ[0], bayZ[1] - wall].forEach((z) => hubPart(hubOuterX, hubInnerX, floorTop, bayWall, z, z + wall));
+[[hubOuterX, hubOuterX + 2], [hubInnerX - 2, hubInnerX]].forEach(([x0, x1]) => hubPart(x0, x1, floorTop, lipTop, bayZ[0] + wall, bayZ[1] - wall));
+// Electronics bay, and beyond it the strip for the buttons. Its outer wall is lower where the SYNC plug goes in.
+bay(bayOuterX, bayInnerX, foot, floorTop, ...bayZ);
+bay(bayInnerX - 1, bayInnerX, floorTop, lipTop, bayZ[0], bayZ[1] - wall);
 bay(bayOuterX, bayOuterX + wall, floorTop, bayWall, ...bayZ);
-bay(bayOuterX + wall, -outerX, floorTop, bayWall, bayZ[1] - wall, bayZ[1]);
-// Strip along the outer edge for the buttons. Its wall is lower where the SYNC plug goes in.
-export const strip = { x: (stripOuterX + wall + bayOuterX) / 2, y: floorTop, z: (bayZ[0] + bayZ[1]) / 2, socketZ: 0 };
+bay(bayOuterX + wall, bayInnerX, floorTop, bayWall, bayZ[1] - wall, bayZ[1]);
+export const strip = { x: (stripOuterX + wall + bayOuterX) / 2, y: floorTop, z: outerZ - 59.21, socketZ: 0 };
 bay(stripOuterX, bayOuterX, foot, floorTop, ...bayZ);
 [[bayZ[0], -7, bayWall], [-7, 7, floorTop + 3.5], [7, bayZ[1], bayWall]].forEach(([z0, z1, top]) => bay(stripOuterX, stripOuterX + wall, floorTop, top, z0, z1));
 [bayZ[0], bayZ[1] - wall].forEach((z) => bay(stripOuterX + wall, bayOuterX, floorTop, bayWall, z, z + wall));
+// Audio dock, for the small box: the UCA222 between rails, the mixer box and the piezo's sound card.
+// Its walls are low where a cable leaves.
+export const ucaSeat = { x: -298, y: floorTop + joint, z: 10 }, mixerSeat = { x: -190, y: floorTop, z: 32 }, cardSeat = { x: -260, y: floorTop + 2, z: 71 };
+dockPart(dockOuterX, dockInnerX, foot, floorTop, ...dockZ);
+dockPart(dockOuterX, dockInnerX, floorTop, bayWall, dockZ[0], dockZ[0] + wall);
+[[dockOuterX, mixerSeat.x - 8, bayWall], [mixerSeat.x - 8, mixerSeat.x + 8, floorTop + 3], [mixerSeat.x + 8, dockInnerX, bayWall]].forEach(([x0, x1, top]) => dockPart(x0, x1, floorTop, top, dockZ[1] - wall, dockZ[1]));
+[[dockZ[0] + wall, ucaSeat.z - 8, bayWall], [ucaSeat.z - 8, ucaSeat.z + 8, floorTop + 3], [ucaSeat.z + 8, cardSeat.z - 8, bayWall], [cardSeat.z - 8, cardSeat.z + 8, floorTop + 3], [cardSeat.z + 8, dockZ[1] - wall, bayWall]]
+  .forEach(([z0, z1, top]) => dockPart(dockOuterX, dockOuterX + wall, floorTop, top, z0, z1));
+dockPart(dockInnerX - 2, dockInnerX, floorTop, lipTop, dockZ[0] + wall, dockZ[1] - wall);
+const [ucaLong, ucaWide] = rig.parts.uca222.size_mm;
+[-1, 1].forEach((side) => dockPart(ucaSeat.x - ucaLong / 2 + 4, ucaSeat.x + ucaLong / 2 - 4, floorTop, floorTop + 9, ucaSeat.z + side * (ucaWide / 2 + 1.3) - 1, ucaSeat.z + side * (ucaWide / 2 + 1.3) + 1));
+
+// Dovetails: a tail on one module drops into two jaws on the next. Foam tape fills the joint between them.
+const TAIL_Z = [bayZ[0] + 8, 81.2], tailTop = floorTop + 8, dockFoam = group(dock), foamStrips = group(shell);
+const tapeMat = mat(0x313244, 0.98);
+function dovetail(male, female, from, to, side) {   // *side* is -1 where the tail points away from the phone
+  TAIL_Z.forEach((z) => {
+    const loop = [[from, z - 2], [from + side * 4.5, z - 3], [from + side * 4.5, z + 3], [from, z + 2]];
+    registerComp(add(male, plate(side < 0 ? loop : loop.reverse(), tailTop - floorTop), shellMat, 0, (floorTop + tailTop) / 2, 0), 'dovetails');
+    [-1, 1].forEach((hand) => {
+      const x = [to, to + side * 4], [z0, z1] = [z + hand * 3.3, z + hand * 5.3];
+      registerComp(block(female, shellMat, Math.min(...x), Math.max(...x), floorTop, tailTop, Math.min(z0, z1), Math.max(z0, z1), 'bay'), 'dovetails');
+    });
+  });
+}
+const tapeStrip = (parent, x) => box(parent, joint - 0.1, floorTop - foot + 1, TAIL_Z[1] - TAIL_Z[0] - 14, tapeMat, x, (foot + floorTop + 1) / 2, (TAIL_Z[0] + TAIL_Z[1]) / 2);
+dovetail(shell, hubModule, -outerX, hubInnerX, -1);
+dovetail(bayModule, hubModule, bayInnerX, hubOuterX, 1);
+dovetail(bayModule, dock, stripOuterX, dockInnerX, -1);
+tapeStrip(foamStrips, -outerX - joint / 2); tapeStrip(foamStrips, hubOuterX - joint / 2); tapeStrip(dockFoam, stripOuterX - joint / 2);
+box(dockFoam, ucaLong - 14, joint, ucaWide - 14, tapeMat, ucaSeat.x, floorTop + joint / 2, ucaSeat.z);
+registerComp(foamStrips, 'module_foam'); registerComp(dockFoam, 'module_foam');
+
 export const bayCentreX = (bayOuterX + wall + hubOuterX) / 2;
 export const bayFloorY = floorTop;
 // Row 1 of the hub lies where the first sensor wire leaves the cavity.
@@ -87,7 +131,13 @@ export const hubSeat = { x: -outerX - 35, y: floorTop, z: az(c.hub_first_row_y_m
 const [espL, espW, espT] = rig.parts.esp32.size_mm;
 export const espSeat = { x: bayOuterX + wall + 2 + espW / 2, y: floorTop + 10.3, z: 19 };
 const boardTop = espSeat.y + espT / 2, antennaEnd = espSeat.z + espL / 2, usbEnd = espSeat.z - espL / 2;
-const hookGroup = group(shell), clipGroup = group(shell);
+// Tabs at both ends of the hub's board. They stand clear of the plugs and of every row of holes.
+const boardHalf = rig.hub.board_mm[0] / 2 + 0.4;
+[-1, 1].forEach((end) => [-9, 9].forEach((dx) => {
+  const z = hubSeat.z + end * (boardHalf + 1);
+  hubPart(hubSeat.x + dx - 3, hubSeat.x + dx + 3, floorTop, floorTop + 7, z - 1, z + 1);
+}));
+const hookGroup = group(bayModule), clipGroup = group(shell);
 [-29, 29].forEach((dz) => box(hookGroup, 12, 9.5, 3, shellMat, espSeat.x, floorTop + 4.75, espSeat.z + dz));
 export const hooks = [];
 function hook(x0, x1, z0, z1, lip) {   // a post beside the board, and a lip over its edge
@@ -112,19 +162,18 @@ export const anchorZ = outerZ + c.cable_holder_mm - 3;
 block(clipGroup, shellMat, -6, 6, foot, floorTop, outerZ, anchorZ + 3, 'wall');
 [-1, 1].forEach((side) => block(clipGroup, shellMat, side * 3.3 - 1.2, side * 3.3 + 1.2, floorTop, rearGlassY - 2, anchorZ - 3, anchorZ + 3, 'wall'));
 
-// A separate printed clip keeps the sound card in place on the desk.
-export const cardSeat = { x: -260, y: 2, z: 69 };
-const cardHolder = group(cradle);
+// A clip in the dock keeps the sound card still.
+const cardHolder = group(dock, 0, floorTop, 0);
 box(cardHolder, 30, 2, 29, shellMat, cardSeat.x, 1, cardSeat.z);
 [-1, 1].forEach((side) => {
   box(cardHolder, 16, 11, 1.8, shellMat, cardSeat.x, 7.5, cardSeat.z + side * 13.2);
   box(cardHolder, 16, 1.4, 2.6, shellMat, cardSeat.x, 14.8, cardSeat.z + side * 12.6);
 });
 
-// Rubber feet.
-const feet = group(shell);
-[[-outerX + 6, -outerZ + 6], [outerX - 6, -outerZ + 6], [outerX - 6, outerZ - 6], [stripOuterX + 6, outerZ - 6], [stripOuterX + 6, bayZ[0] + 6]]
-  .forEach(([x, z]) => cylinder(feet, 4, foot, mat(0x313244, 0.95), x, foot / 2, z));
+// Rubber feet: one near each corner of every module, clear of the vents.
+const footMat = mat(0x313244, 0.95);
+[[shell, -outerX, outerX, -outerZ, outerZ], [hubModule, hubOuterX, hubInnerX, ...bayZ], [bayModule, stripOuterX, bayInnerX, ...bayZ], [dock, dockOuterX, dockInnerX, ...dockZ]].forEach(([parent, x0, x1, z0, z1]) =>
+  [x0 + 7, x1 - 7].forEach((x) => [z0 + 7, z1 - 7].forEach((z) => registerComp(cylinder(parent, 4, foot, footMat, x, foot / 2, z), 'cradle_feet'))));
 
 // Foam pads under the rear glass, soft bumpers around all four corners, and one on each long edge.
 export const pads = c.pads.map((p) => block(padGroup, padMat, ax(p.x_max_mm), ax(p.x_min_mm), floorTop, rearGlassY, az(p.y_min_mm), az(p.y_max_mm), 'pad'));
@@ -144,12 +193,17 @@ registerComp(vented, 'cradle_vents');
 registerComp(hookGroup, 'board_hooks');
 registerComp(clipGroup, 'cable_clips');
 registerComp(cardHolder, 'card_holder');
-registerComp(feet, 'cradle_feet');
 registerComp(bumperGroup, 'cradle_bumpers');
+[['SENSOR HUB', hubModule, (hubOuterX + hubInnerX) / 2, -14], ['ELECTRONICS', bayModule, bayCentreX, -20]].forEach(([text, parent, x, z]) => label(parent, text, 26, 3.4, x, floorTop + 0.2, z, '#a6adc8'));
+label(dock, 'AUDIO DOCK', 34, 4.4, -215, floorTop + 0.2, -24, '#a6adc8');
+registerComp(hubModule, 'hub_module'); registerComp(bayModule, 'bay_module'); registerComp(dock, 'audio_dock');
 registerComp(shell, 'cradle_shell');
 registerComp(padGroup, 'cradle_pads');
 registerComp(hatch, 'cradle_hatch');
 addAnchor('cradle_shell', group(shell, innerX + wall / 2, wallTop, 20));
+addAnchor('hub_module', group(hubModule, hubOuterX + 14, bayWall, bayZ[1] - 1));
+addAnchor('bay_module', group(bayModule, bayCentreX, bayWall, bayZ[1] - 1));
+addAnchor('audio_dock', group(dock, -240, bayWall, dockZ[0] + 1));
 addAnchor('cradle_pads', pads[2]);
 addAnchor('cradle_hatch', hatch.children[0]);
 

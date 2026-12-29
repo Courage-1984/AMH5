@@ -5,7 +5,7 @@ import { netlist } from './data.js';
 import { VIEW_NAMES } from './camera.js';
 
 const FLAGS = { xray: 'xrayMode', section: 'sectionCut', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hide', ...Object.keys(FLAGS)];
+const OWN = ['rig', 'view', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', ...Object.keys(FLAGS)];
 const validPart = (id) => Object.hasOwn(COMPONENT_DB, id) || netlist.nets.some((n) => `net:${n.name}` === id);
 
 // Reads the address into the state. Unknown values are ignored. Returns whether there were any settings.
@@ -17,6 +17,7 @@ export function readUrl() {
   if ((q.get('hide') ?? '').includes('p')) state.paths.P = false;
   if ((q.get('hide') ?? '').includes('s')) state.paths.S = false;
   if (['one', 'small'].includes(q.get('audio'))) state.audio = `${q.get('audio')}_box`;
+  if (q.get('hub') === 'breadboard') state.hubBuild = 'breadboard';
   if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
   if (validPart(q.get('part') ?? '')) state.selected = q.get('part');
@@ -41,6 +42,7 @@ export function writeUrl() {
     const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
     if (hidden) q.set('hide', hidden.toLowerCase());
     if (state.audio !== DEFAULTS.audio) q.set('audio', state.audio.replace('_box', ''));
+    if (state.hubBuild !== DEFAULTS.hubBuild) q.set('hub', state.hubBuild);
     if (state.labels !== 'off') q.set('labels', state.labels);
     if (state.selected) q.set('part', state.selected);
     if (state.shellOpacity !== 1) q.set('shell', String(state.shellOpacity * 100));

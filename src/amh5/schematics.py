@@ -450,6 +450,7 @@ def _circuit_b() -> str:
     sheet.text(plug - 14, 245, "✕ open", ink=WARN, anchor="end", bold=True)
     sheet.box(1010, 180, 90, 60, "Laptop", "USB port 2")
     sheet.pins |= {"soundcard.USB": (970, 230), "laptop.USB_2": (1010, 230)}
+    sheet.pins |= {"hub.mic": (630, top), "hub.shield": (630, bottom)}
     front = _front_routes(90, top, bottom, plug)
     sheet.routes = {
         "PIEZO+": [[(90, top), (510, top)], *front["+"][1:]],
@@ -618,6 +619,7 @@ def _audio_one_box() -> str:
     )  # fmt: skip
     _phone_plug(sheet, 90, (150, 220, 280))
     _piezo_front(sheet, 130, 380, 500)
+    sheet.pins |= {"hub.inst": (550, 380), "hub.shield": (550, 500)}
     front = _front_routes(130, 380, 500, 620)
     sheet.box(40, 550, 190, 130, "3.5 mm plug", "in the SYNC socket")
     _terminals(sheet, 230, "left", {
@@ -660,31 +662,51 @@ def _audio_small_box() -> str:
     sheet = Sheet(
         f"Audio, small box: {setup.model}",
         "Phone sound on the left channel, sync pulse on the right. The piezo has its own drawing.",
-        980, 580,
+        1120, 580,
     )  # fmt: skip
     _phone_plug(sheet, 90, (150, 220, 290))
-    sheet.resistor("r8", config.PHONE_MIX_OHMS, (380, 150), vertical=False)
-    sheet.resistor("r9", config.PHONE_MIX_OHMS, (380, 220), vertical=False)
+    # The lead's other plug goes into the mixer's socket.
+    sheet.box(300, 90, 70, 240, "Plug")
+    ends = {"tip": (150, "Tip"), "ring": (220, "Ring"), "sleeve": (290, "Sleeve")}
+    for name, (y, _) in ends.items():
+        sheet.pins[f"mixer_plug.{name}"] = (300, y)
+        sheet.shapes.append(f'<circle cx="300" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+    sheet.shapes.append(
+        f'<rect x="376" y="90" width="330" height="240" rx="8" fill="#fbf6ea" stroke="{MUTED}" '
+        f'stroke-width="1.5" stroke-dasharray="7 5"/>'
+    )
+    sheet.text(541, 114, "Mixer box", size=14, anchor="middle", bold=True)
+    for name, (y, text) in ends.items():
+        sheet.pins[f"mixer_in.{name}"] = (440, y)
+        sheet.text(430, y + 5, text, anchor="end", bold=True)
+        sheet.shapes.append(f'<circle cx="440" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+    sheet.pins["mixer.gnd"] = (620, 290)
+    sheet.resistor("r8", config.PHONE_MIX_OHMS, (540, 150), vertical=False)
+    sheet.resistor("r9", config.PHONE_MIX_OHMS, (540, 220), vertical=False)
     sheet.box(40, 350, 190, 120, "3.5 mm plug", "in the SYNC socket")
     _terminals(sheet, 230, "left", {
         "sync_plug.tip": (410, "Tip"), "sync_plug.sleeve": (445, "Sleeve"),
     })  # fmt: skip
-    sheet.box(620, 90, 200, 380, setup.model, "INPUT sockets")
-    _terminals(sheet, 620, "right", {
+    sheet.box(780, 90, 200, 380, setup.model, "INPUT sockets")
+    _terminals(sheet, 780, "right", {
         "uca.left": (185, "Left (white)"), "uca.left_gnd": (290, "Left, outer ring"),
         "uca.right": (410, "Right (red)"), "uca.right_gnd": (445, "Right, outer ring"),
     })  # fmt: skip
-    sheet.box(870, 250, 90, 60, "Laptop", "USB port 3")
-    sheet.pins |= {"uca.USB": (820, 280), "laptop.USB_3": (870, 280)}
+    sheet.box(1015, 250, 90, 60, "Laptop", "USB port 3")
+    sheet.pins |= {"uca.USB": (980, 280), "laptop.USB_3": (1015, 280)}
     sheet.routes = {
-        "PHONE_L": [[(230, 150), (340, 150)]],
-        "PHONE_R": [[(230, 220), (340, 220)]],
-        "PHONE_MIX": [[(420, 150), (500, 150), (500, 220), (420, 220)], [(500, 185), (620, 185)]],
-        "PHONE_GND": [[(230, 290), (620, 290)]],
-        "SYNC_SMALL": [[(230, 410), (620, 410)]],
-        "SYNC_GND_SMALL": [[(230, 445), (620, 445)]],
-        "USB_UCA": [[(820, 280), (870, 280)]],
+        "PHONE_L": [[(230, 150), (300, 150)]],
+        "PHONE_R": [[(230, 220), (300, 220)]],
+        "PHONE_GND": [[(230, 290), (300, 290)]],
+        "MIX_L": [[(440, 150), (500, 150)]],
+        "MIX_R": [[(440, 220), (500, 220)]],
+        "PHONE_MIX": [[(580, 150), (650, 150), (650, 220), (580, 220)], [(650, 185), (780, 185)]],
+        "MIX_GND": [[(440, 290), (780, 290)]],
+        "SYNC_SMALL": [[(230, 410), (780, 410)]],
+        "SYNC_GND_SMALL": [[(230, 445), (780, 445)]],
+        "USB_UCA": [[(980, 280), (1015, 280)]],
     }
+    sheet.text(265, 84, "shielded lead", size=12, anchor="middle")
     sheet.notes(30, 510, [
         "R8 and R9 mix left and right, so both are heard. Never join Tip and Ring directly.",
         "The piezo's sound card runs on its own clock: the physical Start and End taps stay essential.",

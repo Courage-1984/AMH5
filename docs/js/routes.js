@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { state } from './state.js';
 import { esp, pathCBoard } from './bench.js';
-import { mixer } from './audio.js';
 import { controlBoard } from './controls.js';
-import { anchorZ, lanes, usbX } from './cradle.js';
+import { anchorZ, bayFloorY, lanes, usbX } from './cradle.js';
 import { PLUG, hub } from './hub.js';
+import { mixer } from './audio.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -45,11 +45,11 @@ function arch(a, b, height) {
   return new THREE.CubicBezierCurve3(a, V(a.x, top, a.z), V(b.x, top, b.z), b).getPoints(48);
 }
 
-const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(r[2-4]|d[12])\./, pathCBoard], [/^(r[5-7]|r1[45]|sw\d|led1|sync)\./, controlBoard], [/^r[89]\./, mixer]];
+const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(r[2-4]|d[12])\./, pathCBoard], [/^(r[89]|mixer|mixer_in)\./, mixer], [/^(r[5-7]|r1[45]|sw\d|led1|sync)\./, controlBoard]];
 export const boardOf = (end) => BOARDS.find(([pattern]) => pattern.test(end))?.[1] ?? null;
 export const isSensor = (end) => /^(mems|piezo)\./.test(end);
 
-// Heights of the sensor wires inside the cavity, measured from the plug: wires that swap places pass at different levels.
+// Heights of the sensor wires inside the cavity, measured from the wire level there: wires that swap places pass at different levels.
 const CAVITY_LEVEL = { 'mems.SDO': 0, 'mems.VIN': -1.35, 'piezo.ceramic': -1.35, 'piezo.brass': -1.35 };
 // The piezo's wires keep above the no-metal zone in the phone's corner until they are past its edge.
 const pastCorner = (end) => (end === 'piezo.brass' ? 49.1 : 46.5);
@@ -59,7 +59,7 @@ const cavityStart = (end, s, level, z) => (end.startsWith('piezo')
 // Out of the sensor, across the cavity and through the plug to its contact on the hub.
 function throughCavity(end, s, contact) {
   const y = contact.y + PLUG.rise, back = contact.x + PLUG.back, z = contact.z;
-  return [[...cavityStart(end, s, y + (CAVITY_LEVEL[end] ?? 1.35), z), V(back + 1, y, z), V(contact.x + 6, y, z), contact], 5];
+  return [[...cavityStart(end, s, bayFloorY + 7.8 + (CAVITY_LEVEL[end] ?? 1.35), z), V(back + 1, y, z), V(contact.x + 6, y, z), contact], 5];
 }
 // On Path C the piezo's wires pass over the hub to their own board, the brass one above the other.
 function overHub(end, s, pin) {
@@ -114,13 +114,15 @@ function phoneLead(w, a, b, cradled) {
     const x = toBox * (cradled ? (second ? -173 : -193) : (second ? 135 : 155) * -1) + (cradled ? 0 : 10);
     return [[a, V(a.x, y, z), V(x, y, z), V(x, y, b.z), ...end], 8];
   }
-  const corridor = cradled ? -196 : 128;
-  if (w.to.startsWith('r')) return [[a, V(a.x, y, b.z), V(b.x + toBox * 22, y, b.z), V(b.x + toBox * 9, 11, b.z), V(b.x, 11, b.z), b], 5];
-  if (w.from.startsWith('r')) {
-    return [[a, V(a.x, 11, a.z), V(a.x - toBox * 9, 11, a.z), V(a.x - toBox * 22, y, a.z), V(corridor, y, a.z), V(corridor, y, b.z), ...end], 5];
+  if (w.to.startsWith('mixer_plug')) {   // the three conductors stay side by side all the way
+    if (!cradled) return [[a, V(a.x, a.y, b.z), b], 8];
+    const run = 215 + a.x;
+    return [[a, V(a.x, y, run), V(b.x, y, run), V(b.x, y, 116), V(b.x, b.y, 98), b], 8];
   }
-  const z = toBox * 258;   // past the mixer board
-  return [[a, V(a.x, y, z), V(corridor, y, z), V(corridor, y, b.z), ...end], 8];
+  // From the mixer to the small box: over the mixer's low wall.
+  if (cradled) return [[a, V(a.x, b.y, a.z), V(b.x + 10, b.y, b.z), b], 4.2];
+  const over = y > 2 ? 12.5 : 9.5;
+  return [[a, V(a.x, over, a.z), V(a.x, over, -264), V(128, over, -264), V(128, y, -225), V(128, y, b.z), ...end], 5];
 }
 function syncLead(w, a, b, cradled) {
   if (cradled) return [[a, V(a.x - 12, a.y, a.z), V(b.x + 14, b.y, b.z), b], 8];
@@ -128,22 +130,21 @@ function syncLead(w, a, b, cradled) {
   return [[a, V(x, a.y, a.z), V(x, y, a.z + 50), V(x, y, 130), V(170, y, 130), V(170, y, b.z), V(b.x - 12, b.y, b.z), b], 8];
 }
 // The recorded piezo signal leaves the hub over the electronics bay and between the two buttons, where no finger goes.
-// C1 covers its own holes, so its output leaves under the board.
 function piezoOut(w, a, b, cradled) {
-  const ground = w.from === 'd4.anode', toBox = w.to.startsWith('umc');
-  const beside = w.from === 'c1.2' ? [a, V(a.x, a.y - 2.6, a.z), V(hub.position.x - (cradled ? 22.5 : 20.7), a.y - 2.6, a.z)] : [a];
+  const ground = w.from === 'hub.shield', toBox = w.to.startsWith('umc');
   if (cradled) {
     const y = ground === toBox ? 22 : 24.4, z = ground ? 61.2 : 59;
     const out = [V(-135, y, z), V(-166, y, z)];
     if (toBox) out.push(V(-208, y - 11, 50), V(b.x + 12, b.y, b.z)); else out.push(V(b.x, b.y + 9, b.z));
-    return [[...beside, V(-106, y, a.z + (z - a.z) / 2), ...out, b], 5];
+    return [[a, V(-106, y, a.z + (z - a.z) / 2), ...out, b], 5];
   }
   // Round the front of the phone, along the desk.
   const y = levelOf(w.to), x = ground ? -108 : -113, turn = toBox ? 150 : 118;
   const end = toBox ? [V(turn, y, b.z), V(b.x - 12, b.y, b.z)] : [V(turn, y, b.z), V(b.x - 13, b.y + 9, b.z), V(b.x, b.y + 9, b.z)];
-  return [[...(beside.length > 1 ? [...beside, V(hub.position.x - (cradled ? 22.5 : 20.7), 13, a.z + 6)] : [a, V(a.x, 13, a.z)]), V(x, 13, 0), V(x, y, 16), V(x, y, 112), V(turn, y, 112), ...end, b], 4.2];
+  const rise = ground ? 9 : 13;   // the signal passes over the ground's hole
+  return [[a, V(a.x, rise, a.z), V(x, rise, 0), V(x, y, 16), V(x, y, 112), V(turn, y, 112), ...end, b], 4.2];
 }
-const USB_RUN = { cradle: { USB_UMC: -463, USB_AUDIO: -376, USB_UCA: -358 }, bench: { USB_UMC: 435, USB_AUDIO: 275, USB_UCA: 330 } };
+const USB_RUN = { cradle: { USB_UMC: -463, USB_AUDIO: -390, USB_UCA: -372 }, bench: { USB_UMC: 435, USB_AUDIO: 275, USB_UCA: 330 } };
 
 // Points of the wire from pin a to pin b in the current rig, already rounded.
 export function route(w, a, b) {

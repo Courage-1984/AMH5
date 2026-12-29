@@ -751,8 +751,15 @@ class CradleSpec:
     sensor_cavity: Rect = Rect(10.5, 106.5, 68.5, 143.5)
     button_scallop_y_mm: tuple[float, float] = (26.0, 68.0)  # edge x = 78.07
     side_button_scallop_y_mm: tuple[float, float] = (40.0, 65.0)  # edge x = 0
-    hub_width_mm: float = 56.0  # between the phone and the ESP32-S3
-    electronics_bay_width_mm: float = 36.0
+    #: The rig is four separate prints side by side. Each width includes the joint on its
+    #: phone side. Dovetails lock them; a strip of thin foam tape fills each joint, so that a
+    #: press on a button shakes the phone less.
+    joint_mm: float = 1.5
+    hub_width_mm: float = 56.0  # beside the phone
+    electronics_bay_width_mm: float = 36.0  # and the button strip beyond it
+    audio_dock_width_mm: float = 183.0  # small box only
+    side_module_length_mm: float = 118.4
+    audio_dock_length_mm: float = 128.4
     #: Soft corner bumpers follow Apple's corner profile between these two of its points.
     #: They stop the phone sliding any way, and stay clear of the ports.
     corner_bumper_points: tuple[int, int] = (2, 5)
@@ -788,11 +795,16 @@ class CradleSpec:
         return (PHONE.length_mm + margin, PHONE.width_mm + margin)
 
     @property
-    def footprint_mm(self) -> tuple[float, float]:
-        """Overall (length, width) of the printed shell, for the printer's bed."""
+    def modules_mm(self) -> dict[str, tuple[float, float]]:
+        """Outside (length, width) of each printed module, for the printer's bed."""
         length, width = self.bay_outside_mm
-        sides = self.hub_width_mm + self.electronics_bay_width_mm + self.button_shelf_width_mm
-        return (length + self.cable_holder_mm, width + sides)
+        bay = self.electronics_bay_width_mm + self.button_shelf_width_mm
+        return {
+            "phone_cradle": (length + self.cable_holder_mm, width),
+            "sensor_hub": (self.side_module_length_mm, self.hub_width_mm - self.joint_mm),
+            "electronics_bay": (self.side_module_length_mm, bay - self.joint_mm),
+            "audio_dock": (self.audio_dock_length_mm, self.audio_dock_width_mm - self.joint_mm),
+        }
 
     @property
     def height_mm(self) -> float:
@@ -880,24 +892,32 @@ NETLIST: tuple[Net, ...] = (
     Net(
         "PIEZO-",
         "B",
-        ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "trs.sleeve"),
+        ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "hub.shield", "trs.sleeve"),
         "black",
         _SMALL,
     ),
-    Net("MIC", "B", ("c1.2", "trs.tip"), "white", _SMALL),
+    Net("MIC", "B", ("c1.2", "hub.mic", "trs.tip"), "white", _SMALL),
     Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB_2"), "cable", _SMALL),
     # One box: the piezo goes straight to an instrument input. No C1, no sound card.
     Net(
         "PIEZO+_ONE",
         "B",
-        ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode", "umc.in3_tip"),
+        ("piezo.ceramic", "hub_b.1", "r1.1", "d3.anode", "d4.cathode", "hub.inst", "umc.in3_tip"),
         "red",
         _ONE,
     ),
     Net(
         "PIEZO-_ONE",
         "B",
-        ("piezo.brass", "hub_b.2", "r1.2", "d3.cathode", "d4.anode", "umc.in3_sleeve"),
+        (
+            "piezo.brass",
+            "hub_b.2",
+            "r1.2",
+            "d3.cathode",
+            "d4.anode",
+            "hub.shield",
+            "umc.in3_sleeve",
+        ),
         "black",
         _ONE,
     ),
@@ -919,10 +939,14 @@ NETLIST: tuple[Net, ...] = (
         star=True,
     ),
     Net("USB_UMC", "audio", ("umc.USB", "laptop.USB_2"), "cable", _ONE),
-    Net("PHONE_L", "audio", ("phone_plug.tip", "r8.1"), "white", _SMALL),
-    Net("PHONE_R", "audio", ("phone_plug.ring", "r9.1"), "red", _SMALL),
+    # Small box: a 3.5 mm lead with a plug at each end, from the adapter to the mixer's socket.
+    Net("PHONE_L", "audio", ("phone_plug.tip", "mixer_plug.tip"), "white", _SMALL),
+    Net("PHONE_R", "audio", ("phone_plug.ring", "mixer_plug.ring"), "red", _SMALL),
+    Net("PHONE_GND", "audio", ("phone_plug.sleeve", "mixer_plug.sleeve"), "black", _SMALL),
+    Net("MIX_L", "audio", ("mixer_in.tip", "r8.1"), "white", _SMALL),
+    Net("MIX_R", "audio", ("mixer_in.ring", "r9.1"), "red", _SMALL),
     Net("PHONE_MIX", "audio", ("r8.2", "r9.2", "uca.left"), "green", _SMALL),
-    Net("PHONE_GND", "audio", ("phone_plug.sleeve", "uca.left_gnd"), "black", _SMALL),
+    Net("MIX_GND", "audio", ("mixer_in.sleeve", "mixer.gnd", "uca.left_gnd"), "black", _SMALL),
     Net("USB_UCA", "audio", ("uca.USB", "laptop.USB_3"), "cable", _SMALL),
     # Buttons, light and sync pulse. *sync* is the socket on the cradle's bay.
     Net("BTN_SYNC", "sync", ("esp32.J1-5", "r14.1"), "yellow"),
