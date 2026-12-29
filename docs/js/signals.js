@@ -1,0 +1,76 @@
+// Simulated events, sampled at the sensors' true rates. Not capture data.
+// Pure: the same event gives the same samples whatever the frame rate.
+const TAU = Math.PI * 2;
+
+export const DURATION = { click: 0.2, typing: 0.4, sync: 0.15, music: 0.95 };
+
+// A repeatable noise value in ±0.5 for sample *n* of *channel*.
+function noise(n, channel) {
+  const s = Math.sin(n * 12.9898 + channel * 78.233) * 43758.5453;
+  return s - Math.floor(s) - 0.5;
+}
+const decay = (t, rate) => (t < 0 ? 0 : Math.exp(-t * rate));
+
+// [x, y, z] in g and the piezo in arbitrary units, *t* seconds after the event began.
+export function eventAt(type, t, sim) {
+  const click = TAU * sim.click_hz;
+  if (t < 0 || t > DURATION[type]) return [0, 0, 0, 0];
+  if (type === 'click') {
+    const e = decay(t, 24);
+    return [2 * e * Math.sin(click * t), 0, 0.2 * e * Math.sin(click * t), 1.9 * e * Math.sin(click * t)];
+  }
+  if (type === 'sync') {
+    const e = decay(t, 42);
+    return [0.5 * e * Math.sin(TAU * 310 * t), 0.35 * e * Math.sin(TAU * 260 * t), 2.4 * e * Math.sin(TAU * 420 * t), 2.6 * e * Math.sin(TAU * 1400 * t)];
+  }
+  if (type === 'typing') {
+    const hit = t - sim.finger_contact_s, tap = hit - sim.typing_click_delay_s;
+    const strike = decay(hit, 60), e = decay(tap, 30);
+    return [1.8 * e * Math.sin(click * tap), 0, -2.4 * strike * Math.sin(TAU * 90 * hit),
+      2.2 * strike * Math.sin(TAU * 700 * hit) + 1.1 * e * Math.sin(click * tap)];
+  }
+  const e = Math.min(1, t / 0.08, (DURATION.music - t) / 0.15) * (0.7 + 0.3 * Math.sin(TAU * 3 * t));
+  return [1.5 * e * Math.sin(click * t), 0, 0.3 * e * Math.cos(click * t), 1.4 * e * Math.sin(click * t)];
+}
+
+// Fingertip height above the glass during a typing event, in mm.
+export function fingerHeight(t, sim, rest = 30) {
+  const c = sim.finger_contact_s;
+  if (t < 0 || t > c + 0.28) return rest;
+  if (t < c) return rest * (1 - (t / c) ** 2);
+  return t < c + 0.08 ? 0 : rest * ((t - c - 0.08) / 0.2);
+}
+
+export class Recorder {
+  constructor(sim, memsRate, piezoRate) {
+    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null });
+    this.mems = [0, 1, 2].map(() => new Float32Array(Math.round(sim.scope_window_s * memsRate)));
+    this.piezo = new Float32Array(Math.round(sim.scope_window_s * piezoRate));
+    this.memsCount = 0; this.piezoCount = 0;   // samples taken so far; the buffers are rings
+  }
+  start(type) { this.event = { type, start: this.time }; }
+  get age() { return this.event ? this.time - this.event.start : Infinity; }
+  step(dt, onDesk = false) {
+    this.time += dt;
+    const { sim, event } = this;
+    const at = (t) => (event ? eventAt(event.type, t - event.start, sim) : [0, 0, 0, 0]);
+    const active = (t) => onDesk && event && t >= event.start && t - event.start < DURATION[event.type];
+    for (const end = Math.floor(this.time * this.memsRate + 1e-6); this.memsCount < end; this.memsCount++) {
+      const n = this.memsCount, t = n / this.memsRate, i = n % this.mems[0].length, s = at(t), rattle = active(t);
+      this.mems[0][i] = s[0] * (rattle ? 0.55 : 1) + 0.015 * noise(n, 0);
+      this.mems[1][i] = s[1] + 0.015 * noise(n, 1);
+      this.mems[2][i] = s[2] + (rattle ? 1.4 : 0.015) * noise(n, 2);
+    }
+    for (const end = Math.floor(this.time * this.piezoRate + 1e-6); this.piezoCount < end; this.piezoCount++) {
+      const n = this.piezoCount, t = n / this.piezoRate;
+      this.piezo[n % this.piezo.length] = at(t)[3] + (active(t) ? 1.8 : 0.02) * noise(n, 3);
+    }
+    if (event && this.age > DURATION[event.type]) this.event = null;
+  }
+  peak() {
+    const [x, y, z] = this.mems;
+    let best = 0;
+    for (let i = 0; i < x.length; i++) best = Math.max(best, Math.hypot(x[i], y[i], z[i]));
+    return best;
+  }
+}

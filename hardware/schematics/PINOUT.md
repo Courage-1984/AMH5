@@ -10,7 +10,7 @@ Authoritative wiring for the three sensor paths. Mirrors `src/amh5/config.py` an
 ## Path A — ESP32-S3 → 3-axis MEMS (SPI2)
 
 ```text
-ESP32-S3            Wire       MEMS breakout (LIS3DH / ADXL345)
+ESP32-S3            Wire       MEMS breakout (ADXL345 / LIS3DH)
 --------            ----       --------------------------------
 3V3        ───────  red    ──► 3V3 / VIN     (3.3 V ONLY — never 5 V)
 GND        ───────  black  ──► GND
@@ -69,6 +69,9 @@ Piezo(−) ─┴────────────────────┴
 - There is deliberately no R1. A further 1 MΩ across the piezo sits in parallel
   with R3 and pulls the bias down to 1.10 V; R2/R3 already discharge the piezo.
 - R4 (10 kΩ) is series pin protection.
+- Board pins: 3V3 from **J1-2**, GND from **J3-1**, GPIO 4 is **J1-4**. The MEMS already
+  uses J1-1 and J1-22, and a breadboard leaves one free hole beside each pin.
+- Never connect Path B and Path C to the same piezo at once.
 - D1/D2 (dual **1N5819** Schottky) clamp spikes to −0.3…+3.6 V — preferred over a
   leaky 3.3 V Zener. Piezos can emit 20–50 V spikes if tapped/dropped.
 

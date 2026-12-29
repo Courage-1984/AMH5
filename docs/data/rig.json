@@ -288,7 +288,7 @@
   ],
   "parts": {
     "esp32": {
-      "name": "ESP32-S3-DevKitC-1",
+      "name": "ESP32-S3-N16R8 dev board, two USB-C",
       "size_mm": [
         62.74,
         25.4,
@@ -296,7 +296,7 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "Header rows 22.86 apart"
+      "notes": "Size and 22.86 header row spacing are Espressif's DevKitC-1. Clones vary: measure the board in hand."
     },
     "breadboard": {
       "name": "830-point breadboard",
@@ -391,6 +391,13 @@
       "mass_g": null,
       "measured": false,
       "notes": ""
+    },
+    "perfboard": {
+      "name": "Perfboard, 2.54 pitch",
+      "size_mm": null,
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
     }
   },
   "breadboard_pitch_mm": 2.54,
@@ -438,11 +445,50 @@
       15.0,
       25.0
     ],
+    "pads": [
+      {
+        "x_min_mm": 39.0,
+        "y_min_mm": 3.0,
+        "x_max_mm": 73.0,
+        "y_max_mm": 9.0
+      },
+      {
+        "x_min_mm": 71.0,
+        "y_min_mm": 26.0,
+        "x_max_mm": 76.5,
+        "y_max_mm": 96.0
+      },
+      {
+        "x_min_mm": 1.5,
+        "y_min_mm": 48.0,
+        "x_max_mm": 7.0,
+        "y_max_mm": 96.0
+      },
+      {
+        "x_min_mm": 3.0,
+        "y_min_mm": 150.0,
+        "x_max_mm": 24.0,
+        "y_max_mm": 157.0
+      },
+      {
+        "x_min_mm": 54.0,
+        "y_min_mm": 150.0,
+        "x_max_mm": 75.0,
+        "y_max_mm": 157.0
+      }
+    ],
     "bay_outside_mm": [
       176.84,
       94.07
     ],
     "height_mm": 25.8
+  },
+  "mount_layer_mm": 1.0,
+  "simulation": {
+    "click_hz": 150.0,
+    "finger_contact_s": 0.12,
+    "typing_click_delay_s": 0.06,
+    "scope_window_s": 0.5
   },
   "sensors": {
     "LIS3DH": {
@@ -470,7 +516,7 @@
       "mode": "ACCEL_FCHOICE_B = 1 (DLPF bypassed)"
     }
   },
-  "default_sensor": "LIS3DH",
+  "default_sensor": "ADXL345",
   "esp32_pins": {
     "cs": 10,
     "mosi": 11,

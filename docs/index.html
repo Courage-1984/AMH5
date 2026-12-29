@@ -202,6 +202,9 @@
     .sim-controls-row { display: flex; flex-wrap: wrap; gap: 4px; }
     .sim-controls-row button.btn { flex: 1 1 auto; justify-content: center; }
 
+    #clearance { font-family: var(--font-mono); font-size: 10.5px; color: var(--green); }
+    #clearance.bad { color: var(--red); }
+
     .sim-note { font-size: 10.5px; color: var(--subtext); }
 
     .scope-box { background: var(--crust); border: 1px solid var(--surface0); border-radius: var(--radius-sm); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
@@ -223,7 +226,7 @@
     #shortcut-bar a { color: var(--blue); text-decoration: none; pointer-events: auto; }
     #shortcut-bar a:hover { text-decoration: underline; }
 
-    @media (max-width: 1400px) { #mode-banner .mode-caption { display: none; } }
+    @media (max-width: 1750px) { #mode-banner .mode-caption { display: none; } }
     @media (max-width: 880px) {
       #inspector-panel { width: 240px; max-height: 36vh; top: 128px; }
       #sim-panel { width: calc(100vw - 20px); }
@@ -274,8 +277,10 @@
   <!-- Mounting Mode Switcher + View toggles -->
   <div id="mode-banner" class="hud-panel">
     <span class="group-label">Mount</span>
-    <button class="btn active-green" id="btn-mode1">Mode 1 · Face-Down Foam</button>
-    <span class="mode-caption" id="mode-caption"><b>Mode 1:</b> screen-down on microfibre over 25 mm foam — Audio / Video / Apple Music Haptics.</span>
+    <button class="btn" id="btn-cradle" title="Shortcut: M cycles the rigs">Printed Cradle</button>
+    <button class="btn" id="btn-foam">Mode 1 · Foam</button>
+    <button class="btn" id="btn-desk">Desk (Bad)</button>
+    <span class="mode-caption" id="mode-caption"></span>
     <div class="toolbar-group" style="margin-left:auto;">
       <div class="slider-wrap" title="Exploded View (Shortcut: E)">
         <span class="group-label">Explode</span>
@@ -284,6 +289,9 @@
       </div>
       <button class="btn active" id="btn-labels" title="Shortcut: L">Callouts</button>
       <button class="btn" id="btn-xray">X-Ray Phone</button>
+      <button class="btn cradle-only" id="btn-shell">Shell 100%</button>
+      <button class="btn cradle-only" id="btn-section">Section</button>
+      <button class="btn" id="btn-keepouts" title="Apple's zones: red no metal, purple no magnets">Keep-Outs</button>
       <button class="btn" id="btn-pathc">Path C Circuit</button>
     </div>
   </div>
@@ -298,7 +306,7 @@
     <div>
       <div class="comp-section-label">Plain-English Role</div>
       <div class="comp-text" id="insp-role">
-        Orbit, zoom, or click any sensor, wire, resistor, capacitor, diode or board on the bench to inspect its exact wiring, specification and safety notes. Use the foam button in the simulator to compare foam with a bare desk.
+        Orbit, zoom, or click any sensor, wire, resistor, capacitor, diode or board on the bench to inspect its exact wiring, specification and safety notes. Use the Mount buttons to compare the rigs.
       </div>
     </div>
     <div>
@@ -310,23 +318,23 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     <div class="comp-safety" id="insp-safety">
       <strong>Safety First:</strong> 3.3 V ONLY for the MEMS breakout &amp; ESP32-S3. Never wire a bare piezo straight to an ESP32 ADC pin without the dual 1N5819 Schottky clamp.
     </div>
+    <div id="clearance" hidden></div>
   </div>
 
   <!-- Bottom-Right Haptic Simulator & Simulated Oscilloscope -->
   <div id="sim-panel" class="hud-panel">
     <div class="panel-header">
       <span class="panel-title">Simulated Haptics &amp; Scope</span>
-      <button class="btn active-green" id="btn-foam" title="Compare foam isolation vs direct on desk (Shortcut: M)">Foam ON</button>
     </div>
 
     <div class="sim-controls-row">
       <button class="btn" id="btn-click" title="Shortcut: Space">Taptic Click (X)</button>
-      <button class="btn" id="btn-typing" disabled aria-describedby="typing-note">Typing Tap (Z→X)</button>
+      <button class="btn" id="btn-typing" title="Shortcut: G" aria-describedby="typing-note">Typing Tap (Z→X)</button>
       <button class="btn" id="btn-sync" title="Shortcut: T">Start/End Sync Tap</button>
       <button class="btn" id="btn-music" title="Shortcut: B">Music Haptics Burst</button>
     </div>
 
-    <div class="sim-note" id="typing-note">Typing Tap needs the screen-up cradle, which is not modelled yet.</div>
+    <div class="sim-note" id="typing-note"></div>
 
     <div class="scope-box">
       <div class="scope-header">
@@ -354,7 +362,7 @@ Path C: 2x1 MΩ bias + 10 kΩ + dual 1N5819 -> GPIO 4</div>
     <span><kbd>Space</kbd> Taptic</span>
     <span><kbd>T</kbd> Sync</span>
     <span><kbd>B</kbd> Music</span>
-    <span><kbd>M</kbd> Foam / desk</span>
+    <span><kbd>M</kbd> Rig</span>
     <span><kbd>E</kbd> Explode</span>
     <span><a href="https://github.com/Courage-1984/AMH5" target="_blank" rel="noopener">GitHub ↗</a></span>
   </div>

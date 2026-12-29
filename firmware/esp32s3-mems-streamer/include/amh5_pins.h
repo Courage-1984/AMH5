@@ -25,7 +25,7 @@
 #define AMH5_PIN_MISO 13 /* master in  / SDO / SA0 */
 
 /* ---- Sample-rate presets (output data rate, Hz) ---- */
-/* LIS3DH: 1.344 kHz in 12-bit High-Resolution mode (AMH5 default).           */
+/* LIS3DH: 1.344 kHz in 12-bit High-Resolution mode (fallback sensor).      */
 /* High-Resolution bandwidth is only ODR/9 (~149 Hz), inside the haptic band.  */
 /* Do NOT use the 5.376 kHz 8-bit Low-Power mode for ML-grade data.           */
 #define AMH5_ODR_LIS3DH_HZ 1344

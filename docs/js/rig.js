@@ -1,62 +1,80 @@
-// What the phone rests on: foam and cloth, or the bare desk.
+// Where everything sits in each rig: printed cradle, foam (Mode 1) or bare desk.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FOAM_MM } from './components.js';
-import { MM } from './units.js';
 import { state } from './state.js';
-import { scene } from './stage.js';
+import { PD, PL, PW, world } from './units.js';
+import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addCallout, registerComp } from './registry.js';
-import { DESK_TOP } from './bench.js';
-import { PD, PL, PW, phoneAssembly } from './phone.js';
+import { adapterSocket, breadboard, esp, pathBBoard, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
+import { bayCentreX, bayFloorY, cradle, cradlePhoneY, espSeat, padGroup } from './cradle.js';
+import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
 
-const rigGroup = new THREE.Group();   // foam and cloth
-scene.add(rigGroup);
-const foamMat = new THREE.MeshStandardMaterial({ map: createFoamTexture(), roughness: 0.96, metalness: 0.02 });
-const clothMat = new THREE.MeshStandardMaterial({ color: 0x74c7ec, roughness: 0.9, metalness: 0.0 });
-
-const FOAM_H = FOAM_MM * MM;
-// Single foam block + microfibre cloth
-export const foam1 = new THREE.Mesh(new RoundedBoxGeometry(PW + 2.0, FOAM_H, PL + 2.0, 3, 0.2), foamMat);
-foam1.position.set(0, DESK_TOP + FOAM_H / 2, 0);
+const CLOTH = 0.8;
+const foamGroup = group(world);
+export const foam1 = rounded(foamGroup, PW + 30, FOAM_MM, PL + 30, 3, mat(0xffffff, 0.96, 0.02, { map: createFoamTexture() }), 0, FOAM_MM / 2, 0);
 registerComp(foam1, 'foam');
-export const cloth = new THREE.Mesh(new THREE.BoxGeometry(PW + 1.2, 0.06, PL + 1.2), clothMat);
-cloth.position.set(0, DESK_TOP + FOAM_H + 0.03, 0);
-export const clothRestY = cloth.position.y;
+export const cloth = box(foamGroup, PW + 18, CLOTH, PL + 18, mat(0x74c7ec, 0.9), 0, FOAM_MM + CLOTH / 2, 0);
 registerComp(cloth, 'cloth');
-addCallout('foam', `${FOAM_MM} mm Open-Cell Foam`, 'mech', foam1, new THREE.Vector3(-PW - 0.5, 0.2, 3.5));
+addCallout('foam', `${FOAM_MM} mm open-cell foam`, 'mech', foam1, 45, 14, 70);
 
-rigGroup.add(foam1, cloth);
-
-// Typing finger: hidden until the screen-up cradle rig exists to type on.
-export const fingerGroup = new THREE.Group();
-scene.add(fingerGroup);
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c6a0, roughness: 0.6 });
-const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.15, 8, 16), skinMat);
-finger.rotation.x = Math.PI * 0.12;
-fingerGroup.add(finger);
-fingerGroup.visible = false;
-
-// The split-foam cradle (Mode 2) is hidden: a printed screen-up cradle replaces it.
-export const baseLayout = new THREE.Vector3();   // resting phone position for the current rig
-
-export function applyLayout() {
-  // Both rigs hold the phone screen-down with the sensors on top, so the
-  // comparison changes one thing only: whether there is foam underneath.
-  rigGroup.visible = state.foamEnabled;
-  phoneAssembly.rotation.set(Math.PI, 0, 0);
-  baseLayout.set(0, DESK_TOP + PD / 2 + (state.foamEnabled ? FOAM_H + 0.06 : 0.02), 0);
-  phoneAssembly.position.copy(baseLayout);
-  updateModeUI();
+// Typing finger. The group's origin is the fingertip, so it can never pass the glass.
+export const fingerGroup = group(phoneAssembly);
+const fingerTilt = group(fingerGroup, 0, 7, 0);
+fingerTilt.rotation.x = 0.5;
+add(fingerTilt, new THREE.CapsuleGeometry(7, 45, 8, 20), mat(0xf2c6a0, 0.6), 0, 22.5, 0);
+export function setFingerHeight(mm) {
+  fingerGroup.position.copy(keyPoint);
+  fingerGroup.position.y += mm;
 }
 
-function updateModeUI() {
-  const btn = document.getElementById('btn-foam');
-  btn.textContent = state.foamEnabled ? `Foam ON (${FOAM_MM} mm)` : 'Direct on Desk (Bad)';
-  btn.classList.toggle('active-green', state.foamEnabled);
-  btn.classList.toggle('active-red', !state.foamEnabled);
-  document.getElementById('btn-mode1').classList.toggle('active-green', state.foamEnabled);
-  document.getElementById('mode-caption').innerHTML = state.foamEnabled
-    ? `<b>Mode 1:</b> screen-down on microfibre over ${FOAM_MM} mm foam — Audio / Video / Apple Music Haptics.`
-    : '<b>Direct on Desk (Bad):</b> same phone and sensors, foam removed — desk chatter and damping corrupt the trace. Comparison only.';
+// Positions are [x, y, z] in mm, turns are about the vertical axis.
+// On the breadboard, ESP32 pin 1 lands in a row, so every other pin does too.
+const BREADBOARD = [-150, 0, -61.2];
+const bench = {
+  esp: [BREADBOARD[0], 11.8, BREADBOARD[2] + rowZ(53) - 24.67],
+  boardB: [100, 0, -45], boardBTurn: Math.PI / 2,
+  boardC: [-90, 0, 24], boardCTurn: -Math.PI / 2,
+  soundcard: [190, 0, -43], soundcardTurn: 0, audioSide: 1,
+  socket: [25, 0, -145], socketTurn: Math.PI
+};
+const inBay = [bayCentreX, bayFloorY, 69];
+const LAYOUTS = {
+  cradle: {
+    phoneY: cradlePhoneY, flip: 0, phoneLift: 60,
+    esp: [espSeat.x, espSeat.y, espSeat.z],
+    boardB: inBay, boardBTurn: -Math.PI / 2, boardC: inBay, boardCTurn: -Math.PI / 2,
+    soundcard: [-165, 0, 69], soundcardTurn: Math.PI, audioSide: -1,
+    socket: [20, 0, 150], socketTurn: 0
+  },
+  foam: { ...bench, phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
+  desk: { ...bench, phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
+};
+const SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
+
+export function applyLayout() {
+  const L = LAYOUTS[state.rig], cradled = state.rig === 'cradle';
+  cradle.visible = cradled;
+  breadboard.visible = !cradled;
+  breadboard.position.set(...BREADBOARD);
+  foamGroup.visible = state.rig === 'foam';
+  esp.position.set(...L.esp); esp.rotation.y = Math.PI;   // USB sockets towards the laptop
+  seatEspPins(!cradled);
+  pathBBoard.position.set(...L.boardB); pathBBoard.rotation.y = L.boardBTurn;
+  pathCBoard.position.set(...L.boardC); pathCBoard.rotation.y = L.boardCTurn;
+  soundcard.position.set(...L.soundcard); soundcard.rotation.y = L.soundcardTurn;
+  setAudioPortSide(L.audioSide);
+  adapterSocket.position.set(...L.socket); adapterSocket.rotation.y = L.socketTurn;
+  phoneAssembly.rotation.x = L.flip;
+  setFingerHeight(30);
+  placeMovingParts({ x: 0, y: 0, z: 0 });
+}
+
+// Exploded view and vibration, applied every frame.
+export function placeMovingParts(shake) {
+  const L = LAYOUTS[state.rig], e = state.explodeCurrent;
+  phoneAssembly.position.set(shake.x, L.phoneY + e * L.phoneLift + shake.y, shake.z);
+  sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
+  padGroup.position.y = e * PAD_LIFT;
+  cloth.position.y = FOAM_MM + CLOTH / 2 + e * CLOTH_LIFT;
 }

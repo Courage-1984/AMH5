@@ -129,3 +129,16 @@ def test_no_net_touches_a_hazard_pin() -> None:
 def test_net_names_are_unique() -> None:
     names = [net.name for net in NETLIST]
     assert len(names) == len(set(names))
+
+
+def test_no_two_wires_share_a_header_pin() -> None:
+    used = [end for net in NETLIST for end in net.ends if end.startswith("esp32.J")]
+    assert len(used) == len(set(used))
+
+
+def test_cradle_pads_support_only_the_perimeter() -> None:
+    for pad in CRADLE.pads:
+        assert clearance_mm(pad, PHONE.camera_plateau) > 0
+        assert clearance_mm(pad, CRADLE.sensor_cavity) > 0
+        assert 0 < pad.x_min_mm < pad.x_max_mm < PHONE.width_mm
+        assert 0 < pad.y_min_mm < pad.y_max_mm < PHONE.length_mm

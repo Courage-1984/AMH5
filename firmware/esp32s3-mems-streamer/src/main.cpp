@@ -79,7 +79,7 @@ void loop() {
   readSensor(ax, ay, az);
   sendFrame(ax, ay, az);
 
-  /* Pace to the LIS3DH default ODR. Replace with an interrupt/DRDY-driven read
+  /* Pace to the ADXL345 default ODR. Replace with an interrupt/DRDY-driven read
    * for jitter-free timing in production. */
-  delayMicroseconds(1000000UL / AMH5_ODR_LIS3DH_HZ);
+  delayMicroseconds(1000000UL / AMH5_ODR_ADXL345_HZ);
 }

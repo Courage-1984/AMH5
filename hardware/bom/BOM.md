@@ -7,15 +7,15 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
 | Target device | Bare iPhone 14 Plus (no case) | 1 | 160.8 × 78.1 × 7.80 mm, 203 g, Lightning. |
-| MCU | ESP32-S3 Dev Board | 1 | Native USB-CDC port; 3.3 V logic. |
+| MCU | ESP32-S3-N16R8 dev board, two USB-C | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. |
 | Capture host | Windows laptop/PC | 1 | Dual-stream logger; RTX 4080 for Phase 2. |
 
 ## Path A — digital MEMS (choose one sensor)
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | 1 | AMH5 default. Bandwidth only ~149 Hz. No 8-bit low-power. |
-| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | alt | Preferred for ground truth: 1.6 kHz bandwidth. |
+| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | 1 | AMH5 default, for ground truth: 1.6 kHz bandwidth. |
+| LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | alt | Fallback. Bandwidth only ~149 Hz. No 8-bit low-power. |
 | MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | alt | Alternative; DLPF bypassed. |
 | Silicone hook-up wire | 28–30 AWG stranded, ~15 cm | 6 | Slack, flexible — zero cable tug on the phone. |
 

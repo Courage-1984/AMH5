@@ -1,128 +1,91 @@
-// Simulated haptic events and the oscilloscope that draws them. Not real capture data.
-import * as THREE from 'three';
+// Runs the simulated events and draws the oscilloscope. Not real capture data.
+import { rig } from './data.js';
 import { state } from './state.js';
+import { Recorder, fingerHeight } from './signals.js';
 import { laptopScreenCtx, laptopScreenTex } from './textures.js';
 import { lraMat } from './phone.js';
+import { fingerGroup, setFingerHeight } from './rig.js';
 
-const memsCanvas = document.getElementById('mems-scope'); const memsCtx = memsCanvas.getContext('2d');
-const piezoCanvas = document.getElementById('piezo-scope'); const piezoCtx = piezoCanvas.getContext('2d');
-const memsReadout = document.getElementById('mems-readout');
-const piezoReadout = document.getElementById('piezo-readout');
+const sim = rig.simulation;
+export const recorder = new Recorder(sim, rig.sensors[rig.default_sensor].odr_hz, rig.piezo_audio.sample_rate_hz);
+const memsCanvas = document.getElementById('mems-scope'), piezoCanvas = document.getElementById('piezo-scope');
+const memsReadout = document.getElementById('mems-readout'), piezoReadout = document.getElementById('piezo-readout');
 
-const BUF_LEN = 230;
-const bufX = new Float32Array(BUF_LEN);   // lateral Taptic (device X)
-const bufY = new Float32Array(BUF_LEN);   // device Y (length)
-const bufZ = new Float32Array(BUF_LEN);   // finger strike / normal (device Z)
-const bufPiezo = new Float32Array(BUF_LEN);
-
+const READOUT = {
+  sync: 'SYNC TAP | broadband', click: `${sim.click_hz} Hz | Taptic click (X)`,
+  typing: 'Typing: Z strike → X click', music: `~${sim.click_hz} Hz | Music Haptics burst`
+};
 export function triggerPulse(type) {
-  if (type === 'typing' && document.getElementById('btn-typing').disabled) return;   // the note beside the button says why
-  state.activePulse = { type, age: 0 };
-  state.peakGDisplay = 0;
-  if (type === 'sync') piezoReadout.textContent = 'SYNC TAP | broadband';
-  else if (type === 'click') piezoReadout.textContent = '150 Hz | Taptic click (X)';
-  else if (type === 'typing') { piezoReadout.textContent = 'Typing: Z strike → X click'; triggerFinger(); }
-  else if (type === 'music') piezoReadout.textContent = '~150 Hz | Music Haptics burst';
+  if (type === 'typing' && state.rig !== 'cradle') return;   // the note beside the button says why
+  recorder.start(type);
+  piezoReadout.textContent = READOUT[type];
 }
-function triggerFinger() { state.fingerAnim = { age: 0 }; }
+['click', 'typing', 'sync', 'music'].forEach((type) =>
+  document.getElementById(`btn-${type}`).addEventListener('click', () => triggerPulse(type)));
 
-document.getElementById('btn-click').addEventListener('click', () => triggerPulse('click'));
-document.getElementById('btn-typing').addEventListener('click', () => triggerPulse('typing'));
-document.getElementById('btn-sync').addEventListener('click', () => triggerPulse('sync'));
-document.getElementById('btn-music').addEventListener('click', () => triggerPulse('music'));
+// Advance the simulation; returns the phone's visible shake in mm. The shake is slowed
+// down on purpose: a 150 Hz movement cannot be seen at screen refresh rates.
+export function stepSimulation(dt) {
+  const wasActive = recorder.event !== null;
+  recorder.step(dt, state.rig === 'desk');
+  const { event } = recorder;
+  if (wasActive && !event) piezoReadout.textContent = 'Idle';
+  setFingerHeight(event?.type === 'typing' ? fingerHeight(recorder.age, sim) : 30);
+  fingerGroup.visible = event?.type === 'typing';
+  lraMat.emissiveIntensity = event ? 1.6 : 0.8;
+  if (!event) return { x: 0, y: 0, z: 0 };
+  const contact = event.type === 'typing' ? sim.finger_contact_s : 0;
+  const t = recorder.age - contact;
+  const level = t < 0 ? 0 : event.type === 'music' ? 1 : Math.exp(-t * 14);
+  const swing = 0.7 * level * Math.sin(t * 90);
+  return { x: event.type === 'sync' ? 0 : swing, y: event.type === 'click' || event.type === 'music' ? 0 : swing * 0.5, z: 0 };
+}
+export const isActive = () => recorder.event !== null;
 
-export function stepHapticPhysics(dt) {
-  const wasActive = state.activePulse !== null;
-  let ax = 0, ay = 0, az = 0, pz = 0;   // ax = lateral X, az = normal/strike Z
-  const noiseFloor = 0.015;
-
-  if (state.activePulse) {
-    state.activePulse.age += dt;
-    const t = state.activePulse.age;
-    if (state.activePulse.type === 'sync') {
-      if (t < 0.14) { const env = Math.exp(-t * 42); az = env * 2.4 * Math.sin(t * 240); ax = env * 0.5 * Math.cos(t * 180); ay = env * 0.35 * Math.sin(t * 160); pz = env * 2.8 * Math.sin(t * 420); }
-      else state.activePulse = null;
-    } else if (state.activePulse.type === 'click') {
-      if (t < 0.22) { const env = Math.exp(-t * 24); ax = env * 2.0 * Math.sin(2 * Math.PI * 150 * t * 0.12); az = env * 0.2 * Math.sin(2 * Math.PI * 150 * t * 0.12); pz = env * 1.9 * Math.sin(2 * Math.PI * 150 * t * 0.22); }
-      else state.activePulse = null;
-    } else if (state.activePulse.type === 'typing') {
-      // First a downward Z-axis finger strike, then (~60 ms later) a lateral X Taptic click.
-      if (t < 0.5) {
-        const strike = t < 0.12 ? Math.exp(-t * 46) : 0;
-        az = strike * 2.6 * Math.sin(t * 300);
-        pz = strike * 2.2 * Math.sin(t * 500);
-        const tx = t - 0.06;
-        if (tx > 0) { const env = Math.exp(-tx * 26); ax = env * 1.9 * Math.sin(2 * Math.PI * 150 * tx * 0.12); pz += env * 1.1 * Math.sin(2 * Math.PI * 150 * tx * 0.22); }
-      } else state.activePulse = null;
-    } else if (state.activePulse.type === 'music') {
-      if (t < 0.95) {
-        const env = t < 0.08 ? t / 0.08 : (t > 0.8 ? (0.95 - t) / 0.15 : 1.0);
-        const mod = 0.7 + 0.3 * Math.sin(t * 18);
-        ax = env * mod * 1.5 * Math.sin(2 * Math.PI * 150 * t * 0.12);
-        az = env * 0.3 * Math.cos(2 * Math.PI * 150 * t * 0.12);
-        pz = env * mod * 1.4 * Math.sin(2 * Math.PI * 150 * t * 0.24);
-      } else state.activePulse = null;
+// Draw a ring buffer as one min–max bar per pixel column, so no peak is lost.
+function trace(ctx, ring, count, colour, range) {
+  const { width, height } = ctx.canvas, n = ring.length, mid = height / 2, scale = (height * 0.45) / range;
+  ctx.fillStyle = colour;
+  for (let px = 0; px < width; px++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = Math.floor((px * n) / width), end = Math.max(i + 1, Math.floor(((px + 1) * n) / width) + 1); i < end && i < n; i++) {
+      const v = ring[(count + i) % n];   // the oldest sample is at the write position
+      if (v < lo) lo = v; if (v > hi) hi = v;
     }
-
-    // Desk damping & chatter when foam is OFF.
-    if (!state.foamEnabled && state.activePulse) {
-      ax *= 0.55;
-      az += (Math.random() - 0.5) * 1.45;
-      pz += (Math.random() - 0.5) * 1.9;
-    }
+    ctx.fillRect(px, mid - hi * scale, 1, Math.max(1.2, (hi - lo) * scale));
   }
-
-  if (wasActive && !state.activePulse) piezoReadout.textContent = 'Idle';
-
-  ax += (Math.random() - 0.5) * noiseFloor;
-  ay += (Math.random() - 0.5) * noiseFloor;
-  az += (Math.random() - 0.5) * noiseFloor;
-  pz += (Math.random() - 0.5) * noiseFloor * 1.2;
-
-  bufX.copyWithin(0, 1); bufX[BUF_LEN - 1] = ax;
-  bufY.copyWithin(0, 1); bufY[BUF_LEN - 1] = ay;
-  bufZ.copyWithin(0, 1); bufZ[BUF_LEN - 1] = az;
-  bufPiezo.copyWithin(0, 1); bufPiezo[BUF_LEN - 1] = pz;
-
-  const mag = Math.hypot(ax, ay, az);
-  state.peakGDisplay = mag > state.peakGDisplay ? mag : Math.max(0, state.peakGDisplay - dt * 0.9);
-  memsReadout.textContent = `Peak: ${state.peakGDisplay.toFixed(2)} g`;
-
-  // Micro-vibration on the phone assembly: lateral X in world X, strike in world Y.
-  vibBase.set(ax * 0.085, az * 0.05, ay * 0.06);
-
-  lraMat.emissiveIntensity = state.activePulse ? 1.6 : 0.8;
 }
-export const vibBase = new THREE.Vector3();
+function axes(ctx, range, unit) {
+  const { width, height } = ctx.canvas;
+  ctx.fillStyle = '#0b0b12'; ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(69, 71, 90, 0.5)';
+  for (let i = 1; i < 5; i++) ctx.fillRect((i * width) / 5, 0, 1, height);
+  ctx.fillRect(0, height / 2, width, 1);
+  ctx.fillStyle = '#7f849c'; ctx.font = '9px monospace';
+  ctx.textAlign = 'left'; ctx.fillText(`±${range}${unit}`, 3, 9);
+  ctx.textAlign = 'right'; ctx.fillText(`${(sim.scope_window_s * 1000) / 5} ms/div`, width - 3, 9);
+  ctx.textAlign = 'left';
+}
 
+const memsCtx = memsCanvas.getContext('2d'), piezoCtx = piezoCanvas.getContext('2d');
+const RIG_LABEL = { cradle: 'CRADLE', foam: 'MODE 1', desk: 'DESK: BAD' };
 export function drawScopes() {
-  const w = memsCanvas.width, h = memsCanvas.height;
-  memsCtx.fillStyle = '#0b0b12'; memsCtx.fillRect(0, 0, w, h);
-  memsCtx.strokeStyle = 'rgba(69, 71, 90, 0.35)'; memsCtx.beginPath(); memsCtx.moveTo(0, h / 2); memsCtx.lineTo(w, h / 2); memsCtx.stroke();
-  const plot = (ctx, buf, col, cw, ch, lw = 1.5) => {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-    for (let i = 0; i < BUF_LEN; i++) { const x = (i / (BUF_LEN - 1)) * cw; const y = ch / 2 - (buf[i] / 2.8) * (ch * 0.44); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-  };
-  plot(memsCtx, bufY, '#6c7086', w, h, 1);     // Y faint
-  plot(memsCtx, bufZ, '#89b4fa', w, h);        // Z strike
-  plot(memsCtx, bufX, '#f38ba8', w, h);        // X lateral Taptic (emphasis)
+  const [x, y, z] = recorder.mems;
+  axes(memsCtx, 3, ' g');
+  trace(memsCtx, y, recorder.memsCount, '#6c7086', 3);
+  trace(memsCtx, z, recorder.memsCount, '#89b4fa', 3);
+  trace(memsCtx, x, recorder.memsCount, '#f38ba8', 3);
+  axes(piezoCtx, 3, ' a.u.');
+  trace(piezoCtx, recorder.piezo, recorder.piezoCount, '#fab387', 3);
+  memsReadout.textContent = `Peak: ${recorder.peak().toFixed(2)} g`;
 
-  const pw = piezoCanvas.width, ph = piezoCanvas.height;
-  piezoCtx.fillStyle = '#0b0b12'; piezoCtx.fillRect(0, 0, pw, ph);
-  piezoCtx.strokeStyle = 'rgba(69, 71, 90, 0.35)'; piezoCtx.beginPath(); piezoCtx.moveTo(0, ph / 2); piezoCtx.lineTo(pw, ph / 2); piezoCtx.stroke();
-  piezoCtx.strokeStyle = '#fab387'; piezoCtx.lineWidth = 1.5; piezoCtx.beginPath();
-  for (let i = 0; i < BUF_LEN; i++) { const x = (i / (BUF_LEN - 1)) * pw; const y = ph / 2 - (bufPiezo[i] / 3.0) * (ph * 0.44); if (i === 0) piezoCtx.moveTo(x, y); else piezoCtx.lineTo(x, y); }
-  piezoCtx.stroke();
-
-  // Mirror onto the 3D laptop screen.
   const lx = laptopScreenCtx;
   lx.fillStyle = '#11111b'; lx.fillRect(0, 0, 512, 320);
   lx.fillStyle = '#181825'; lx.fillRect(0, 0, 512, 34);
   lx.fillStyle = '#cdd6f4'; lx.font = 'bold 14px monospace';
   lx.fillText('AMH5 DUAL-STREAM LOGGER  //  SIMULATED', 16, 22);
-  lx.fillStyle = state.foamEnabled ? '#a6e3a1' : '#f38ba8';
-  lx.fillText(state.foamEnabled ? 'MODE 1' : 'DESK: BAD', 400, 22);
+  lx.fillStyle = state.rig === 'desk' ? '#f38ba8' : '#a6e3a1';
+  lx.fillText(RIG_LABEL[state.rig], 400, 22);
   lx.drawImage(memsCanvas, 16, 54, 480, 108);
   lx.drawImage(piezoCanvas, 16, 182, 480, 108);
   laptopScreenTex.needsUpdate = true;

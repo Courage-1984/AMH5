@@ -157,7 +157,7 @@ class MemsSensorSpec:
         return replace(self, full_scale_g=full_scale_g)
 
 
-#: Canonical MEMS presets. LIS3DH is the default for AMH5. The LIS3DH runs at ±4 g so
+#: Canonical MEMS presets. The ADXL345 is the default for AMH5. The LIS3DH runs at ±4 g so
 #: that gravity plus a tap does not clip; ±2 g would halve the step to 1 mg.
 MEMS_PRESETS: dict[SensorModel, MemsSensorSpec] = {
     SensorModel.LIS3DH: MemsSensorSpec(
@@ -361,7 +361,7 @@ class TargetBands:
 
 
 TARGETS = TargetBands()
-DEFAULT_MEMS: MemsSensorSpec = MEMS_PRESETS[SensorModel.LIS3DH]
+DEFAULT_MEMS: MemsSensorSpec = MEMS_PRESETS[SensorModel.ADXL345]
 
 
 # --------------------------------------------------------------------------- #
@@ -501,7 +501,14 @@ class PartSpec:
 
 
 PARTS: dict[str, PartSpec] = {
-    "esp32": PartSpec("ESP32-S3-DevKitC-1", (62.74, 25.40, 1.6), notes="Header rows 22.86 apart"),
+    "esp32": PartSpec(
+        "ESP32-S3-N16R8 dev board, two USB-C",
+        (62.74, 25.40, 1.6),
+        notes=(
+            "Size and 22.86 header row spacing are Espressif's DevKitC-1. Clones vary: "
+            "measure the board in hand."
+        ),
+    ),
     "breadboard": PartSpec("830-point breadboard", (165.1, 54.6, 8.5), notes="63 rows"),
     "adxl345": PartSpec("ADXL345 breakout (Adafruit 1231)", (25.0, 19.0, 3.1), 1.27),
     "lis3dh": PartSpec("LIS3DH breakout (Adafruit 2809)", (20.6, 20.3, 2.6), 1.5),
@@ -512,7 +519,11 @@ PARTS: dict[str, PartSpec] = {
     "trs_plug": PartSpec("3.5 mm TRS screw-terminal plug", None),
     "soundcard": PartSpec("USB sound card", None),
     "lightning_adapter": PartSpec("Lightning to 3.5 mm adapter", None),
+    "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
+
+#: Thickness of the Prestik or tape layer between a sensor and the glass.
+MOUNT_LAYER_MM: float = 1.0
 
 BREADBOARD_PITCH_MM: float = 2.54
 
@@ -553,6 +564,15 @@ class CradleSpec:
     side_button_scallop_y_mm: tuple[float, float] = (40.0, 65.0)  # edge x = 0
     electronics_bay_width_mm: float = 41.0
     pad_resonance_hz: tuple[float, float] = (15.0, 25.0)
+    #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
+    #: camera block, the sensor cavity and the wire channel.
+    pads: tuple[Rect, ...] = (
+        Rect(39.0, 3.0, 73.0, 9.0),
+        Rect(71.0, 26.0, 76.5, 96.0),
+        Rect(1.5, 48.0, 7.0, 96.0),
+        Rect(3.0, 150.0, 24.0, 157.0),
+        Rect(54.0, 150.0, 75.0, 157.0),
+    )
 
     @property
     def bay_outside_mm(self) -> tuple[float, float]:
@@ -567,6 +587,19 @@ class CradleSpec:
 
 
 CRADLE = CradleSpec()
+
+
+@dataclass(frozen=True)
+class SimulationSpec:
+    """Timing of the visualiser's *simulated* events. Illustrative, not measured."""
+
+    click_hz: float = 150.0
+    finger_contact_s: float = 0.12  # fingertip reaches the glass
+    typing_click_delay_s: float = 0.06  # from contact to the Taptic response
+    scope_window_s: float = 0.5
+
+
+SIMULATION = SimulationSpec()
 
 
 # --------------------------------------------------------------------------- #
@@ -592,6 +625,7 @@ class Net:
 
 
 #: Path B and Path C are alternatives: one piezo must never feed both at once.
+#: No two wires share a header pin: a breadboard leaves one free hole beside each.
 NETLIST: tuple[Net, ...] = (
     Net("3V3", "A", ("esp32.J1-1", "mems.VIN"), "red"),
     Net("GND", "A", ("esp32.J1-22", "mems.GND"), "black"),
@@ -599,15 +633,15 @@ NETLIST: tuple[Net, ...] = (
     Net("MOSI", "A", ("esp32.J1-17", "mems.SDA"), "blue"),
     Net("MISO", "A", ("esp32.J1-19", "mems.SDO"), "green"),
     Net("CS", "A", ("esp32.J1-16", "mems.CS"), "purple"),
-    Net("USB_DATA", "A", ("esp32.USB", "laptop.USB"), "cable"),
+    Net("USB_DATA", "A", ("esp32.USB", "laptop.USB_1"), "cable"),
     Net("PIEZO+", "B", ("piezo.ceramic", "r1.1", "c1.1"), "red"),
     Net("PIEZO-", "B", ("piezo.brass", "r1.2", "trs.sleeve"), "black"),
     Net("MIC", "B", ("c1.2", "trs.tip"), "white"),
-    Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB"), "cable"),
+    Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB_2"), "cable"),
     Net("NODE_A", "C", ("piezo.ceramic", "r2.2", "r3.1", "r4.1"), "red"),
     Net("ADC", "C", ("r4.2", "d1.anode", "d2.cathode", "esp32.J1-4"), "yellow"),
     Net("3V3_C", "C", ("esp32.J1-2", "r2.1", "d1.cathode"), "red"),
-    Net("GND_C", "C", ("esp32.J1-22", "piezo.brass", "r3.2", "d2.anode"), "black"),
+    Net("GND_C", "C", ("piezo.brass", "r3.2", "d2.anode", "esp32.J3-1"), "black"),
     Net("AUDIO_OUT", "audio", ("phone.lightning", "lightning_adapter.plug"), "cable"),
 )
 

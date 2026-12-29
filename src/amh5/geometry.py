@@ -82,6 +82,8 @@ def rig_data() -> dict:
         "breadboard_pitch_mm": config.BREADBOARD_PITCH_MM,
         "placement": asdict(config.PLACEMENT_A),
         "cradle": cradle,
+        "mount_layer_mm": config.MOUNT_LAYER_MM,
+        "simulation": asdict(config.SIMULATION),
         "sensors": {
             model.value: {
                 "odr_hz": spec.odr_hz,

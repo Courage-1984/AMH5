@@ -109,7 +109,7 @@
       "path": "A",
       "ends": [
         "esp32.USB",
-        "laptop.USB"
+        "laptop.USB_1"
       ],
       "colour": "cable"
     },
@@ -147,7 +147,7 @@
       "path": "B",
       "ends": [
         "soundcard.USB",
-        "laptop.USB"
+        "laptop.USB_2"
       ],
       "colour": "cable"
     },
@@ -187,10 +187,10 @@
       "name": "GND_C",
       "path": "C",
       "ends": [
-        "esp32.J1-22",
         "piezo.brass",
         "r3.2",
-        "d2.anode"
+        "d2.anode",
+        "esp32.J3-1"
       ],
       "colour": "black"
     },

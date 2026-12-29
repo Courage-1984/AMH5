@@ -41,12 +41,13 @@ constant below — **keep the two in step**.
 
 ### Path A — Digital MEMS (calibrated 3-axis acceleration)
 
-- **MCU:** ESP32-S3 Dev Board. **SPI2** pins: `GPIO 10` CS, `GPIO 11` MOSI,
+- **MCU:** ESP32-S3-N16R8 dev board with two USB-C sockets (use the one marked
+  **USB**, not UART). **SPI2** pins: `GPIO 10` CS, `GPIO 11` MOSI,
   `GPIO 12` SCK, `GPIO 13` MISO. **Strictly `3.3 V`, NEVER `5 V`.** Native
   USB-CDC port. Avoid PSRAM pins `GPIO 35–37` and strapping pins `0, 3, 45, 46`.
 - **Sensors (choose one):**
   - **ADXL345** — `3,200 Hz` ODR, Full-Resolution (`10–13 bit`), `3.9 mg/LSB`,
-    `1,600 Hz` bandwidth. Preferred for ground truth.
+    `1,600 Hz` bandwidth. **Default**, preferred for ground truth.
   - **LIS3DH** — `1,344 Hz` ODR in **12-bit High-Resolution** mode, at
     `±4 g` and `2 mg/LSB` by default (`1`/`2`/`4`/`12` at `±2`/`4`/`8`/`16 g`).
     Bandwidth is only `ODR/9 ≈ 149 Hz`, inside the target haptic band.
@@ -79,7 +80,8 @@ constant below — **keep the two in step**.
   Music Haptics.
 - **Printed cradle — planned main rig** (`printed_cradle`): 3D-printed shell
   holding the phone screen-up on soft pads with no hard contact. Starting
-  parameters are `CradleSpec` in `config.py`; no print files yet.
+  parameters are `CradleSpec` in `config.py`; no print files yet. It is the
+  visualiser's default rig.
 - **Mode 2 — Face-Up on Split-Foam Cradle** (superseded, kept for old takes): phone face-up across two `25–30 mm`
   open-cell foam blocks (top and bottom edges) leaving an open air-gap recess
   under the lower rear glass so rear-mounted sensors hang freely while the
@@ -114,7 +116,8 @@ constant below — **keep the two in step**.
 - `src/amh5/exporters/ahap.py` — Core Haptics `.ahap` exporter. **Working.**
 - `firmware/esp32s3-mems-streamer/` — PlatformIO project (native USB-CDC).
 - `docs/` — GitHub Pages: `index.html` + `js/` modules (visualiser), generated
-  `data/*.json` (never edit by hand), `architecture/`.
+  `data/*.json` (never edit by hand). Parts are built in millimetres; every wire
+  is drawn from the netlist, so change `NETLIST` in `config.py`, not the page, `architecture/`.
 
 ## Common commands
 

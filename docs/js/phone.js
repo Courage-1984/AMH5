@@ -1,144 +1,162 @@
-// The bare iPhone 14 Plus and the sensors on its rear glass.
+// The bare iPhone 14 Plus and the sensors on its rear glass, built in millimetres.
 // Canonical build: screen up (+Y), rear glass down (-Y), bottom edge +Z.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { rig } from './data.js';
 import { PHONE_SIZE } from './components.js';
-import { MM, toScene } from './units.js';
-import { scene } from './stage.js';
-import { addCallout, goldMat, metalMat, registerComp } from './registry.js';
+import { PD, PL, PW, ax, az, world } from './units.js';
+import { add, box, cylinder, group, label, mat, metal, pin, rounded } from './parts.js';
+import { addCallout, registerComp } from './registry.js';
 
-export const PW = rig.phone.width_mm * MM;    // width  (X)
-export const PL = rig.phone.length_mm * MM;   // length (Z)
-export const PD = rig.phone.depth_mm * MM;    // depth  (Y)
+const spec = rig.phone;
+const rear = -PD / 2;
 
-// phoneAssembly holds the phone + sensors and vibrates / re-orients per mode.
-export const phoneAssembly = new THREE.Group();
-scene.add(phoneAssembly);
-export const phone = new THREE.Group();
-phoneAssembly.add(phone);
+// phoneAssembly holds the phone and sensors; it vibrates and turns over between rigs.
+export const phoneAssembly = group(world);
+export const phone = group(phoneAssembly);
 
-const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a3d4a, metalness: 0.85, roughness: 0.3 });
-const rearGlassMat = new THREE.MeshStandardMaterial({ color: 0x20222e, metalness: 0.5, roughness: 0.25 });
-const screenMat = new THREE.MeshStandardMaterial({ color: 0x0d0e15, metalness: 0.2, roughness: 0.12 });
+export const frame = rounded(phone, PW, PD, PL, 3.6, mat(0x3a3d4a, 0.3, 0.85));
+export const rearGlass = rounded(phone, spec.glass_mm[0], 0.5, spec.glass_mm[1], 0.2, mat(0x20222e, 0.25, 0.5), 0, rear + 0.1, 0);
+export const frontScreen = rounded(phone, spec.glass_mm[0], 0.5, spec.glass_mm[1], 0.2, mat(0x0d0e15, 0.12, 0.2), 0, PD / 2 - 0.15, 0);
 
-// Aluminium frame (rounded)
-export const frame = new THREE.Mesh(new RoundedBoxGeometry(PW, PD, PL, 4, PD * 0.48), frameMat);
-phone.add(frame);
-// Flat rear glass (−Y), slightly inset
-export const rearGlass = new THREE.Mesh(new RoundedBoxGeometry(PW * 0.94, PD * 0.14, PL * 0.96, 3, 0.05), rearGlassMat);
-rearGlass.position.y = -PD * 0.5 + 0.01;
-phone.add(rearGlass);
-// Ceramic Shield front screen (+Y)
-export const frontScreen = new THREE.Mesh(new RoundedBoxGeometry(PW * 0.92, PD * 0.1, PL * 0.95, 3, 0.05), screenMat);
-frontScreen.position.y = PD * 0.5 - 0.005;
-phone.add(frontScreen);
+// A lit home screen with a keyboard, so typing has something to hit.
+function screenTexture() {
+  const c = document.createElement('canvas'); c.width = 360; c.height = 778;
+  const g = c.getContext('2d');
+  g.fillStyle = '#181825'; g.fillRect(0, 0, 360, 778);
+  g.fillStyle = '#313244'; g.fillRect(20, 90, 300, 56); g.fillRect(70, 170, 270, 56);
+  g.fillStyle = '#cdd6f4'; g.font = '20px sans-serif';
+  g.fillText('AMH5 typing capture', 34, 125); g.fillText('tap, tap, tap…', 84, 205);
+  g.fillStyle = '#313244'; g.fillRect(0, 500, 360, 278);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, r) => [...row].forEach((letter, i) => {
+    const x = 18 + r * 17 + i * 36, y = 538 + r * 56;
+    g.fillStyle = '#585b70'; g.fillRect(x - 15, y - 22, 30, 44);
+    g.fillStyle = '#ffffff'; g.fillText(letter, x, y);
+  }));
+  g.fillStyle = '#585b70'; g.fillRect(84, 690, 190, 42);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export const display = add(phone, new THREE.PlaneGeometry(...spec.display_mm),
+  new THREE.MeshBasicMaterial({ map: screenTexture() }), 0, PD / 2 + 0.12, 0);
+display.rotation.x = -Math.PI / 2;
+// Where the typing finger lands (the "H" key), in phone coordinates.
+export const keyPoint = new THREE.Vector3(spec.display_mm[0] * (18 + 17 + 5 * 36 - 180) / 360,
+  PD / 2 + 0.12, spec.display_mm[1] * (594 - 389) / 778);
 
-// Side buttons (volume + power) on the frame
-const btnMat = metalMat(0x4a4d5e, 0.8, 0.3);
-const pwrBtn = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.8), btnMat); pwrBtn.position.set(PW / 2 + 0.01, 0, -PL * 0.18); phone.add(pwrBtn);
-const volBtn = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 1.2), btnMat); volBtn.position.set(-PW / 2 - 0.01, 0, -PL * 0.12); phone.add(volBtn);
-
-// Rear: central MagSafe ring (torus) + Apple-ish dot
-const magSafe = new THREE.Mesh(new THREE.TorusGeometry(PW * 0.26, 0.03, 12, 40),
-  new THREE.MeshStandardMaterial({ color: 0x9399b2, metalness: 0.4, roughness: 0.5, transparent: true, opacity: 0.55 }));
-magSafe.rotation.x = Math.PI / 2; magSafe.position.set(0, -PD * 0.5 - 0.02, 0); phone.add(magSafe);
-
-// Rear: top-left dual camera bump (top = −Z; left when viewing the rear = +X)
-export const camBump = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.14, 1.5, 3, 0.18),
-  new THREE.MeshStandardMaterial({ color: 0x2a2c38, metalness: 0.7, roughness: 0.35 }));
-camBump.position.set(PW * 0.26, -PD * 0.5 - 0.08, -PL * 0.34); phone.add(camBump);
-const lensMat = new THREE.MeshStandardMaterial({ color: 0x0b0b12, metalness: 0.6, roughness: 0.2 });
-[[0.3, -0.3], [-0.3, 0.3]].forEach(([dx, dz]) => {
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 20), lensMat);
-  lens.position.set(camBump.position.x + dx, -PD * 0.5 - 0.16, camBump.position.z + dz); phone.add(lens);
+// Buttons, switch and SIM tray on the long edges.
+const buttonMat = mat(0x4a4d5e, 0.3, 0.8);
+export const edgeFeatures = {};
+spec.edge_features.forEach((f) => {
+  const proud = f.name === 'sim_tray' ? 0.1 : 0.45;
+  edgeFeatures[f.name] = box(phone, proud * 2, 2.6, f.length_mm, buttonMat, ax(f.x_mm) + (f.x_mm === 0 ? 1 : -1) * 0.02, 0, az(f.y_mm));
 });
 
-// Bottom edge (+Z): Lightning port slot + loudspeaker grille
-const lightning = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.12), new THREE.MeshStandardMaterial({ color: 0x0b0b12, roughness: 0.6 }));
-lightning.position.set(0, 0, PL / 2 - 0.01); phone.add(lightning);
-const speakerMat = new THREE.MeshStandardMaterial({ color: 0x0b0b12, roughness: 0.7 });
-for (let i = 0; i < 4; i++) {
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8), speakerMat);
-  hole.rotation.x = Math.PI / 2; hole.position.set(0.7 + i * 0.12, 0, PL / 2 - 0.02); phone.add(hole);
-}
+// Camera plateau, both lenses, flash and rear microphone.
+const plateau = spec.camera_plateau;
+const plateauHeight = spec.camera_plateau_height_mm;
+export const camBump = rounded(phone, plateau.x_max_mm - plateau.x_min_mm, plateauHeight, plateau.y_max_mm - plateau.y_min_mm, 0.8,
+  mat(0x2a2c38, 0.35, 0.7), ax((plateau.x_min_mm + plateau.x_max_mm) / 2), rear - plateauHeight / 2,
+  az((plateau.y_min_mm + plateau.y_max_mm) / 2));
+export const lenses = spec.cameras.map((c) => cylinder(phone, c.diameter_mm / 2, spec.camera_lens_height_mm,
+  mat(0x0b0b12, 0.2, 0.6), ax(c.x_mm), rear - spec.camera_lens_height_mm / 2, az(c.y_mm), 32));
+[[spec.flash, 0xf9e2af], [spec.rear_mic, 0x0b0b12]].forEach(([c, colour]) =>
+  cylinder(phone, c.diameter_mm / 2, 0.4, mat(colour), ax(c.x_mm), rear - plateauHeight - 0.1, az(c.y_mm)));
 
-// Internal Taptic Engine (LRA): lower right viewed from the rear, centre ~30 mm above the
-// bottom edge. Scaled from Apple's repair photo, ±2 mm. Visible in X-Ray; glows during pulses.
-const lra = rig.phone.taptic_engine;
-export const lraMat = new THREE.MeshStandardMaterial({ color: 0x89b4fa, emissive: 0x89b4fa, emissiveIntensity: 0.3, metalness: 0.5, roughness: 0.3 });
-export const lraMesh = new THREE.Mesh(new THREE.BoxGeometry((lra.x_max_mm - lra.x_min_mm) * MM, PD * 0.5, (lra.y_max_mm - lra.y_min_mm) * MM), lraMat);
-const lraCentre = toScene((lra.x_min_mm + lra.x_max_mm) / 2, (lra.y_min_mm + lra.y_max_mm) / 2);
-lraMesh.position.set(lraCentre.x, 0, lraCentre.z);
+// Bottom edge: Lightning opening, both port groups and screws.
+const dark = mat(0x08080c, 0.7);
+box(phone, spec.lightning_x_mm[1] - spec.lightning_x_mm[0], 2.6, 0.4, dark, ax((spec.lightning_x_mm[0] + spec.lightning_x_mm[1]) / 2), 0, PL / 2);
+export const ports = [];
+[spec.bottom_ports_mic_x_mm, spec.bottom_ports_speaker_x_mm].forEach(([first, last, count]) => {
+  for (let i = 0; i < count; i++) {
+    const port = cylinder(phone, spec.bottom_port_diameter_mm / 2, 0.4, dark, ax(first + (last - first) * i / (count - 1)), 0, PL / 2, 12);
+    port.rotation.x = Math.PI / 2; ports.push(port);
+  }
+});
+spec.bottom_screws_x_mm.forEach((x) => { cylinder(phone, 0.75, 0.4, metal(0x9399b2), ax(x), 0, PL / 2, 12).rotation.x = Math.PI / 2; });
+
+// MagSafe ring, drawn inside Apple's 57.5 mm keep-out circle.
+const magsafe = add(phone, new THREE.RingGeometry(23, 27.5, 64), mat(0x9399b2, 0.5, 0.4, { transparent: true, opacity: 0.45 }),
+  0, rear - 0.17, 0);
+magsafe.rotation.x = Math.PI / 2;
+
+// Taptic Engine: scaled from Apple's repair photo, ±2 mm. Shown in X-Ray; glows during pulses.
+const lra = spec.taptic_engine;
+export const lraMat = mat(0x89b4fa, 0.3, 0.5, { emissive: 0x89b4fa, emissiveIntensity: 0.8 });
+export const lraMesh = box(phone, lra.x_max_mm - lra.x_min_mm, PD * 0.5, lra.y_max_mm - lra.y_min_mm, lraMat,
+  ax((lra.x_min_mm + lra.x_max_mm) / 2), 0, az((lra.y_min_mm + lra.y_max_mm) / 2));
 lraMesh.visible = false;
-phone.add(lraMesh);
-addCallout('taptic', 'Taptic Engine (LRA, lateral X)', 'mech', lraMesh, new THREE.Vector3(0, 0.6, 0.8));
 
+registerComp(lraMesh, 'taptic');
 registerComp(phone, 'phone');
-addCallout('phone', `Bare ${rig.device.name} (${PHONE_SIZE} mm)`, 'mech', frame, new THREE.Vector3(0, PD + 0.6, -PL * 0.3));
+addCallout('taptic', 'Taptic Engine (LRA, lateral X)', 'mech', lraMesh, 0, 12, 14);
+addCallout('phone', `Bare ${rig.device.name} (${PHONE_SIZE} mm)`, 'mech', frame, 0, 20, -45);
 
-// Lightning → 3.5 mm isolation adapter near the bottom edge (isolation callout)
-const adapterGroup = new THREE.Group();
-phone.add(adapterGroup);
-const adapterBody = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.5), new THREE.MeshStandardMaterial({ color: 0xe8e8ee, roughness: 0.5 }));
-adapterBody.position.set(0, 0, PL / 2 + 0.3); adapterGroup.add(adapterBody);
-const adapterPin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.2), metalMat(0xcdd6f4, 0.9, 0.3));
-adapterPin.position.set(0, 0, PL / 2 + 0.06); adapterGroup.add(adapterPin);
-registerComp(adapterGroup, 'lightning_adapter');
-addCallout('lightning_adapter', 'Lightning→3.5 mm (kill speaker bleed)', 'mech', adapterBody, new THREE.Vector3(1.2, 0.5, 0.6));
+// Lightning plug of the 3.5 mm adapter: it keeps the bottom loudspeaker silent.
+export const adapterPlug = group(phone, 0, 0, PL / 2);
+rounded(adapterPlug, 8, 5.5, 14, 1.5, mat(0xe8e8ee, 0.5), 0, 0, 7.2);
+box(adapterPlug, 6.6, 1.5, 4, metal(0xcdd6f4), 0, 0, -1.8);
+pin('phone.lightning', adapterPlug, 0, 0, 14);
+registerComp(adapterPlug, 'lightning_adapter');
 
-// --- Sensors mounted on the lower rear glass (−Y), over the Taptic Engine ---
-export const sensorsGroup = new THREE.Group();
-phone.add(sensorsGroup);
-const prestikMat = new THREE.MeshStandardMaterial({ color: 0xf9e2af, roughness: 0.85 });
-const sensorY = -PD * 0.5 - 0.14;       // just under the rear glass
-const sensorZ = PL / 2 - 1.3;           // near the bottom edge / Taptic
+// --- Sensors: Placement A, on thin Prestik on the rear glass ---
+export const sensorsGroup = group(phone);
+const mountLayer = rig.mount_layer_mm;
+const under = rear - mountLayer;   // the sensors' glass-side face
+const putty = mat(0xf9e2af, 0.85);
+const placement = rig.placement;
 
-// MEMS breakout (Path A)
-export const memsGroup = new THREE.Group();
-memsGroup.position.set(-0.95, sensorY, sensorZ);
-sensorsGroup.add(memsGroup);
-const memsPcb = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 1.3), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4, metalness: 0.15 }));
-memsGroup.add(memsPcb);
-const qfn = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.4), new THREE.MeshStandardMaterial({ color: 0x181825, roughness: 0.35 }));
-qfn.position.set(0.1, -0.09, 0); memsGroup.add(qfn);
-// 6 gold header pins along the outward edge (−X), facing down from the rear.
-export const memsPinLocal = [];
-for (let i = 0; i < 6; i++) {
-  const pz = -0.5 + i * 0.2;
-  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), goldMat);
-  pin.position.set(-0.6, -0.12, pz); pin.name = `mems_pin_${i}`; memsGroup.add(pin);
-  memsPinLocal.push(new THREE.Vector3(-0.6, -0.12, pz));
-}
-// XYZ gizmo (on the MEMS): X lateral (red), Y length (green), Z normal (blue)
-const gizmo = new THREE.Group(); memsGroup.add(gizmo);
-const mkAxis = (dir, col) => gizmo.add(new THREE.ArrowHelper(dir, new THREE.Vector3(0.45, -0.12, -0.4), 0.75, col, 0.2, 0.11));
-mkAxis(new THREE.Vector3(1, 0, 0), 0xf38ba8);   // X width
-mkAxis(new THREE.Vector3(0, 0, 1), 0xa6e3a1);   // Y length
-mkAxis(new THREE.Vector3(0, -1, 0), 0x89b4fa);  // Z normal (points away from rear glass)
-// Prestik under the MEMS
-[[-0.5, -0.4], [0.5, -0.4], [-0.5, 0.4], [0.5, 0.4]].forEach(([dx, dz]) => {
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 12), prestikMat);
-  p.position.set(dx, 0.08, dz); memsGroup.add(p);
+// MEMS breakout (ADXL345), chip down, wires soldered to the edge facing the electronics.
+const [boardLong, boardShort, boardTotal] = rig.parts.adxl345.size_mm;
+const memsRect = placement.mems;
+export const memsGroup = group(sensorsGroup, ax((memsRect.x_min_mm + memsRect.x_max_mm) / 2), under, az((memsRect.y_min_mm + memsRect.y_max_mm) / 2));
+export const memsBoard = box(memsGroup, boardShort, 1.6, boardLong, mat(0x0f4c9e, 0.4, 0.1), 0, -0.8, 0);
+box(memsGroup, 3, boardTotal - 1.6, 5, mat(0x181825, 0.35), 0, -1.6 - (boardTotal - 1.6) / 2, 0);   // ADXL345 chip
+box(memsGroup, 1.8, 1.0, 3, mat(0x26262f, 0.4), 4, -2.1, -7);                                          // regulator
+[-10, 10].forEach((z) => cylinder(memsGroup, 1.6, 1.7, metal(0xcdd6f4), 6, -0.8, z, 16));              // mounting holes
+export const memsPinNames = ['VIN', 'GND', 'SCL', 'SDA', 'SDO', 'CS'];
+memsPinNames.forEach((name, i) => {
+  const z = (i - 2.5) * rig.breadboard_pitch_mm;
+  cylinder(memsGroup, 0.8, 0.4, metal(0xd4af37), -boardShort / 2 + 1.6, -1.75, z, 12);
+  pin(`mems.${name}`, memsGroup, -boardShort / 2 + 1.6, -1.9, z);
+  label(memsGroup, name, 3.6, 1.5, -boardShort / 2 + 4.6, -1.65, z).rotation.x = Math.PI / 2;
 });
-registerComp(memsGroup, 'lis3dh');
-addCallout('lis3dh', 'LIS3DH / ADXL345 MEMS (SPI, 3.3 V)', 'path-a', memsPcb, new THREE.Vector3(-0.4, -0.9, -0.3));
+[[-6, -8], [6, -8], [-6, 8], [6, 8]].forEach(([dx, dz]) => cylinder(memsGroup, 2.2, mountLayer, putty, dx, mountLayer / 2, dz, 16));
+// Sensor axes: X across the width, Y along the length, Z out of the rear glass.
+[[[1, 0, 0], 0xf38ba8], [[0, 0, 1], 0xa6e3a1], [[0, -1, 0], 0x89b4fa]].forEach(([dir, colour]) =>
+  memsGroup.add(new THREE.ArrowHelper(new THREE.Vector3(...dir), new THREE.Vector3(0, -3.4, 0), 12, colour, 3, 2)));
+registerComp(memsGroup, 'mems');
+addCallout('mems', `${rig.default_sensor} MEMS (SPI, 3.3 V)`, 'path-a', memsBoard, -8, -16, -4);
 
-// Piezo disc (Path B)
-export const piezoGroup = new THREE.Group();
-piezoGroup.position.set(0.95, sensorY, sensorZ + 0.2);
-sensorsGroup.add(piezoGroup);
-const brassDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 36), metalMat(0xd4af37, 0.85, 0.25));
-piezoGroup.add(brassDisc);
-const ceramicDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.35 }));
-ceramicDisc.position.y = -0.02; piezoGroup.add(ceramicDisc);
-// Prestik under the brass rim only
-for (let i = 0; i < 4; i++) {
-  const ang = (i * Math.PI) / 2 + Math.PI / 4;
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 12), prestikMat);
-  p.position.set(Math.cos(ang) * 0.82, 0.07, Math.sin(ang) * 0.82); piezoGroup.add(p);
+// Piezo disc: brass 27 mm, ceramic 20 mm, Prestik under the brass rim only (glass side).
+const piezo = rig.parts.piezo.size_mm;
+export const piezoGroup = group(sensorsGroup, ax(placement.piezo.x_mm), under, az(placement.piezo.y_mm));
+export const brassDisc = cylinder(piezoGroup, piezo[0] / 2, 0.3, metal(0xd4af37), 0, -0.15, 0, 48);
+cylinder(piezoGroup, 10, piezo[2] - 0.3, mat(0xf5f5f5, 0.35), 0, -0.3 - (piezo[2] - 0.3) / 2, 0, 48);
+for (let i = 0; i < 6; i++) {
+  const a = (i * Math.PI) / 3;
+  cylinder(piezoGroup, 1.6, mountLayer, putty, Math.cos(a) * 12, mountLayer / 2, Math.sin(a) * 12, 12);
 }
-export const piezoRedLocal = new THREE.Vector3(0.5, -0.05, 0.3);   // solder joint on the ceramic
-export const piezoBlackLocal = new THREE.Vector3(0.75, -0.03, 0.1); // solder joint on the brass rim
+[['ceramic', -6, -piezo[2]], ['brass', -11.8, -0.3]].forEach(([name, x, y]) => {
+  add(piezoGroup, new THREE.SphereGeometry(1.1, 10, 8), metal(0xc0c5ce), x, y, name === 'brass' ? 3 : 0);
+  pin(`piezo.${name}`, piezoGroup, x, y - 0.8, name === 'brass' ? 3 : 0);
+});
 registerComp(piezoGroup, 'piezo');
-addCallout('piezo', 'Passive Piezo Disc (brass rim only)', 'path-b', brassDisc, new THREE.Vector3(0.5, -0.7, 0.6));
+addCallout('piezo', 'Piezo disc 27 mm (brass rim on Prestik)', 'path-b', brassDisc, 10, -18, 8);
+
+// Apple's keep-out zones, drawn on the rear glass. Off by default.
+export const keepOutGroup = group(phone, 0, rear - 0.25, 0);
+rig.keep_outs.forEach((zone, i) => {
+  const s = zone.shape, colour = zone.forbids.includes('metal') ? 0xf38ba8 : 0xcba6f7;
+  const material = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+  const circle = 'diameter_mm' in s;
+  // The surround is a ring outside the inner circle.
+  const geometry = circle
+    ? (zone.name === 'magsafe_surround' ? new THREE.RingGeometry(28.75, s.diameter_mm / 2, 72, 1) : new THREE.CircleGeometry(s.diameter_mm / 2, 48))
+    : new THREE.PlaneGeometry(s.x_max_mm - s.x_min_mm, s.y_max_mm - s.y_min_mm);
+  const mesh = add(keepOutGroup, geometry, material,
+    ax(circle ? s.x_mm : (s.x_min_mm + s.x_max_mm) / 2), -0.01 * i, az(circle ? s.y_mm : (s.y_min_mm + s.y_max_mm) / 2));
+  mesh.rotation.x = Math.PI / 2;
+  mesh.name = zone.name;
+  mesh.renderOrder = 5;   // seen through the phone, whichever way up it is
+});
+keepOutGroup.visible = false;
