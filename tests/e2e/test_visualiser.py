@@ -332,8 +332,13 @@ def test_collision_check_notices_a_bad_wire(page) -> None:
 
 def test_every_connection_in_the_netlist_is_drawn_once(page) -> None:
     drawn = page.evaluate("window.__AMH5__.wires.map((w) => [w.net.name, w.from, w.to])")
-    expected = [[n.name, a, b] for n in NETLIST for a, b in zip(n.ends, n.ends[1:], strict=False)]
-    assert drawn == expected
+    # The buttons and the audio boxes have no 3D parts yet (see docs/js/data.js).
+    waiting = [
+        n for n in NETLIST
+        if n.path == "sync" or n.setup == "one_box" or (n.path == "audio" and n.setup)
+    ]  # fmt: skip
+    nets = [n for n in NETLIST if n not in waiting]
+    assert drawn == [[n.name, a, b] for n in nets for a, b in zip(n.ends, n.ends[1:], strict=False)]
 
 
 @pytest.mark.parametrize("rig", ["cradle", "foam"])

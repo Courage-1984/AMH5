@@ -9,13 +9,14 @@ from dataclasses import replace
 import pytest
 
 from amh5.capture.mems_reader import (
+    EVENT_MAGIC,
     FRAME_MAGIC,
     FRAME_SIZE,
     MemsFrame,
     MemsReader,
     measure_timing,
 )
-from amh5.config import ESP32_PINS, MEMS_PRESETS, PROJECT_ROOT, SensorModel
+from amh5.config import CONTROLS, ESP32_PINS, MEMS_PRESETS, PROJECT_ROOT, SensorModel
 
 HEADER = (
     PROJECT_ROOT / "firmware" / "esp32s3-mems-streamer" / "include" / "amh5_pins.h"
@@ -77,6 +78,17 @@ def test_firmware_header_matches_config() -> None:
     assert _define("AMH5_ADXL345_DEVICE_ID") == adxl.spi.device_id
     assert _define("AMH5_ADXL345_DATA_FORMAT") == adxl.spi.data_format
     assert _define("AMH5_FRAME_MAGIC") == FRAME_MAGIC
+    assert _define("AMH5_EVENT_MAGIC") == EVENT_MAGIC
+    for name, value in (
+        ("PIN_SYNC_BUTTON", CONTROLS.sync_gpio),
+        ("PIN_MARK_BUTTON", CONTROLS.mark_gpio),
+        ("PIN_LED", CONTROLS.led_gpio),
+        ("PIN_PULSE", CONTROLS.pulse_gpio),
+        ("DEBOUNCE_MS", CONTROLS.debounce_ms),
+        ("SYNC_PULSE_MS", CONTROLS.sync_pulse_ms),
+        ("MARK_PULSE_MS", CONTROLS.mark_pulse_ms),
+    ):
+        assert _define(f"AMH5_{name}") == value, name
     assert f"packed = {FRAME_SIZE} bytes" in HEADER
 
 

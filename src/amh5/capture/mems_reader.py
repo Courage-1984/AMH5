@@ -16,6 +16,16 @@ Binary frame layout (little-endian), matching ``amh5_pins.h``::
 The LIS3DH left-justifies its samples in the 16-bit registers. The **firmware** shifts
 them down (see ``left_shift_bits`` in the sensor preset), so one count here is always
 ``sensitivity_mg_per_lsb``. The host never shifts.
+
+Button presses travel in the same stream as frames of the same size, with their own
+sync word::
+
+    magic   : uint16   0xA3D6
+    seq     : uint32   press counter
+    micros  : uint32   time at which the sync pulse rose
+    kind    : uint16   1 = Sync, 2 = Mark
+    pulse_us: uint16   length of the pulse sent to the audio recording
+    spare   : uint16   0
 """
 
 from __future__ import annotations
@@ -28,6 +38,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..config import DEFAULT_MEMS, ESP32_PINS, MemsSensorSpec
+from ..schema import ButtonKind
 
 #: Frame sync word; must match ``AMH5_FRAME_MAGIC`` in ``amh5_pins.h``.
 FRAME_MAGIC = 0xA3D5
@@ -35,6 +46,10 @@ FRAME_MAGIC = 0xA3D5
 #: ``struct`` format for one binary frame: magic, seq, micros, ax, ay, az.
 FRAME_FORMAT = "<HIIhhh"
 FRAME_SIZE = struct.calcsize(FRAME_FORMAT)
+
+#: Sync word and layout of a button event; must match ``AMH5Event``.
+EVENT_MAGIC = 0xA3D6
+EVENT_FORMAT = "<HIIHHH"
 
 
 @dataclass(frozen=True)
@@ -51,6 +66,78 @@ class MemsFrame:
         """Convert raw counts to g using the sensor's mg/LSB sensitivity."""
         scale = sensor.sensitivity_mg_per_lsb / 1000.0
         return (self.ax * scale, self.ay * scale, self.az * scale)
+
+
+@dataclass(frozen=True)
+class ButtonEvent:
+    """One press of a button on the cradle."""
+
+    seq: int
+    micros: int
+    kind: ButtonKind
+    pulse_us: int
+
+
+def decode_event(buffer: bytes) -> ButtonEvent:
+    """Decode one button event.
+
+    Raises:
+        ValueError: If the size, sync word or button is wrong.
+    """
+    if len(buffer) != FRAME_SIZE:
+        raise ValueError(f"expected {FRAME_SIZE} bytes, got {len(buffer)}")
+    magic, seq, micros, kind, pulse_us, _ = struct.unpack(EVENT_FORMAT, buffer)
+    if magic != EVENT_MAGIC:
+        raise ValueError(f"bad event magic 0x{magic:04X}")
+    return ButtonEvent(seq=seq, micros=micros, kind=_KIND_CODES[kind], pulse_us=pulse_us)
+
+
+_KIND_CODES = {1: ButtonKind.SYNC, 2: ButtonKind.MARK}
+_WORDS = {struct.pack("<H", FRAME_MAGIC), struct.pack("<H", EVENT_MAGIC)}
+
+
+def split_stream(data: bytes) -> tuple[list[MemsFrame], list[ButtonEvent], bytes]:
+    """Separate raw bytes into samples, button events and an unfinished tail.
+
+    Text and damaged bytes are skipped. After a break, a sync word only counts when the
+    next frame also starts with one (or the data ends there), because sample values can
+    look like a sync word. Pass the tail back in front of the next block.
+    """
+    frames: list[MemsFrame] = []
+    events: list[ButtonEvent] = []
+    at, locked = 0, False
+    while at + FRAME_SIZE <= len(data):
+        block = data[at : at + FRAME_SIZE]
+        follows = data[at + FRAME_SIZE : at + FRAME_SIZE + 2]
+        if block[:2] in _WORDS and (locked or len(follows) < 2 or follows in _WORDS):
+            try:
+                if block[:2] == struct.pack("<H", FRAME_MAGIC):
+                    frames.append(MemsReader.decode_frame(block))
+                else:
+                    events.append(decode_event(block))
+                at, locked = at + FRAME_SIZE, True
+                continue
+            except KeyError:  # not a button this version knows: damaged bytes
+                pass
+        at, locked = at + 1, False
+    return frames, events, data[at:]
+
+
+def event_index(event: ButtonEvent, frames: Sequence[MemsFrame]) -> int:
+    """Index of the sample taken nearest to a button press.
+
+    Raises:
+        ValueError: If the press lies outside the frames.
+    """
+    if not frames:
+        raise ValueError("no frames to place the event in")
+    wrap = 1 << 32
+    stamps = np.array([f.micros for f in frames], dtype=np.int64)
+    offset = (stamps - event.micros + wrap // 2) % wrap - wrap // 2  # the counter may wrap
+    nearest = int(np.argmin(np.abs(offset)))
+    if abs(int(offset[nearest])) > 10_000:
+        raise ValueError("the press lies outside these frames")
+    return nearest
 
 
 @dataclass(frozen=True)

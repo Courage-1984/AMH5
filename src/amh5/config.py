@@ -297,7 +297,113 @@ class PiezoAdcSpec:
     clamp_rails: tuple[str, ...] = ("3V3", "GND")
 
 
+@dataclass(frozen=True)
+class ControlSpec:
+    """The Sync and Mark buttons, the status light and the sync pulse.
+
+    A button press is recorded twice: as an event in the ESP32-S3's own stream, and as a
+    short electrical pulse in the audio recording. Both carry the same instant, so the
+    two clocks can be lined up without judging the shape of a tap.
+    """
+
+    sync_gpio: int = 5  # starts and ends a take
+    mark_gpio: int = 6  # flags a moment of interest
+    led_gpio: int = 7
+    pulse_gpio: int = 15
+    debounce_ms: int = 40
+    #: The pulse length says which button it was.
+    sync_pulse_ms: int = 10
+    mark_pulse_ms: int = 2
+    led_resistor_ohms: float = 1_000.0
+    #: Divider that brings the 3.3 V pulse down to line level.
+    pulse_series_ohms: float = 10_000.0
+    pulse_shunt_ohms: float = 1_000.0
+    #: Pressing a button shakes the cradle: ignore haptic data this close to a press.
+    press_blank_s: float = 0.25
+
+    @property
+    def pulse_voltage(self) -> float:
+        """Height of the pulse at the sync socket, in volts."""
+        total = self.pulse_series_ohms + self.pulse_shunt_ohms
+        return 3.3 * self.pulse_shunt_ohms / total
+
+
+class AudioSetupName(StrEnum):
+    """How sound reaches the laptop. Values are stored in every take."""
+
+    ONE_BOX = "one_box"
+    SMALL_BOX = "small_box"
+
+
+@dataclass(frozen=True)
+class AudioInput:
+    """One recorded channel and what is plugged into it."""
+
+    socket: str
+    source: str
+
+
+@dataclass(frozen=True)
+class AudioSetup:
+    """A way to record the phone's sound, the piezo and the sync pulse."""
+
+    name: str
+    model: str
+    inputs: tuple[AudioInput, ...]
+    phone_stereo: bool
+    piezo_input_ohms: float
+    #: True when every sound channel shares one clock, so only the ESP32-S3 needs aligning.
+    one_clock: bool
+    line_max_vrms: float  # loudest signal a line input accepts
+    price_zar: tuple[int, int]  # shops' listed range, seen on 29/12/2026
+
+    @property
+    def piezo_hears_haptics(self) -> bool:
+        """Whether the input is high enough for the piezo to work at 80 Hz."""
+        return self.piezo_input_ohms >= 1e6
+
+
+#: Full-scale output of Apple's Lightning to 3.5 mm adapter, measured by a third party.
+LIGHTNING_ADAPTER_VRMS: float = 1.0
+
+#: Mixes the phone's left and right into one channel for the small box.
+PHONE_MIX_OHMS: float = 1_000.0
+
+AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
+    AudioSetupName.ONE_BOX: AudioSetup(
+        name="One box",
+        model="Behringer UMC404HD",
+        inputs=(
+            AudioInput("Input 1, LINE", "phone left"),
+            AudioInput("Input 2, LINE", "phone right"),
+            AudioInput("Input 3, INST", "piezo"),
+            AudioInput("Input 4, LINE", "sync pulse"),
+        ),
+        phone_stereo=True,
+        piezo_input_ohms=1_000_000.0,  # Behringer: "Instrument in: 1 MΩ"
+        one_clock=True,
+        line_max_vrms=7.75,  # +20 dBu
+        price_zar=(2_720, 3_660),
+    ),
+    AudioSetupName.SMALL_BOX: AudioSetup(
+        name="Small box",
+        model="Behringer UCA222",
+        inputs=(
+            AudioInput("Left", "phone, left and right mixed"),
+            AudioInput("Right", "sync pulse"),
+        ),
+        phone_stereo=False,
+        piezo_input_ohms=PiezoAudioSpec.sound_card_input_ohms,  # its own sound card
+        one_clock=False,
+        line_max_vrms=1.26,  # 2 dBV
+        price_zar=(700, 899),
+    ),
+}
+DEFAULT_AUDIO_SETUP = AudioSetupName.ONE_BOX
+
+
 ESP32_PINS = Esp32SpiPins()
+CONTROLS = ControlSpec()
 PIEZO_AUDIO = PiezoAudioSpec()
 PIEZO_ADC = PiezoAdcSpec()
 
@@ -575,6 +681,15 @@ PARTS: dict[str, PartSpec] = {
         (9.0, 18.0, 6.0),
         notes="Not chosen yet. Size and 2.0 pin spacing are assumptions.",
     ),
+    "button": PartSpec(
+        "12 mm soft tactile switch with cap",
+        (12.0, 12.0, 7.3),
+        notes="Silent or soft type: a click would be recorded. Size without the cap.",
+    ),
+    "led": PartSpec("3 mm green LED", (3.0, 3.0, 5.0)),
+    "sync_socket": PartSpec("3.5 mm panel socket", None),
+    "umc404hd": PartSpec("Behringer UMC404HD", (292.0, 130.0, 46.0), 1200.0),
+    "uca222": PartSpec("Behringer UCA222", (88.0, 60.0, 22.0), 100.0),
     "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
 
@@ -632,20 +747,28 @@ class CradleSpec:
     #: They stop the phone sliding any way, and stay clear of the ports.
     corner_bumper_points: tuple[int, int] = (2, 5)
     side_bumper_y_mm: float = 100.4  # one more on each long edge
+    side_bumper_length_mm: float = 8.0
+    bumper_height_mm: float = 5.0
+    bumper_centre_mm: float = 3.5  # above the rear glass
+    sensor_mass_g: float = 6.0  # both sensors, putty and the hanging wire: assumed
     vent_slot_mm: tuple[float, float] = (44.0, 3.0)  # across, along
     vent_y_mm: tuple[float, ...] = (20.4, 32.4, 44.4, 56.4, 68.4, 80.4)
     connector_pitch_mm: float = 2.0
     connector_first_y_mm: float = 112.9  # Apple y of the first of the 8 sensor wires
-    pad_resonance_hz: tuple[float, float] = (15.0, 25.0)
+    #: Strip along the outer edge of the electronics bay for the buttons and the light.
+    button_shelf_width_mm: float = 18.0
+    #: Every way the phone can swing on its pads should fall in this band.
+    pad_resonance_hz: tuple[float, float] = (10.0, 25.0)
     #: Foam pads under the rear glass (Apple frame): perimeter only, clear of the
-    #: camera pocket, the sensor cavity and the wire channel. Their lengths put the
-    #: centre of support under the middle of the phone, so that it sits level.
+    #: camera pocket, the sensor cavity and the wire channel. Their sizes put the
+    #: centre of support under the middle of the phone, so that it sits level. Each is at
+    #: least 10 mm wide: a 15 mm tall strip any thinner bends sideways too easily.
     pads: tuple[Rect, ...] = (
-        Rect(39.0, 3.0, 73.0, 9.0),
-        Rect(71.07, 42.8, 76.57, 86.8),
-        Rect(1.5, 42.0, 7.0, 104.0),
-        Rect(3.0, 150.0, 24.0, 157.0),
-        Rect(54.07, 150.0, 75.07, 157.0),
+        Rect(47.0, 3.0, 75.0, 13.0),
+        Rect(63.0, 83.0, 75.0, 99.0),
+        Rect(3.0, 46.0, 15.0, 79.0),
+        Rect(3.0, 145.0, 19.0, 157.0),
+        Rect(62.0, 145.0, 75.0, 157.0),
     )
 
     @property
@@ -698,9 +821,14 @@ class Net:
     """One connection. Endpoints are ``part.pin``."""
 
     name: str
-    path: str  # "A", "B", "C" or "audio"
+    path: str  # "A", "B", "C", "audio" or "sync"
     ends: tuple[str, ...]
     colour: str
+    #: Set when the connection exists in one audio setup only.
+    setup: AudioSetupName | None = None
+
+
+_ONE, _SMALL = AudioSetupName.ONE_BOX, AudioSetupName.SMALL_BOX
 
 
 #: Path B and Path C are alternatives: one piezo must never feed both at once.
@@ -713,15 +841,47 @@ NETLIST: tuple[Net, ...] = (
     Net("MISO", "A", ("esp32.J1-19", "mems.SDO"), "green"),
     Net("CS", "A", ("esp32.J1-16", "mems.CS"), "purple"),
     Net("USB_DATA", "A", ("esp32.USB", "laptop.USB_1"), "cable"),
-    Net("PIEZO+", "B", ("piezo.ceramic", "r1.1", "c1.1"), "red"),
-    Net("PIEZO-", "B", ("piezo.brass", "r1.2", "trs.sleeve"), "black"),
-    Net("MIC", "B", ("c1.2", "trs.tip"), "white"),
-    Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB_2"), "cable"),
+    Net("PIEZO+", "B", ("piezo.ceramic", "r1.1", "c1.1"), "red", _SMALL),
+    Net("PIEZO-", "B", ("piezo.brass", "r1.2", "trs.sleeve"), "black", _SMALL),
+    Net("MIC", "B", ("c1.2", "trs.tip"), "white", _SMALL),
+    Net("USB_AUDIO", "B", ("soundcard.USB", "laptop.USB_2"), "cable", _SMALL),
+    # One box: the piezo goes straight to an instrument input. No C1, no sound card.
+    Net("PIEZO+_ONE", "B", ("piezo.ceramic", "r1.1", "umc.in3_tip"), "red", _ONE),
+    Net("PIEZO-_ONE", "B", ("piezo.brass", "r1.2", "umc.in3_sleeve"), "black", _ONE),
     Net("NODE_A", "C", ("piezo.ceramic", "r2.2", "r3.1", "r4.1"), "red"),
     Net("ADC", "C", ("r4.2", "d1.anode", "d2.cathode", "esp32.J1-4"), "yellow"),
     Net("3V3_C", "C", ("esp32.J1-2", "r2.1", "d1.cathode"), "red"),
     Net("GND_C", "C", ("piezo.brass", "r3.2", "d2.anode", "esp32.J3-1"), "black"),
     Net("AUDIO_OUT", "audio", ("phone.lightning", "lightning_adapter.plug"), "cable"),
+    # Sound from the phone. *phone_plug* is the 3.5 mm plug that goes into the adapter.
+    Net("PHONE_L_ONE", "audio", ("phone_plug.tip", "umc.in1_tip"), "white", _ONE),
+    Net("PHONE_R_ONE", "audio", ("phone_plug.ring", "umc.in2_tip"), "red", _ONE),
+    Net(
+        "PHONE_GND_ONE",
+        "audio",
+        ("phone_plug.sleeve", "umc.in1_sleeve", "umc.in2_sleeve"),
+        "black",
+        _ONE,
+    ),
+    Net("USB_UMC", "audio", ("umc.USB", "laptop.USB_2"), "cable", _ONE),
+    Net("PHONE_L", "audio", ("phone_plug.tip", "r8.1"), "white", _SMALL),
+    Net("PHONE_R", "audio", ("phone_plug.ring", "r9.1"), "red", _SMALL),
+    Net("PHONE_MIX", "audio", ("r8.2", "r9.2", "uca.left"), "green", _SMALL),
+    Net("PHONE_GND", "audio", ("phone_plug.sleeve", "uca.left_gnd"), "black", _SMALL),
+    Net("USB_UCA", "audio", ("uca.USB", "laptop.USB_3"), "cable", _SMALL),
+    # Buttons, light and sync pulse. *sync* is the socket on the cradle's bay.
+    Net("BTN_SYNC", "sync", ("esp32.J1-5", "sw1.1"), "yellow"),
+    Net("BTN_MARK", "sync", ("esp32.J1-6", "sw2.1"), "blue"),
+    Net("LED", "sync", ("esp32.J1-7", "r5.1"), "green"),
+    Net("LED_A", "sync", ("r5.2", "led1.anode"), "green"),
+    Net("PULSE", "sync", ("esp32.J1-8", "r6.1"), "orange"),
+    Net("SYNC", "sync", ("r6.2", "r7.1", "sync.tip"), "purple"),
+    Net("GND_BTN", "sync", ("esp32.J3-22", "sw1.2", "sw2.2", "led1.cathode"), "black"),
+    Net("GND_SYNC", "sync", ("esp32.J3-21", "r7.2", "sync.sleeve"), "black"),
+    Net("SYNC_ONE", "sync", ("sync_plug.tip", "umc.in4_tip"), "purple", _ONE),
+    Net("SYNC_GND_ONE", "sync", ("sync_plug.sleeve", "umc.in4_sleeve"), "black", _ONE),
+    Net("SYNC_SMALL", "sync", ("sync_plug.tip", "uca.right"), "purple", _SMALL),
+    Net("SYNC_GND_SMALL", "sync", ("sync_plug.sleeve", "uca.right_gnd"), "black", _SMALL),
 )
 
 #: Pins that must be marked as hazards wherever the board is drawn.

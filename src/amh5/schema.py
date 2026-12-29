@@ -10,10 +10,12 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
+from enum import StrEnum
 from pathlib import Path
 
 from .config import (
     DEFAULT_MEMS,
+    AudioSetupName,
     MemsSensorSpec,
     MountingMode,
     SensorModel,
@@ -23,7 +25,8 @@ from .dsp.calibration import StillnessResult
 #: AMH5 metadata schema version (bump on breaking changes to this structure).
 #: 1.1.0 added the sensor-interpretation fields (range, mode, bandwidth, rotation …).
 #: 1.2.0 made isolation and stillness explicit answers, and added ``session_id``.
-SCHEMA_VERSION = "1.2.0"
+#: 1.3.0 added the audio setup and the button presses.
+SCHEMA_VERSION = "1.3.0"
 
 #: Local time for display. Timestamps are stored in UTC with an explicit offset.
 SAST = timezone(timedelta(hours=2), "SAST")
@@ -55,6 +58,10 @@ def _migrate(data: dict) -> dict:
         for name in _ADDED_IN_1_2_0:
             data.setdefault(name, None)
         version = "1.2.0"
+    if version == "1.2.0":
+        for name in _ADDED_IN_1_3_0:
+            data.setdefault(name, None)
+        version = "1.3.0"
     if version != SCHEMA_VERSION:
         raise SchemaVersionError(f"unsupported schema_version {version!r}")
     return data
@@ -72,6 +79,24 @@ _ADDED_IN_1_1_0 = (
 )
 
 _ADDED_IN_1_2_0 = ("session_id", "baseline_still", "baseline_gravity_g")
+
+_ADDED_IN_1_3_0 = ("audio_setup", "button_presses")
+
+
+class ButtonKind(StrEnum):
+    """The buttons on the cradle."""
+
+    SYNC = "sync"  # start or end of a take
+    MARK = "mark"  # a moment of interest
+
+
+@dataclass(frozen=True)
+class ButtonPress:
+    """One press, placed in both streams. ``audio_idx`` is None if no pulse was found."""
+
+    kind: ButtonKind
+    mems_idx: int
+    audio_idx: int | None = None
 
 
 class MusicHapticsMode(str):
@@ -138,7 +163,8 @@ class TakeMetadata:
     sensor_mode: str | None = DEFAULT_MEMS.mode
     bandwidth_hz: float | None = DEFAULT_MEMS.bandwidth_hz
     firmware_version: str | None = None
-    path_b_buffered: bool | None = None  # high-impedance buffer fitted?
+    path_b_buffered: bool | None = None  # high-impedance buffer or 1 MΩ input?
+    audio_setup: AudioSetupName | None = None
     sensor_placement: str | None = None  # e.g. "A"
     #: Rows map sensor axes onto phone X (width), Y (length), Z (out of the screen).
     sensor_to_phone_rotation: Rotation | None = None
@@ -150,6 +176,8 @@ class TakeMetadata:
     baseline_gravity_g: tuple[float, float, float] | None = None  # sensor frame
     axes_preserved: tuple[str, ...] = ("X", "Y", "Z")
     sync_taps: SyncTaps = field(default_factory=SyncTaps)
+    #: Presses of the Sync and Mark buttons. Empty: none. ``None``: not recorded.
+    button_presses: tuple[ButtonPress, ...] | None = None
 
     # Provenance.
     schema_version: str = SCHEMA_VERSION
@@ -231,6 +259,13 @@ class TakeMetadata:
             )
         if data.get("baseline_gravity_g") is not None:
             data["baseline_gravity_g"] = tuple(data["baseline_gravity_g"])
+        if data.get("audio_setup") is not None:
+            data["audio_setup"] = AudioSetupName(data["audio_setup"])
+        if data.get("button_presses") is not None:
+            data["button_presses"] = tuple(
+                ButtonPress(**{**press, "kind": ButtonKind(press["kind"])})
+                for press in data["button_presses"]
+            )
         taps = data.get("sync_taps")
         if isinstance(taps, dict):
             data["sync_taps"] = SyncTaps(**taps)

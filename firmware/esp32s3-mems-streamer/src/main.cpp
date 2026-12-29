@@ -17,6 +17,7 @@
 
 #include "adxl345.h"
 #include "amh5_pins.h"
+#include "buttons.h"
 
 /* On the ESP32-S3 the Arduino core calls SPI2 "FSPI"; "HSPI" would be SPI3. */
 static SPIClass amh5Spi(FSPI);
@@ -28,7 +29,9 @@ static uint32_t g_seq = 0;
 /* --- Safety guard: refuse to proceed if the pin map is misconfigured. --- */
 static bool pinsAreSafe() {
   const int reserved[] = {0, 3, 35, 36, 37, 45, 46};
-  const int used[] = {AMH5_PIN_CS, AMH5_PIN_MOSI, AMH5_PIN_SCK, AMH5_PIN_MISO};
+  const int used[] = {AMH5_PIN_CS,          AMH5_PIN_MOSI,        AMH5_PIN_SCK,
+                      AMH5_PIN_MISO,        AMH5_PIN_SYNC_BUTTON, AMH5_PIN_MARK_BUTTON,
+                      AMH5_PIN_LED,         AMH5_PIN_PULSE};
   for (int u : used) {
     for (int r : reserved) {
       if (u == r) {
@@ -51,6 +54,7 @@ void setup() {
     }
   }
 
+  buttonsBegin();
   pinMode(AMH5_PIN_CS, OUTPUT);
   digitalWrite(AMH5_PIN_CS, HIGH);
   amh5Spi.begin(AMH5_PIN_SCK, AMH5_PIN_MISO, AMH5_PIN_MOSI);
@@ -59,12 +63,15 @@ void setup() {
 void loop() {
   if (!g_streaming) {
     g_streaming = sensor.begin();
+    digitalWrite(AMH5_PIN_LED, g_streaming ? HIGH : LOW); /* lit: samples are flowing */
     if (!g_streaming) {
       Serial.println("AMH5: no ADXL345 found. Check 3V3, GND and the SPI wires.");
       delay(1000);
     }
     return;
   }
+
+  buttonsPoll();
 
   const uint8_t waiting = sensor.available();
   const uint32_t now = micros();

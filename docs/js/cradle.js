@@ -129,9 +129,9 @@ box(shell, 30, 2, 29, shellMat, cardSeat.x, 1, cardSeat.z);
 
 // Foam pads under the rear glass, soft bumpers around all four corners, and one on each long edge.
 export const pads = c.pads.map((p) => block(padGroup, padMat, ax(p.x_max_mm), ax(p.x_min_mm), floorTop, rearGlassY, az(p.y_min_mm), az(p.y_max_mm), 'pad'));
-const BUMPER = 5, bumperY = rearGlassY + 3.5;
+const BUMPER = c.bumper_height_mm, bumperY = rearGlassY + c.bumper_centre_mm;
 export const bumpers = [[-innerX, -PW / 2], [PW / 2, innerX]].map(([x0, x1]) =>
-  box(padGroup, x1 - x0, BUMPER, 8, padMat, (x0 + x1) / 2, bumperY, az(c.side_bumper_y_mm)));
+  box(padGroup, x1 - x0, BUMPER, c.side_bumper_length_mm, padMat, (x0 + x1) / 2, bumperY, az(c.side_bumper_y_mm)));
 const [fromPoint, toPoint] = c.corner_bumper_points.map((i) => rig.phone.corner_profile_mm[i]);
 const hug = cornerProfile.filter(([x]) => x >= fromPoint[0] && x <= toPoint[0]);
 [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {

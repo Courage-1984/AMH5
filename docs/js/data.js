@@ -7,3 +7,5 @@ async function load(name) {
 }
 
 export const [rig, netlist] = await Promise.all([load('rig'), load('netlist')]);
+// The buttons and the two audio boxes are wired in the netlist, but have no 3D parts yet.
+netlist.nets = netlist.nets.filter((n) => n.path !== 'sync' && n.setup !== 'one_box' && !(n.path === 'audio' && n.setup));

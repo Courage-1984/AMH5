@@ -21,6 +21,9 @@ Wire from these. They are generated from `config.py`, and a test fails if they d
 - [Path A: ESP32-S3 to MEMS](schematics/path-a-mems-spi.svg)
 - [Path B: piezo to sound card](schematics/path-b-piezo-audio.svg)
 - [Path C: piezo to ESP32-S3 ADC](schematics/path-c-piezo-adc.svg)
+- [Buttons, light and sync pulse](schematics/buttons-and-sync.svg)
+- [Audio, one box](schematics/audio-one-box.svg)
+- [Audio, small box](schematics/audio-small-box.svg)
 - [Sensor placement, to scale](schematics/sensor-placement.svg)
 
 ```mermaid
@@ -28,8 +31,11 @@ flowchart TD
   phone["iPhone 14 Plus, bare<br/>Taptic Engine"]
   phone --> mems["ADXL345<br/>3,200 Hz, 3 axes"]
   phone --> piezo["Piezo disc, 27 mm"]
+  phone -->|Lightning adapter| card["Audio box<br/>48 kHz"]
   mems -->|SPI2| esp["ESP32-S3"]
-  piezo -->|Path B| card["USB sound card<br/>48 kHz, onsets only"]
+  buttons["SYNC and MARK"] --> esp
+  esp -->|sync pulse| card
+  piezo -->|Path B| card
   piezo -.->|"Path C, instead of B"| esp
   esp -->|USB| take["Take on the laptop"]
   card -->|USB| take

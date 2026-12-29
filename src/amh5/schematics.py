@@ -13,7 +13,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from . import config
-from .config import PHONE, PROJECT_ROOT, Circle, Material, Net, Rect
+from .config import PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
 
 __all__ = ["SCHEMATICS_DIR", "Sheet", "resistor_bands", "schematic_files", "write_schematics"]
 
@@ -232,12 +232,13 @@ class Sheet:
 
 
 # --------------------------------------------------------------------------- #
-# The four drawings
+# The drawings
 # --------------------------------------------------------------------------- #
 
 
-def _nets(path: str) -> list[Net]:
-    return [net for net in config.NETLIST if net.path == path]
+def _nets(path: str, setup: AudioSetupName | None = None) -> list[Net]:
+    """The nets of one path, either common to both audio setups or special to *setup*."""
+    return [net for net in config.NETLIST if net.path == path and net.setup == setup]
 
 
 def _circuit_a() -> str:
@@ -297,7 +298,7 @@ def _circuit_a() -> str:
 def _circuit_b() -> str:
     spec = config.PIEZO_AUDIO
     sheet = Sheet(
-        "Path B: piezo to sound card",
+        "Path B with the small box: piezo to its own sound card",
         "A 48 kHz contact microphone. Without a buffer it hears onsets only.",
         980, 470,
     )  # fmt: skip
@@ -335,7 +336,7 @@ def _circuit_b() -> str:
         "3.7 kHz (−28 dB at 150 Hz).",
         "Never connect Path B and Path C to the same piezo at once.",
     ])  # fmt: skip
-    return sheet.svg(_nets("B"))
+    return sheet.svg(_nets("B", AudioSetupName.SMALL_BOX))
 
 
 def _circuit_c() -> str:
@@ -387,6 +388,173 @@ def _circuit_c() -> str:
         "Never connect Path B and Path C to the same piezo at once.",
     ])  # fmt: skip
     return sheet.svg(_nets("C"))
+
+
+def _terminals(sheet: Sheet, x: float, side: str, pins: dict[str, tuple[float, str]]) -> None:
+    """Named connection points down one side of a box. *side* is where the label goes."""
+    shift, anchor = (-14, "end") if side == "left" else (14, "start")
+    for pin, (y, label) in pins.items():
+        sheet.pins[pin] = (x, y)
+        sheet.text(x + shift, y + 5, label, bold=True, anchor=anchor)
+        sheet.shapes.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#fff" stroke="{INK}"/>')
+
+
+def _controls() -> str:
+    spec = config.CONTROLS
+    sheet = Sheet(
+        "Buttons, status light and sync pulse",
+        "The same in both audio setups. All parts sit on the edge of the electronics bay.",
+        980, 660,
+    )  # fmt: skip
+    ground, pulse_ground = 440, 500
+    sheet.box(60, 90, 200, 440, "ESP32-S3 dev board")
+    _terminals(sheet, 260, "left", {
+        "esp32.J1-5": (150, f"J1-5  GPIO {spec.sync_gpio}"),
+        "esp32.J1-6": (210, f"J1-6  GPIO {spec.mark_gpio}"),
+        "esp32.J1-7": (270, f"J1-7  GPIO {spec.led_gpio}"),
+        "esp32.J1-8": (340, f"J1-8  GPIO {spec.pulse_gpio}"),
+        "esp32.J3-22": (ground, "J3-22  GND"),
+        "esp32.J3-21": (pulse_ground, "J3-21  GND"),
+    })  # fmt: skip
+    for name, y, title in (("sw1", 150, "SYNC button"), ("sw2", 210, "MARK button")):
+        sheet.shapes.append(
+            f'<path d="M400 {y}h30M430 {y}l36 -14M470 {y}h30" fill="none" stroke="{INK}" '
+            f'stroke-width="2.5"/><circle cx="430" cy="{y}" r="3.5" fill="{INK}"/>'
+            f'<circle cx="470" cy="{y}" r="3.5" fill="{INK}"/>'
+        )
+        sheet.pins |= {f"{name}.1": (400, y), f"{name}.2": (500, y)}
+        sheet.text(450, y - 20, title, anchor="middle", bold=True)
+    sheet.resistor("r5", spec.led_resistor_ohms, (370, 270), vertical=False)
+    sheet.shapes.append(
+        f'<path d="M460 270h60" stroke="{INK}" stroke-width="2"/>'
+        f'<path d="M479 258v24l22 -12z" fill="#2e8b3d"/>'
+        f'<path d="M501 257v26" stroke="{INK}" stroke-width="3"/>'
+    )
+    sheet.pins |= {"led1.anode": (460, 270), "led1.cathode": (520, 270)}
+    sheet.text(490, 248, "Green LED", anchor="middle", bold=True)
+    sheet.resistor("r6", spec.pulse_series_ohms, (370, 340), vertical=False)
+    sheet.resistor("r7", spec.pulse_shunt_ohms, (660, 420), vertical=True)
+    sheet.box(780, 265, 160, 275, "SYNC socket", "3.5 mm, on the cradle")
+    _terminals(sheet, 780, "right", {
+        "sync.tip": (340, "Tip"), "sync.sleeve": (pulse_ground, "Sleeve"),
+    })  # fmt: skip
+    sheet.routes = {
+        "BTN_SYNC": [[(260, 150), (400, 150)]],
+        "BTN_MARK": [[(260, 210), (400, 210)]],
+        "LED": [[(260, 270), (330, 270)]],
+        "LED_A": [[(410, 270), (460, 270)]],
+        "PULSE": [[(260, 340), (330, 340)]],
+        "SYNC": [[(410, 340), (780, 340)], [(660, 340), (660, 380)]],
+        "GND_BTN": [
+            [(500, 150), (580, 150), (580, ground), (260, ground)],
+            [(500, 210), (580, 210)],
+            [(520, 270), (580, 270)],
+        ],
+        "GND_SYNC": [[(260, pulse_ground), (780, pulse_ground)], [(660, 460), (660, pulse_ground)]],
+    }
+    sheet.notes(30, 570, [
+        "The board's own pull-up resistors hold both button pins high. A press joins the pin to GND.",
+        f"A press sends a {spec.pulse_voltage:.1f} V pulse: {spec.sync_pulse_ms} ms for SYNC, "
+        f"{spec.mark_pulse_ms} ms for MARK. R6 and R7 bring it down to line level.",
+        f"R5 and R7 bands: {'-'.join(resistor_bands(spec.pulse_shunt_ohms))}. "
+        f"R6 bands: {'-'.join(resistor_bands(spec.pulse_series_ohms))}.",
+        "! Never join SYNC to a microphone input: some supply 48 V.",
+    ])  # fmt: skip
+    return sheet.svg(_nets("sync"))
+
+
+def _phone_plug(sheet: Sheet, y: float, pins: tuple[float, float, float]) -> None:
+    sheet.box(40, y, 190, pins[2] - y + 40, "3.5 mm plug", "in the Lightning adapter")
+    names = (("tip", "Tip: left"), ("ring", "Ring: right"), ("sleeve", "Sleeve"))
+    _terminals(sheet, 230, "left", {
+        f"phone_plug.{pin}": (at, label) for (pin, label), at in zip(names, pins, strict=True)
+    })  # fmt: skip
+
+
+def _audio_one_box() -> str:
+    setup = config.AUDIO_SETUPS[AudioSetupName.ONE_BOX]
+    sheet = Sheet(
+        f"Audio, one box: {setup.model}",
+        "Phone left and right, piezo and sync pulse on one clock, 48 kHz.",
+        980, 790,
+    )  # fmt: skip
+    _phone_plug(sheet, 90, (150, 220, 280))
+    sheet.piezo(130, 360, 480)
+    sheet.resistor("r1", config.PIEZO_AUDIO.parallel_load_ohms, (330, 420), vertical=True)
+    sheet.box(40, 530, 190, 130, "3.5 mm plug", "in the SYNC socket")
+    _terminals(sheet, 230, "left", {
+        "sync_plug.tip": (590, "Tip"), "sync_plug.sleeve": (630, "Sleeve"),
+    })  # fmt: skip
+    sheet.box(620, 90, 200, 570, setup.model)
+    switch = [""] + [c.socket.split(", ")[1] for c in setup.inputs]
+    _terminals(sheet, 620, "right", {
+        "umc.in1_tip": (150, f"1 tip   ({switch[1]})"), "umc.in1_sleeve": (180, "1 sleeve"),
+        "umc.in2_tip": (220, f"2 tip   ({switch[2]})"), "umc.in2_sleeve": (250, "2 sleeve"),
+        "umc.in3_tip": (360, f"3 tip   ({switch[3]})"), "umc.in3_sleeve": (480, "3 sleeve"),
+        "umc.in4_tip": (590, f"4 tip   ({switch[4]})"), "umc.in4_sleeve": (630, "4 sleeve"),
+    })  # fmt: skip
+    sheet.box(870, 390, 90, 60, "Laptop", "USB port 2")
+    sheet.pins |= {"umc.USB": (820, 420), "laptop.USB_2": (870, 420)}
+    sheet.routes = {
+        "PHONE_L_ONE": [[(230, 150), (620, 150)]],
+        "PHONE_R_ONE": [[(230, 220), (620, 220)]],
+        "PHONE_GND_ONE": [
+            [(230, 280), (560, 280), (560, 180), (620, 180)],
+            [(560, 250), (620, 250)],
+        ],
+        "PIEZO+_ONE": [[(130, 360), (620, 360)], [(330, 360), (330, 380)]],
+        "PIEZO-_ONE": [[(130, 480), (620, 480)], [(330, 460), (330, 480)]],
+        "SYNC_ONE": [[(230, 590), (620, 590)]],
+        "SYNC_GND_ONE": [[(230, 630), (620, 630)]],
+        "USB_UMC": [[(820, 420), (870, 420)]],
+    }
+    sheet.notes(30, 700, [
+        "Set input 3 to INST: its 1 MΩ lets the piezo work across the haptic band. The others are LINE.",
+        "! Keep 48 V phantom power off. Leave out C1 and the pink-socket sound card.",
+        "Input 3 accepts about 0.5 V. If taps clip, press its PAD button.",
+        "Use a shielded cable from the piezo board to input 3.",
+    ])  # fmt: skip
+    return sheet.svg([n for n in config.NETLIST if n.setup is AudioSetupName.ONE_BOX])
+
+
+def _audio_small_box() -> str:
+    setup = config.AUDIO_SETUPS[AudioSetupName.SMALL_BOX]
+    sheet = Sheet(
+        f"Audio, small box: {setup.model}",
+        "Phone sound on the left channel, sync pulse on the right. The piezo has its own drawing.",
+        980, 580,
+    )  # fmt: skip
+    _phone_plug(sheet, 90, (150, 220, 290))
+    sheet.resistor("r8", config.PHONE_MIX_OHMS, (380, 150), vertical=False)
+    sheet.resistor("r9", config.PHONE_MIX_OHMS, (380, 220), vertical=False)
+    sheet.box(40, 350, 190, 120, "3.5 mm plug", "in the SYNC socket")
+    _terminals(sheet, 230, "left", {
+        "sync_plug.tip": (410, "Tip"), "sync_plug.sleeve": (445, "Sleeve"),
+    })  # fmt: skip
+    sheet.box(620, 90, 200, 380, setup.model, "INPUT sockets")
+    _terminals(sheet, 620, "right", {
+        "uca.left": (185, "Left (white)"), "uca.left_gnd": (290, "Left, outer ring"),
+        "uca.right": (410, "Right (red)"), "uca.right_gnd": (445, "Right, outer ring"),
+    })  # fmt: skip
+    sheet.box(870, 250, 90, 60, "Laptop", "USB port 3")
+    sheet.pins |= {"uca.USB": (820, 280), "laptop.USB_3": (870, 280)}
+    sheet.routes = {
+        "PHONE_L": [[(230, 150), (340, 150)]],
+        "PHONE_R": [[(230, 220), (340, 220)]],
+        "PHONE_MIX": [[(420, 150), (500, 150), (500, 220), (420, 220)], [(500, 185), (620, 185)]],
+        "PHONE_GND": [[(230, 290), (620, 290)]],
+        "SYNC_SMALL": [[(230, 410), (620, 410)]],
+        "SYNC_GND_SMALL": [[(230, 445), (620, 445)]],
+        "USB_UCA": [[(820, 280), (870, 280)]],
+    }
+    sheet.notes(30, 510, [
+        "R8 and R9 mix left and right, so both are heard. Never join Tip and Ring directly.",
+        "The piezo's sound card runs on its own clock: the physical Start and End taps stay essential.",
+    ])  # fmt: skip
+    skip = {n.name for n in _nets("B", AudioSetupName.SMALL_BOX)}
+    return sheet.svg([
+        n for n in config.NETLIST if n.setup is AudioSetupName.SMALL_BOX and n.name not in skip
+    ])  # fmt: skip
 
 
 def _placement() -> str:
@@ -485,6 +653,9 @@ def schematic_files() -> dict[str, str]:
         "path-a-mems-spi.svg": _circuit_a(),
         "path-b-piezo-audio.svg": _circuit_b(),
         "path-c-piezo-adc.svg": _circuit_c(),
+        "buttons-and-sync.svg": _controls(),
+        "audio-one-box.svg": _audio_one_box(),
+        "audio-small-box.svg": _audio_small_box(),
         "sensor-placement.svg": _placement(),
     }
 

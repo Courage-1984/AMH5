@@ -24,6 +24,8 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 | 3.5 mm screw terminal | not set | | |
 | Lightning adapter plug | not set | | |
 | Keyed connector | not chosen | | |
+| Tactile switch, without cap | 12.0 × 12.0 × 7.3 | | |
+| SYNC socket | not set | | |
 
 After entering new sizes, run `uv run python scripts/export_site_data.py`.
 
@@ -48,6 +50,51 @@ After entering new sizes, run `uv run python scripts/export_site_data.py`.
 
 1. Check that Ring is open and that R1 reads 1 MΩ across the piezo.
 2. Tap the disc. The recording must show a sharp onset without clipping.
+
+### Buttons and sync pulse
+
+1. With USB unplugged, each button must join its pin to GND only while pressed.
+2. Plug in USB. The green light comes on once the accelerometer answers.
+3. Record the sync channel and press SYNC, then MARK. Each press must give one clean
+   pulse, about 0.3 V high: 10 ms for SYNC, 2 ms for MARK.
+4. Press each button 20 times. The recording and the event stream must both hold 20.
+5. Compare: record a take with physical taps **and** a SYNC press at each end. The two
+   ways must agree within 1 ms. Until they do, the physical taps stay required.
+6. With the phone in the cradle, press both buttons during a stillness recording. Write
+   down how long the shaking lasts: ____ ms. If it is over 250 ms, raise
+   `press_blank_s` in `config.py`.
+
+### Phone sound
+
+1. Set the phone to full volume. The recording must not clip on a loud song.
+2. Pause the song. Listen for hum, with and without the laptop's charger.
+3. One box: input 3 on INST, the others on LINE, 48 V off.
+
+### Foam: is it soft enough?
+
+The phone swings on its pads in six ways. All six should lie between 10 and 25 Hz, so the
+foam must be neither too firm nor too soft. This is calculated in `amh5.isolation`:
+
+| Foam firmness | Slowest and fastest swing | Verdict |
+| --- | --- | --- |
+| 20 kPa | 11 and 18 Hz | good |
+| 30 kPa | 13 and 22 Hz | good |
+| 40 kPa | 16 and 26 Hz | just too firm |
+| 100 kPa | 25 and 40 Hz | too firm |
+| 300 kPa | 43 and 70 Hz | disturbs the haptic band |
+
+Firm packing foam is often above 100 kPa. Sorbothane is firmer still: a published figure for
+its hardest grade is about 830 kPa. Its softest grade was not found, so it is not
+recommended here.
+
+1. **Weight test.** Cut a block 50 × 50 mm and 15 mm tall. Rest a 1 kg weight on it (a
+   full 1-litre bottle on a flat plate). It should sink between 1.5 and 3.5 mm.
+2. **Tap test.** Lay the phone in the pads with the sensor on, and tap its edge lightly
+   from the side, the end and above. The ringing must stay between 10 and 25 Hz each time.
+3. Repeat the tap test after a week. Foam slackens: replace the pads if it has moved by
+   more than 3 Hz.
+
+At 25 Hz the pads raise the level at 80 Hz by about 0.9 dB, inside gate 5's 1.5 dB.
 
 ### Path C: which diode?
 

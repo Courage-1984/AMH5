@@ -13,7 +13,7 @@ data/raw/<take_id>/
 ├── meta.json          # TakeMetadata (see below)
 ├── mems.parquet       # or mems.bin — calibrated 3-axis MEMS stream (Path A)
 ├── piezo.wav          # 48 kHz / 16-bit piezo contact-mic stream (Path B)
-└── reference.wav      # optional reference-audio stream for alignment
+└── reference.wav      # the phone's own sound, and the sync pulse (audio setup)
 ```
 
 Processed takes (gravity-removed, drift-corrected, feature-extracted) are written
@@ -38,7 +38,8 @@ to `data/processed/<take_id>/`; dataset manifests to `data/datasets/`.
 | `sensor_mode` | string? | Sensor operating mode. |
 | `bandwidth_hz` | float? | MEMS signal bandwidth. |
 | `firmware_version` | string? | Streamer firmware version. |
-| `path_b_buffered` | bool? | High-impedance buffer fitted on Path B. |
+| `path_b_buffered` | bool? | Path B has a high-impedance buffer or a 1 MΩ input. |
+| `audio_setup` | enum? | `one_box` \| `small_box`. |
 | `sensor_placement` | string? | Named placement, e.g. `A`. |
 | `sensor_to_phone_rotation` | 3×3? | Sensor axes to phone X (right, seen from the screen), Y (towards the top), Z (out of the screen). |
 | `audio_sample_rate_hz` | int | Piezo/reference audio rate (default 48000). |
@@ -48,12 +49,14 @@ to `data/processed/<take_id>/`; dataset manifests to `data/datasets/`.
 | `baseline_gravity_g` | 3 floats? | Rule 4 — gravity in the sensor frame. |
 | `axes_preserved` | list | Rule 3 — must be `["X","Y","Z"]`. |
 | `sync_taps` | object | Rule 2 — Start/End tap sample indices per stream. |
+| `button_presses` | list? | Each press: `kind` (`sync` \| `mark`), `mems_idx`, `audio_idx`. |
 | `schema_version` | string | Metadata schema version. |
 | `created_utc` | string | ISO-8601 creation timestamp (UTC). |
 | `notes` | string | Free-form notes. |
 
 `sync_taps` carries `mems_start_idx`, `mems_end_idx`, `audio_start_idx`,
-`audio_end_idx`. A take is only admitted to a dataset once all four are present
+`audio_end_idx`. Button presses do not replace the taps yet: that waits for the bench
+check in `hardware/BENCH_CHECKS.md`. A take is only admitted to a dataset once all four are present
 (both the Start and End taps on both streams) and in order, the speaker was confirmed
 silent, the measured baseline is still and at least 2 s long, and the sensor rate,
 resolution and scale match a preset in `config.py`. If the rotation is known, gravity

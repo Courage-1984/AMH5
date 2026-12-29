@@ -99,6 +99,9 @@ def rig_data() -> dict:
         "default_sensor": config.DEFAULT_MEMS.model.value,
         "esp32_pins": asdict(config.ESP32_PINS),
         "piezo_audio": asdict(config.PIEZO_AUDIO),
+        "controls": asdict(config.CONTROLS),
+        "audio_setups": {k.value: asdict(v) for k, v in config.AUDIO_SETUPS.items()},
+        "default_audio_setup": config.DEFAULT_AUDIO_SETUP.value,
         "piezo_adc": asdict(config.PIEZO_ADC),
         "mounting_modes": {k.value: asdict(v) for k, v in config.MOUNTING_MODES.items()},
     }

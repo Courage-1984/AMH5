@@ -8,11 +8,14 @@ from dataclasses import replace
 import pytest
 
 from amh5.config import (
+    AUDIO_SETUPS,
+    CONTROLS,
     CRADLE,
     ESP32_HEADERS,
     ESP32_PINS,
     HAZARD_PINS,
     KEEP_OUTS,
+    LIGHTNING_ADAPTER_VRMS,
     NETLIST,
     PHONE,
     PIEZO_ADC,
@@ -125,6 +128,12 @@ def test_netlist_lands_on_the_configured_pins() -> None:
         "MISO": str(ESP32_PINS.miso),
         "CS": str(ESP32_PINS.cs),
         "ADC": str(PIEZO_ADC.adc_gpio),
+        "BTN_SYNC": str(CONTROLS.sync_gpio),
+        "BTN_MARK": str(CONTROLS.mark_gpio),
+        "LED": str(CONTROLS.led_gpio),
+        "PULSE": str(CONTROLS.pulse_gpio),
+        "GND_BTN": "G",
+        "GND_SYNC": "G",
     }
     found = {
         net.name: _pin(end)
@@ -148,6 +157,24 @@ def test_net_names_are_unique() -> None:
 def test_no_two_wires_share_a_header_pin() -> None:
     used = [end for net in NETLIST for end in net.ends if end.startswith("esp32.J")]
     assert len(used) == len(set(used))
+
+
+def test_new_pins_are_safe() -> None:
+    pins = {CONTROLS.sync_gpio, CONTROLS.mark_gpio, CONTROLS.led_gpio, CONTROLS.pulse_gpio}
+    taken = {ESP32_PINS.cs, ESP32_PINS.mosi, ESP32_PINS.sck, ESP32_PINS.miso, PIEZO_ADC.adc_gpio}
+    assert len(pins) == 4
+    assert not pins & (taken | {*ESP32_PINS.reserved_psram, *ESP32_PINS.reserved_strapping})
+
+
+@pytest.mark.parametrize("setup", list(AUDIO_SETUPS))
+def test_each_audio_setup_is_complete_and_within_limits(setup) -> None:
+    nets = [n for n in NETLIST if n.setup in (None, setup) and n.path != "C"]
+    ends = [end for net in nets for end in net.ends]
+    assert len(ends) == len(set(ends))  # nothing is wired twice
+    for needed in ("phone_plug.tip", "phone_plug.ring", "piezo.ceramic", "sync_plug.tip"):
+        assert needed in ends
+    spec = AUDIO_SETUPS[setup]
+    assert spec.line_max_vrms > max(LIGHTNING_ADAPTER_VRMS, CONTROLS.pulse_voltage)
 
 
 def test_cradle_pads_support_only_the_perimeter() -> None:

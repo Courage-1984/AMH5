@@ -19,7 +19,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..config import PATHS, TARGETS, MountingMode, SensorPlacement
+from ..config import (
+    AUDIO_SETUPS,
+    PATHS,
+    TARGETS,
+    AudioSetupName,
+    MountingMode,
+    SensorPlacement,
+)
 from ..schema import MusicHapticsMode, TakeMetadata
 from .audio_reader import AudioReader
 from .mems_reader import MemsReader
@@ -42,7 +49,8 @@ class SessionConfig:
     music_haptics_mode: str = MusicHapticsMode.ON
     placement: SensorPlacement | None = None
     firmware_version: str | None = None
-    path_b_buffered: bool | None = None  # high-impedance buffer fitted?
+    path_b_buffered: bool | None = None  # separate buffer fitted? See ``audio_setup``
+    audio_setup: AudioSetupName | None = None
     stillness_baseline_s: float = TARGETS.stillness_baseline_s  # length to record
     output_root: Path = field(default_factory=lambda: PATHS.data_raw)
 
@@ -78,6 +86,9 @@ class CaptureSession:
         :meth:`~amh5.schema.TakeMetadata.record_baseline` is given a measured result.
         """
         placement = self.config.placement
+        buffered, setup = self.config.path_b_buffered, self.config.audio_setup
+        if setup is not None and AUDIO_SETUPS[setup].piezo_hears_haptics:
+            buffered = True  # its instrument input does the buffer's job
         return TakeMetadata.for_sensor(
             self.config.take_id,
             self.mems_reader.config.sensor,
@@ -87,7 +98,8 @@ class CaptureSession:
             music_haptics_mode=self.config.music_haptics_mode,
             speaker_isolated=self.config.speaker_isolated,
             firmware_version=self.config.firmware_version,
-            path_b_buffered=self.config.path_b_buffered,
+            path_b_buffered=buffered,
+            audio_setup=setup,
             sensor_placement=placement.name if placement else None,
             sensor_to_phone_rotation=placement.sensor_to_phone if placement else None,
         )

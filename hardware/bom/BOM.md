@@ -10,6 +10,46 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | MCU | ESP32-S3-N16R8 dev board, two USB-C | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. |
 | Capture host | Windows laptop/PC | 1 | Dual-stream logger; RTX 4080 for Phase 2. |
 
+## Audio — choose one setup
+
+Prices are what South African shops listed on 29/12/2026. Check them again before buying.
+
+| | One box | Small box |
+| --- | --- | --- |
+| Buy | Behringer UMC404HD | Behringer UCA222, plus the USB sound card, C1 and TRS plug under Path B |
+| Listed price | R2,720–R3,660 | R700–R899 |
+| Phone sound | Left and right | Mixed to one channel (R8, R9) |
+| Piezo | Whole haptic band: 1 MΩ instrument input | Onsets only |
+| Sync pulse | Input 4 | Right channel |
+| Clocks | One for all sound | Two: physical taps stay essential |
+| Drawing | [one box](../schematics/audio-one-box.svg) | [small box](../schematics/audio-small-box.svg) |
+
+| Item | Spec | Qty | For |
+| --- | --- | --- | --- |
+| Lightning-to-3.5 mm adapter | Apple genuine, about 1 V at full volume | 1 | both |
+| Y-cable, 3.5 mm stereo to 2 × 6.35 mm mono | 1–2 m, shielded | 1 | one box |
+| Cable, 3.5 mm mono to 6.35 mm mono | 1–2 m, shielded | 1 | one box, sync |
+| Cable, 6.35 mm mono plug to bare ends | under 1 m, shielded | 1 | one box, piezo |
+| Lead, 3.5 mm stereo plug to bare ends | shielded | 1 | small box |
+| Lead, RCA plug to bare ends | shielded | 1 | small box |
+| Cable, 3.5 mm mono to RCA | 1–2 m, shielded | 1 | small box, sync |
+| Resistors R8 and R9 | 1 kΩ | 2 | small box |
+| USB hub, powered | 3 or more ports | 1 | small box, if the laptop lacks ports |
+
+Before buying: play a Music Haptics song with headphones connected and check that the
+phone still vibrates. No source was found that confirms it for the wired adapter.
+
+## Buttons and sync pulse
+
+| Item | Spec | Qty | Notes |
+| --- | --- | --- | --- |
+| Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | 2 | SYNC and MARK. A clicking type would be recorded. |
+| LED | 3 mm, green | 1 | Lit while samples flow. |
+| Resistor | 1 kΩ | 2 | R5 for the LED, R7 for the pulse. |
+| Resistor | 10 kΩ | 1 | R6. |
+| Panel socket | 3.5 mm mono or stereo | 1 | SYNC socket on the cradle. |
+| Perfboard | 2.54 mm pitch, cut to fit | 1 | Holds all of the above. |
+
 ## Path A — digital MEMS (choose one sensor)
 
 | Item | Spec | Qty | Notes |
@@ -27,8 +67,8 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
 | 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
-| USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. |
-| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Required for any 80–300 Hz use; without it Path B is onset-only. Not a classic TL072. |
+| USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. Small box only, with C1 and the TRS plug. |
+| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Small box only: required for any 80–300 Hz use. The one box does not need it. Not a classic TL072. |
 
 ## Path C — optional piezo → ESP32-S3 ADC backup
 
@@ -49,7 +89,8 @@ Buy these with the rig, so that the design uses their real sizes.
 | Keyed connector pair | 8-way or more, for 28–30 AWG wire | 1 | Between sensors and electronics bay. Cannot be plugged in backwards. |
 | Cable clips / anchors | — | 3 | Sound card, USB cable, Lightning adapter. |
 | Fasteners | Nylon or brass, M2–M3 | — | Non-magnetic. |
-| Soft foam pads | open-cell, cut to size | 5 | Under the rear glass. The phone touches only these and the bumpers. |
+| Foam for pads and bumpers | open-cell polyurethane, very soft: 17–38 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
+| Soft foam pads | cut to size, 15 mm tall | 5 | Under the rear glass. The phone touches only these and the bumpers. |
 | Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
 | Rubber feet | 3 mm high, self-adhesive | 5 | Let air reach the vents. |
 
@@ -60,5 +101,4 @@ Buy these with the rig, so that the design uses their real sizes.
 | Open-cell acoustic foam | 20–30 mm thick | 1 | Mode 1 pad, the measurement reference. |
 | Microfibre cloth | clean, lint-free | 1 | Protects screen in Mode 1. |
 | Prestik (adhesive putty) | thin dabs | — | Mounts sensors to rear glass. |
-| Lightning-to-3.5 mm adapter | Apple genuine | 1 | Kills bottom-speaker bleed (rule 1). |
-| Bluetooth headphones (alt) | — | 1 | Alternative audio isolation path. |
+| Bluetooth headphones (alt) | — | 1 | Silences the speaker (rule 1), but the sound cannot be recorded. |

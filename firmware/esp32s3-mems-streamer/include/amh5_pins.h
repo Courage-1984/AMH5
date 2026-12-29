@@ -24,6 +24,15 @@
 #define AMH5_PIN_SCK 12  /* serial clock / SCL     */
 #define AMH5_PIN_MISO 13 /* master in  / SDO / SA0 */
 
+/* ---- Buttons, status light and sync pulse (ControlSpec in config.py) ---- */
+#define AMH5_PIN_SYNC_BUTTON 5  /* to GND when pressed; internal pull-up */
+#define AMH5_PIN_MARK_BUTTON 6  /* to GND when pressed; internal pull-up */
+#define AMH5_PIN_LED 7          /* through 1 kOhm */
+#define AMH5_PIN_PULSE 15       /* through 10 kOhm / 1 kOhm to the sync socket */
+#define AMH5_DEBOUNCE_MS 40
+#define AMH5_SYNC_PULSE_MS 10   /* the length tells the two buttons apart */
+#define AMH5_MARK_PULSE_MS 2
+
 /* ---- Sample-rate presets (output data rate, Hz) ---- */
 /* LIS3DH: 1.344 kHz in 12-bit High-Resolution mode (fallback sensor).      */
 /* High-Resolution bandwidth is only ODR/9 (~149 Hz), inside the haptic band.  */
@@ -64,6 +73,24 @@ typedef struct {
   int16_t az;
 } AMH5Frame;
 #pragma pack(pop)
+
+/* A button press: same size as a sample, so the host can step through both. */
+#define AMH5_EVENT_MAGIC 0xA3D6u
+#define AMH5_EVENT_SYNC 1
+#define AMH5_EVENT_MARK 2
+#pragma pack(push, 1)
+typedef struct {
+  uint16_t magic;
+  uint32_t seq;
+  uint32_t micros;   /* when the sync pulse rose */
+  uint16_t kind;
+  uint16_t pulse_us;
+  uint16_t spare;
+} AMH5Event;
+#pragma pack(pop)
+#ifdef __cplusplus
+static_assert(sizeof(AMH5Event) == sizeof(AMH5Frame), "one size for every frame");
+#endif
 
 /* Bits by which each sensor left-justifies a sample; must match left_shift_bits
  * in src/amh5/config.py. The ADXL345 is right-justified by default. */

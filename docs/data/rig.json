@@ -442,6 +442,57 @@
       "measured": false,
       "notes": "Not chosen yet. Size and 2.0 pin spacing are assumptions."
     },
+    "button": {
+      "name": "12 mm soft tactile switch with cap",
+      "size_mm": [
+        12.0,
+        12.0,
+        7.3
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "Silent or soft type: a click would be recorded. Size without the cap."
+    },
+    "led": {
+      "name": "3 mm green LED",
+      "size_mm": [
+        3.0,
+        3.0,
+        5.0
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "sync_socket": {
+      "name": "3.5 mm panel socket",
+      "size_mm": null,
+      "mass_g": null,
+      "measured": false,
+      "notes": ""
+    },
+    "umc404hd": {
+      "name": "Behringer UMC404HD",
+      "size_mm": [
+        292.0,
+        130.0,
+        46.0
+      ],
+      "mass_g": 1200.0,
+      "measured": false,
+      "notes": ""
+    },
+    "uca222": {
+      "name": "Behringer UCA222",
+      "size_mm": [
+        88.0,
+        60.0,
+        22.0
+      ],
+      "mass_g": 100.0,
+      "measured": false,
+      "notes": ""
+    },
     "perfboard": {
       "name": "Perfboard, 2.54 pitch",
       "size_mm": null,
@@ -514,6 +565,10 @@
       5
     ],
     "side_bumper_y_mm": 100.4,
+    "side_bumper_length_mm": 8.0,
+    "bumper_height_mm": 5.0,
+    "bumper_centre_mm": 3.5,
+    "sensor_mass_g": 6.0,
     "vent_slot_mm": [
       44.0,
       3.0
@@ -528,39 +583,40 @@
     ],
     "connector_pitch_mm": 2.0,
     "connector_first_y_mm": 112.9,
+    "button_shelf_width_mm": 18.0,
     "pad_resonance_hz": [
-      15.0,
+      10.0,
       25.0
     ],
     "pads": [
       {
-        "x_min_mm": 39.0,
+        "x_min_mm": 47.0,
         "y_min_mm": 3.0,
-        "x_max_mm": 73.0,
-        "y_max_mm": 9.0
+        "x_max_mm": 75.0,
+        "y_max_mm": 13.0
       },
       {
-        "x_min_mm": 71.07,
-        "y_min_mm": 42.8,
-        "x_max_mm": 76.57,
-        "y_max_mm": 86.8
-      },
-      {
-        "x_min_mm": 1.5,
-        "y_min_mm": 42.0,
-        "x_max_mm": 7.0,
-        "y_max_mm": 104.0
+        "x_min_mm": 63.0,
+        "y_min_mm": 83.0,
+        "x_max_mm": 75.0,
+        "y_max_mm": 99.0
       },
       {
         "x_min_mm": 3.0,
-        "y_min_mm": 150.0,
-        "x_max_mm": 24.0,
+        "y_min_mm": 46.0,
+        "x_max_mm": 15.0,
+        "y_max_mm": 79.0
+      },
+      {
+        "x_min_mm": 3.0,
+        "y_min_mm": 145.0,
+        "x_max_mm": 19.0,
         "y_max_mm": 157.0
       },
       {
-        "x_min_mm": 54.07,
-        "y_min_mm": 150.0,
-        "x_max_mm": 75.07,
+        "x_min_mm": 62.0,
+        "y_min_mm": 145.0,
+        "x_max_mm": 75.0,
         "y_max_mm": 157.0
       }
     ],
@@ -639,6 +695,74 @@
     "bit_depth": 16,
     "role": "48 kHz transient / onset contact microphone"
   },
+  "controls": {
+    "sync_gpio": 5,
+    "mark_gpio": 6,
+    "led_gpio": 7,
+    "pulse_gpio": 15,
+    "debounce_ms": 40,
+    "sync_pulse_ms": 10,
+    "mark_pulse_ms": 2,
+    "led_resistor_ohms": 1000.0,
+    "pulse_series_ohms": 10000.0,
+    "pulse_shunt_ohms": 1000.0,
+    "press_blank_s": 0.25
+  },
+  "audio_setups": {
+    "one_box": {
+      "name": "One box",
+      "model": "Behringer UMC404HD",
+      "inputs": [
+        {
+          "socket": "Input 1, LINE",
+          "source": "phone left"
+        },
+        {
+          "socket": "Input 2, LINE",
+          "source": "phone right"
+        },
+        {
+          "socket": "Input 3, INST",
+          "source": "piezo"
+        },
+        {
+          "socket": "Input 4, LINE",
+          "source": "sync pulse"
+        }
+      ],
+      "phone_stereo": true,
+      "piezo_input_ohms": 1000000.0,
+      "one_clock": true,
+      "line_max_vrms": 7.75,
+      "price_zar": [
+        2720,
+        3660
+      ]
+    },
+    "small_box": {
+      "name": "Small box",
+      "model": "Behringer UCA222",
+      "inputs": [
+        {
+          "socket": "Left",
+          "source": "phone, left and right mixed"
+        },
+        {
+          "socket": "Right",
+          "source": "sync pulse"
+        }
+      ],
+      "phone_stereo": false,
+      "piezo_input_ohms": 2200.0,
+      "one_clock": false,
+      "line_max_vrms": 1.26,
+      "price_zar": [
+        700,
+        899
+      ]
+    }
+  },
+  "default_audio_setup": "one_box",
   "piezo_adc": {
     "adc_gpio": 4,
     "bias_resistor_ohms": 1000000.0,

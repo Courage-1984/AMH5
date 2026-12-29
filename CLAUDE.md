@@ -77,6 +77,20 @@ constant below — **keep the two in step**.
   diode leakage moves it `0.5 V`: the part stays open until measured, with
   **BAV199** as the low-leakage alternative (`hardware/BENCH_CHECKS.md`).
 
+### Audio setups and the Sync/Mark buttons
+
+- **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
+  *line* input. Two supported setups (`AUDIO_SETUPS`), and the netlist marks which nets
+  belong to which:
+  - **One box** (default): Behringer UMC404HD. Phone L, phone R, piezo on a `1 MΩ` `INST`
+    input (no C1, no sound card, not onset-only), sync pulse. One clock. `48 V` stays off.
+  - **Small box:** Behringer UCA222. Phone mixed to the left (`R8`/`R9`), sync pulse on the
+    right; the piezo keeps its own sound card and clock.
+- **Buttons** on the electronics bay: SYNC `GPIO 5`, MARK `GPIO 6`, LED `GPIO 7`, sync
+  pulse `GPIO 15` (`0.3 V` after `10 kΩ`/`1 kΩ`; `10 ms` SYNC, `2 ms` MARK). A press is an
+  `AMH5Event` in the stream and a pulse in the audio. Rule 2's physical taps stay required
+  until the pulse passes its bench check.
+
 ### Mechanical mounting modes (bare phone)
 
 - **Mode 1 — Face-Down on Foam:** screen down on a clean microfibre cloth over
@@ -86,7 +100,8 @@ constant below — **keep the two in step**.
 - **Printed cradle — planned main rig** (`printed_cradle`): 3D-printed shell
   holding the phone screen-up on soft pads and corner bumpers with no hard contact;
   a keyed connector lets the phone lift out with its sensors on. Starting
-  parameters are `CradleSpec` in `config.py`; no print files yet. It is the
+  parameters are `CradleSpec` in `config.py`; no print files yet. Its foam must be very soft
+  (`17–38 kPa`), so that all six swings of the phone fall in `10–25 Hz` (`isolation.py`). It is the
   visualiser's default rig.
 - **Mode 2 — Face-Up on Split-Foam Cradle** (superseded, kept for old takes): phone face-up across two `25–30 mm`
   open-cell foam blocks (top and bottom edges) leaving an open air-gap recess
@@ -112,6 +127,7 @@ constant below — **keep the two in step**.
 
 - `src/amh5/config.py` — constants above, as typed dataclasses/enums (SoT).
 - `src/amh5/geometry.py` — frame conversion, clearances, export to `docs/data/`.
+- `src/amh5/isolation.py` — how the phone swings on its foam pads.
 - `src/amh5/schema.py` — `TakeMetadata`, `SyncTaps` (writes `meta.json`).
 - `src/amh5/dsp/` — `sync.py` (drift correction), `calibration.py` (stillness),
   `features.py` (envelope/sharpness/onset). **Working core maths.**

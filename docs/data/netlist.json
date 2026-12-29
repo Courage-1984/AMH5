@@ -57,7 +57,8 @@
         "esp32.J1-1",
         "mems.VIN"
       ],
-      "colour": "red"
+      "colour": "red",
+      "setup": null
     },
     {
       "name": "GND",
@@ -66,7 +67,8 @@
         "esp32.J1-22",
         "mems.GND"
       ],
-      "colour": "black"
+      "colour": "black",
+      "setup": null
     },
     {
       "name": "SCK",
@@ -75,7 +77,8 @@
         "esp32.J1-18",
         "mems.SCL"
       ],
-      "colour": "orange"
+      "colour": "orange",
+      "setup": null
     },
     {
       "name": "MOSI",
@@ -84,7 +87,8 @@
         "esp32.J1-17",
         "mems.SDA"
       ],
-      "colour": "blue"
+      "colour": "blue",
+      "setup": null
     },
     {
       "name": "MISO",
@@ -93,7 +97,8 @@
         "esp32.J1-19",
         "mems.SDO"
       ],
-      "colour": "green"
+      "colour": "green",
+      "setup": null
     },
     {
       "name": "CS",
@@ -102,7 +107,8 @@
         "esp32.J1-16",
         "mems.CS"
       ],
-      "colour": "purple"
+      "colour": "purple",
+      "setup": null
     },
     {
       "name": "USB_DATA",
@@ -111,7 +117,8 @@
         "esp32.USB",
         "laptop.USB_1"
       ],
-      "colour": "cable"
+      "colour": "cable",
+      "setup": null
     },
     {
       "name": "PIEZO+",
@@ -121,7 +128,8 @@
         "r1.1",
         "c1.1"
       ],
-      "colour": "red"
+      "colour": "red",
+      "setup": "small_box"
     },
     {
       "name": "PIEZO-",
@@ -131,7 +139,8 @@
         "r1.2",
         "trs.sleeve"
       ],
-      "colour": "black"
+      "colour": "black",
+      "setup": "small_box"
     },
     {
       "name": "MIC",
@@ -140,7 +149,8 @@
         "c1.2",
         "trs.tip"
       ],
-      "colour": "white"
+      "colour": "white",
+      "setup": "small_box"
     },
     {
       "name": "USB_AUDIO",
@@ -149,7 +159,30 @@
         "soundcard.USB",
         "laptop.USB_2"
       ],
-      "colour": "cable"
+      "colour": "cable",
+      "setup": "small_box"
+    },
+    {
+      "name": "PIEZO+_ONE",
+      "path": "B",
+      "ends": [
+        "piezo.ceramic",
+        "r1.1",
+        "umc.in3_tip"
+      ],
+      "colour": "red",
+      "setup": "one_box"
+    },
+    {
+      "name": "PIEZO-_ONE",
+      "path": "B",
+      "ends": [
+        "piezo.brass",
+        "r1.2",
+        "umc.in3_sleeve"
+      ],
+      "colour": "black",
+      "setup": "one_box"
     },
     {
       "name": "NODE_A",
@@ -160,7 +193,8 @@
         "r3.1",
         "r4.1"
       ],
-      "colour": "red"
+      "colour": "red",
+      "setup": null
     },
     {
       "name": "ADC",
@@ -171,7 +205,8 @@
         "d2.cathode",
         "esp32.J1-4"
       ],
-      "colour": "yellow"
+      "colour": "yellow",
+      "setup": null
     },
     {
       "name": "3V3_C",
@@ -181,7 +216,8 @@
         "r2.1",
         "d1.cathode"
       ],
-      "colour": "red"
+      "colour": "red",
+      "setup": null
     },
     {
       "name": "GND_C",
@@ -192,7 +228,8 @@
         "d2.anode",
         "esp32.J3-1"
       ],
-      "colour": "black"
+      "colour": "black",
+      "setup": null
     },
     {
       "name": "AUDIO_OUT",
@@ -201,7 +238,224 @@
         "phone.lightning",
         "lightning_adapter.plug"
       ],
-      "colour": "cable"
+      "colour": "cable",
+      "setup": null
+    },
+    {
+      "name": "PHONE_L_ONE",
+      "path": "audio",
+      "ends": [
+        "phone_plug.tip",
+        "umc.in1_tip"
+      ],
+      "colour": "white",
+      "setup": "one_box"
+    },
+    {
+      "name": "PHONE_R_ONE",
+      "path": "audio",
+      "ends": [
+        "phone_plug.ring",
+        "umc.in2_tip"
+      ],
+      "colour": "red",
+      "setup": "one_box"
+    },
+    {
+      "name": "PHONE_GND_ONE",
+      "path": "audio",
+      "ends": [
+        "phone_plug.sleeve",
+        "umc.in1_sleeve",
+        "umc.in2_sleeve"
+      ],
+      "colour": "black",
+      "setup": "one_box"
+    },
+    {
+      "name": "USB_UMC",
+      "path": "audio",
+      "ends": [
+        "umc.USB",
+        "laptop.USB_2"
+      ],
+      "colour": "cable",
+      "setup": "one_box"
+    },
+    {
+      "name": "PHONE_L",
+      "path": "audio",
+      "ends": [
+        "phone_plug.tip",
+        "r8.1"
+      ],
+      "colour": "white",
+      "setup": "small_box"
+    },
+    {
+      "name": "PHONE_R",
+      "path": "audio",
+      "ends": [
+        "phone_plug.ring",
+        "r9.1"
+      ],
+      "colour": "red",
+      "setup": "small_box"
+    },
+    {
+      "name": "PHONE_MIX",
+      "path": "audio",
+      "ends": [
+        "r8.2",
+        "r9.2",
+        "uca.left"
+      ],
+      "colour": "green",
+      "setup": "small_box"
+    },
+    {
+      "name": "PHONE_GND",
+      "path": "audio",
+      "ends": [
+        "phone_plug.sleeve",
+        "uca.left_gnd"
+      ],
+      "colour": "black",
+      "setup": "small_box"
+    },
+    {
+      "name": "USB_UCA",
+      "path": "audio",
+      "ends": [
+        "uca.USB",
+        "laptop.USB_3"
+      ],
+      "colour": "cable",
+      "setup": "small_box"
+    },
+    {
+      "name": "BTN_SYNC",
+      "path": "sync",
+      "ends": [
+        "esp32.J1-5",
+        "sw1.1"
+      ],
+      "colour": "yellow",
+      "setup": null
+    },
+    {
+      "name": "BTN_MARK",
+      "path": "sync",
+      "ends": [
+        "esp32.J1-6",
+        "sw2.1"
+      ],
+      "colour": "blue",
+      "setup": null
+    },
+    {
+      "name": "LED",
+      "path": "sync",
+      "ends": [
+        "esp32.J1-7",
+        "r5.1"
+      ],
+      "colour": "green",
+      "setup": null
+    },
+    {
+      "name": "LED_A",
+      "path": "sync",
+      "ends": [
+        "r5.2",
+        "led1.anode"
+      ],
+      "colour": "green",
+      "setup": null
+    },
+    {
+      "name": "PULSE",
+      "path": "sync",
+      "ends": [
+        "esp32.J1-8",
+        "r6.1"
+      ],
+      "colour": "orange",
+      "setup": null
+    },
+    {
+      "name": "SYNC",
+      "path": "sync",
+      "ends": [
+        "r6.2",
+        "r7.1",
+        "sync.tip"
+      ],
+      "colour": "purple",
+      "setup": null
+    },
+    {
+      "name": "GND_BTN",
+      "path": "sync",
+      "ends": [
+        "esp32.J3-22",
+        "sw1.2",
+        "sw2.2",
+        "led1.cathode"
+      ],
+      "colour": "black",
+      "setup": null
+    },
+    {
+      "name": "GND_SYNC",
+      "path": "sync",
+      "ends": [
+        "esp32.J3-21",
+        "r7.2",
+        "sync.sleeve"
+      ],
+      "colour": "black",
+      "setup": null
+    },
+    {
+      "name": "SYNC_ONE",
+      "path": "sync",
+      "ends": [
+        "sync_plug.tip",
+        "umc.in4_tip"
+      ],
+      "colour": "purple",
+      "setup": "one_box"
+    },
+    {
+      "name": "SYNC_GND_ONE",
+      "path": "sync",
+      "ends": [
+        "sync_plug.sleeve",
+        "umc.in4_sleeve"
+      ],
+      "colour": "black",
+      "setup": "one_box"
+    },
+    {
+      "name": "SYNC_SMALL",
+      "path": "sync",
+      "ends": [
+        "sync_plug.tip",
+        "uca.right"
+      ],
+      "colour": "purple",
+      "setup": "small_box"
+    },
+    {
+      "name": "SYNC_GND_SMALL",
+      "path": "sync",
+      "ends": [
+        "sync_plug.sleeve",
+        "uca.right_gnd"
+      ],
+      "colour": "black",
+      "setup": "small_box"
     }
   ],
   "hazard_pins": {

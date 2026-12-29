@@ -14,8 +14,12 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from ..config import CONTROLS
+
 __all__ = [
     "SyncTapPair",
+    "SyncPulse",
+    "detect_sync_pulses",
     "detect_sync_taps",
     "estimate_drift_ppm",
     "resample_linear",
@@ -95,6 +99,49 @@ def detect_sync_taps(
         return int(cluster[int(np.argmax(env[cluster]))])
 
     return SyncTapPair(start_idx=peak_of(clusters[0]), end_idx=peak_of(clusters[-1]))
+
+
+@dataclass(frozen=True)
+class SyncPulse:
+    """An electrical pulse found in an audio channel."""
+
+    index: int  # first sample of the rising edge
+    length_ms: float
+
+
+def detect_sync_pulses(
+    signal: NDArray[np.floating],
+    fs: float,
+    *,
+    lengths_ms: tuple[float, ...] = (CONTROLS.sync_pulse_ms, CONTROLS.mark_pulse_ms),
+    tolerance: float = 0.3,
+) -> list[SyncPulse]:
+    """Find the cradle's button pulses in the audio channel that carries them.
+
+    A pulse is a run above half the channel's peak whose length matches one of
+    *lengths_ms*. Anything else, such as a plug being pushed in, is ignored. An input that
+    turns the signal upside down is handled.
+
+    Returns:
+        The pulses in order. Empty if the channel is silent.
+    """
+    x = np.asarray(signal, dtype=np.float64).reshape(-1)
+    if x.size == 0:
+        return []
+    x = x - np.median(x)
+    if -x.min() > x.max():
+        x = -x
+    if x.max() <= 0:
+        return []
+    high = np.concatenate(([0], (x >= 0.5 * x.max()).astype(np.int8), [0]))
+    starts, stops = np.flatnonzero(np.diff(high) == 1), np.flatnonzero(np.diff(high) == -1)
+    found = []
+    for start, stop in zip(starts, stops, strict=True):
+        length = (stop - start) / fs * 1000
+        nominal = min(lengths_ms, key=lambda ms: abs(ms - length))
+        if abs(length - nominal) <= tolerance * nominal:
+            found.append(SyncPulse(index=int(start), length_ms=nominal))
+    return found
 
 
 def estimate_drift_ppm(
