@@ -965,7 +965,7 @@ def test_copy_stays_within_the_limits(page) -> None:
         "umc202hd",
     }
     buttons = page.evaluate(
-        "[...document.querySelectorAll('button:not([data-build]):not(#build-tag)')].map((b) => b.textContent.trim())"
+        "[...document.querySelectorAll('button:not([data-build]):not(#build-tag):not(#rail button)')].map((b) => b.textContent.trim())"
     )
     parts = set(
         page.evaluate("[...document.querySelectorAll('[data-part]')].map((b) => b.textContent)")
@@ -1035,7 +1035,7 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #desk-warning, #keepout-legend')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #build-tag, #desk-warning, #keepout-legend, #rail')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
@@ -2772,6 +2772,12 @@ def test_viewer_shows_every_print_of_a_build_alone_in_the_middle(page, build) ->
             f"{int(wide + 0.5)} × {int(long + 0.5)} ×" in seen["facts"]
             and PRINTS[key].on_bed in seen["facts"]
         )
+    # The buttons stay where they are, however long the text above them is.
+    places = set()
+    for _ in wanted:
+        page.click("#print-next")
+        places.add(page.locator("#print-alone").bounding_box()["y"])
+    assert len(places) == 1
     page.click("#print-next")  # round to the first
     assert page.evaluate(VIEWER)["key"] == wanted[0]
     page.keyboard.press("ArrowLeft")
@@ -2873,6 +2879,97 @@ def test_labels_have_a_button_of_their_own(page) -> None:
     page.click(".fly [data-labels=all]")
     assert page.evaluate(labels) == "all"
     assert page.locator("#tool-labels").get_attribute("aria-pressed") == "true"
+
+
+# --- The left side ---
+
+
+@pytest.mark.still
+def test_left_side_explains_the_colours_and_switches_the_wiring(page) -> None:
+    names = page.locator("#rail-signals button").all_inner_texts()
+    assert names == ["Motion", "Piezo", "Path C", "Buttons", "Phone audio"]
+    # The colours are those of the dots that run along the wires.
+    colours = page.evaluate(
+        """async () => { const { signalColours } = await import('./js/flow.js'), { THREE } = window.__AMH5__;
+          return [...document.querySelectorAll('#rail-signals [data-signal]')].map((b) => [getComputedStyle(b.querySelector('i')).borderTopColor, new THREE.Color(signalColours[b.dataset.signal]).getStyle()]); }"""
+    )
+    assert all(a.replace(" ", "") == b.replace(" ", "") for a, b in colours)
+    drawn = "[...new Set(window.__AMH5__.wires.filter((w) => w.mesh.visible && w.net.path === 'audio').map((w) => w.net.name))].sort()"
+    assert {"AUDIO_OUT", "PHONE_L", "PHONE_R", "PHONE_GND"} <= set(page.evaluate(drawn))
+    page.click("#rail [data-signal=P]")
+    settle(page)
+    # The sync pulse still needs the mixer and its lead to the box.
+    assert page.evaluate(drawn) == ["MIX_GND_TWO", "PHONE_MIX_TWO", "USB_UMC202"]
+    assert page.locator("#menu-wiring [data-path=P]").get_attribute("aria-pressed") == "false"
+    page.click("#rail [data-signal=C]")
+    assert page.locator("#rail [data-signal=B]").get_attribute("aria-pressed") == "false"
+
+
+@pytest.mark.still
+def test_build_steps_on_the_left_jump_and_remember_ticks(page) -> None:
+    press(page, "#open-guide")
+    steps = page.locator("#rail-steps button")
+    assert steps.count() == 14 and page.locator("#rail-signals").is_hidden()
+    steps.nth(8).click()
+    assert page.locator("#guide-count").inner_text() == "9/14"
+    title = page.locator("#guide-title").inner_text()
+    assert title in steps.nth(8).inner_text()
+    assert page.locator("#rail [aria-current=step]").count() == 1
+    page.locator("#guide-done").check()
+    assert "done" in steps.nth(8).get_attribute("class")
+    page.click("#guide-next")
+    assert page.locator("#guide-done").is_checked() is False
+    page.reload()  # the ticks are still there on the next visit
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    press(page, "#open-guide")
+    done = "[...document.querySelectorAll('#rail-steps button')].map((b) => b.classList.contains('done'))"
+    assert page.evaluate(done) == [i == 8 for i in range(14)]
+    page.keyboard.press("Escape")
+    assert page.locator("#rail-signals").is_visible()
+
+
+@pytest.mark.still
+def test_print_checklist_follows_the_build_and_shows_a_print(page) -> None:
+    page.click("#tool-prints")
+    rows = page.locator("#rail-prints button")
+    for key, build in zip(BUILD_KEYS, BUILDS.values(), strict=True):
+        use_build(page, key)
+        keys = page.evaluate(
+            "[...document.querySelectorAll('#rail-prints [data-print]')].map((b) => b.dataset.print)"
+        )
+        assert tuple(keys) == build.prints, key
+    use_build(page, BUILD_KEYS[0])
+    assert page.locator("#rail-prints .caption").inner_text() == "Printed 0/10"
+    assert "Hatch button ×2" in rows.all_inner_texts()[3]
+    page.locator("[data-printed=hub_tray]").check()
+    assert page.locator("#rail-prints .caption").inner_text() == "Printed 1/10"
+    page.click("#rail [data-print=hub_tray]")
+    settle(page)
+    assert page.evaluate(VIEWER)["key"] == "hub_tray"
+    assert page.locator("#rail [data-print=hub_tray]").get_attribute("aria-current") == "true"
+    reload(page)
+    assert page.locator("[data-printed=hub_tray]").is_checked()
+    page.evaluate(
+        "localStorage.setItem('amh5.prints', '{broken')"
+    )  # nothing that it cannot read stops the page
+    page.reload()
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+
+
+@pytest.mark.still
+def test_left_side_shrinks_and_hides(page) -> None:
+    rail = page.locator("#rail")
+    wide = rail.bounding_box()["width"]
+    page.set_viewport_size({"width": 1000, "height": 700})
+    assert rail.bounding_box()["width"] < 60 < wide
+    assert page.locator("#rail [data-signal=A]").get_attribute("title") == "From the accelerometer"
+    page.set_viewport_size({"width": 800, "height": 700})
+    assert rail.is_hidden()
+    # However low the window, it scrolls and never leaves the screen.
+    page.set_viewport_size({"width": 1366, "height": 420})
+    press(page, "#open-guide")
+    box = rail.bounding_box()
+    assert box["y"] + box["height"] <= 420
 
 
 # --- The views ---

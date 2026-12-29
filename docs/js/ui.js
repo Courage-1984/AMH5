@@ -19,6 +19,7 @@ import { angles, onTurn, outdated, overPart, resetTurn, setAngle, pieceBox, show
 import { savePicture } from './picture.js';
 import { CRADLE_VIEWS, NUMBER_KEYS, SPOTLIGHTS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, viewsHere } from './views.js';
 import { onAxis } from './orb.js';
+import { drawRail, onRail, stepsDone } from './rail.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { drawingFor, openDiagram } from './diagrams.js';
 import { applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
@@ -103,6 +104,7 @@ export function refresh() {
   $('tool-measure').setAttribute('aria-disabled', String(Boolean(state.turning)));
   $('tool-measure').title = state.turning ? 'Finish rotating first' : 'Measure';
   $('turn-open').hidden = !turnsWith(state.selected);
+  drawRail(STEPS, guideStep, !$('panel-prints').hidden);
   applyLens();
   applyVisualState();
   writeUrl();
@@ -330,7 +332,7 @@ function showStep(index) {
   $('guide-drawing').disabled = !step.drawing;   // it keeps its place, so that nothing beside it moves
   $('guide-drawing').title = step.drawing ? 'Circuit drawing for this step' : 'This step has no drawing';
   $('guide-drawing').dataset.drawing = chosen(step.drawing) ?? '';
-  $('guide-done').checked = done.has(index);
+  $('guide-done').checked = stepsDone.has(step.title);
   $('guide-back').disabled = index === 0;
   $('guide-next').textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
   refocus();
@@ -349,8 +351,8 @@ function endGuide() {
   state.paths = before.paths;
   if (state.rig !== before.rig) changeRig(before.rig);
 }
-const done = new Set();   // checks ticked during this visit
-$('guide-done').addEventListener('change', (e) => { if (e.target.checked) done.add(guideStep); else done.delete(guideStep); });
+$('guide-done').addEventListener('change', (e) => { stepsDone.put(STEPS[guideStep].title, e.target.checked); refresh(); });
+onRail.step = (index) => showStep(index);
 $('guide-back').addEventListener('click', () => showStep(guideStep - 1));
 $('guide-next').addEventListener('click', () => { if (guideStep < STEPS.length - 1) showStep(guideStep + 1); else closeSide(); });
 
@@ -583,11 +585,13 @@ function closePanel() {
   if (!name) return;
   const inside = $(name).contains(document.activeElement);
   showPanel(null);
+  refresh();
   if (inside) ($(PANELS[name]).offsetParent ? $(PANELS[name]) : $('tools-toggle')).focus({ preventScroll: true });
 }
 all('[data-close-panel]').forEach((b) => b.addEventListener('click', closePanel));
 
 const togglePanel = (name) => { if ($(name).hidden) { showPanel(name); refresh(); } else closePanel(); };
+onRail.signal = (path) => setPath(path, !state.paths[path]);
 
 const point3 = (...at) => new THREE.Vector3(...at);
 // --- The phone ---
@@ -648,6 +652,7 @@ function stepPrint(step) {
   viewPrint(state.viewing ? keys[(keys.indexOf(printAt) + step + keys.length) % keys.length] : printAt);
 }
 onPress('#tool-prints', () => togglePanel('panel-prints'));
+onRail.print = (key) => viewPrint(key);
 onPress('#print-back', () => stepPrint(-1));
 onPress('#print-next', () => stepPrint(1));
 onPress('#print-alone', () => { if (state.viewing && !state.onBed) endViewing(); else viewPrint(printAt, false); });

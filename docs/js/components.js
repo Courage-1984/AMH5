@@ -283,7 +283,9 @@ export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'usb_audi
 // Joints on the hub's own board. On the breadboard its metal strips and jumpers join them.
 const ON_HUB = /^(hub|hub_[ab]|f1|r1|r1[0-3]|c[1-3]|d[34])\./;
 // A wire is drawn when it, and the parts at both its ends, are in the scene.
-export const wireShown = ({ net, from, to }) => inSetup(net.setups)
+// Without the phone's sound, the mixer keeps only what the sync pulse needs: the mix, its ground and the lead to the box.
+const phonesOwn = (net) => net.path === 'audio' && !/^(PHONE_MIX_TWO|MIX_GND_TWO|USB_)/.test(net.name);
+export const wireShown = ({ net, from, to }) => inSetup(net.setups) && !(phonesOwn(net) && !state.paths.P)
   && partShown(partOfNet(net)) && partShown(partOfEnd(from)) && partShown(partOfEnd(to))
   && !(state.hubBuild === 'breadboard' && ON_HUB.test(from) && ON_HUB.test(to))
   && !(sensorsAway() && [from, to].some((end) => /^(mems|piezo)\./.test(end)));

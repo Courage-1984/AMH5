@@ -65,9 +65,10 @@ export function freeArea() {
   let bottom = document.getElementById('dock').getBoundingClientRect().top, right = narrow.matches ? w : document.getElementById('tools').getBoundingClientRect().left;
   const panel = document.querySelector('.panel:not([hidden])');
   if (panel && !narrow.matches) right = panel.getBoundingClientRect().left - 8;
+  const rail = document.getElementById('rail').getBoundingClientRect().right;   // 0 while it is hidden
   const side = shownRect((narrow.matches && document.querySelector('.menu:not([hidden])')) || sidePanel() || (narrow.matches && panel));
   if (side?.width) { if (narrow.matches) bottom = side.top; }
-  return { x: 0, y: top, w: right, h: Math.max(80, bottom - top) };
+  return { x: rail, y: top, w: right - rail, h: Math.max(80, bottom - top) };
 }
 function targetOffset() {
   const f = freeArea();
