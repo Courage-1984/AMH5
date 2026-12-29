@@ -1,7 +1,7 @@
 """Fixtures for the browser checks of ``docs/index.html``.
 
 Opt-in: ``uv sync --extra dev --extra e2e`` then ``uv run pytest -m e2e``.
-The page loads Three.js from its CDN, so these checks need a network connection.
+The page serves its own Three.js and fonts, so no network connection is needed.
 """
 
 from __future__ import annotations

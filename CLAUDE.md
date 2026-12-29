@@ -115,9 +115,12 @@ constant below — **keep the two in step**.
 - `src/amh5/engine/` — `synthesizer.py` + `adapters/` (audio/video/typing/UI).
 - `src/amh5/exporters/ahap.py` — Core Haptics `.ahap` exporter. **Working.**
 - `firmware/esp32s3-mems-streamer/` — PlatformIO project (native USB-CDC).
-- `docs/` — GitHub Pages: `index.html` + `js/` modules (visualiser), generated
+- `docs/` — GitHub Pages: `index.html` + `css/` + `js/` modules (visualiser), with
+  Three.js and the fonts self-hosted in `vendor/` (no CDN), generated
   `data/*.json` (never edit by hand). Parts are built in millimetres; every wire
-  is drawn from the netlist, so change `NETLIST` in `config.py`, not the page, `architecture/`.
+  is drawn from the netlist, so change `NETLIST` in `config.py`, not the page. Controls change `js/state.js`,
+  then `refresh()` redraws them; frames are drawn only on `invalidate()`. Card text
+  limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk, `architecture/`.
 
 ## Common commands
 

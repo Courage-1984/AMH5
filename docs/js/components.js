@@ -28,6 +28,35 @@ function describeNet(name, memsLabel) {
   return `ESP32-S3 [${espPinName(end)}, ${end.split('.')[1]}]  <-->  MEMS [${memsLabel}]`;
 }
 
+// Short text for the part card and the labels. A label is the card's title: at most three words.
+// The line holds at most 12 words and there are at most three facts. *warn* is for real risk only.
+// Everything longer lives in COMPONENT_DB below and appears under "More".
+const parts = rig.parts;
+const SHORT = {
+  phone: ['iPhone 14 Plus', 'The phone being measured, without a case.', [`${PHONE_SIZE} mm`, `${device.mass_g} g`]],
+  taptic: ['Taptic Engine', 'Makes the vibration you feel.', ['Lower right from rear', `~${lra.x_max_mm - lra.x_min_mm} × ${lra.y_max_mm - lra.y_min_mm} mm`]],
+  cradle_shell: ['Cradle', 'Holds the phone screen-up without hard contact.', ['Printed shell', 'Soft pads', 'Not print-ready']],
+  cradle_pads: ['Pads', 'Stop vibration reaching the shell.', [`Target ${rig.cradle.pad_resonance_hz.join('–')} Hz`]],
+  cradle_hatch: ['Sensor hatch', 'Opens to reach the sensors from below.', [`${rig.cradle.min_clearance_mm} mm clearance`]],
+  foam: ['Foam block', 'Reference mount for comparison.', [`${FOAM_MM} mm`, 'Open-cell']],
+  cloth: ['Microfibre cloth', 'Protects the screen when face-down.', ['Foam rig only']],
+  desk: ['Desk', 'Hard surface. Distorts readings.', ['Comparison only']],
+  mems: ['Accelerometer', 'Measures movement on three axes.', [rig.default_sensor, 'Path A · SPI', khz(sensors[rig.default_sensor].odr_hz)], `${pins.logic_voltage} V only.`],
+  piezo: ['Piezo disc', 'Picks up fast surface vibration.', ['Path B', `Ø${parts.piezo.size_mm[0]} mm`]],
+  esp32: ['ESP32-S3', 'Reads the accelerometer and streams to the laptop.', [`GPIO ${pins.cs}–${pins.miso}`, 'USB'], 'Do not use the 5V pin.'],
+  breadboard: ['Breadboard', 'Holds the prototype circuit.', ['830 points']],
+  passives_b: ['R1 and C1', 'Load the piezo and block DC.', [`${rig.piezo_audio.parallel_load_ohms / 1e6} MΩ`, `${rig.piezo_audio.dc_block_uf} µF`]],
+  cap_1uf: ['Capacitor C1', 'Blocks DC from the sound card.', [`${rig.piezo_audio.dc_block_uf} µF film`, 'Non-polarised']],
+  trs_plug: ['TRS plug', 'Connects the piezo to the sound card.', ['Tip signal', 'Ring empty']],
+  soundcard: ['Sound card', 'Records the piezo.', [khz(rig.piezo_audio.sample_rate_hz), `${rig.piezo_audio.bit_depth}-bit`]],
+  pathc_circuit: ['Path C circuit', 'Backup piezo input with voltage protection.', [`GPIO ${rig.piezo_adc.adc_gpio}`, `${rig.piezo_adc.bias_voltage} V`], `Never connect the piezo directly to GPIO ${rig.piezo_adc.adc_gpio}.`],
+  lightning_adapter: ['Lightning adapter', 'Sends audio out so the speaker stays silent.', ['Integrity rule 1']],
+  usb_cable: ['USB cable', 'Power and data to the laptop.', ['Must carry data']],
+  laptop: ['Laptop', 'Records both streams.', ['Windows']],
+  wire_3v3: ['3V3 wire'], wire_gnd: ['GND wire'], wire_sck: ['SCK wire'], wire_mosi: ['MOSI wire'], wire_miso: ['MISO wire'], wire_cs: ['CS wire'],
+  wires_b: ['Path B wires'], wires_c: ['Path C wires']
+};
+
 export const COMPONENT_DB = {
   desk: {
     name: 'Solid Workbench Desk',
@@ -54,8 +83,8 @@ export const COMPONENT_DB = {
     name: 'Bare iPhone 14 Plus (No Case)',
     path: 'mech', badge: 'Device Under Test',
     role: 'The capture target, measured bare so there is zero case damping between the Taptic Engine and the rear glass where the sensors sit. The LRA is assumed to oscillate laterally along the X-axis, across the width of the phone.',
-    spec: `Size: ${PHONE_SIZE} mm | Mass: ${device.mass_g} g\nPort: ${device.port} | Front: ${device.front}\nRear: flat glass + central MagSafe ring + top-left dual camera`,
-    safety: 'Use "X-Ray Phone" to see the internal Taptic Engine glow during pulses.'
+    spec: `Size: ${PHONE_SIZE} mm | Mass: ${device.mass_g} g\nPort: ${device.port} | Front: ${device.front}\nRear: flat glass + internal MagSafe ring + top-left dual camera`,
+    safety: 'Use X-Ray in the View menu to see the Taptic Engine inside.'
   },
   taptic: {
     name: 'Taptic Engine (LRA)',
@@ -226,3 +255,33 @@ export const COMPONENT_DB = {
     safety: 'Verify both the ESP32 COM port and the USB microphone appear in Windows before mounting the phone.'
   }
 };
+Object.entries(COMPONENT_DB).forEach(([id, meta]) => {
+  const [title, line = '', facts = [], warn = ''] = SHORT[id];
+  Object.assign(meta, { label: title, line, facts, warn });
+});
+
+// The part that owns a wire end, such as 'mems.SCL'.
+const OWNERS = { r1: 'passives_b', c1: 'cap_1uf', trs: 'trs_plug', phone: 'lightning_adapter' };
+export function partOfEnd(end) {
+  const owner = end.split('.')[0];
+  return OWNERS[owner] ?? (/^[rd]\d$/.test(owner) ? 'pathc_circuit' : owner);
+}
+// The inspector entry of a net's wires.
+export const partOfNet = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'soundcard', AUDIO_OUT: 'lightning_adapter' })[net.name]
+  ?? (net.path === 'A' ? `wire_${net.name.toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
+
+const END_NAMES = { 'piezo.ceramic': 'Piezo ceramic', 'piezo.brass': 'Piezo brass', 'trs.tip': 'Tip', 'trs.sleeve': 'Sleeve' };
+function endName(end) {
+  if (END_NAMES[end]) return END_NAMES[end];
+  const [owner, contact] = end.split('.');
+  if (contact.startsWith('USB')) return owner === 'esp32' ? 'ESP32-S3 USB' : `${owner} USB`;
+  return owner === 'esp32' ? espPinName(end) : owner === 'mems' ? contact : owner.toUpperCase();
+}
+// Card text for one wire: its net name and the pins it joins.
+export function netCard(name) {
+  const net = netlist.nets.find((n) => n.name === name);
+  const warn = name.startsWith('3V3') ? `${pins.logic_voltage} V only.` : name === 'ADC' ? SHORT.pathc_circuit[3] : '';
+  return { ...COMPONENT_DB[partOfNet(net)], name: `${name.replace(/_C$/, '').replace('_', ' ')} wire`, line: net.ends.map(endName).join(' → '), facts: [], warn };
+}
+// Card text for any selection: a part ID, or 'net:SCK' for one wire.
+export const cardFor = (id) => (id.startsWith('net:') ? netCard(id.slice(4)) : { ...COMPONENT_DB[id], name: COMPONENT_DB[id].label });

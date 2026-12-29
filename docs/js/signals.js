@@ -43,12 +43,13 @@ export function fingerHeight(t, sim, rest = 30) {
 
 export class Recorder {
   constructor(sim, memsRate, piezoRate) {
-    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null });
+    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null, held: 0 });
     this.mems = [0, 1, 2].map(() => new Float32Array(Math.round(sim.scope_window_s * memsRate)));
     this.piezo = new Float32Array(Math.round(sim.scope_window_s * piezoRate));
     this.memsCount = 0; this.piezoCount = 0;   // samples taken so far; the buffers are rings
   }
-  start(type) { this.event = { type, start: this.time }; }
+  start(type) { this.event = { type, start: this.time }; this.held = 0; }
+  clear() { [...this.mems, this.piezo].forEach((ring) => ring.fill(0)); this.event = null; this.held = 0; }
   get age() { return this.event ? this.time - this.event.start : Infinity; }
   step(dt, onDesk = false) {
     this.time += dt;
@@ -60,6 +61,7 @@ export class Recorder {
       this.mems[0][i] = s[0] * (rattle ? 0.55 : 1) + 0.015 * noise(n, 0);
       this.mems[1][i] = s[1] + 0.015 * noise(n, 1);
       this.mems[2][i] = s[2] + (rattle ? 1.4 : 0.015) * noise(n, 2);
+      if (event) this.held = Math.max(this.held, this.magnitude(i));
     }
     for (const end = Math.floor(this.time * this.piezoRate + 1e-6); this.piezoCount < end; this.piezoCount++) {
       const n = this.piezoCount, t = n / this.piezoRate;
@@ -67,10 +69,14 @@ export class Recorder {
     }
     if (event && this.age > DURATION[event.type]) this.event = null;
   }
-  peak() {
-    const [x, y, z] = this.mems;
+  magnitude(i) { return Math.hypot(this.mems[0][i], this.mems[1][i], this.mems[2][i]); }
+  // Largest reading of the latest event, held until the next one starts.
+  peak() { return this.held; }
+  // Largest reading of the last 20 ms.
+  live() {
+    const size = this.mems[0].length;
     let best = 0;
-    for (let i = 0; i < x.length; i++) best = Math.max(best, Math.hypot(x[i], y[i], z[i]));
+    for (let n = Math.max(0, this.memsCount - Math.round(0.02 * this.memsRate)); n < this.memsCount; n++) best = Math.max(best, this.magnitude(n % size));
     return best;
   }
 }

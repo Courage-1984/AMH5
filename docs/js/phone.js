@@ -2,10 +2,9 @@
 // Canonical build: screen up (+Y), rear glass down (-Y), bottom edge +Z.
 import * as THREE from 'three';
 import { rig } from './data.js';
-import { PHONE_SIZE } from './components.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
 import { add, box, cylinder, group, label, mat, metal, pin, rounded } from './parts.js';
-import { addCallout, registerComp } from './registry.js';
+import { addAnchor, registerComp } from './registry.js';
 
 const spec = rig.phone;
 const rear = -PD / 2;
@@ -74,22 +73,24 @@ export const ports = [];
 });
 spec.bottom_screws_x_mm.forEach((x) => { cylinder(phone, 0.75, 0.4, metal(0x9399b2), ax(x), 0, PL / 2, 12).rotation.x = Math.PI / 2; });
 
-// MagSafe ring, drawn inside Apple's 57.5 mm keep-out circle.
-const magsafe = add(phone, new THREE.RingGeometry(23, 27.5, 64), mat(0x9399b2, 0.5, 0.4, { transparent: true, opacity: 0.45 }),
+// MagSafe ring: internal, so it is an overlay that is off by default. Drawn inside Apple's 57.5 mm keep-out circle.
+export const magsafe = add(phone, new THREE.RingGeometry(23, 27.5, 64), mat(0x9399b2, 0.5, 0.4, { transparent: true, opacity: 0.45 }),
   0, rear - 0.17, 0);
 magsafe.rotation.x = Math.PI / 2;
+magsafe.visible = false;
 
-// Taptic Engine: scaled from Apple's repair photo, ±2 mm. Shown in X-Ray; glows during pulses.
+// Taptic Engine: scaled from Apple's repair photo, ±2 mm. Drawn over the phone when shown.
 const lra = spec.taptic_engine;
-export const lraMat = mat(0x89b4fa, 0.3, 0.5, { emissive: 0x89b4fa, emissiveIntensity: 0.8 });
+export const lraMat = mat(0x89b4fa, 0.3, 0.5, { emissive: 0x89b4fa, emissiveIntensity: 0.8, transparent: true, depthTest: false });
 export const lraMesh = box(phone, lra.x_max_mm - lra.x_min_mm, PD * 0.5, lra.y_max_mm - lra.y_min_mm, lraMat,
   ax((lra.x_min_mm + lra.x_max_mm) / 2), 0, az((lra.y_min_mm + lra.y_max_mm) / 2));
 lraMesh.visible = false;
+lraMesh.renderOrder = 6;
 
 registerComp(lraMesh, 'taptic');
 registerComp(phone, 'phone');
-addCallout('taptic', 'Taptic Engine (LRA, lateral X)', 'mech', lraMesh, 0, 12, 14);
-addCallout('phone', `Bare ${rig.device.name} (${PHONE_SIZE} mm)`, 'mech', frame, 0, 20, -45);
+addAnchor('taptic', lraMesh);
+addAnchor('phone', display);
 
 // Lightning plug of the 3.5 mm adapter: it keeps the bottom loudspeaker silent.
 export const adapterPlug = group(phone, 0, 0, PL / 2);
@@ -122,10 +123,11 @@ memsPinNames.forEach((name, i) => {
 });
 [[-6, -8], [6, -8], [-6, 8], [6, 8]].forEach(([dx, dz]) => cylinder(memsGroup, 2.2, mountLayer, putty, dx, mountLayer / 2, dz, 16));
 // Sensor axes: X across the width, Y along the length, Z out of the rear glass.
+export const sensorAxes = group(memsGroup);
 [[[1, 0, 0], 0xf38ba8], [[0, 0, 1], 0xa6e3a1], [[0, -1, 0], 0x89b4fa]].forEach(([dir, colour]) =>
-  memsGroup.add(new THREE.ArrowHelper(new THREE.Vector3(...dir), new THREE.Vector3(0, -3.4, 0), 12, colour, 3, 2)));
+  sensorAxes.add(new THREE.ArrowHelper(new THREE.Vector3(...dir), new THREE.Vector3(0, -3.4, 0), 12, colour, 3, 2)));
 registerComp(memsGroup, 'mems');
-addCallout('mems', `${rig.default_sensor} MEMS (SPI, 3.3 V)`, 'path-a', memsBoard, -8, -16, -4);
+addAnchor('mems', memsBoard);
 
 // Piezo disc: brass 27 mm, ceramic 20 mm, Prestik under the brass rim only (glass side).
 const piezo = rig.parts.piezo.size_mm;
@@ -141,7 +143,7 @@ for (let i = 0; i < 6; i++) {
   pin(`piezo.${name}`, piezoGroup, x, y - 0.8, name === 'brass' ? 3 : 0);
 });
 registerComp(piezoGroup, 'piezo');
-addCallout('piezo', 'Piezo disc 27 mm (brass rim on Prestik)', 'path-b', brassDisc, 10, -18, 8);
+addAnchor('piezo', brassDisc);
 
 // Apple's keep-out zones, drawn on the rear glass. Off by default.
 export const keepOutGroup = group(phone, 0, rear - 0.25, 0);

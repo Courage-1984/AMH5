@@ -1,11 +1,12 @@
 // Every wire and cable, drawn from the netlist between named pins. Millimetres throughout.
 import * as THREE from 'three';
 import { netlist } from './data.js';
-import { state } from './state.js';
+import { partShown, state } from './state.js';
+import { partOfNet } from './components.js';
 import { world } from './units.js';
 import { group, mat, pinPosition } from './parts.js';
-import { objectVisible, registerComp, signalPulses } from './registry.js';
-import { pathBBoard, pathCBoard, soundcard } from './bench.js';
+import { registerComp, signalPulses } from './registry.js';
+import { pathBBoard, pathCBoard } from './bench.js';
 import { channel } from './cradle.js';
 
 const COLOURS = { red: 0xf38ba8, black: 0x3a3b4d, orange: 0xfab387, blue: 0x89b4fa, green: 0xa6e3a1, purple: 0xcba6f7, white: 0xe6e9ef, yellow: 0xf9e2af, cable: 0x2a2b3a };
@@ -87,9 +88,6 @@ function route(w, a, b) {
   return [[a, V(a.x, h, a.z), V(b.x, h, b.z), b], cradled ? 4 : 22];
 }
 
-const compFor = (net) => ({ USB_DATA: 'usb_cable', USB_AUDIO: 'soundcard', AUDIO_OUT: 'lightning_adapter' })[net.name]
-  ?? (net.path === 'A' ? `wire_${net.name.toLowerCase()}` : `wires_${net.path.toLowerCase()}`);
-
 export const wires = [];
 const laneCount = {};
 netlist.nets.forEach((net) => {
@@ -100,7 +98,8 @@ netlist.nets.forEach((net) => {
     const radius = net.name === 'AUDIO_OUT' ? 1.3 : cable ? 2.2 : 0.4;   // 30 AWG silicone is about 0.8 mm across
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable ? 160 : 140, radius, 8, false), mat(COLOURS[net.colour], 0.55));
     wireGroup.add(mesh);
-    registerComp(mesh, compFor(net));
+    registerComp(mesh, partOfNet(net));
+    mesh.userData.net = net.name;
     const wire = { net, from, to, curve, mesh, radius, a: V(Infinity, 0, 0), b: V(Infinity, 0, 0), lane: 0 };
     // SPI wires take lanes 2 to 7; piezo and board wires reuse 0 and 1 and upwards on their own path.
     if (!cable && !(boardOf(from) && boardOf(from) === boardOf(to))) {
@@ -111,7 +110,7 @@ netlist.nets.forEach((net) => {
     if (net.path !== 'audio' && !(boardOf(from) && boardOf(from) === boardOf(to))) {
       const dot = new THREE.Mesh(new THREE.SphereGeometry(cable ? 3 : 1.3, 10, 10), new THREE.MeshBasicMaterial({ color: cable ? 0x89b4fa : COLOURS[net.colour] }));
       wireGroup.add(dot);
-      signalPulses.push({ curve, mesh: dot, wire: mesh, speed: 60, t: (wires.length * 0.17) % 1, path: net.path });
+      signalPulses.push({ curve, mesh: dot, wire: mesh, speed: 160, t: (wires.length * 0.17) % 1 });
     }
   }
 });
@@ -138,14 +137,12 @@ function updateTube(geometry, curve) {
   geometry.computeBoundingSphere();   // used for picking and culling
 }
 
-// Path B and Path C share one piezo, so only one of them is ever connected.
+// Redraw the wires whose ends moved. Returns whether any did.
 export function updateWiring() {
-  pathCBoard.visible = state.pathCVisible;
-  pathBBoard.visible = soundcard.visible = !state.pathCVisible;
   world.updateWorldMatrix(true, true);
   let changed = false;
   wires.forEach((w) => {
-    w.mesh.visible = w.net.path === 'C' ? state.pathCVisible : w.net.path === 'B' ? !state.pathCVisible : true;
+    w.mesh.visible = partShown(partOfNet(w.net));
     if (!w.mesh.visible) return;
     const a = pinPosition(w.from), b = pinPosition(w.to);
     if (w.rig === state.rig && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
@@ -156,9 +153,10 @@ export function updateWiring() {
   return changed;
 }
 
-export function movePulses(dt) {
+// Dots run along the connected wires while a simulated event is being recorded.
+export function movePulses(dt, running) {
   signalPulses.forEach((p) => {
-    p.mesh.visible = objectVisible(p.wire) && (state.activePath === 'all' || state.activePath === p.path);
+    p.mesh.visible = running && p.wire.visible;
     if (!p.mesh.visible) return;
     p.t = (p.t + dt * p.speed / p.curve.len.at(-1)) % 1;
     p.curve.getPoint(p.t, p.mesh.position);

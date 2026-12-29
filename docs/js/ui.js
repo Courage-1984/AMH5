@@ -1,100 +1,203 @@
-// Everything the visitor operates: callouts, picking, camera, filters and shortcuts.
+// Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
-import { COMPONENT_DB, FOAM_MM } from './components.js';
-import { state } from './state.js';
-import { camera, container, controls, renderer } from './stage.js';
-import { calloutAnchors, interactables, objectVisible } from './registry.js';
+import { COMPONENT_DB, cardFor } from './components.js';
+import { DEFAULTS, partShown, resetState, setPathState, state } from './state.js';
+import { camera, container, invalidate, renderer } from './stage.js';
+import { interactables, objectVisible } from './registry.js';
 import { rig } from './data.js';
 import { MM } from './units.js';
-import { clearances, shell } from './cradle.js';
-import { brassDisc, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, memsGroup, phone, rearGlass, sensorsGroup } from './phone.js';
+import { clearances } from './cradle.js';
+import { brassDisc, memsGroup } from './phone.js';
 import { applyLayout } from './rig.js';
-import { triggerPulse } from './scope.js';
+import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
+import { applyVisualState, cutAway, focusOn, isFaded } from './visual.js';
+import { VIEW_NAMES, frameBox, goToView, onUserMove, refit, resizeCamera } from './camera.js';
+import { hover } from './labels.js';
+import { STEPS } from './guide.js';
+import { writeUrl } from './url.js';
 
-// --- Callouts ---
-const calloutLayer = document.getElementById('callout-layer');
-calloutAnchors.forEach((item) => {
-  const el = document.createElement('div');
-  el.className = `callout-pin ${item.pathClass}`;
-  el.textContent = item.label;
-  el.addEventListener('click', (e) => { e.stopPropagation(); selectComponent(item.id === 'esp32_5v' ? 'esp32' : item.id); });
-  calloutLayer.appendChild(el);
-  item.el = el;
-});
-const tempV = new THREE.Vector3();
-export function updateCallouts() {
-  const w = window.innerWidth, h = window.innerHeight;
-  calloutAnchors.forEach((item) => {
-    if (!state.showCallouts || !objectVisible(item.obj)) { item.el.style.display = 'none'; return; }
-    item.obj.getWorldPosition(tempV); tempV.add(item.offset); tempV.project(camera);
-    if (tempV.z > 1) { item.el.style.display = 'none'; return; }
-    item.el.style.display = 'block';
-    item.el.style.left = `${(tempV.x * 0.5 + 0.5) * w}px`;
-    item.el.style.top = `${(tempV.y * -0.5 + 0.5) * h}px`;
+const $ = (id) => document.getElementById(id);
+const all = (selector) => [...document.querySelectorAll(selector)];
+const press = (el, on) => el.setAttribute('aria-pressed', String(on));
+
+// --- One line of feedback above the dock ---
+let hintTimer = 0;
+export function hint(text, seconds = 4) {
+  clearTimeout(hintTimer);
+  $('hint').textContent = text;
+  hintTimer = setTimeout(() => { $('hint').textContent = ''; }, seconds * 1000);
+}
+
+// --- Draw every control from the state ---
+const CRADLE_ONLY = 'Cradle rig only';
+export function refresh() {
+  all('[data-rig]').forEach((b) => press(b, b.dataset.rig === state.rig));
+  all('[data-view]').forEach((b) => press(b, b.dataset.view === state.view));
+  all('[data-path]').forEach((b) => press(b, state.paths[b.dataset.path]));
+  all('[data-toggle]').forEach((b) => press(b, state[b.dataset.toggle]));
+  all('[data-shell]').forEach((b) => press(b, Number(b.dataset.shell) === state.shellOpacity));
+  all('[data-cradle-only]').forEach((b) => {
+    const off = state.rig !== 'cradle';
+    b.setAttribute('aria-disabled', String(off));
+    b.title = off ? CRADLE_ONLY : '';
   });
+  $('explode').value = Math.round(state.explodeTarget * 100);
+  $('explode-value').textContent = `${$('explode').value}%`;
+  $('desk-warning').hidden = state.rig !== 'desk';
+  $('dock-more').hidden = !state.dockOpen;
+  $('dock-toggle').setAttribute('aria-expanded', String(state.dockOpen));
+  press($('sound'), sound.on);
+  applyVisualState();
+  writeUrl();
+  invalidate();
 }
 
-// --- Picking and inspector ---
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-
-export function selectComponent(compId) {
-  const meta = COMPONENT_DB[compId];
-  if (!meta) return;
-  document.getElementById('insp-name').textContent = meta.name;
-  document.getElementById('insp-role').textContent = meta.role;
-  document.getElementById('insp-spec').textContent = meta.spec;
-  document.getElementById('insp-safety').innerHTML = `<strong>Safety / Spec Note:</strong> ${meta.safety}`;
-  const badge = document.getElementById('insp-badge');
-  badge.textContent = meta.badge;
-  badge.className = 'badge ' + (meta.path === 'A' ? 'badge-a' : meta.path === 'B' ? 'badge-b' : meta.path === 'C' ? 'badge-c' : 'badge-mech');
-}
-
-// Pick at the event's own position: touch has no earlier pointermove to rely on.
-function pick(e) {
-  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(interactables, false).filter((h) => objectVisible(h.object) && !cutAway(h.point));
-  return hits.length ? hits[0].object.userData.compId : null;
-}
-renderer.domElement.addEventListener('pointermove', (e) => {
-  container.style.cursor = pick(e) ? 'pointer' : 'grab';
-});
-let downPos = { x: 0, y: 0 };
-renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
-renderer.domElement.addEventListener('pointerup', (e) => {
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) >= 6) return;
-  const compId = pick(e);
-  if (compId) selectComponent(compId);
-});
-
-// --- Rigs ---
-const RIGS = {
-  cradle: { button: 'btn-cradle', on: 'active-green', caption: '<b>Printed cradle:</b> screen-up on soft pads, for every stimulus including typing. Starting dimensions only.' },
-  foam: { button: 'btn-foam', on: 'active-green', caption: `<b>Mode 1:</b> screen-down on microfibre over ${FOAM_MM} mm foam. The measurement reference.` },
-  desk: { button: 'btn-desk', on: 'active-red', caption: '<b>Direct on desk (bad):</b> desk chatter and damping corrupt the trace. Comparison only.' }
-};
-export function setRig(name) {
+function changeRig(name) {
+  if (name !== state.rig) clearTrace();
   state.rig = name;
   applyLayout();
-  Object.entries(RIGS).forEach(([key, r]) => document.getElementById(r.button).classList.toggle(r.on, key === name));
-  document.getElementById('mode-caption').innerHTML = RIGS[name].caption;
-  const cradled = name === 'cradle';
-  document.getElementById('btn-typing').disabled = !cradled;
-  document.getElementById('typing-note').textContent = cradled
-    ? 'Typing Tap: the strike starts when the fingertip meets the glass.' : 'Typing Tap needs the screen-up cradle.';
-  document.querySelectorAll('.cradle-only').forEach((el) => { el.disabled = !cradled; });
-  applyVisualState();
 }
-Object.entries(RIGS).forEach(([key, r]) => document.getElementById(r.button).addEventListener('click', () => { setRig(key); goToCamera(currentCam); }));
+export function setRig(name) {
+  changeRig(name);
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  refocus();
+  refresh();
+  if (state.selected || guideStep >= 0) frameFocus(); else goToView(state.view ?? 'overview');
+}
+export function setPath(path, on) {
+  setPathState(path, on);
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  refocus();
+  refresh();
+}
+export function setOption(key, value) { state[key] = value; refresh(); }
+const cycleRig = () => { const names = ['cradle', 'foam', 'desk']; setRig(names[(names.indexOf(state.rig) + 1) % 3]); };
+
+// --- Side panel: the part card, the build guide or the parts list, one at a time ---
+let guideStep = -1;   // the open step, or -1 when the guide is closed
+let opener = null;    // where keyboard focus returns when a panel closes
+function showSide(name) {
+  ['card', 'guide', 'parts'].forEach((id) => { $(id).hidden = id !== name; });
+  refit();
+}
+
+const partOfSelection = (id) => (id.startsWith('net:') ? wires.find((w) => w.net.name === id.slice(4)).mesh.userData.compId : id);
+const RIG_PARTS = { cradle_shell: 'cradle', cradle_pads: 'cradle', cradle_hatch: 'cradle', foam: 'foam', cloth: 'foam' };
+function partAvailable(id) {
+  const part = partOfSelection(id);
+  return partShown(part) && (RIG_PARTS[part] ?? state.rig) === state.rig && !(part === 'breadboard' && state.rig === 'cradle');
+}
+function refocus() {
+  const ids = state.selected ? [state.selected] : guideStep >= 0 ? STEPS[guideStep].ids : state.spotlight;
+  state.focus = ids && focusOn(ids);
+}
+
+const focusBox = new THREE.Box3(), meshBox = new THREE.Box3();
+function frameFocus() {
+  updateWiring();
+  const ids = state.selected ? [state.selected] : STEPS[guideStep].ids;
+  focusBox.makeEmpty();
+  interactables.forEach((mesh) => {
+    const { compId, net } = mesh.userData;
+    if (!mesh.visible || !ids.some((id) => (id.startsWith('net:') ? net === id.slice(4) : compId === id && (!net || compId === 'usb_cable')))) return;
+    focusBox.union(meshBox.setFromObject(mesh));
+  });
+  if (focusBox.isEmpty()) return;
+  focusBox.min.divideScalar(MM); focusBox.max.divideScalar(MM);
+  frameBox(focusBox);
+}
+
+// Shows a part, or one wire as 'net:SCK': its card, its label, its wires, and a closer view.
+export function select(id) {
+  const part = partOfSelection(id);
+  if (!partAvailable(id)) {   // chosen from the list: bring it into the scene first
+    if (RIG_PARTS[part]) changeRig(RIG_PARTS[part]);
+    else if (part === 'breadboard' && state.rig === 'cradle') changeRig('foam');
+    if (!partShown(part)) setPathState(['wires_c', 'pathc_circuit'].includes(part) ? 'C' : COMPONENT_DB[part].path === 'B' ? 'B' : 'A', true);
+  }
+  state.selected = id;
+  state.spotlight = null;
+  refocus();
+  const text = cardFor(id), full = COMPONENT_DB[part];
+  $('card-name').textContent = text.name;
+  $('card-line').textContent = text.line;
+  $('card-facts').replaceChildren(...text.facts.map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
+  $('card-warn').textContent = text.warn;
+  $('card-warn').hidden = !text.warn;
+  $('more-name').textContent = full.name;
+  $('more-role').textContent = full.role;
+  $('more-spec').textContent = full.spec;
+  $('more-safety').textContent = full.safety;
+  $('card-more').open = false;
+  showClearance();
+  $('hint').textContent = '';
+  showSide('card');
+  refresh();
+  frameFocus();
+}
+// Leaves the part, back to the guide if one is running.
+function closeCard() {
+  state.selected = null;
+  refocus();
+  showSide(guideStep >= 0 ? 'guide' : null);
+}
+
+function showStep(index) {
+  guideStep = index;
+  const step = STEPS[index];
+  state.selected = null;
+  if (state.rig !== 'cradle') changeRig('cradle');
+  ['A', 'B'].forEach((path) => setPathState(path, true));
+  $('guide-count').textContent = `Step ${index + 1} of ${STEPS.length}`;
+  $('guide-title').textContent = step.title;
+  $('guide-text').textContent = step.text;
+  $('guide-check').textContent = step.check;
+  $('guide-done').checked = done.has(index);
+  $('guide-back').disabled = index === 0;
+  $('guide-next').textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
+  refocus();
+  showSide('guide');
+  refresh();
+  frameFocus();
+  if (step.demo) triggerPulse(step.demo);
+}
+const done = new Set();   // checks ticked during this visit
+$('guide-done').addEventListener('change', (e) => { if (e.target.checked) done.add(guideStep); else done.delete(guideStep); });
+$('guide-back').addEventListener('click', () => showStep(guideStep - 1));
+$('guide-next').addEventListener('click', () => { if (guideStep < STEPS.length - 1) showStep(guideStep + 1); else closeSide(); });
+
+function closeSide() {
+  if (state.selected) closeCard();
+  else { guideStep = -1; refocus(); showSide(null); }
+  refresh();
+  if (guideStep >= 0) frameFocus(); else goToView('overview');
+  if (opener?.isConnected && $('card').hidden && $('guide').hidden) opener.focus();
+}
+all('[data-close]').forEach((b) => b.addEventListener('click', closeSide));
+
+// The parts list lets the keyboard reach every part and wire.
+function fillParts() {
+  const ids = [...Object.keys(COMPONENT_DB).filter((id) => !id.startsWith('wire')),
+    ...new Set(wires.filter((w) => /^wire/.test(w.mesh.userData.compId)).map((w) => `net:${w.net.name}`))];
+  const names = ids.map((id) => cardFor(id).name);
+  $('parts-list').replaceChildren(...ids.map((id, i) => {
+    const button = document.createElement('button');
+    // Path A and Path C both have a 3V3 and a GND wire.
+    button.textContent = names.indexOf(names[i]) === i ? names[i] : `${names[i]} (Path C)`;
+    button.dataset.part = id;
+    button.addEventListener('click', () => { select(id); $('card-close').focus(); });
+    const li = document.createElement('li'); li.append(button); return li;
+  }));
+}
+fillParts();
 
 // --- Clearance of the sensors and their wires from the cradle ---
+const shellEdge = -(rig.cradle.bay_outside_mm[1] / 2);
 function sampleItems() {
   const items = [], size = new THREE.Vector3();
   updateWiring();
-  [...memsGroup.children.filter((o) => o.isMesh && !o.material.map), brassDisc].forEach((mesh) => {
+  [...memsGroup.children.filter((o) => o.isMesh && !o.material.map), brassDisc].filter(objectVisible).forEach((mesh) => {
     const box = new THREE.Box3().setFromObject(mesh);
     box.min.divideScalar(MM); box.max.divideScalar(MM);
     if (box.getSize(size).length() > 0) items.push({ name: mesh === brassDisc ? 'piezo' : 'MEMS', box });
@@ -108,149 +211,143 @@ function sampleItems() {
   });
   return items;
 }
-const shellEdge = -(rig.cradle.bay_outside_mm[1] / 2);
 export const checkClearance = () => (state.rig === 'cradle' ? clearances(sampleItems()) : null);
+const CLEARANCE_PARTS = ['mems', 'piezo', 'cradle_shell', 'cradle_pads', 'cradle_hatch'];
 export function showClearance() {
-  const el = document.getElementById('clearance'), result = checkClearance();
-  el.hidden = !result || state.explodeCurrent > 0;
+  const el = $('clearance');
+  const result = CLEARANCE_PARTS.includes(state.selected) && state.explodeCurrent === 0 ? checkClearance() : null;
+  el.hidden = !result || result.min === Infinity;
   if (el.hidden) return;
   const ok = result.contacts.length === 0;
   el.classList.toggle('bad', !ok);
-  el.textContent = ok
-    ? `Cradle clearance: ${result.min.toFixed(1)} mm (needs ${result.limit} mm)`
-    : `Too close to the cradle: ${result.contacts.join(', ')}`;
+  el.textContent = ok ? `Sensor gap to cradle: ${result.min.toFixed(1)} mm (needs ${result.limit} mm)` : `Too close to the cradle: ${result.contacts.join(', ')}`;
 }
 
-// --- Camera presets, path filter, explode and toggles ---
-// Positions and targets in millimetres; the parts sit elsewhere in the cradle than on the bench.
-const CAM_PRESETS = {
-  cradle: {
-    overview: [[130, 330, 400], [-20, 0, -45]], pathA: [[-175, 150, 90], [-50, 10, 15]], pathB: [[-150, 150, 190], [-85, 8, 62]],
-    pathC: [[-120, 110, 150], [-66, 10, 62]], device: [[70, 150, 190], [0, 18, 15]]
-  },
-  bench: {
-    overview: [[150, 350, 400], [10, 0, -75]], pathA: [[-60, 190, 140], [-85, 20, -45]], pathB: [[130, 160, 130], [110, 10, -45]],
-    pathC: [[-60, 110, 140], [-95, 10, 10]], device: [[110, 130, 60], [0, 30, -20]]
-  }
-};
-let currentCam = 'overview';
-function goToCamera(key) {
-  currentCam = key;
-  const [pos, target] = CAM_PRESETS[state.rig === 'cradle' ? 'cradle' : 'bench'][key];
-  state.camAnim = {
-    startPos: camera.position.clone(), endPos: new THREE.Vector3(...pos).multiplyScalar(MM),
-    startTarget: controls.target.clone(), endTarget: new THREE.Vector3(...target).multiplyScalar(MM), t: 0
-  };
-  document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === key));
-  if (key === 'pathC') togglePathC(true);
-  if (key === 'pathB') togglePathC(false);
+// --- Picking in the scene ---
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+// Pick at the event's own position: touch has no earlier pointermove to rely on.
+function pick(e) {
+  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(interactables, false).filter((h) => objectVisible(h.object) && !cutAway(h.point));
+  // Look through whatever is faded, unless there is nothing but the desk behind it.
+  const hit = hits.find((h) => !isFaded(h.object) && h.object.userData.compId !== 'desk') ?? hits[0];
+  if (!hit) return null;
+  const { compId, net } = hit.object.userData;
+  return { id: net && compId.startsWith('wire') ? `net:${net}` : compId, point: hit.point };
 }
-document.querySelectorAll('[data-cam]').forEach((btn) => btn.addEventListener('click', () => goToCamera(btn.dataset.cam)));
-
-// A part can belong to several paths. Mechanical parts are never dimmed.
-const PATH_MEMBERS = {
-  A: ['mems', 'wire_*', 'breadboard', 'esp32', 'usb_cable'],
-  B: ['piezo', 'wires_b', 'passives_b', 'cap_1uf', 'trs_plug', 'soundcard'],
-  C: ['piezo', 'wires_c', 'pathc_circuit', 'breadboard', 'esp32', 'usb_cable']
-};
-const inPath = (compId, path) => PATH_MEMBERS[path].some((m) => (m.endsWith('*') ? compId.startsWith(m.slice(0, -1)) : m === compId));
-// X-Ray fades the phone, and the sensors that would otherwise hide the Taptic Engine.
-const XRAY_MESHES = new Map([[frame, 0.3], [rearGlass, 0.3], [frontScreen, 0.15], [display, 0.12], [camBump, 0.4]]);
-sensorsGroup.traverse((o) => { if (o.isMesh && o.userData.compId) XRAY_MESHES.set(o, 0.25); });
-
-// The section keeps everything behind the middle of the sensor cavity.
-const SECTION_Z = (rig.placement.mems.y_min_mm + rig.placement.mems.y_max_mm) / 2 - rig.phone.length_mm / 2;
-const sectionPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, -1), SECTION_Z * MM)];
-renderer.localClippingEnabled = true;
-const sectionOn = () => state.sectionCut && state.rig === 'cradle';
-function cutAway(point) { return sectionOn() && point.z > SECTION_Z * MM; }
-const phoneMeshes = new Set();
-phone.traverse((o) => { if (o.isMesh) phoneMeshes.add(o); });
-sensorsGroup.traverse((o) => phoneMeshes.delete(o));
-
-// The only place that sets opacity: derives it from every view option together.
-function applyVisualState() {
-  lraMesh.visible = state.xrayMode;
-  keepOutGroup.visible = state.showKeepOuts;
-  shell.visible = state.shellOpacity > 0;
-  interactables.forEach((mesh) => {
-    const { compId, path } = mesh.userData;
-    const dim = state.activePath !== 'all' && path !== 'mech' && !inPath(compId, state.activePath);
-    const factor = Math.min(dim ? 0.2 : 1, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1, compId === 'cradle_shell' ? state.shellOpacity : 1);
-    const cut = sectionOn() && (compId.startsWith('cradle_') || phoneMeshes.has(mesh));
-    [mesh.material].flat().forEach((m) => {
-      m.opacity = m.userData.baseOpacity * factor;
-      const transparent = m.userData.baseTransparent || m.opacity < 1;
-      const planes = cut ? sectionPlanes : null, side = cut ? THREE.DoubleSide : THREE.FrontSide;
-      if (m.transparent !== transparent || m.clippingPlanes !== planes) {
-        m.transparent = transparent; m.clippingPlanes = planes;
-        if (!m.map) m.side = side;
-        m.needsUpdate = true;
-      }
-    });
-  });
+function setHover(hit) {
+  const id = hit && hit.id !== 'desk' ? hit.id : null;
+  container.style.cursor = id ? 'pointer' : '';
+  if (id) hover.point.copy(hit.point);
+  if (id !== hover.id) { hover.id = id; invalidate(false); }
 }
-
-export function setPathFilter(path) {
-  state.activePath = path;
-  document.querySelectorAll('[data-path]').forEach((b) => {
-    b.classList.remove('active', 'active-a', 'active-b', 'active-c');
-    if (b.dataset.path === path) b.classList.add(path === 'all' ? 'active' : `active-${path.toLowerCase()}`);
-  });
-  if (path === 'C') togglePathC(true);
-  if (path === 'B') togglePathC(false);
-  applyVisualState();
-}
-document.querySelectorAll('[data-path]').forEach((btn) => btn.addEventListener('click', () => setPathFilter(btn.dataset.path)));
-
-const explodeSlider = document.getElementById('explode-slider');
-const explodeVal = document.getElementById('explode-val');
-explodeSlider.addEventListener('input', (e) => { state.explodeTarget = Number(e.target.value) / 100; explodeVal.textContent = `${e.target.value}%`; });
-
-// Bind a button to an on/off view option.
-function toggleButton(id, key, activeClass, after = applyVisualState) {
-  const btn = document.getElementById(id);
-  btn.addEventListener('click', () => { state[key] = !state[key]; btn.classList.toggle(activeClass, state[key]); after(); });
-}
-toggleButton('btn-labels', 'showCallouts', 'active', () => {});
-toggleButton('btn-xray', 'xrayMode', 'active-yellow');
-toggleButton('btn-section', 'sectionCut', 'active');
-toggleButton('btn-keepouts', 'showKeepOuts', 'active-red');
-document.getElementById('btn-shell').addEventListener('click', (e) => {
-  state.shellOpacity = { 1: 0.3, 0.3: 0, 0: 1 }[state.shellOpacity];
-  e.target.textContent = `Shell ${state.shellOpacity * 100}%`;
-  applyVisualState();
+let down = null;
+const canvas = renderer.domElement;
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && e.buttons === 0) setHover(pick(e)); });
+canvas.addEventListener('pointerleave', () => setHover(null));
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; closeMenus(); });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
+  const hit = pick(e);
+  if (!hit || (hit.id === 'desk' && state.selected)) { if (state.selected) closeSide(); return; }
+  opener = null;
+  select(hit.id);
 });
+onUserMove.callback = () => { all('[data-view]').forEach((b) => press(b, false)); writeUrl(); };
 
-// Path C replaces Path B: the two must never share the piezo.
-function togglePathC(on = !state.pathCVisible) {
-  state.pathCVisible = on;
-  document.getElementById('btn-pathc').classList.toggle('active-c', on);
+// --- Menus: one open at a time; bottom sheets on small screens ---
+const menuButtons = all('[aria-controls^="menu-"]');
+function closeMenus(returnFocus = false) {
+  menuButtons.forEach((button) => {
+    if (button.getAttribute('aria-expanded') !== 'true') return;
+    button.setAttribute('aria-expanded', 'false');
+    $(button.getAttribute('aria-controls')).hidden = true;
+    if (returnFocus) button.focus();
+  });
+  if (document.body.classList.contains('menu-open')) { document.body.classList.remove('menu-open'); refit(); }   // on small screens a menu covers the scene
 }
-document.getElementById('btn-pathc').addEventListener('click', () => togglePathC());
+menuButtons.forEach((button) => button.addEventListener('click', () => {
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  closeMenus();
+  if (!open) return;
+  const menu = $(button.getAttribute('aria-controls'));
+  button.setAttribute('aria-expanded', 'true');
+  menu.hidden = false;
+  menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - button.getBoundingClientRect().right)}px`);
+  document.body.classList.add('menu-open');
+  refit();
+}));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, [aria-controls^="menu-"]')) closeMenus(); });
 
-// --- Keyboard and resize ---
+// --- Controls ---
+// A control that does not apply stays in place, and says why when pressed.
+const onPress = (selector, action) => all(selector).forEach((b) => b.addEventListener('click', () => {
+  if (b.getAttribute('aria-disabled') === 'true') hint(b.title); else action(b);
+}));
+const leavePart = () => { state.selected = null; state.spotlight = null; guideStep = -1; refocus(); showSide(null); };
+// The sensors sit under the phone, so their view fades everything else.
+export function showView(name, seconds) {
+  leavePart();
+  if (name === 'sensors') { state.spotlight = ['mems', 'piezo']; refocus(); }
+  goToView(name, seconds);
+  refresh();
+}
+onPress('[data-rig]', (b) => setRig(b.dataset.rig));
+onPress('[data-view]', (b) => showView(b.dataset.view));
+onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
+onPress('[data-toggle]', (b) => setOption(b.dataset.toggle, !state[b.dataset.toggle]));
+onPress('[data-shell]', (b) => setOption('shellOpacity', Number(b.dataset.shell)));
+onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
+onPress('#sound', () => { sound.on = !sound.on; refresh(); });
+onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
+onPress('#open-guide', () => { opener = $('menu-more-button'); closeMenus(); showStep(0); $('guide-next').focus(); });
+onPress('#open-parts', () => {
+  opener = $('menu-more-button'); closeMenus(); leavePart(); refresh(); showSide('parts');
+  $('parts-list').querySelector('button').focus();
+});
+onPress('#open-shortcuts', () => { closeMenus(); $('shortcuts').showModal(); });
+onPress('#reset', () => { closeMenus(true); reset(); });
+$('explode').addEventListener('input', (e) => setOption('explodeTarget', Number(e.target.value) / 100));
+function reset() {
+  leavePart();
+  resetState();
+  sound.on = false;
+  setRig(DEFAULTS.rig);
+}
+
+// --- Keyboard ---
+const trigger = (type) => { if (!triggerPulse(type)) hint(`Type: ${CRADLE_ONLY.toLowerCase()}`); };
+const onlyInCradle = (key) => { if (state.rig === 'cradle') setOption(key, !state[key]); else hint(CRADLE_ONLY); };
+const KEYS = {
+  g: () => trigger('typing'), t: () => trigger('sync'), b: () => trigger('music'), m: cycleRig,
+  e: () => setOption('explodeTarget', state.explodeTarget > 0.5 ? 0 : 1),
+  x: () => setOption('xrayMode', !state.xrayMode), s: () => onlyInCradle('sectionCut'),
+  l: () => setOption('showLabels', !state.showLabels), c: () => setPath('C', !state.paths.C),
+  r: reset, '?': () => $('shortcuts').showModal()
+};
+VIEW_NAMES.forEach((name, i) => { KEYS[i + 1] = () => showView(name); });
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.matches('input:not([type="range"]), textarea, select')) return;
-  if (e.code === 'Space' && e.target.closest('button, a')) return;   // let Space press the focused control
-  const k = e.key.toLowerCase();
-  if (e.key === '1') goToCamera('overview');
-  else if (e.key === '2') goToCamera('pathA');
-  else if (e.key === '3') goToCamera('pathB');
-  else if (e.key === '4') goToCamera('pathC');
-  else if (e.key === '5') goToCamera('device');
-  else if (e.code === 'Space') { e.preventDefault(); triggerPulse('click'); }
-  else if (k === 'g') triggerPulse('typing');
-  else if (k === 't') triggerPulse('sync');
-  else if (k === 'b') triggerPulse('music');
-  else if (k === 'm') { const names = Object.keys(RIGS); setRig(names[(names.indexOf(state.rig) + 1) % names.length]); goToCamera(currentCam); }
-  else if (k === 'e') { state.explodeTarget = state.explodeTarget > 0.5 ? 0 : 1; explodeSlider.value = Math.round(state.explodeTarget * 100); explodeVal.textContent = `${explodeSlider.value}%`; }
-  else if (k === 'l') document.getElementById('btn-labels').click();
-  else if (k === 'r') goToCamera('overview');
+  if (e.ctrlKey || e.metaKey || e.altKey || $('shortcuts').open) return;
+  if (e.key === 'Escape') {
+    if (document.body.classList.contains('menu-open')) closeMenus(true);
+    else if (all('.side').some((el) => !el.hidden)) closeSide();
+    return;
+  }
+  if (e.code === 'Space') {   // let Space press the focused control
+    if (!e.target.closest('button, a, input, summary')) { e.preventDefault(); trigger('click'); }
+    return;
+  }
+  KEYS[e.key.toLowerCase()]?.();
 });
+
+// --- Size changes ---
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  resizeCamera();
 });
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--dock-height', `${$('dock').offsetHeight}px`);
+  refit();
+}).observe($('dock'));
+new ResizeObserver(() => refit()).observe($('card'));

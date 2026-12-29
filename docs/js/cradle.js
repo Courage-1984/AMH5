@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
 import { box, group, label, mat } from './parts.js';
-import { addCallout, registerComp } from './registry.js';
+import { addAnchor, registerComp } from './registry.js';
 
 const c = rig.cradle;
 const gap = c.wall_gap_mm, wall = c.wall_mm;
@@ -79,9 +79,9 @@ label(shell, 'AMH5 CRADLE (not print-ready)', 60, 5, 0, floorTop + 0.2, -74, '#a
 registerComp(shell, 'cradle_shell');
 registerComp(padGroup, 'cradle_pads');
 registerComp(hatch, 'cradle_hatch');
-addCallout('cradle_shell', 'Printed cradle shell', 'mech', shell.children[0], innerX + 6, 28, -60);
-addCallout('cradle_pads', 'Soft foam pads (perimeter only)', 'mech', pads[2], 6, 16, 0);
-addCallout('cradle_hatch', 'Sensor hatch', 'mech', hatch.children[0], 0, -2, 0);
+addAnchor('cradle_shell', shell.children[0], innerX + wall / 2, wallTop - floorTop / 2, 20);
+addAnchor('cradle_pads', pads[2]);
+addAnchor('cradle_hatch', hatch.children[0]);
 
 // Smallest gap between the given items and any solid. An item is {name, box} or {name, point, radius}.
 export function clearances(items) {

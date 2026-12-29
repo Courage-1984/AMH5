@@ -4,7 +4,7 @@ import { rig, netlist } from './data.js';
 import { world } from './units.js';
 import { add, box, cylinder, group, label, mat, metal, pin, rounded } from './parts.js';
 import { createDeskGridTexture, laptopScreenTex } from './textures.js';
-import { addCallout, registerComp } from './registry.js';
+import { addAnchor, registerComp } from './registry.js';
 
 const PITCH = rig.breadboard_pitch_mm;
 
@@ -84,8 +84,8 @@ export function seatEspPins(onBreadboard) {
 pin('esp32.USB', esp, usbX, top + 1.6, espLength / 2 + 8);
 rounded(esp, 8.4, 4.4, 8, 1.4, mat(0x313244, 0.6), usbX, top + 1.6, espLength / 2 + 4.5);   // plug overmould
 registerComp(esp, 'esp32');
-addCallout('esp32', 'ESP32-S3 (SPI2 / USB-CDC)', 'path-a', espPcb, 0, 22, -20);
-addCallout('esp32_5v', '5V — DO NOT USE', 'warn', hazardMarker, -14, 10, 8);
+addAnchor('esp32', espPcb, 0, 4, -8);
+addAnchor('esp32_5v', hazardMarker);
 
 // --- Passives: 1/4 W resistors with real bands, a film capacitor and DO-41 diodes ---
 // Holes are chosen so that no two wires come down past each other.
@@ -124,7 +124,7 @@ registerComp(capBody, 'cap_1uf');
 registerComp(pathBBoard, 'passives_b');
 leg('r1.1', pathBBoard, -5.08, -7.62); leg('r1.2', pathBBoard, 5.08, -7.62);
 leg('c1.1', pathBBoard, -5.08, 0); leg('c1.2', pathBBoard, -5.08, 5.08);
-addCallout('cap_1uf', '1 µF film cap (in series with Tip)', 'path-b', capBody, -6, 18, 6);
+addAnchor('cap_1uf', capBody, 0, 5, 0);
 
 // Path C: the alternative to Path B, never connected at the same time.
 export const pathCBoard = group(world);
@@ -144,7 +144,7 @@ axial(cParts, 1.27, 11.43, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e9ef]]);
   .forEach(([name, x, z]) => leg(name, pathCBoard, x, z));
 registerComp(pathCBoard, 'pathc_circuit');
 pathCBoard.visible = false;
-addCallout('pathc_circuit', 'Path C: bias + dual 1N5819 clamp', 'path-c', d1, 6, 14, 5);
+addAnchor('pathc_circuit', d1);
 
 // --- USB sound card with the screw-terminal plug pushed into its pink jack (−X end) ---
 export const soundcard = group(world);
@@ -165,8 +165,8 @@ pin('trs.tip', trsPlug, -23, 4.2, 3.6);
 pin('soundcard.USB', soundcard, 30, 6, 0);
 box(soundcard, 9, 4.5, 12, metal(0x9399b2), 28, 6, 0);
 registerComp(trsPlug, 'trs_plug');
-addCallout('trs_plug', '3.5 mm TRS (Ring not connected)', 'path-b', trsPlug, -18, 14, 0);
-addCallout('soundcard', 'USB sound card (pink mic jack)', 'path-b', scBody, 14, 14, 0);
+addAnchor('trs_plug', trsPlug, -20, 4, 0);
+addAnchor('soundcard', scBody, 0, 6, 0);
 
 // --- Laptop ---
 export const laptop = group(world, 80, 0, -310);
@@ -181,7 +181,7 @@ pin('laptop.USB_1', laptop, -160, 8, 45);
 const audioPort = pin('laptop.USB_2', laptop, -160, 8, 20);
 export const setAudioPortSide = (side) => { audioPort.position.x = side * 160; };
 registerComp(laptop, 'laptop');
-addCallout('laptop', 'Windows laptop (dual logger)', 'mech', lidBack, 0, 110, 0);
+addAnchor('laptop', lidBack);
 
 // --- The far end of the Lightning adapter ---
 export const adapterSocket = group(world);
@@ -189,4 +189,4 @@ rounded(adapterSocket, 9, 7, 24, 2, mat(0xe8e8ee, 0.5), 0, 3.5, 0);
 cylinder(adapterSocket, 2.2, 1, mat(0x08080c), 0, 3.5, 12.4, 16).rotation.x = Math.PI / 2;
 pin('lightning_adapter.plug', adapterSocket, 0, 3.5, -12);
 registerComp(adapterSocket, 'lightning_adapter');
-addCallout('lightning_adapter', 'Lightning→3.5 mm (kills speaker bleed)', 'mech', adapterSocket, 22, 12, 0);
+addAnchor('lightning_adapter', adapterSocket, 0, 7, 0);

@@ -24,6 +24,10 @@ The page is served directly from `main` → `/docs` (no build step, no CI). It c
 be opened as a file; to view it locally, run
 `uv run python -m http.server -d docs` and open <http://localhost:8000>.
 
+Tap a part to see what it does and follow its wires. The **⋯** menu holds a build
+guide, a parts list and the keyboard shortcuts. The address keeps the current rig,
+layers and selected part, so you can share a link to them.
+
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run
 `uv run python scripts/export_site_data.py`.
 
@@ -32,7 +36,8 @@ Its hardware numbers come from `src/amh5/config.py`. After changing one, run
 ```text
 CLAUDE.md                 Architecture guide, hardware pinouts, data-integrity rules
 docs/                     GitHub Pages root (3D visualiser + architecture docs)
-  index.html, js/         Interactive 3D Workbench Visualiser
+  index.html, css/, js/   Interactive 3D Workbench Visualiser
+  vendor/                 Three.js 0.160.0 and fonts, self-hosted with their licences
   data/                   Generated from config.py; do not edit
   architecture/           DATA_SCHEMA.md and design notes
 hardware/                 BOM, schematics, CAD placeholders, reference images

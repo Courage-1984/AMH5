@@ -1,10 +1,10 @@
-// Clickable parts, callouts and signal pulses.
+// Clickable parts, label anchors and signal pulses.
 import * as THREE from 'three';
 import { COMPONENT_DB } from './components.js';
 import { MM } from './units.js';
 
 export const interactables = [];
-export const calloutAnchors = [];
+export const anchors = new Map();
 export const signalPulses = [];
 
 // Give every registered mesh its own material, so fading one part never fades
@@ -22,12 +22,10 @@ export function ownMaterials(mesh) {
 }
 
 export function registerComp(obj, compId) {
-  const meta = COMPONENT_DB[compId];
-  if (!meta) throw new Error(`no inspector entry for ${compId}`);
+  if (!COMPONENT_DB[compId]) throw new Error(`no inspector entry for ${compId}`);
   obj.traverse((child) => {
     if (child.isMesh && !child.userData.compId) {
       child.userData.compId = compId;
-      child.userData.path = meta.path;
       ownMaterials(child);
       child.castShadow = !child.material.transparent;
       child.receiveShadow = true;
@@ -36,9 +34,9 @@ export function registerComp(obj, compId) {
   });
 }
 
-// *offset* is in millimetres above the object's origin.
-export function addCallout(id, label, pathClass, obj, x = 0, y = 0, z = 0) {
-  calloutAnchors.push({ id, label, pathClass, obj, offset: new THREE.Vector3(x, y, z).multiplyScalar(MM) });
+// The point a part's label points at: *x, y, z* millimetres from the object's origin.
+export function addAnchor(id, obj, x = 0, y = 0, z = 0) {
+  anchors.set(id, { obj, offset: new THREE.Vector3(x, y, z).multiplyScalar(MM) });
 }
 
 // True when the object and all its ancestors are shown.

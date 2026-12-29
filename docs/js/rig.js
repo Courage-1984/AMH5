@@ -5,9 +5,9 @@ import { state } from './state.js';
 import { PD, PL, PW, world } from './units.js';
 import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
-import { addCallout, registerComp } from './registry.js';
+import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathBBoard, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
-import { bayCentreX, bayFloorY, cradle, cradlePhoneY, espSeat, padGroup } from './cradle.js';
+import { bayCentreX, bayFloorY, cradle, cradlePhoneY, espSeat, padGroup, pads } from './cradle.js';
 import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
 
 const CLOTH = 0.8;
@@ -16,7 +16,7 @@ export const foam1 = rounded(foamGroup, PW + 30, FOAM_MM, PL + 30, 3, mat(0xffff
 registerComp(foam1, 'foam');
 export const cloth = box(foamGroup, PW + 18, CLOTH, PL + 18, mat(0x74c7ec, 0.9), 0, FOAM_MM + CLOTH / 2, 0);
 registerComp(cloth, 'cloth');
-addCallout('foam', `${FOAM_MM} mm open-cell foam`, 'mech', foam1, 45, 14, 70);
+addAnchor('foam', foam1, 45, 12, 70);
 
 // Typing finger. The group's origin is the fingertip, so it can never pass the glass.
 export const fingerGroup = group(phoneAssembly);
@@ -55,7 +55,6 @@ const SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
 export function applyLayout() {
   const L = LAYOUTS[state.rig], cradled = state.rig === 'cradle';
   cradle.visible = cradled;
-  breadboard.visible = !cradled;
   breadboard.position.set(...BREADBOARD);
   foamGroup.visible = state.rig === 'foam';
   esp.position.set(...L.esp); esp.rotation.y = Math.PI;   // USB sockets towards the laptop
@@ -70,11 +69,19 @@ export function applyLayout() {
   placeMovingParts({ x: 0, y: 0, z: 0 });
 }
 
-// Exploded view and vibration, applied every frame.
+const padRest = pads.map((pad) => pad.position.clone());
+
+// Exploded view and vibration.
 export function placeMovingParts(shake) {
   const L = LAYOUTS[state.rig], e = state.explodeCurrent;
   phoneAssembly.position.set(shake.x, L.phoneY + e * L.phoneLift + shake.y, shake.z);
   sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
   padGroup.position.y = e * PAD_LIFT;
+  // The pads give a little: their tops follow the phone, their undersides stay put.
+  pads.forEach((pad, i) => {
+    const rest = padRest[i], height = pad.geometry.parameters.height;
+    pad.scale.y = 1 + shake.y / height;
+    pad.position.set(rest.x + shake.x / 2, rest.y + shake.y / 2, rest.z);
+  });
   cloth.position.y = FOAM_MM + CLOTH / 2 + e * CLOTH_LIFT;
 }
