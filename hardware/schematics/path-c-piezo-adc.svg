@@ -51,7 +51,7 @@
 <text x="228" y="232" font-size="12" fill="#1b2028" text-anchor="end">node A</text>
 <text x="528" y="232" font-size="12" fill="#1b2028" text-anchor="end">node B</text>
 <text x="30" y="430" font-size="13" fill="#b3261e" text-anchor="start">! D1 and D2 are essential: a knocked piezo can make 20–50 V. Banded ends point up.</text>
-<text x="30" y="451" font-size="13" fill="#1b2028" text-anchor="start">D1 and D2: 1N5819 or BAT54S to start. If fitting them moves node A by more than 0.1 V, see BENCH_CHECKS.md.</text>
+<text x="30" y="451" font-size="13" fill="#1b2028" text-anchor="start">D1 and D2: BAT54S or 1N5819 to start. If fitting them moves node A by more than 0.1 V, see BENCH_CHECKS.md.</text>
 <text x="30" y="472" font-size="13" fill="#1b2028" text-anchor="start">R2 and R3 bands: brown-black-green-gold. R4 bands: brown-black-orange-gold.</text>
 <text x="30" y="493" font-size="13" fill="#1b2028" text-anchor="start">Do not add a third 1 MΩ across the piezo: it pulls node A down to 1.10 V.</text>
 <text x="30" y="514" font-size="13" fill="#1b2028" text-anchor="start">The piezo has one plug: it goes here or into the hub, never into both.</text>

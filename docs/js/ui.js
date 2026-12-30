@@ -1,28 +1,28 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
 import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
-import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, familyOf, giveBack, inSetup, inShell, lend, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state, takeOver } from './state.js';
+import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, espBoard, onBoard, familyOf, giveBack, inSetup, inShell, lend, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state, takeOver } from './state.js';
 import { camera, container, controls, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { netlist, rig } from './data.js';
 import { MM, ax } from './units.js';
 import { clearances } from './cradle.js';
-import { brassDisc, memsGroup, phoneAssembly } from './phone.js';
+import { brassDisc, memsSolids, phoneAssembly } from './phone.js';
 import { applyLayout } from './rig.js';
 import { clearTrace, sound, triggerPulse } from './scope.js';
 import { updateWiring, wires } from './wiring.js';
 import { applyVisualState, focusOn, focusOnWires, isFaded, isHidden, withPhone } from './visual.js';
 import { cutAway, cutBox, cutDirection, cutRange, drawCut } from './cut.js';
-import { espSeat } from './prints.js';
+import { boardSeat, espSeat } from './prints.js';
 import { addPoint, clearMeasure } from './measure.js';
-import { angles, onTurn, outdated, overPart, resetTurn, setAngle, pieceBox, showFace, showPrint, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
+import { angles, onTurn, outdated, overPart, repaint, resetTurn, setAngle, pieceBox, showFace, showPrint, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
-import { CRADLE_VIEWS, NUMBER_KEYS, SPOTLIGHTS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, viewsHere } from './views.js';
+import { CRADLE_VIEWS, NUMBER_KEYS, SPOTLIGHTS, VIEWS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, VIEW_TIPS, viewsHere } from './views.js';
 import { onAxis } from './orb.js';
 import { drawRail, onRail, stepsDone } from './rail.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
-import { drawingFor, openDiagram } from './diagrams.js';
-import { applyLens, flyBack, frameBox, goBack, goToView, here, lookAtPlace, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
+import { drawingFor, openDiagram, showsSizes } from './diagrams.js';
+import { applyLens, flyBack, frameBox, goBack, goToView, here, lookAtParts, lookAtPlace, ofTheRig, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, chosen as textFor, missingAt, printKeys } from './guide.js';
 import { writeNow, writeUrl } from './url.js';
@@ -54,7 +54,9 @@ $('fly-views').append(...VIEW_GROUPS.map(([title, views]) => {
   heading.className = 'caption'; heading.textContent = title;
   column.append(heading, ...Object.entries(views).map(([name, label]) => {
     const button = document.createElement('button');
-    button.dataset.view = name; button.textContent = label;
+    button.dataset.view = name; button.textContent = label; button.dataset.tip = VIEW_TIPS[name];
+    const key = NUMBER_KEYS.indexOf(name) + 1;
+    if (key) button.dataset.key = String(key);
     if (CRADLE_VIEWS.includes(name)) button.dataset.cradleOnly = '';
     return button;
   }));
@@ -62,6 +64,13 @@ $('fly-views').append(...VIEW_GROUPS.map(([title, views]) => {
 }));
 // --- Draw every control from the state ---
 const CRADLE_ONLY = 'Cradle rig only';
+// A control that does not apply says why in its tooltip. Its own words come back with it.
+const ownTips = new Map();
+function setOff(b, why) {
+  if (!ownTips.has(b)) ownTips.set(b, b.dataset.tip);
+  b.setAttribute('aria-disabled', String(Boolean(why)));
+  if (why || ownTips.get(b)) b.dataset.tip = why || ownTips.get(b); else delete b.dataset.tip;
+}
 export function refresh() {
   if (outdated()) {   // another part, rig or build: the original comes back first, and the panel closes
     if (state.viewing) { endViewing(); return; }
@@ -77,12 +86,13 @@ export function refresh() {
   all('[data-build]').forEach((b) => press(b, b.dataset.build === build));
   $('build-tag').textContent = `Build: ${build ? rig.builds[build].title : 'Custom'}`;
   all('[data-hub]').forEach((b) => press(b, b.dataset.hub === state.hubBuild));
+  all('[data-esp]').forEach((b) => press(b, b.dataset.esp === state.espBoard));
   all('[data-labels]').forEach((b) => press(b, b.dataset.labels === state.labels));
   all('[data-shell]').forEach((b) => press(b, Number(b.dataset.shell) === state.shellOpacity));
+  all('[data-explode]').forEach((b) => press(b, Number(b.dataset.explode) === Math.round(state.explodeTarget * 100)));
   all('[data-cradle-only]').forEach((b) => {
-    const off = state.rig !== 'cradle';
-    b.setAttribute('aria-disabled', String(off));
-    b.title = off ? CRADLE_ONLY : '';
+    if (b.dataset.shell && state.viewing) setOff(b, b.dataset.shell === '0' ? 'Not for one print alone' : '');   // any rig: the print is what counts
+    else setOff(b, state.rig !== 'cradle' ? CRADLE_ONLY : '');
   });
   $('explode').value = Math.round(state.explodeTarget * 100);
   $('explode-value').textContent = `${$('explode').value}%`;
@@ -101,12 +111,12 @@ export function refresh() {
   press($('show-only'), state.isolate);
   document.body.classList.toggle('measuring', state.measuring);
   document.body.classList.toggle('turning', Boolean(state.turning));
-  $('tool-measure').setAttribute('aria-disabled', String(Boolean(state.turning)));
-  $('tool-measure').title = state.turning ? 'Finish rotating first' : 'Measure';
+  setOff($('tool-measure'), state.turning ? 'Finish rotating first' : '');
   $('turn-open').hidden = !turnsWith(state.selected);
-  drawRail(STEPS, guideStep, !$('panel-prints').hidden);
+  drawRail(STEPS, guideStep, $('panel-prints').hidden ? null : printsHere());
   applyLens();
   applyVisualState();
+  repaint();
   writeUrl();
   invalidate();
 }
@@ -142,9 +152,31 @@ export function setBuild(name) {
   if (state.selected && !partAvailable(state.selected)) closeCard();
   if (state.selected) fillCard();
   refocus();
-  if (!sideOpen()) enterView('audio');
+  if (!sideOpen()) enterView('overview');   // all of it, as large as it fits
   refresh();
   if (!$('parts').hidden) fillParts();
+}
+export function setHub(name) {
+  state.hubBuild = name;
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  applyLayout();
+  refocus();
+  if (!sideOpen()) enterView('hub');
+  refresh();
+}
+// Another ESP32-S3 board brings its own tray, plug and wires. No build depends on it. A print on show gives way to the new one.
+export function setEspBoard(name) {
+  const free = cameraFree();
+  state.espBoard = name;
+  if (state.selected && !partAvailable(state.selected)) closeCard();
+  applyLayout();
+  if (state.viewing) { viewPrint(printAt); return; }
+  if (guideStep >= 0 && !state.selected) { showStep(guideStep); return; }
+  if (state.selected) fillCard();
+  refocus();
+  if (free) enterView('esp32');
+  refresh();
+  if (state.selected) frameFocus();
 }
 // Switch between the ways to record sound, and show the box in question.
 export function setAudio(name) {
@@ -176,6 +208,8 @@ function showSide(name) {
   document.body.classList.toggle('side-open', Boolean(name));
   if (name) toggleTools(false);   // on a small screen both do not fit
   if (name && !roomy.matches && openPanel()) showPanel(null);
+  all('[data-open=guide]').forEach((b) => b.setAttribute('aria-expanded', String(guideStep >= 0)));
+  all('[data-open=parts]').forEach((b) => b.setAttribute('aria-expanded', String(name === 'parts')));
   refit();
 }
 
@@ -187,6 +221,7 @@ function bringIn(id) {
   const net = netNamed(id), part = partOfSelection(id), root = PARENT[part] ?? part;
   const setups = net ? net.setups : SETUPS_OF[part] ?? SETUPS_OF[root];
   if (!inSetup(setups)) state.audio = setups[0];
+  if (!onBoard(part)) { state.espBoard = DEFAULTS.espBoard; applyLayout(); }
   if (BUILD_OF[part]) { state.hubBuild = BUILD_OF[part]; applyLayout(); }
   if (RIG_OF[root] && RIG_OF[root] !== state.rig) changeRig(RIG_OF[root] === 'bench' ? 'foam' : RIG_OF[root]);
   if (partAvailable(id)) return;
@@ -257,6 +292,7 @@ function openDetails() {
   const drawing = drawingFor(partOfSelection(id), state.audio);
   $('details-drawing').hidden = !drawing;
   $('details-drawing').dataset.drawing = drawing ?? '';
+  $('details-drawing').textContent = drawing && showsSizes(drawing) ? 'Drawing with sizes' : 'Circuit drawing';
   const related = relatedTo(id);
   $('details-related').hidden = !related.length;
   $('details-links').replaceChildren(...related.map((other) => {
@@ -331,7 +367,7 @@ function showStep(index) {
   $('guide-text').textContent = chosen(step.text);
   $('guide-check').textContent = chosen(step.check);
   $('guide-drawing').disabled = !step.drawing;   // it keeps its place, so that nothing beside it moves
-  $('guide-drawing').title = step.drawing ? 'Circuit drawing for this step' : 'This step has no drawing';
+  $('guide-drawing').dataset.tip = step.drawing ? 'Circuit drawing for this step' : 'This step has no drawing';
   $('guide-drawing').dataset.drawing = chosen(step.drawing) ?? '';
   $('guide-done').checked = stepsDone.has(step.title);
   $('guide-back').disabled = index === 0;
@@ -379,7 +415,7 @@ function inThisBuild(id) {
   const net = netNamed(id), piezo = state.paths.C ? 'C' : 'B', other = piezo === 'C' ? 'B' : 'C';
   if (net) return inSetup(net.setups) && net.path !== other;
   const setups = SETUPS_OF[id] ?? SETUPS_OF[PARENT[id]], paths = pathsOf(id);
-  return inSetup(setups) && (!paths || paths !== other) && !(PARENT[id] && pathsOf(PARENT[id]) === other);
+  return inSetup(setups) && onBoard(id) && (!paths || paths !== other) && !(PARENT[id] && pathsOf(PARENT[id]) === other);
 }
 function groupOf(id) {
   if (!inThisBuild(id)) return OTHER;
@@ -416,7 +452,7 @@ const shellEdge = -(rig.cradle.bay_outside_mm[1] / 2);
 function sampleItems() {
   const items = [], size = new THREE.Vector3();
   updateWiring();
-  [...memsGroup.children.filter((o) => o.isMesh && !o.material.map), brassDisc].filter(objectVisible).forEach((mesh) => {
+  [...memsSolids, brassDisc].filter(objectVisible).forEach((mesh) => {
     const box = new THREE.Box3().setFromObject(mesh);
     box.min.divideScalar(MM); box.max.divideScalar(MM);
     if (box.getSize(size).length() > 0) items.push({ name: mesh === brassDisc ? 'piezo' : 'MEMS', box });
@@ -468,7 +504,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (state.turning) { setHover(null); container.style.cursor = overPart(e) ? 'move' : ''; } else setHover(pick(e));
 });
 canvas.addEventListener('pointerleave', () => setHover(null));
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; closeMenus(); });
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; closeMenus(false, narrow.matches); });   // the scene stays still under the pointer
 canvas.addEventListener('pointerup', (e) => {
   if (state.turning || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
   const hit = pick(e);
@@ -485,7 +521,7 @@ onUserMove.callback = () => { all('[data-view]').forEach((b) => press(b, false))
 
 // --- Menus: one open at a time; bottom sheets on small screens ---
 const menuButtons = all('[aria-controls^="menu-"]');
-function closeMenus(returnFocus = false) {
+function closeMenus(returnFocus = false, moves = true) {
   const wasOpen = document.body.classList.contains('menu-open');
   document.body.classList.remove('menu-open');
   menuButtons.forEach((button) => {
@@ -494,17 +530,21 @@ function closeMenus(returnFocus = false) {
     $(button.getAttribute('aria-controls')).hidden = true;
     if (returnFocus) (button.offsetParent ? button : $(button.closest('#tools') ? 'tools-toggle' : 'menu-main-button')).focus();
   });
-  if (wasOpen) refit();   // on small screens a menu covers the scene
+  tellMenuLinks();
+  if (wasOpen && moves) refit();   // it covered part of the scene
 }
+// The buttons elsewhere that open a menu light up with it.
+const tellMenuLinks = () => all('[data-menu][aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', String(!$(b.dataset.menu).hidden)));
 function openMenu(button) {
   closeFlyout();
   const menu = $(button.getAttribute('aria-controls')), at = button.getBoundingClientRect(), strip = button.closest('#tool-strip')?.getBoundingClientRect();
   button.setAttribute('aria-expanded', 'true');
   menu.hidden = false;
-  // Below its button in the bar, or beside the tool strip.
-  menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - (strip ? strip.left - 6 : at.right))}px`);
+  // Below its button in the bar, or beside the tools, clear of the camera's buttons and the pan pad.
+  menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - (strip ? $('tools').getBoundingClientRect().left - 6 : at.right))}px`);
   menu.style.setProperty('--from-top', `${strip ? Math.max(8, Math.min(at.top, window.innerHeight - menu.offsetHeight - 8)) : at.bottom + 6}px`);
   document.body.classList.add('menu-open');
+  tellMenuLinks();
   refit();
 }
 menuButtons.forEach((button) => button.addEventListener('click', () => {
@@ -513,13 +553,20 @@ menuButtons.forEach((button) => button.addEventListener('click', () => {
   if (open) openMenu(button);
 }));
 // On a small screen the one menu leads to the others.
-all('[data-menu]').forEach((b) => b.addEventListener('click', () => { closeMenus(); openMenu(document.querySelector(`[aria-controls=${b.dataset.menu}]`)); $(b.dataset.menu).querySelector('button').focus(); }));
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, [aria-controls^="menu-"]')) closeMenus(); });
+all('[data-menu]').forEach((b) => b.addEventListener('click', () => {
+  const open = $(b.dataset.menu).hidden;
+  closeMenus();
+  if (!open) return;
+  openMenu(document.querySelector(`[aria-controls=${b.dataset.menu}]`));
+  $(b.dataset.menu).querySelector('button:not([data-close-menu])').focus({ preventScroll: true });
+}));
+all('[data-close-menu]').forEach((b) => b.addEventListener('click', () => closeMenus(true)));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, [data-menu], [aria-controls^="menu-"]')) closeMenus(); });
 
 // --- Controls ---
 // A control that does not apply stays in place, and says why when pressed.
 const onPress = (selector, action) => all(selector).forEach((b) => b.addEventListener('click', () => {
-  if (b.getAttribute('aria-disabled') === 'true') hint(b.title); else action(b);
+  if (b.getAttribute('aria-disabled') === 'true') hint(b.dataset.tip); else action(b);
 }));
 // Closes the card, the guide or the list, without moving the camera.
 const closeAll = () => { leavePart(); refresh(); };
@@ -551,19 +598,44 @@ onPress('[data-view]', (b) => {
   if (narrow.matches) { closeFlyout(); toggleTools(false); $('tools-toggle').focus(); }   // the tools make way for the view
   showView(b.dataset.view);
 });
-$('tool-views').addEventListener('click', (e) => cycleView(e.shiftKey ? -1 : 1));
-flyout($('tool-views'), $('fly-views'));
-onPress('[data-path]', (b) => setPath(b.dataset.path, !state.paths[b.dataset.path]));
+const freeForFly = () => closeMenus();
+flyout($('tool-views'), $('fly-views'), freeForFly);
+// What a button switches on comes into sight. The camera stays where it is when something is switched off, when a card or the
+// guide holds it, and when the visitor looks at one print, at a cut or straight at the phone.
+const cameraFree = () => !sideOpen() && !state.viewing && !state.phoneOnly && !state.sectionCut;
+const FROM_ABOVE = new THREE.Vector3(-0.2, 0.85, 0.65);
+function togglePath(path) {
+  const on = !state.paths[path];
+  setPath(path, on);
+  // A path is seen whole: its own parts and the audio box or board it ends in.
+  if (on && cameraFree()) { lookAtParts((id) => ofTheRig(id) && pathsOf(id).includes(path), FROM_ABOVE); refresh(); }
+}
+function showPhone(room = 88, up = 0) {
+  const [target, from] = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'].phone;
+  lookAtPlace(target.clone().add(point3(0, up, 0)), from, room);
+}
+const SHOWS = {
+  xrayMode: () => showPhone(), showKeepOuts: () => showPhone(), showArrows: () => goToPlace('sensors'), showSizes: () => showPhone(104), phoneOut: () => showPhone(125, 35), phoneOnly: () => showPhone(),
+  showTaptic: () => { const [target] = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'].taptic; lookAtPlace(target, VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'].phone[1], 62); },
+  // In the cradle the magnets face down into the shell, so the phone is shown on its own from behind for as long as they are on.
+  showMagsafe: () => { if (state.rig === 'cradle') { lend({ phoneOnly: true }); facePhone('rear', false); } else showPhone(); },
+  printColours: () => lookAtParts(ofTheRig, FROM_ABOVE)
+};
+const goToPlace = (name) => lookAtPlace(...VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name]);
+function toggle(key) {
+  const free = cameraFree();
+  setOption(key, !state[key]);
+  if (key === 'showMagsafe' && !state[key] && Object.hasOwn(state.lent, 'phoneOnly')) { giveBack(); refresh(); }
+  if (state[key] && free && SHOWS[key]) { SHOWS[key](); refresh(); }
+}
+onPress('[data-path]', (b) => togglePath(b.dataset.path));
 onPress('[data-build]', (b) => setBuild(b.dataset.build));
 onPress('[data-audio]', (b) => setAudio(b.dataset.audio));
-onPress('[data-hub]', (b) => {
-  state.hubBuild = b.dataset.hub;
-  if (state.selected && !partAvailable(state.selected)) closeCard();
-  applyLayout(); refresh();
-});
+onPress('[data-hub]', (b) => setHub(b.dataset.hub));
+onPress('[data-esp]', (b) => setEspBoard(b.dataset.esp));
 onPress('[data-labels]', (b) => setOption('labels', b.dataset.labels));
 onPress('#open-details', openDetails);
-onPress('[data-toggle]', (b) => setOption(b.dataset.toggle, !state[b.dataset.toggle]));
+onPress('[data-toggle]', (b) => toggle(b.dataset.toggle));
 onPress('[data-shell]', (b) => setOption('shellOpacity', Number(b.dataset.shell)));
 onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
 onPress('#sound', () => { sound.on = !sound.on; refresh(); });
@@ -592,16 +664,16 @@ function closePanel() {
 all('[data-close-panel]').forEach((b) => b.addEventListener('click', closePanel));
 
 const togglePanel = (name) => { if ($(name).hidden) { showPanel(name); refresh(); } else closePanel(); };
-onRail.signal = (path) => setPath(path, !state.paths[path]);
+onRail.signal = togglePath;
 
 const point3 = (...at) => new THREE.Vector3(...at);
 // --- The phone ---
 const PHONE_OPTIONS = ['xrayMode', 'showTaptic', 'showMagsafe', 'showKeepOuts', 'showSizes', 'phoneOnly', 'phoneOut'];
 onPress('#tool-phone', () => togglePanel('panel-phone'));
 // Straight at one side of the phone, with its top edge up. Everything else would be in the way, so it is hidden.
-function facePhone(side) {
+function facePhone(side, keep = true) {
   const up = state.rig === 'cradle', top = up ? -1 : 1, y = phoneAssembly.position.y, ends = { screen: up ? 1 : -1, rear: up ? -1 : 1 };
-  setOption('phoneOnly', true);
+  if (keep) setOption('phoneOnly', true); else refresh();
   if (side === 'ports') lookAtPlace(point3(0, y, -top * rig.phone.length_mm / 2), point3(0, 0.3, -top), 46);
   else lookAtPlace(point3(0, y, 0), point3(0, ends[side], -top * ends[side] * 5e-4), state.showSizes ? 106 : 90);
   refresh();
@@ -615,10 +687,10 @@ const printsHere = () => (printSet === 'all' ? Object.keys(rig.prints) : printKe
 function showPrintInfo() {
   const keys = printsHere();
   if (!keys.includes(printAt)) printAt = keys[0];
-  const print = rig.prints[printAt], [long, wide] = rig.cradle.modules_mm[printAt], high = pieceBox(printAt).getSize(point3()).y / MM;
+  const print = rig.prints[printAt], tray = printAt === 'esp32_tray', [long, wide] = tray ? espBoard().tray_mm : rig.cradle.modules_mm[printAt], high = pieceBox(printAt).getSize(point3()).y / MM;
   $('print-name').textContent = print.name;
   $('print-count').textContent = `${keys.indexOf(printAt) + 1}/${keys.length}`;
-  $('print-line').textContent = `${print.holds}.`;
+  $('print-line').textContent = `${print.holds}${tray ? ` (${espBoard().name})` : ''}.`;
   $('print-facts').replaceChildren(...[`${[wide, long, high].map(Math.round).join(' × ')} mm`, print.quantity > 1 ? `Print ${print.quantity}` : 'Print one', print.on_bed].map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
   press($('print-alone'), Boolean(state.viewing) && !state.onBed); press($('print-bed'), Boolean(state.viewing) && state.onBed);
   all('[data-print-set]').forEach((b) => press(b, b.dataset.printSet === printSet));
@@ -658,7 +730,7 @@ onPress('#print-back', () => stepPrint(-1));
 onPress('#print-next', () => stepPrint(1));
 onPress('#print-alone', () => { if (state.viewing && !state.onBed) endViewing(); else viewPrint(printAt, false); });
 onPress('#print-bed', () => { if (state.viewing && state.onBed) viewPrint(printAt, false); else viewPrint(printAt, true); });
-onPress('[data-print-set]', (b) => { printSet = b.dataset.printSet; showPrintInfo(); if (state.viewing) viewPrint(printAt); });
+onPress('[data-print-set]', (b) => { printSet = b.dataset.printSet; refresh(); if (state.viewing && state.viewing !== printAt) viewPrint(printAt); });
 
 // --- The section ---
 const LOOK_DOWN = 0.45, NAMES_OF_AXIS = { x: 'across', y: 'along', z: 'height' };
@@ -698,7 +770,8 @@ const STOPS = {
   sensors: () => ({ axis: 'y', at: DEFAULTS.cutAt, look: point3(-6, state.rig === 'cradle' ? 13 : 30, alongPhone(DEFAULTS.cutAt)), radius: 50 }),
   adapter: () => ({ axis: 'x', at: 0, look: point3(0, state.rig === 'cradle' ? 16 : 24, alongPhone(112)), radius: 66 }),
   hatch: () => { const [x, y] = rig.cradle.hatch_button_at_mm[0]; return { axis: 'x', at: ax(x), look: point3(ax(x), 9, y - rig.phone.length_mm / 2 - 3), radius: 24 }; },
-  esp32: () => ({ axis: 'x', at: espSeat.x + 3, look: point3(espSeat.x + 3, 13, espSeat.z), radius: 44 })
+  // Off the middle, towards the USB cable: through the socket in use, both rests and the module.
+  esp32: () => { const x = espSeat.x - espBoard().sockets.find((s) => s.native).x_mm * 0.55; return { axis: 'x', at: x, look: point3(x, 13, boardSeat(state.espBoard)[2] - 8), radius: 52 }; }
 };
 function cutThrough(name) {
   const { axis, at, look, radius } = STOPS[name]();
@@ -739,12 +812,7 @@ $('cut-at').addEventListener('input', (e) => cutAt(Number(e.target.value)));
 function fit() {
   if (state.viewing) { viewPrint(printAt); return; }
   if (state.selected || guideStep >= 0) { frameFocus(); return; }
-  updateWiring();
-  focusBox.makeEmpty();
-  // The rig itself: the desk, the laptop and the cables that run to it would make it tiny.
-  interactables.filter((o) => objectVisible(o) && !/^(desk|laptop|usb_)/.test(o.userData.compId)).forEach((o) => focusBox.union(meshBox.setFromObject(o)));
-  focusBox.min.divideScalar(MM); focusBox.max.divideScalar(MM);
-  frameBox(focusBox, 0.6, true);
+  lookAtParts(ofTheRig, camera.position.clone().sub(controls.target).normalize());
   refresh();
 }
 function setMeasuring(on) {
@@ -754,9 +822,15 @@ function setMeasuring(on) {
   refresh();
 }
 const cycleLabels = () => setOption('labels', { off: 'main', main: 'all', all: 'off' }[state.labels]);
-onPress('#tool-labels', cycleLabels);
-flyout($('tool-labels'), $('tool-labels').nextElementSibling);
-const explode = () => { clearMeasure(); setOption('explodeTarget', state.explodeTarget > 0 ? 0 : 1); };
+flyout($('tool-labels'), $('tool-labels').nextElementSibling, freeForFly);
+function explodeTo(part) {
+  clearMeasure();
+  const free = cameraFree();
+  setOption('explodeTarget', part);
+  if (part > 0 && free) { goToPlace('exploded'); refresh(); }
+}
+const explode = () => explodeTo(state.explodeTarget > 0 ? 0 : 1);
+onPress('[data-explode]', (b) => explodeTo(Number(b.dataset.explode) / 100));
 onPress('#tool-in', () => zoomBy(0.75));
 onPress('#tool-out', () => zoomBy(1 / 0.75));
 onPress('#tool-fit', fit);
@@ -767,8 +841,7 @@ const back = () => {
 };
 $('tool-back').addEventListener('click', back);
 onHistory.callback = (any) => $('tool-back').setAttribute('aria-disabled', String(!any));
-onPress('#tool-explode', explode);
-flyout($('tool-explode'), $('explode').closest('.fly'));
+flyout($('tool-explode'), $('explode').closest('.fly'), freeForFly);
 onPress('#tool-measure', () => setMeasuring(!state.measuring));
 onPress('#turn-open', openTurn);
 onPress('#turn-done', closeTurn);
@@ -779,8 +852,27 @@ onPress('#tool-save', () => savePicture().then((name) => hint(`Saved ${name}`)))
 // The address already says what is on the screen, so that is the link.
 onPress('#tool-link', async () => {
   writeNow();
-  try { await navigator.clipboard.writeText(window.location.href); hint('Link copied'); } catch { hint('Copy it from the address bar'); }
+  const link = window.location.href;
+  if (await copyText(link)) { hint('Link copied'); return; }
+  $('link-text').value = link;
+  $('link-box').showModal();
+  $('link-text').focus(); $('link-text').select();
 });
+// The clipboard exists on https and localhost only, and an embedded page may be refused it or never get an answer.
+// The older way needs neither. Returns whether one of them worked.
+async function copyText(text) {
+  const noAnswer = (written) => Promise.race([written, new Promise((_, reject) => { setTimeout(reject, 1000); })]);
+  try { await noAnswer(navigator.clipboard.writeText(text)); return true; } catch { /* the older way, then */ }
+  const field = document.createElement('textarea'), focused = document.activeElement;
+  field.value = text; field.readOnly = true; field.style.cssText = 'position: fixed; top: 0; opacity: 0;';
+  document.body.append(field);
+  field.focus({ preventScroll: true }); field.select();
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch { /* not allowed either */ }
+  field.remove();
+  focused?.focus?.({ preventScroll: true });
+  return copied;
+}
 $('tool-full').hidden = !document.fullscreenEnabled;   // an iPhone has no full screen for pages
 onPress('#tool-full', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => hint('Not allowed here')); });
 document.addEventListener('fullscreenchange', () => press($('tool-full'), Boolean(document.fullscreenElement)));
@@ -805,9 +897,14 @@ const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
 onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
 onPress('#guide-drawing', (b) => openDiagram(b.dataset.drawing));
 onPress('#details-drawing', () => { $('details').close(); openDiagram($('details-drawing').dataset.drawing); });
-onPress('[data-open=guide]', (b) => { opener = openerFor(b); closeMenus(); showStep(0); $('guide-next').focus(); });
+onPress('[data-open=guide]', (b) => {
+  opener = openerFor(b); closeMenus();
+  if (guideStep >= 0) { if (state.selected) closeCard(); closeSide(); return; }   // pressed again: it closes
+  showStep(0); $('guide-next').focus();
+});
 onPress('[data-open=parts]', (b) => {
   opener = openerFor(b); closeMenus();
+  if (!$('parts').hidden) { closeSide(); return; }
   if (!sideOpen()) rememberPose();
   leavePart(); refresh(); fillParts(); showSide('parts');
   $('parts-list').querySelector('button').focus();
@@ -831,8 +928,8 @@ const KEYS = {
   i: () => { if (state.selected) { setOption('isolate', !state.isolate); frameFocus(); } else hint('Tap a part first'); },
   h: () => hidePanels(!bare()), z: back, v: (e) => cycleView(e.shiftKey ? -1 : 1),
   '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1 / 0.75),
-  x: () => setOption('xrayMode', !state.xrayMode), s: toggleSection,
-  l: cycleLabels, c: () => setPath('C', !state.paths.C),
+  x: () => toggle('xrayMode'), s: toggleSection,
+  l: cycleLabels, c: () => togglePath('C'),
   r: reset, '?': () => $('shortcuts').showModal()
 };
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -882,4 +979,4 @@ new ResizeObserver(() => {
   document.documentElement.style.setProperty('--dock-height', `${$('dock').offsetHeight}px`);
   refit();
 }).observe($('dock'));
-new ResizeObserver(() => refit()).observe($('card'));
+['card', 'rail'].forEach((id) => new ResizeObserver(() => refit()).observe($(id)));

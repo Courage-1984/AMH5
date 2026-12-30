@@ -1,86 +1,210 @@
-// The three audio boxes, and the mixer board that two of them need. Millimetres. Every box has its inputs on +Z and USB on -Z.
+// The three audio boxes, and the mixer board that two of them need. Millimetres. Every box has its inputs on +Z.
+// Every size and place on them comes from AUDIO_BOXES in config.py. The colours are ours.
+import * as THREE from 'three';
 import { rig } from './data.js';
 import { world } from './units.js';
-import { BOARD_TOP, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor, rounded } from './parts.js';
+import { BOARD_TOP, add, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor } from './parts.js';
 import { adapterSocket } from './bench.js';
 import { addAnchor, registerComp } from './registry.js';
 
+const { audio_boxes: BOXES, audio_plugs: PLUGS, panel_out_mm: OUT } = rig;
 // The two conductors of a lead leave a plug one above the other, this far from its axis.
 export const PAIR = 1.2;
 const facing = (mesh) => { mesh.rotation.x = Math.PI / 2; return mesh; };   // a cylinder along Z
-const panelText = (parent, text, w, h, x, y, z, colour) => { label(parent, text, w, h, x, y, z, colour).rotation.x = 0; };
 
-// --- One box: Behringer UMC404HD. Its sockets face +Z. ---
-const [umcW, umcD, umcH] = rig.parts.umc404hd.size_mm;
-export const umc = group(world);
-const front = umcD / 2, midY = 25, black = mat(0x23242f, 0.45, 0.4);
-export const umcBody = rounded(umc, umcW, umcH - 4, umcD, 3, black, 0, umcH / 2 + 2, 0);
-[-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cylinder(umc, 7, 4, mat(0x11111b, 0.9), sx * (umcW / 2 - 18), 2, sz * (umcD / 2 - 18))));
-panelText(umc, 'UMC404HD', 40, 6, 95, 38, front + 0.2, '#e6e9ef');
-const plugs = group(umc);
-rig.audio_setups.one_box.inputs.forEach(({ socket }, i) => {
-  const x = -120 + 40 * i;
-  facing(cylinder(umc, 12.5, 3, mat(0x11111b, 0.5), x, midY, front + 0.6, 32));
-  facing(cylinder(umc, 5, 8, metal(0x9399b2), x + 19.5, 33, front + 3, 20));                    // gain knob
-  box(umc, 5, 3, 2, mat(socket.includes('INST') ? 0xfab387 : 0x585b70, 0.5), x + 19.5, 17, front + 0.6);   // INST / LINE switch
-  panelText(umc, `${i + 1} ${socket.split(', ')[1]}`, 13, 3, x + 19.5, 11.5, front + 0.2, socket.includes('INST') ? '#fab387' : '#cdd6f4');
-  facing(cylinder(plugs, 6.5, 36, mat(0x3a3b4d, 0.5), x, midY, front + 20, 20));                // 6.35 mm plug
-  facing(cylinder(plugs, 3.2, 8, mat(0x11111b, 0.8), x, midY, front + 41, 16));                 // strain relief
-  pin(`umc.in${i + 1}_tip`, plugs, x, midY + PAIR, front + 45);
-  pin(`umc.in${i + 1}_sleeve`, plugs, x, midY - PAIR, front + 45);
-});
-facing(cylinder(umc, 9, 9, metal(0xbac2de), 60, 24, front + 4, 28));                            // main volume
-const powerLight = facing(cylinder(umc, 1.6, 1, mat(0x89b4fa, 0.4, 0, { emissive: 0x89b4fa, emissiveIntensity: 1.2 }), 85, 24, front + 0.4, 12));
-powerLight.name = 'power light';
-registerComp(plugs, 'jack_plugs');
-registerComp(rounded(umc, 12, 10, 16, 1.5, mat(0x313244, 0.6), 0, 20, -front - 8), 'usb_audio');
-pin('umc.USB', umc, 0, 20, -front - 18);
+// --- Building blocks. On a face, x runs to the right, y up and z out of it. ---
+const rod = (r, long, x = 0, y = 0, z = 0, { end = r, segments = 28 } = {}) => new THREE.CylinderGeometry(end, r, long, segments).rotateX(Math.PI / 2).translate(x, y, z + long / 2);
+const brick = (w, h, d, x = 0, y = 0, z = 0, turn = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(turn).translate(x, y, z + d / 2);
+// A plate with round corners, *thick* along +Z. A *bevel* takes the edge off both of its faces.
+function slab(w, h, r, thick, bevel = 0) {
+  const x = w / 2 - bevel, y = h / 2 - bevel, q = Math.max(r - bevel, 0.1), shape = new THREE.Shape();
+  shape.moveTo(-x + q, -y); shape.lineTo(x - q, -y); shape.absarc(x - q, -y + q, q, -Math.PI / 2, 0);
+  shape.lineTo(x, y - q); shape.absarc(x - q, y - q, q, 0, Math.PI / 2);
+  shape.lineTo(-x + q, y); shape.absarc(-x + q, y - q, q, Math.PI / 2, Math.PI);
+  shape.lineTo(-x, -y + q); shape.absarc(-x + q, -y + q, q, Math.PI, Math.PI * 1.5);
+  return new THREE.ExtrudeGeometry(shape, { depth: thick - 2 * bevel, curveSegments: 8, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 }).translate(0, 0, bevel);
+}
+// Several shapes, each with a colour, as one mesh. The first colour is the material's own; the others are kept relative to it.
+function fused(parent, pieces, roughness = 0.5, metalness = 0.1, extra = {}) {
+  const base = new THREE.Color(pieces[0][1]), parts = pieces.map(([geometry, colour]) => [geometry.index ? geometry.toNonIndexed() : geometry, new THREE.Color(colour)]);
+  const joined = new THREE.BufferGeometry();
+  ['position', 'normal'].forEach((name) => joined.setAttribute(name, new THREE.Float32BufferAttribute(parts.flatMap(([g]) => Array.from(g.attributes[name].array)), 3)));
+  joined.setAttribute('color', new THREE.Float32BufferAttribute(parts.flatMap(([g, c]) => Array.from({ length: g.attributes.position.count }, () => [c.r / base.r, c.g / base.g, c.b / base.b]).flat()), 3));
+  return add(parent, joined, mat(pieces[0][1], roughness, metalness, { vertexColors: true, ...extra }));
+}
+
+const INK = { black: 0x0c0c11, dark: 0x1a1b22, case: 0x24262d, panel: 0x2c2e36, rim: 0x8b8f9b, grey: 0x9599a6, steel: 0xc3c7d1, white: 0xeceef3, red: 0xc62f36, orange: 0xfab387, blue: 0x89b4fa };
+const INST = new Map(Object.values(rig.audio_setups).map(({ model, inputs }) => [model, inputs.findIndex(({ socket }) => socket.includes('INST')) + 1]));
+// What each kind of item looks like: pieces with their colours, then how rough and how much like metal the whole is.
+const SHAPES = {
+  combo: ({ wide_mm: w }) => {   // XLR and 6.35 mm in one
+    const r = w / 2, ear = [-10.1, 11.6], ink = 0x31333c;
+    return [[[brick(30.8, 8, 1.4, 0, 0, 0, Math.atan2(ear[1], ear[0])), ink], ...[1, -1].map((s) => [rod(4.2, 1.4, s * ear[0], s * ear[1], 0, { segments: 16 }), ink]),
+      [rod(r + 0.9, 1.4), ink], [rod(r, 0.6, 0, 0, 1.4), INK.black], [rod(r - 1.9, 0.1, 0, 0, 2 - 0.05), 0x3b3e49],
+      ...[1, -1].map((s) => [rod(1.8, 0.5, s * ear[0], s * ear[1], 1.4, { segments: 12 }), INK.steel]),
+      [brick(7, 2.6, 0.12, 0, r - 2.6, 1.95), INK.black], [rod(4.3, 0.12, 0, -0.8, 1.98), INK.black], ...[[-4.3, -0.8], [4.3, -0.8], [0, -5.1]].map(([x, y]) => [rod(1.5, 0.14, x, y, 1.98, { segments: 12 }), INK.black])], 0.5, 0.25];
+  },
+  jack: ({ wide_mm: w }) => [[[rod(w / 2, OUT.jack), INK.steel], [rod(w / 2 - 1, 0.05, 0, 0, OUT.jack), 0x60636e], [rod(3.3, 0.1, 0, 0, OUT.jack), INK.black]], 0.35, 0.6],
+  minijack: ({ wide_mm: w }) => [[[rod(w / 2, OUT.minijack), INK.steel], [rod(1.8, 0.1, 0, 0, OUT.minijack), INK.black]], 0.35, 0.6],
+  rca: ({ wide_mm: w, name }) => [[[rod(w / 2, OUT.rca), INK.steel], [rod(w / 2 - 0.9, 0.1, 0, 0, OUT.rca), /_r$|[24]_rca/.test(name) ? INK.red : INK.white], [rod(1.7, 0.14, 0, 0, OUT.rca, { segments: 12 }), INK.black]], 0.3, 0.6],
+  xlr: ({ wide_mm: w }) => [[[rod(w / 2, 0.9), INK.steel], [rod(w / 2 - 2.2, 0.2, 0, 0, 0.9), INK.black], ...[[-3.6, 1], [3.6, 1], [0, -3.2]].map(([x, y]) => [rod(1.2, OUT.xlr - 1.1, x, y, 1.1, { segments: 10 }), INK.steel]),
+    ...[1, -1].map((s) => [rod(2.6, 0.8, -9.8 * s, 9.7 * s, 0, { segments: 14 }), INK.steel])], 0.35, 0.5],
+  din: ({ wide_mm: w }) => [[[rod(w / 2, 0.8), INK.steel], [rod(w / 2 - 1.8, 0.2, 0, 0, 0.8), INK.black], [brick(2.6, 1.8, 0.24, 0, 4.4, 0.8), INK.steel],
+    ...[-90, -45, 0, 45, 90].map((a) => [rod(0.6, 0.26, 3.3 * Math.sin(a * Math.PI / 180), 0.4 - 3.3 * Math.cos(a * Math.PI / 180), 0.8, { segments: 8 }), INK.steel])], 0.35, 0.5],
+  dc: ({ wide_mm: w, high_mm: h }) => [[[brick(w, h, OUT.dc), 0x6f727d], [rod(2.9, 0.1, 0, 0.8, OUT.dc, { segments: 18 }), INK.black], [rod(1, 0.2, 0, 0.8, OUT.dc, { segments: 10 }), INK.steel]], 0.5, 0.2],
+  usb_b: ({ wide_mm: w, high_mm: h }) => [[[brick(w, h, OUT.usb_b), INK.steel], [brick(w - 3, h - 2.7, 0.1, 0, 0, OUT.usb_b), INK.black], [brick(w - 6, 3, 0.2, 0, 0.1, OUT.usb_b), INK.white]], 0.35, 0.6],
+  optical: ({ wide_mm: w, high_mm: h }) => [[[brick(w, h, OUT.optical), INK.dark], [brick(w - 3, h - 3, 0.1, 0, 0, OUT.optical), 0x3a3d48]], 0.5, 0.05],
+  // The pointer shows the lowest setting, as in the maker's drawing.
+  knob: ({ wide_mm: w }) => [[[rod(w / 2, OUT.knob - 2.5), 0x191a20], [rod(w / 2, 2.4, 0, 0, OUT.knob - 2.5, { end: w / 2 - 0.9 }), 0x2a2c35], [brick(0.9, 3.6, 0.1, -1.7, -2.9, OUT.knob - 0.1, -0.52), INK.white]], 0.6, 0.1],
+  wheel: ({ wide_mm: w, high_mm: h }) => [[[new THREE.CylinderGeometry(w / 2, w / 2, h, 36).translate(0, 0, OUT.wheel - w / 2), INK.dark]], 0.8, 0],
+  button: ({ wide_mm: w, high_mm: h, name }, spec) => {
+    const inst = name === `line_inst${INST.get(spec.name)}`;   // pressed in: the piezo's input
+    return [[[brick(w, h, inst ? 1.2 : OUT.button), inst ? INK.orange : INK.grey], [brick(w + 1, h + 1, 0.15), INK.black]], 0.55, 0.05];
+  },
+  slide: ({ wide_mm: w, high_mm: h }) => [[[brick(w / 2, h - 0.6, OUT.slide, -w / 4 + 0.3), INK.white], [brick(w, h, 0.3), INK.black]], 0.5, 0.05],   // off
+  light: ({ wide_mm: w, high_mm: h, name }) => [[[h ? brick(w, h, OUT.light) : rod(w / 2, OUT.light), name === 'power' ? INK.blue : name.startsWith('phantom') || name.startsWith('clip') ? 0x5a2329 : 0x2f4a35]], 0.4, 0, name === 'power' ? { emissive: INK.blue, emissiveIntensity: 1.2 } : {}],
+  lock: ({ wide_mm: w, high_mm: h }) => [[[slab(w, h, h / 2 - 0.05, OUT.lock), INK.black]], 0.8, 0],
+  screw: ({ wide_mm: w }) => [[[rod(w / 2, OUT.screw, 0, 0, 0, { segments: 18 }), INK.steel], ...[0.4, 0.4 + Math.PI / 2].map((a) => [brick(3.4, 0.8, 0.05, 0, 0, OUT.screw, a), INK.black])], 0.35, 0.7],
+  cable: ({ wide_mm: w }) => [[[rod(w / 2 + 0.8, OUT.cable, 0, 0, 0, { end: w / 2 + 0.2, segments: 16 }), INK.dark]], 0.8, 0]
+};
+// Put an item on a face, with its middle at (x, y) there. Its mesh carries the item's name for the browser checks.
+function place(face, item, x, y, spec) {
+  const [pieces, roughness, metalness, extra] = SHAPES[item.kind](item, spec), mesh = fused(face, pieces, roughness, metalness, extra);
+  mesh.position.set(x, y, 0);
+  mesh.name = item.name;
+  return mesh;
+}
+
+// The print on a face: one see-through picture over all of it. *draw* gets a canvas measured in millimetres from its top left corner.
+function print(face, w, h, z, draw) {
+  const canvas = document.createElement('canvas'), k = Math.min(12, 4000 / w);
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(k, k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  draw(ctx, (text, x, y, size = 2.1, colour = '#e6e9ef', style = '700', most = undefined) => { ctx.fillStyle = colour; ctx.font = `${style} ${size}px Inter, sans-serif`; ctx.fillText(text, x, y, most); });
+  const texture = new THREE.CanvasTexture(canvas); texture.anisotropy = 8; texture.colorSpace = THREE.SRGBColorSpace;
+  const sheet = add(face, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }), 0, 0, z);
+  sheet.name = 'print';
+  return sheet;
+}
+// Where the words beside an item go: across and down from its middle.
+const WORDS = {
+  combo: () => [0, 16.4], knob: ({ name }) => (/^(phones|mix)/.test(name) ? [0, -8.4] : [0, 8.8]), button: () => [0, -5], light: () => [0, -2.5], usb_b: () => [0, -7.4], dc: () => [0, -7], din: () => [0, 10.6], slide: () => [0, -4.3], xlr: () => [0, 13.2],
+  jack: ({ name }) => (/^output/.test(name) ? [0, -7.6] : [name.startsWith('play') ? (/[12]/.test(name) ? -9 : 9) : 8, -4])
+};
+
+// A box of the U-PHORIA kind: a metal case with a plastic front, four feet, and sockets on both faces.
+function phoria(key) {
+  const spec = BOXES[key], [w, d, h] = spec.size_mm, body = spec.body_high_mm, foot = spec.foot_high_mm, frame = 6, middle = foot + body / 2;
+  const root = group(world), title = `U-PHORIA ${spec.name.split(' ')[1]}`;
+  const shell = add(root, slab(w, body, spec.corner_mm, d - frame), mat(INK.case, 0.5, 0.45), 0, middle, -d / 2);
+  shell.name = 'body';
+  add(root, slab(w, body, spec.corner_mm, frame - 0.3), mat(INK.rim, 0.4, 0.35), 0, middle, d / 2 - frame);
+  add(root, slab(w - 2 * spec.rim_mm, body - 2 * spec.rim_mm, spec.corner_mm - spec.rim_mm, 0.3), mat(INK.panel, 0.55, 0.25), 0, middle, d / 2 - 0.3);
+  // How far the feet sit from the front and the rear is a guess.
+  const [left, right] = spec.foot_mm;
+  [left - w / 2, w / 2 - right].forEach((x) => [-1, 1].forEach((side) => { cylinder(root, spec.foot_wide_mm / 2, foot, mat(0x11111b, 0.9), x, foot / 2, side * (d / 2 - 16)).name = 'foot'; }));
+  const faces = Object.fromEntries(['front', 'rear'].map((side) => {
+    const face = group(root, 0, middle, (side === 'front' ? 1 : -1) * d / 2);
+    face.name = side;
+    if (side === 'rear') face.rotation.y = Math.PI;   // x to the right for whoever looks at it
+    spec.faces[side].forEach((item) => place(face, item, item.x_mm - w / 2, body / 2 - item.y_mm, spec));
+    print(face, w, body, 0.1, (ctx, words) => {
+      words(title, side === 'front' ? 35 : 34, side === 'front' ? 4.9 : 6, 4.2, '#e6e9ef', '600');
+      ctx.strokeStyle = '#c9ccd6'; ctx.lineWidth = 0.3;
+      (spec.lines[side] ?? []).forEach(([x, y0, y1]) => { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); });
+      spec.faces[side].filter(({ label: text }) => text).forEach((item) => {
+        const [across, down] = WORDS[item.kind](item), size = item.kind === 'light' ? 1.7 : item.kind === 'button' ? 1.75 : 2.1;
+        const inst = item.name === `line_inst${INST.get(spec.name)}` || item.name === `input${INST.get(spec.name)}`;
+        words(item.label, item.x_mm + across, item.y_mm + down, size, inst ? '#fab387' : undefined, undefined, item.kind === 'button' && spec.faces.front.includes(item) ? (item.name === 'monitor' ? 14 : 10.5) : undefined);
+        if (item.kind === 'slide') { words('OFF', item.x_mm - 7.6, item.y_mm, 1.8); words('ON', item.x_mm + 7.3, item.y_mm, 1.8); }
+      });
+    });
+    return [side, face];
+  }));
+  return { spec, root, shell, faces, w, d, h, body, foot };
+}
+// A 6.35 mm plug in each input, one conductor above the other at its end.
+const jackLong = PLUGS.jack.outside_mm, jackWide = PLUGS.jack.diameter_mm / 2;
+function jackPlugs({ spec, root, w, d, h }, name) {
+  const plugs = group(root, 0, 0, d / 2 + OUT.combo);
+  spec.faces.front.filter(({ kind }) => kind === 'combo').forEach((item, i) => {
+    const x = item.x_mm - w / 2, y = h - item.y_mm, plug = fused(plugs, [[rod(jackWide, 30, 0, 0, 4), 0x2b2d38], [rod(jackWide, 4), INK.steel], [rod(jackWide, 14, 0, 0, 34, { end: 4.4 }), 0x2b2d38], [rod(3.4, jackLong - 48, 0, 0, 48, { segments: 16 }), INK.black]], 0.45, 0.2);
+    plug.position.set(x, y, 0);
+    plug.name = item.name;
+    pin(`${name}.in${i + 1}_tip`, plugs, x, y + PAIR, jackLong);
+    pin(`${name}.in${i + 1}_sleeve`, plugs, x, y - PAIR, jackLong);
+  });
+  registerComp(plugs, 'jack_plugs');
+}
+// The USB-B plug on the rear, and where its cable starts. The plug's own size is on no drawing that we could open.
+const USB_PLUG = 30;
+function usbPlug({ spec, faces, w, body }, name) {
+  const { x_mm: x, y_mm: y } = spec.faces.rear.find(({ kind }) => kind === 'usb_b'), at = [x - w / 2, body / 2 - y];
+  const plug = fused(faces.rear, [[slab(12, 11, 2, 22), 0x313244], [rod(3.4, USB_PLUG - 22, 0, 0, 22, { end: 2.8, segments: 14 }), INK.dark]], 0.6, 0.05);
+  plug.position.set(...at, OUT.usb_b);
+  registerComp(plug, 'usb_audio');
+  pin(`${name}.USB`, faces.rear, ...at, OUT.usb_b + USB_PLUG);
+}
+
+// --- One box: Behringer UMC404HD ---
+const four = phoria('umc404hd');
+export const umc = four.root, umcBody = four.shell;
+jackPlugs(four, 'umc'); usbPlug(four, 'umc');
 registerComp(umc, 'umc404hd');
-addAnchor('umc404hd', umcBody, 60, 20, 20);
+addAnchor('umc404hd', umcBody, 60, four.body / 2, 60);
 
-// --- Two inputs: Behringer UMC202HD. Its size is a shop's figure, and the places of its sockets and knobs are a sketch. ---
-const [dueW, dueD, dueH] = rig.parts.umc202hd.size_mm;
-export const umc202 = group(world);
-const dueFront = dueD / 2, dueY = 23;
-export const umc202Body = rounded(umc202, dueW, dueH - 4, dueD, 3, black.clone(), 0, dueH / 2 + 2, 0);
-[-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cylinder(umc202, 7, 4, mat(0x11111b, 0.9), sx * (dueW / 2 - 16), 2, sz * (dueD / 2 - 16))));
-panelText(umc202, 'UMC202HD', 40, 6, 52, 36, dueFront + 0.2, '#e6e9ef');
-const duePlugs = group(umc202);
-rig.audio_setups.two_input.inputs.forEach(({ socket }, i) => {
-  const x = -62 + 40 * i, inst = socket.includes('INST');
-  facing(cylinder(umc202, 12.5, 3, mat(0x11111b, 0.5), x, dueY, dueFront + 0.6, 32));
-  facing(cylinder(umc202, 5, 8, metal(0x9399b2), x + 19.5, 32, dueFront + 3, 20));                    // gain knob
-  box(umc202, 5, 3, 2, mat(inst ? 0xfab387 : 0x585b70, 0.5), x + 19.5, 16, dueFront + 0.6);           // INST / LINE switch
-  panelText(umc202, `${i + 1} ${socket.split(', ')[1]}`, 13, 3, x + 19.5, 10.5, dueFront + 0.2, inst ? '#fab387' : '#cdd6f4');
-  facing(cylinder(duePlugs, 6.5, 36, mat(0x3a3b4d, 0.5), x, dueY, dueFront + 20, 20));
-  facing(cylinder(duePlugs, 3.2, 8, mat(0x11111b, 0.8), x, dueY, dueFront + 41, 16));
-  pin(`umc202.in${i + 1}_tip`, duePlugs, x, dueY + PAIR, dueFront + 45);
-  pin(`umc202.in${i + 1}_sleeve`, duePlugs, x, dueY - PAIR, dueFront + 45);
-});
-facing(cylinder(umc202, 8, 9, metal(0xbac2de), 36, 20, dueFront + 4, 28));                            // output volume
-facing(cylinder(umc202, 5, 4, mat(0x11111b, 0.5), 62, 18, dueFront + 1, 24));                         // headphones
-registerComp(duePlugs, 'jack_plugs');
-registerComp(rounded(umc202, 12, 10, 16, 1.5, mat(0x313244, 0.6), 30, 18, -dueFront - 8), 'usb_audio');
-pin('umc202.USB', umc202, 30, 18, -dueFront - 18);
+// --- Two inputs: Behringer UMC202HD ---
+const two = phoria('umc202hd');
+export const umc202 = two.root, umc202Body = two.shell;
+jackPlugs(two, 'umc202'); usbPlug(two, 'umc202');
 registerComp(umc202, 'umc202hd');
-addAnchor('umc202hd', umc202Body, 40, 20, 20);
+addAnchor('umc202hd', umc202Body, 40, two.body / 2, 60);
 
-// --- Small box: Behringer UCA222. Its input sockets face +Z. ---
-const [ucaD, ucaW, ucaH] = rig.parts.uca222.size_mm;
+// --- Small box: Behringer UCA222. It lies with its RCA sockets towards +Z, so it is read from the other side. ---
+const small = BOXES.uca222, [ucaW, ucaD, ucaH] = small.size_mm, ucaDeep = small.body_deep_mm;
 export const uca = group(world);
-export const ucaBody = rounded(uca, ucaW, ucaH, ucaD, 3, mat(0xa3304a, 0.5, 0.1), 0, ucaH / 2, 0);
-label(uca, 'UCA222', 34, 7, 0, ucaH + 0.1, 4);
-const rca = group(uca);
-[['left', -12, 0xe6e9ef], ['right', 12, 0xd32f2f]].forEach(([name, x, colour]) => {
-  facing(cylinder(uca, 4.2, 6, metal(0xc0c5ce), x, 11, ucaD / 2 + 2, 20));
-  facing(cylinder(rca, 5, 16, mat(colour, 0.5), x, 11, ucaD / 2 + 11, 20));
-  pin(`uca.${name}`, rca, x, 11 + PAIR, ucaD / 2 + 20);
-  pin(`uca.${name}_gnd`, rca, x, 11 - PAIR, ucaD / 2 + 20);
+const own = group(uca);   // as the maker draws it: the RCA sockets away from you
+own.rotation.y = Math.PI;
+const back = ucaDeep - ucaD / 2;   // from the middle of the whole box, sockets included, to the case's rear edge
+export const ucaBody = add(own, slab(ucaW, ucaDeep, small.corner_mm, ucaH, 1.6).rotateX(-Math.PI / 2), mat(0xa3202f, 0.42, 0.35), 0, 0, ucaDeep / 2 - back);
+ucaBody.name = 'body';
+{
+  const place3 = { rear: [0, -back, Math.PI], front: [0, ucaD / 2, 0], left: [-ucaW / 2, 0, -Math.PI / 2] };
+  Object.entries(place3).forEach(([side, [x, z, turn]]) => {
+    const face = group(own, x, 0, z);
+    face.name = side; face.rotation.y = turn;
+    small.faces[side].forEach((item) => {
+      const at = side === 'left' ? item.x_mm - back : (side === 'rear' ? -1 : 1) * (item.x_mm - ucaW / 2);
+      const mesh = place(face, item, at, ucaH - item.y_mm, small);
+      if (item.kind === 'cable') { registerComp(mesh, 'usb_audio'); pin('uca.USB', face, at, ucaH - item.y_mm, OUT.cable); }
+    });
+  });
+  const top = group(own, 0, ucaH, ucaDeep / 2 - back);
+  top.name = 'top'; top.rotation.x = -Math.PI / 2;
+  small.faces.top.forEach((item) => place(top, item, item.x_mm - ucaW / 2, ucaDeep / 2 - item.y_mm, small));
+  print(top, ucaW, ucaDeep, 0.1, (ctx, words) => {
+    ctx.fillStyle = '#1a1b22'; ctx.strokeStyle = '#e6e9ef'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.ellipse(ucaW / 2, 22, 38, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    words('U-CONTROL UCA222', ucaW / 2, 22.2, 5.4, '#e6e9ef', '600');
+    const [, inL, inR, outL, outR] = small.faces.rear.map(({ x_mm: x }) => x);
+    words('MONITOR', 16.8, 7.4, 2.2); words('OFF - ON', 16.8, 4.4, 2.2);
+    [[inL, inR, 'INPUT'], [outL, outR, 'OUTPUT']].forEach(([l, r, text]) => { words('L', l, 4, 2.4); words('R', r, 4, 2.4); words(text, (l + r) / 2, 8, 2.4); });
+    small.faces.front.forEach(({ x_mm: x, label: text }) => words(text, x, 46.6, 2.2));
+    words('USB', 17.5, 36.2, 2.2);
+  });
+}
+const rca = group(uca), rcaLong = PLUGS.rca.outside_mm, rcaWide = PLUGS.rca.diameter_mm / 2;
+[['left', 'input_l', INK.white], ['right', 'input_r', 0xd32f2f]].forEach(([name, socket, colour]) => {
+  const item = small.faces.rear.find((i) => i.name === socket), x = ucaW / 2 - item.x_mm, y = ucaH - item.y_mm, z = back + 0.2;   // pushed on, up to the case
+  const plug = fused(rca, [[rod(rcaWide, 17, 0, 0, 6), colour], [rod(rcaWide, 6), INK.steel], [rod(rcaWide, 6, 0, 0, 23, { end: 3 }), colour], [rod(2.4, rcaLong - 29, 0, 0, 29, { segments: 14 }), INK.black]], 0.45, 0.1);
+  plug.position.set(x, y, z);
+  plug.name = socket;
+  pin(`uca.${name}`, rca, x, y + PAIR, z + rcaLong);
+  pin(`uca.${name}_gnd`, rca, x, y - PAIR, z + rcaLong);
 });
 registerComp(rca, 'rca_plugs');
 registerComp(uca, 'uca222');
-registerComp(facing(cylinder(uca, 3.4, 8, mat(0x313244, 0.6), 0, 11, -ucaD / 2 - 3, 16)), 'usb_audio');
-pin('uca.USB', uca, 0, 11, -ucaD / 2 - 8);
 addAnchor('uca222', ucaBody, 0, ucaH / 2, 0);
 
 // The 3.5 mm plug that carries the phone's sound out of the Lightning adapter.

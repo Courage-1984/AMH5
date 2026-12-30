@@ -34,10 +34,23 @@
 <rect x="142.00" y="462.16" width="5.60" height="100.40" rx="0.00" fill="#d32f2f" stroke="#d32f2f" stroke-width="1.2"/>
 <rect x="460.28" y="510.92" width="2.00" height="63.76" rx="0.00" fill="#eef1f6" stroke="#1b2028" stroke-width="0.9"/>
 <rect x="380.00" y="590.00" width="60.00" height="64.00" rx="4.00" fill="#cfe0f7" stroke="#1f6fd6" stroke-width="1.2"/>
-<rect x="328.00" y="548.00" width="76.00" height="100.00" rx="4.00" fill="#cfe8d3" stroke="#2e8b3d" stroke-width="2"/>
+<rect x="330.44" y="547.20" width="71.12" height="101.60" rx="4.00" fill="#cfe8d3" stroke="#2e8b3d" stroke-width="2"/>
 <circle cx="266.00" cy="600.00" r="54.00" fill="#f0dfac" stroke="#8a6d10" stroke-width="2"/>
-<path d="M359.00 598.00L373.00 598.00" fill="none" stroke="#1f5fbf" stroke-width="0.8"/>
-<path d="M366.00 591.00L366.00 605.00" fill="none" stroke="#1f5fbf" stroke-width="0.8"/>
+<circle cx="340.60" cy="572.60" r="3.20" fill="#d32f2f" stroke="#d32f2f" stroke-width="0.8"/>
+<circle cx="340.60" cy="582.76" r="3.20" fill="none" stroke="#5b6472" stroke-width="0.8"/>
+<circle cx="340.60" cy="592.92" r="3.20" fill="none" stroke="#5b6472" stroke-width="0.8"/>
+<circle cx="340.60" cy="603.08" r="3.20" fill="#e07b00" stroke="#e07b00" stroke-width="0.8"/>
+<circle cx="340.60" cy="613.24" r="3.20" fill="#1f6fd6" stroke="#1f6fd6" stroke-width="0.8"/>
+<circle cx="340.60" cy="623.40" r="3.20" fill="none" stroke="#5b6472" stroke-width="0.8"/>
+<circle cx="391.40" cy="582.76" r="3.20" fill="#1b2028" stroke="#1b2028" stroke-width="0.8"/>
+<circle cx="391.40" cy="592.92" r="3.20" fill="none" stroke="#5b6472" stroke-width="0.8"/>
+<circle cx="391.40" cy="603.08" r="3.20" fill="#2e8b3d" stroke="#2e8b3d" stroke-width="0.8"/>
+<circle cx="391.40" cy="613.24" r="3.20" fill="#7b3fb8" stroke="#7b3fb8" stroke-width="0.8"/>
+<rect x="358.98" y="588.00" width="12.00" height="20.00" rx="0.00" fill="#2a303a" stroke="#1b2028" stroke-width="0.8"/>
+<path d="M364.98 598.00L364.98 624.40" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<path d="M364.98 624.40L370.05 612.43L359.92 612.43Z" fill="#d32f2f" stroke="#d32f2f" stroke-width="1"/>
+<path d="M364.98 598.00L391.38 598.00" fill="none" stroke="#2e8b3d" stroke-width="3"/>
+<path d="M391.38 598.00L379.41 592.94L379.41 603.06Z" fill="#2e8b3d" stroke="#2e8b3d" stroke-width="1"/>
 <path d="M259.00 600.00L273.00 600.00" fill="none" stroke="#1f5fbf" stroke-width="0.8"/>
 <path d="M266.00 593.00L266.00 607.00" fill="none" stroke="#1f5fbf" stroke-width="0.8"/>
 <path d="M150.00 748.36L150.00 774.36" fill="none" stroke="#1f5fbf" stroke-width="0.7"/>
@@ -76,12 +89,16 @@
 <circle cx="430.0" cy="236.0" r="2.6" fill="#5b6472"/>
 <path d="M446.00 388.00L546.28 330.00L560.28 330.00" fill="none" stroke="#5b6472" stroke-width="0.9"/>
 <circle cx="446.0" cy="388.0" r="2.6" fill="#5b6472"/>
-<path d="M396.00 556.00L546.28 500.00L560.28 500.00" fill="none" stroke="#5b6472" stroke-width="0.9"/>
-<circle cx="396.0" cy="556.0" r="2.6" fill="#5b6472"/>
+<path d="M393.56 555.20L546.28 500.00L560.28 500.00" fill="none" stroke="#5b6472" stroke-width="0.9"/>
+<circle cx="393.6" cy="555.2" r="2.6" fill="#5b6472"/>
+<path d="M340.60 572.60L546.28 560.00L560.28 560.00" fill="none" stroke="#5b6472" stroke-width="0.9"/>
+<circle cx="340.6" cy="572.6" r="2.6" fill="#5b6472"/>
 <path d="M436.00 622.00L546.28 625.00L560.28 625.00" fill="none" stroke="#5b6472" stroke-width="0.9"/>
 <circle cx="436.0" cy="622.0" r="2.6" fill="#5b6472"/>
 <path d="M286.00 644.00L546.28 735.00L560.28 735.00" fill="none" stroke="#5b6472" stroke-width="0.9"/>
 <circle cx="286.0" cy="644.0" r="2.6" fill="#5b6472"/>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="365.0" y="643.4" font-size="16" fill="#d32f2f" text-anchor="middle" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">X</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="405.4" y="603.0" font-size="16" fill="#2e8b3d" text-anchor="middle" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Y</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="208.0" y="773.9" font-size="13" fill="#1f5fbf" text-anchor="middle" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">29.00</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="258.0" y="797.9" font-size="13" fill="#1f5fbf" text-anchor="middle" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">54.00</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="306.1" y="821.9" font-size="13" fill="#1f5fbf" text-anchor="middle" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">78.07</text>
@@ -95,7 +112,9 @@
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="334.5" font-size="13" fill="#7b3fb8" text-anchor="start" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Purple: no magnets, no steel</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="350.0" font-size="12" fill="#1f5fbf" text-anchor="start" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">The sensors overlap it, so nothing on them may be magnetic.</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="504.5" font-size="13" fill="#1b2028" text-anchor="start" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Accelerometer board</text>
-<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="520.0" font-size="12" fill="#1f5fbf" text-anchor="start" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">19 × 25. Measure the real board.</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="520.0" font-size="12" fill="#1f5fbf" text-anchor="start" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">17.78 × 25.40, chip away from the glass.</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="564.5" font-size="13" fill="#1b2028" text-anchor="start" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">The VIN row faces the piezo</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="580.0" font-size="12" fill="#1f5fbf" text-anchor="start" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Then X points at the bottom edge.</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="629.5" font-size="13" fill="#1b2028" text-anchor="start" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Taptic Engine, inside the phone</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="645.0" font-size="12" fill="#1f5fbf" text-anchor="start" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">About 30 from the bottom edge, ±2. Scaled from a repair photo.</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="565.3" y="739.5" font-size="13" fill="#1b2028" text-anchor="start" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Piezo disc, Ø 27</text>

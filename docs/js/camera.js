@@ -5,14 +5,34 @@ import { reducedMotion, state } from './state.js';
 import { camera, controls, invalidate, scene } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { VIEWS } from './views.js';
+import { DESK_THINGS } from './state.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // A view as [target, from, radius]. One that names parts is measured now, because each build puts them elsewhere.
 const box = new THREE.Box3(), one = new THREE.Box3();
+// The corners of every part that *wanted* accepts, in scene units: what a camera has to keep in sight. Wires follow their parts.
+export function cornersOf(wanted) {
+  const points = [];
+  scene.updateMatrixWorld(true);   // parts may have been moved since the last frame
+  interactables.forEach((o) => {
+    if (o.userData.net || !wanted(o.userData.compId) || !objectVisible(o)) return;
+    one.setFromObject(o);
+    if (one.isEmpty()) return;
+    for (let i = 0; i < 8; i++) points.push(V(i & 1 ? one.max.x : one.min.x, i & 2 ? one.max.y : one.min.y, i & 4 ? one.max.z : one.min.z));
+  });
+  return points;
+}
+// The rig itself: the desk, the laptop and the cables that run to it would make it tiny.
+export const ofTheRig = (id) => !DESK_THINGS.test(id);
 function placeOf(name) {
   const view = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name];
+  if (view.fit) {
+    const points = cornersOf(ofTheRig);
+    return points.length ? [V(0, 0, 0), view.from, 200, points] : [V(0, 20, 0), view.from, 100];
+  }
   if (!view.parts) return view;
   box.makeEmpty();
+  scene.updateMatrixWorld(true);
   interactables.forEach((o) => { if (view.parts.includes(o.userData.compId) && objectVisible(o)) box.union(one.setFromObject(o)); });
   if (box.isEmpty()) return VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'].overview;   // all of it is switched off
   const sphere = box.getBoundingSphere(new THREE.Sphere());
@@ -51,7 +71,7 @@ export function goBack(show) {
   return true;
 }
 
-let framing = null;   // [target, from, radius] being held, or null once the visitor moves the camera
+let framing = null;   // [target, from, radius] being held, or [,from,, points] to keep in sight, or null once the visitor moves the camera
 let tween = null;
 const offset = { x: 0, y: 0 };
 
@@ -86,8 +106,32 @@ function distanceFor(radius) {
   return THREE.MathUtils.clamp(radius * MM / Math.sin(Math.atan(reach)), limits.min, limits.max) * (camera.fov === LENS ? 1 : REACH);
 }
 
+// An open Wiring menu covers part of the scene without moving it, so what is framed meanwhile keeps clear of it.
+function clearArea() {
+  const f = freeArea(), menu = shownRect(document.querySelector('#menu-wiring:not([hidden])'));
+  return !narrow.matches && menu?.width ? { left: f.x, right: Math.min(f.x + f.w, menu.left - 8), f } : { left: f.x, right: f.x + f.w, f };
+}
+// The closest place, looking along *from*, that keeps every point inside the clear area. Each edge of the picture is a plane
+// through the camera, so per direction it comes down to the outermost point on either side.
+const MARGIN = 0.94;
+function fitPoints(points, from) {
+  const { left, right, f } = clearArea(), perPixel = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / window.innerHeight * MARGIN;
+  const middle = f.x + f.w / 2, z = from.clone().normalize(), x = V(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+  const place = (axis, low, high) => {   // *low* and *high*: how far the picture reaches to either side, per unit of distance
+    let far = -Infinity, near = -Infinity;
+    points.forEach((p) => { const along = p.dot(axis), depth = p.dot(z); far = Math.max(far, along / high + depth); near = Math.max(near, -along / low + depth); });
+    const at = (far - near) / (1 / high + 1 / low);
+    return { at, distance: far - at / high };
+  };
+  const across = place(x, (middle - left) * perPixel, (right - middle) * perPixel), up = place(y, f.h / 2 * perPixel, f.h / 2 * perPixel);
+  let depth = 0;
+  points.forEach((p) => { depth += p.dot(z) / points.length; });
+  const target = x.clone().multiplyScalar(across.at).addScaledVector(y, up.at).addScaledVector(z, depth);
+  return { target, from: z, distance: THREE.MathUtils.clamp(Math.max(across.distance, up.distance) - depth, controls.minDistance, controls.maxDistance) };
+}
 function framedPose() {
-  const [target, from, radius] = framing;
+  const [target, from, radius, points] = framing;
+  if (points) return fitPoints(points, from);
   return { target: target.clone().multiplyScalar(MM), from: from.clone().normalize(), distance: distanceFor(radius) };
 }
 // What is left of a drag's glide would push the camera off the place it is flying to.
@@ -114,16 +158,17 @@ export function applyLens() {
   const k = state.flat ? REACH : 1 / REACH;
   camera.fov = state.flat ? FLAT_LENS : LENS;
   controls.minDistance = limits.min * (state.flat ? REACH : 1); controls.maxDistance = limits.max * (state.flat ? REACH : 1);
-  scene.fog.density = state.flat ? 0 : limits.fog;
   camera.position.sub(controls.target).multiplyScalar(k).add(controls.target);
   if (tween) { tween.start.distance *= k; tween.end.distance *= k; }
   [remembered, ...history].forEach((place) => { if (place) place.pose.distance *= k; });
+  if (framing?.[3]) { if (tween) Object.assign(tween.end, framedPose()); else flyTo(0.25); }   // without perspective a little more or less fits
   setDepth(); applyOffset(); invalidate(false);
 }
 // The flat lens stands far off, so only the depth around the rig is kept: it stays sharp and nothing flickers.
 function setDepth() {
   const distance = camera.position.distanceTo(controls.target);
   const near = state.flat ? Math.max(1, distance - 60) : limits.near, far = state.flat ? distance + 90 : limits.far;
+  scene.fog.density = state.flat ? 0 : Math.min(limits.fog, 0.45 / distance);   // never so far away that the rig itself fades
   if (near !== camera.near || far !== camera.far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
 }
 // How far down the visitor may tilt: to the desk from above, or anywhere below it.
@@ -138,7 +183,7 @@ export function lookFrom(direction, seconds = 0.6) {
   if (Math.hypot(from.x, from.z) < 1e-3) from.z = 5e-4;   // straight down: the phone's top edge points up
   state.view = null;
   const end = { target: controls.target.clone(), from: from.normalize(), distance: camera.position.distanceTo(controls.target) };
-  if (framing) framing = [framing[0], end.from, framing[2]];
+  if (framing) framing = [framing[0], end.from, framing[2], framing[3]];
   flyTo(seconds, framing ? undefined : end);
   onUserMove.callback();
 }
@@ -166,6 +211,16 @@ export function dollyBy(k) {
   controls.update();
   invalidate(false);
 }
+// Slides the scene by so many pixels, as dragging with Shift held does. *begins* is true for the first step of a drag.
+export function panBy(right, down, begins = true) {
+  if (begins) note(standing(), true);
+  letGo();
+  const k = 2 * camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / window.innerHeight;
+  const way = V(-right * k, down * k, 0).applyQuaternion(camera.quaternion);
+  camera.position.add(way); controls.target.add(way);
+  controls.update();
+  invalidate(false);
+}
 // *k* below 1 moves closer.
 export function zoomBy(k) {
   const from = poseNow();
@@ -179,6 +234,32 @@ export function lookAtPlace(target, from, radius, seconds = 0.6) {
   state.view = null;
   framing = [target, from, radius];
   flyTo(seconds);
+}
+// Keeps all of these parts in sight, from one side.
+export function lookAtParts(wanted, from, seconds = 0.6) {
+  const points = cornersOf(wanted);
+  if (!points.length) return;
+  note();
+  state.view = null;
+  framing = [V(0, 0, 0), from, 200, points];
+  flyTo(seconds);
+}
+// The camera's place for a link: target, turn, tilt and distance, in millimetres and degrees. Empty where the link already says it
+// in another way: a named view, or a part or print that will be framed again.
+export function poseInWords() {
+  if (state.view || (framing && (state.selected || state.viewing))) return '';
+  const { target, from, distance } = poseNow(), s = new THREE.Spherical().setFromVector3(from);
+  const round = (v, k = 10) => String(Math.round(v * k) / k || 0);
+  return [...target.toArray().map((v) => round(v / MM)), round(THREE.MathUtils.radToDeg(s.theta)), round(THREE.MathUtils.radToDeg(s.phi)), round(distance / MM / (state.flat ? REACH : 1))].join('_');
+}
+export function goToWords(words) {
+  if (!/^(-?\d{1,4}(\.\d)?(_|$)){6}$/.test(words)) return false;
+  const [x, y, z, turn, tilt, distance] = words.split('_').map(Number);
+  state.view = null; framing = null;
+  const from = V(0, 0, 0).setFromSphericalCoords(1, THREE.MathUtils.degToRad(THREE.MathUtils.clamp(tilt, 0.05, 179.95)), THREE.MathUtils.degToRad(turn));
+  flyTo(0, { target: V(x, y, z).multiplyScalar(MM), from, distance: THREE.MathUtils.clamp(distance * MM * (state.flat ? REACH : 1), controls.minDistance, controls.maxDistance) });
+  onUserMove.callback();
+  return true;
 }
 // Where the camera is now, to come back to later.
 export const here = standing;
@@ -220,7 +301,7 @@ export function returnToPose(seconds = 0.6) {
 }
 // Panels opened, closed or resized: hold the same subject in the new free area.
 export function refit() {
-  if (framing && !tween) flyTo(0.35); else if (framing && tween) tween.end.distance = distanceFor(framing[2]);
+  if (framing && !tween) flyTo(0.35); else if (framing && tween) Object.assign(tween.end, framedPose());
   invalidate(false);
 }
 // First view: a slow approach from further away.

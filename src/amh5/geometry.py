@@ -27,6 +27,7 @@ __all__ = [
     "corners",
     "inset",
     "netlist_data",
+    "on_phone",
     "placement_conflicts",
     "rig_data",
     "smooth",
@@ -64,6 +65,21 @@ def clearance_mm(a: Rect | Circle, b: Rect | Circle) -> float:
     dx = max(a.x_min_mm - b.x_max_mm, b.x_min_mm - a.x_max_mm)
     dy = max(a.y_min_mm - b.y_max_mm, b.y_min_mm - a.y_max_mm)
     return math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0)
+
+
+def on_phone(x_mm: float, y_mm: float, placement: SensorPlacement = config.PLACEMENT_A) -> Point:
+    """Where a point of the breakout lies on the phone, in the Apple frame.
+
+    It turns the board by ``sensor_to_phone``, so the drawings, the 3D board and the axes that the
+    data is read in cannot disagree.
+    """
+    board, rect = config.BREAKOUT, placement.mems
+    dx, dy = x_mm - board.outline_mm[0] / 2, y_mm - board.outline_mm[1] / 2
+    along = [dx * arrow[0] + dy * arrow[1] for arrow in (board.x_arrow, board.y_arrow)]
+    right, up = (sum(m * a for m, a in zip(row, along, strict=False))
+                 for row in placement.sensor_to_phone[:2])  # fmt: skip
+    # Phone X points right as seen from the screen, which is towards x = 0 on the rear.
+    return (rect.x_min_mm + rect.x_max_mm) / 2 - right, (rect.y_min_mm + rect.y_max_mm) / 2 - up
 
 
 def placement_conflicts(
@@ -194,9 +210,16 @@ def rig_data() -> dict:
             "receiver": asdict(config.RECEIVER_ZONE),
         },
         "parts": {k: asdict(v) for k, v in config.PARTS.items()},
+        "audio_boxes": {
+            k: asdict(v) | {"foot_high_mm": v.foot_high_mm} for k, v in config.AUDIO_BOXES.items()
+        },
+        "audio_plugs": {k: asdict(v) for k, v in config.AUDIO_PLUGS.items()},
+        "panel_out_mm": config.PANEL_OUT_MM,
         "adapter": asdict(config.ADAPTER) | {"overall_mm": config.ADAPTER.overall_mm},
         "breadboard_pitch_mm": config.BREADBOARD_PITCH_MM,
         "placement": asdict(config.PLACEMENT_A),
+        "breakout": asdict(config.BREAKOUT) | {"height_mm": config.BREAKOUT.height_mm},
+        "piezo_discs": [asdict(d) for d in config.PIEZO_DISCS],
         "cradle": cradle,
         "prints": {k: asdict(v) for k, v in config.PRINTS.items()},
         "printer_bed_mm": config.A1_BED_MM,
@@ -216,9 +239,22 @@ def rig_data() -> dict:
         },
         "default_sensor": config.DEFAULT_MEMS.model.value,
         "esp32_pins": asdict(config.ESP32_PINS),
+        "esp32_boards": {
+            name.value: asdict(b)
+            | {
+                "overall_mm": b.overall_mm,
+                "free_holes": b.free_holes,
+                "tray_mm": config.ESP32_TRAY.size_mm(b),
+                "tray_stops_mm": config.ESP32_TRAY.stops_mm(b),
+            }
+            for name, b in config.ESP32_BOARDS.items()
+        },
+        "default_esp32_board": config.DEFAULT_ESP32_BOARD.value,
+        "esp32_tray": asdict(config.ESP32_TRAY),
+        "wroom": asdict(config.WROOM),
         "piezo_audio": asdict(config.PIEZO_AUDIO),
         "controls": asdict(config.CONTROLS) | {"pulse_volts": config.CONTROLS.pulse_voltage},
-        "hub": asdict(config.HUB),
+        "hub": asdict(config.HUB) | {"fuse_short_a": config.HUB.fuse_short_a},
         "audio_setups": {k.value: asdict(v) for k, v in config.AUDIO_SETUPS.items()},
         "builds": {
             name.value: asdict(b)

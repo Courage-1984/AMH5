@@ -53,7 +53,8 @@ export const boardOf = (end) => BOARDS.find(([pattern]) => pattern.test(end))?.[
 export const isSensor = (end) => /^(mems|piezo)\./.test(end);
 
 // Heights of the sensor wires inside the cavity, measured from the wire level there: wires that swap places pass at different levels.
-const CAVITY_LEVEL = { 'mems.SDO': 0, 'mems.VIN': -1.35, 'piezo.ceramic': -1.35, 'piezo.brass': -1.35 };
+// The three of the row beside the piezo run under the board, and the 3.3 V one under them all.
+const CAVITY_LEVEL = { 'mems.SCL': 0, 'mems.SDA': 0, 'mems.VIN': -1.35, 'piezo.ceramic': -1.35, 'piezo.brass': -1.35 };
 // The piezo's wires keep above the no-metal zone in the phone's corner until they are past its edge.
 const pastCorner = (end) => (end === 'piezo.brass' ? 49.1 : 46.5);
 const cavityStart = (end, s, level, z) => (end.startsWith('piezo')
@@ -146,7 +147,8 @@ function piezoMiddle(w, cradled) {
   if (cradled) {
     // Off the hub, down into its block on the base, and on over the sync board.
     const hold = new THREE.Vector3(holds.piezo.x, holds.piezo.y, holds.piezo.z).add(base.position), level = Math.max(hold.y, pinPosition(w.from).y + 10), edge = controlBoard.position.x - 24;
-    const start = [V(x - 26, level, hold.z), V(hold.x + 7, hold.y, hold.z), V(hold.x - 9, hold.y, hold.z), V(edge, hold.y, hold.z)];
+    // The jacket begins on the straight line that its two wires already follow, so that they stay in the middle of it.
+    const between = z + 6.35, start = [V(x - 23, level, between + 0.75 * (hold.z - between)), V(x - 26, level, hold.z), V(hold.x + 7, hold.y, hold.z), V(hold.x - 9, hold.y, hold.z), V(edge, hold.y, hold.z)];
     // Down behind the mixer's tray and under the sync lead, to the input beside it.
     if (w.to.startsWith('umc202')) return [...start, V(edge - 8, 2.3, 26), V(end.x, 2.3, 26), V(end.x, end.y, end.z + 16)];
     if (toBox) return [...start, V(edge - 44, 2.3, z + 34), V(end.x, 2.3, z + 34), V(end.x, end.y, end.z + 16)];
@@ -218,13 +220,14 @@ function phoneLead(w, a, b, cradled) {
   return [[a, V(a.x, over, a.z), V(x, over, a.z), V(x, over, b.z + 34), V(b.x, over, b.z + 34), V(b.x, b.y, b.z + 12), b], 5];
 }
 function syncLead(w, a, b, cradled) {
-  if (cradled && w.to.startsWith('uca')) return [[a, V(b.x, a.y, a.z), V(b.x, b.y, a.z - 8), b], 8];
+  // To the UCA222 it steps over the mixer's lead, whose socket is the nearer one.
+  if (cradled && w.to.startsWith('uca')) return [[a, V(a.x - 16, a.y, a.z), V(a.x - 34, a.y + 9, a.z), V(b.x, a.y + 9, a.z), V(b.x, b.y, b.z + 14), b], 8];
   if (cradled && w.to.startsWith('mixer')) return [[a, V(a.x - 12, a.y, a.z), V(a.x - 12, b.y, b.z), b], 8];
   if (cradled) return [[a, V(a.x - 20, a.y, a.z), V(a.x - 36, b.y, 48), V(b.x, b.y, 48), b], 8];
   const y = levelOf(w.to), x = a.x - 20;   // round the front of the phone, outside the piezo's lead
   const start = [a, V(x, a.y, a.z), V(x, y, a.z + 50), V(x, y, LANE.sync), V(b.x, y, LANE.sync)];
-  // To the mixer it steps over the piezo's lead.
-  return [[...start, ...(w.to.startsWith('mixer') ? [V(b.x, b.y + 1, LANE.piezo + 9), V(b.x, b.y, b.z + 16)] : [V(b.x, b.y, b.z + 16)]), b], 8];
+  // To the mixer it steps over the piezo's lead, and to the UCA222 it passes under the mixer's.
+  return [[...start, ...(w.to.startsWith('mixer') ? [V(b.x, b.y + 1, LANE.piezo + 9), V(b.x, b.y, b.z + 16)] : w.to.startsWith('uca') ? [V(b.x, y, b.z + 30), V(b.x, b.y, b.z + 12)] : [V(b.x, b.y, b.z + 16)]), b], 8];
 }
 const USB_RUN = { USB_UMC: 40, USB_UMC202: 40, USB_AUDIO: 36, USB_UCA: 64 };   // on the bench, how far past the laptop's side each turns
 
@@ -232,7 +235,12 @@ const USB_RUN = { USB_UMC: 40, USB_UMC202: 40, USB_AUDIO: 36, USB_UCA: 64 };   /
 export function route(w, a, b) {
   const cradled = state.rig === 'cradle', { name } = w.net;
   if (w.net.colour === 'cable' && name !== 'AUDIO_OUT') {
-    // In the cradle rig every USB socket faces the laptop: straight back, then in from its left side.
+    // The UCA222's cable leaves from its short side, away from the other boxes.
+    if (name === 'USB_UCA') {
+      const x = cradled ? a.x + 26 : Math.max(a.x + 26, b.x + USB_RUN[name]);
+      return fillet([a, V(x, a.y, a.z), V(x, 2.3, a.z - 44), V(x, 2.3, b.z), V(b.x + (cradled ? -24 : 14), b.y, b.z), b], 14);
+    }
+    // In the cradle rig every other USB socket faces the laptop: straight back, then in from its left side.
     if (cradled) return fillet([a, V(a.x, a.y, a.z - 24), V(a.x, 2.3, a.z - 54), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
     if (name === 'USB_DATA') return fillet([a, V(a.x, a.y, -152), V(a.x, 2.3, -184), V(-135, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
     const run = Math.max(a.x, b.x + USB_RUN[name]);

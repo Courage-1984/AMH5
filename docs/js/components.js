@@ -1,7 +1,7 @@
 // Inspector text for every part. Hardware numbers come from config.py via data.js.
 import { rig, netlist } from './data.js';
 import { BUY, SMALL_PARTS } from './small-parts.js';
-import { PARENT, childrenOf, familyOf, inSetup, partShown, sensorsAway, state } from './state.js';
+import { PARENT, childrenOf, espBoard, familyOf, inSetup, partShown, sensorsAway, state } from './state.js';
 
 const { device, phone, taptic, sensors, esp32_pins: pins } = rig;
 const lra = rig.phone.taptic_engine;
@@ -30,10 +30,13 @@ function describeNet(name, memsLabel) {
   return `ESP32-S3 [${espPinName(end)}, ${end.split('.')[1]}]  <-->  hub  <-->  MEMS [${memsLabel}]`;
 }
 
+// Which of the sensor's axes each axis of the phone reads, from the placement's matrix.
+const phoneAxes = rig.placement.sensor_to_phone.map((row, i) => { const k = row.findIndex(Boolean); return `${'XYZ'[i]} = ${row[k] < 0 ? '−' : ''}${'XYZ'[k]} of the sensor`; }).join(', ');
+
 // Short text for the part card and the labels. A label is the card's title: at most three words.
 // The line holds at most 12 words and there are at most three facts. *warn* is for real risk only.
 // Everything longer lives in COMPONENT_DB below and appears under "More".
-const parts = rig.parts;
+const parts = rig.parts, [disc, otherDisc] = rig.piezo_discs;
 const SHORT = {
   phone: ['iPhone 14 Plus', 'The phone being measured, without a case.', [`${PHONE_SIZE} mm`, `${device.mass_g} g`]],
   taptic: ['Taptic Engine', 'Makes the vibration you feel.', ['Lower right from rear', `~${lra.x_max_mm - lra.x_min_mm} × ${lra.y_max_mm - lra.y_min_mm} mm`]],
@@ -46,7 +49,7 @@ const SHORT = {
   desk: ['Desk', 'Hard surface. Distorts readings.', ['Comparison only']],
   mems: ['Accelerometer', 'Measures movement on three axes.', [rig.default_sensor, 'Path A · SPI', khz(sensors[rig.default_sensor].odr_hz)], `${pins.logic_voltage} V only.`],
   piezo: ['Piezo disc', 'Picks up fast surface vibration.', ['Path B', `Ø${parts.piezo.size_mm[0]} mm`]],
-  esp32: ['ESP32-S3', 'Reads the accelerometer and streams to the laptop.', [`GPIO ${pins.cs}–${pins.miso}`, 'USB'], 'Do not use the 5V pin.'],
+  esp32: ['ESP32-S3', 'Reads the accelerometer and streams to the laptop.', [`GPIO ${pins.cs}–${pins.miso}`], 'Do not use the 5V pin.'],
   breadboard: ['Breadboard', 'Holds the prototype circuit.', ['830 points']],
   sensor_hub: ['Sensor hub', 'Joins the sensor wires and protects both ends.', ['Fuse', 'Series resistors', 'Spike clamps']],
   cap_1uf: ['Capacitor C1', 'Blocks DC from the sound card.', [`${rig.piezo_audio.dc_block_uf} µF film`, 'Non-polarised']],
@@ -106,9 +109,9 @@ export const COMPONENT_DB = {
   mems: {
     name: `${rig.default_sensor} 3-Axis MEMS Accelerometer`,
     path: 'A', badge: 'Path A: SPI',
-    role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass close to the Taptic Engine, on thin double-sided tape. Separates lateral X Taptic pulses from vertical Z finger strikes.',
-    spec: ['ADXL345', 'LIS3DH', 'MPU-6500'].map(describeSensor).join('\n'),
-    safety: '3.3 V ONLY — 5 V exceeds the absolute maximum of both sensors (LIS3DH 4.8 V, ADXL345 3.9 V). LIS3DH High-Res rolls off inside the haptic band, so prefer the ADXL345 for ground truth. Never use the 8-bit Low-Power mode.'
+    role: 'Captures calibrated 3-axis acceleration (g) on the lower rear glass close to the Taptic Engine, on thin double-sided tape. Separates lateral X Taptic pulses from vertical Z finger strikes. The chip faces away from the glass and the row with VIN is beside the piezo. The printed X arrow then points at the bottom edge and Y at the volume buttons: the axes are swapped into the phone\'s own afterwards.',
+    spec: [`Board: ${rig.breakout.name}, ${rig.breakout.outline_mm.map((v) => v.toFixed(2)).join(' × ')} mm, ${rig.breakout.height_mm.toFixed(2)} mm high`, 'Two rows of holes. GND goes in the row with SDO', `Phone axes: ${phoneAxes}`, ...['ADXL345', 'LIS3DH', 'MPU-6500'].map(describeSensor)].join('\n'),
+    safety: '3.3 V ONLY — 5 V exceeds the absolute maximum of both sensors (LIS3DH 4.8 V, ADXL345 3.9 V). LIS3DH High-Res rolls off inside the haptic band, so prefer the ADXL345 for ground truth. Never use the 8-bit Low-Power mode. The level shifters on the Adafruit board may be too slow for 3,200 Hz: test it before it goes on the phone.'
   },
   wire_3v3: {
     name: 'Red Silicone Wire — 3.3 V Power',
@@ -157,27 +160,27 @@ export const COMPONENT_DB = {
     path: 'A', badge: 'Prototyping',
     role: 'Holds the ESP32-S3 dev board and the SPI wires while prototyping. The printed cradle uses soldered boards instead.',
     spec: 'Pitch: 2.54 mm | 830 tie-points\nPower rails: red (+3.3 V) & blue (GND)',
-    safety: 'The ESP32-S3 leaves only one free hole beside each pin, so each pin takes one wire.'
+    safety: 'Each pin of the ESP32-S3 takes one wire: there is at most one free hole beside it.'
   },
   esp32: {
     name: rig.parts.esp32.name,
     path: 'A', badge: 'Path A: SPI',
     role: 'Reads the 3-axis MEMS over SPI thousands of times per second and streams live binary frames over native USB-CDC to the Windows laptop.',
-    spec: `${pins.bus}: SCK=${pins.sck}, MOSI=${pins.mosi}, MISO=${pins.miso}, CS=${pins.cs} @ ${pins.logic_voltage} V\nPort: the USB-C socket marked USB (native), not UART\nSize: ${rig.parts.esp32.size_mm[0]} × ${rig.parts.esp32.size_mm[1]} mm is Espressif\'s DevKitC-1; measure your board\nAvoid: GPIO 35–37 (PSRAM) & 0, 3, 45, 46 (strapping)`,
+    spec: `${pins.bus}: SCK=${pins.sck}, MOSI=${pins.mosi}, MISO=${pins.miso}, CS=${pins.cs} @ ${pins.logic_voltage} V\nAvoid: GPIO 35–37 (PSRAM) & 0, 3, 45, 46 (strapping)`,
     safety: 'The 5V pin (J1-21, marked red) sits directly beside GND. DO NOT USE. Always wire with USB unplugged.'
   },
   usb_cable: {
-    name: 'USB-C Data Cable (ESP32-S3 → Laptop)',
+    name: 'USB Data Cable (ESP32-S3 → Laptop)',
     path: 'A', badge: 'Path A: SPI',
     role: 'Powers the ESP32-S3 and carries the high-speed USB-CDC acceleration stream to the laptop.',
-    spec: 'Port: ESP32-S3 native "USB" → laptop USB\nRequirement: data-capable USB-C cable',
+    spec: 'Requirement: a cable that carries data',
     safety: 'Avoid charge-only cables — the board powers up but no COM port appears.'
   },
   piezo: {
     name: 'Passive Piezo Disc (27 mm)',
     path: 'B', badge: 'Path B: Piezo',
     role: 'Ultra-fast contact microphone on the lower rear glass (taped by its flat brass side), generating an analogue voltage proportional to surface flexing for 48 kHz transient/onset capture. Without a high-impedance buffer it is not a measure of the haptic band.',
-    spec: 'Type: passive flat brass + ceramic\nRed: ceramic centre (signal)\nBlack: outer brass rim (ground)\nUse 27 mm: a 35 mm disc does not fit beside the MEMS board',
+    spec: [`Drawn: ${disc.name}, ${disc.plate_mm[0]} × ${disc.total_mm} mm, about ${disc.capacitance_nf} nF. Being withdrawn`, `Fits the same place: ${otherDisc.name}, ${otherDisc.plate_mm[0]} × ${otherDisc.total_mm} mm, about ${otherDisc.capacitance_nf} nF`, 'Red: silver centre (signal)', 'Black: outer brass rim (ground)', 'Use 27 mm: a 35 mm disc does not fit beside the MEMS board'].join('\n'),
     safety: 'Tape goes on the flat brass side. Press on the brass rim only: the ceramic cracks. Never buy an active DC buzzer.'
   },
   trs_plug: {
@@ -204,8 +207,8 @@ export const COMPONENT_DB = {
   pathc_circuit: {
     name: 'Path C: Piezo → ESP32-S3 ADC',
     path: 'C', badge: 'Path C: ADC',
-    role: 'Lets the ESP32-S3 record the piezo itself, on the same clock as the motion. It holds the piezo at a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with dual 1N5819 Schottky diodes before GPIO 4.',
-    spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~16–19 Hz cutoff (NOT 100 kΩ)\nNo extra 1 MΩ load across the piezo: it would pull the bias down to 1.10 V\nR4 = 10 kΩ series protection\nD1/D2 = dual 1N5819 Schottky → 3V3 / GND\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
+    role: 'Lets the ESP32-S3 record the piezo itself, on the same clock as the motion. It holds the piezo at a 1.65 V midpoint (so ADC1 reads both halves) and clamps spikes with two Schottky diodes before GPIO 4. This circuit has open questions: see Path C in the bench checks before you buy its parts.',
+    spec: 'R2 = 1 MΩ (3V3 → node A), R3 = 1 MΩ (node A → GND) → 1.65 V, ~16–19 Hz cutoff (NOT 100 kΩ)\nNo extra 1 MΩ load across the piezo: it would pull the bias down to 1.10 V\nR4 = 10 kΩ series protection\nD1/D2 = Schottky → 3V3 / GND: BAT54S rather than 1N5819\nOut: node B → ESP32-S3 GPIO 4 (ADC1)',
     safety: 'Bare piezo drops can hit 20–50 V. Diode leakage shifts the 1.65 V midpoint, so measure it before settling on a diode.'
   },
   cradle_shell: {
@@ -321,7 +324,39 @@ export function cardFor(id) {
   return card;
 }
 // The long text of a part. The piezo feeds either the sound card or the ESP32-S3.
-export const detailsFor = (id) => (id === 'piezo' && state.paths.C ? { ...COMPONENT_DB.piezo, role: PIEZO_ON_PATH_C } : COMPONENT_DB[id]);
+export const detailsFor = (id) => (id === 'piezo' && state.paths.C ? { ...COMPONENT_DB.piezo, role: PIEZO_ON_PATH_C } : { ...COMPONENT_DB[id], ...ofBoard[id]?.(espBoard()) });
+// What the chosen ESP32-S3 board changes. Every figure comes from its entry in config.py.
+const sideOf = ({ sockets }) => { const { x_mm: x } = sockets.find((s) => s.native); return x < 0 ? 'left' : x > 0 ? 'right' : 'middle'; };
+const cableOf = (b) => (b.connector === 'USB-C' ? 'USB-C' : 'Micro-USB');
+const ONE_SOCKET = 'The one socket carries both: a hub chip on the board splits it, so Windows shows two COM ports.';
+const ofBoard = {
+  esp32: (b) => ({
+    facts: [b.name, `GPIO ${pins.cs}–${pins.miso}`, `${b.sockets.length > 1 ? 'Two' : 'One'} ${b.connector}`],
+    name: `ESP32-S3-N16R8 board: ${b.name}`,
+    spec: `Board: ${b.name}, by ${b.maker}\nSize: ${b.size_mm[0].toFixed(2)} × ${b.size_mm[1].toFixed(2)} mm, ${b.overall_mm.toFixed(1)} with ${b.antenna_overhang_mm ? 'the antenna' : 'the socket'}\nHeader rows: ${b.row_spacing_mm.toFixed(2)} mm apart\n${COMPONENT_DB.esp32.spec}\nLight: GPIO ${b.light_gpio} | Regulator: ${b.regulator_type}\nMeasure the board in your hand`,
+    safety: `The 5V pin (J1-21, marked red) sits directly beside GND. DO NOT USE. ${b.five_volt} Always wire with USB unplugged.`,
+    buy: `One ${b.name} by ${b.maker}, version N16R8, with its header pins soldered on`
+  }),
+  esp32_usb: (b) => ({
+    ...(b.sockets.length > 1 ? {} : { facts: ['The only socket'] }),
+    spec: `Type: ${b.connector}\nPlace: ${sideOf(b)}, with the antenna at the top\nAppears in Windows as a COM port`,
+    safety: b.sockets.length > 1 ? 'Read the print on your own board. The two sockets are the other way round on some boards.' : `${ONE_SOCKET} Use the one named USB JTAG/serial.`
+  }),
+  esp32_uart: (b) => ({ facts: [`Marked ${b.sockets.find((s) => !s.native)?.label ?? 'UART'}`], spec: `Type: ${b.connector}\nConverter: ${b.uart_chip}\nNot used while recording` }),
+  esp32_5v: (b) => ({ role: `${b.five_volt} The accelerometer and every signal here run at 3.3 V.` }),
+  usb_cable: (b) => ({
+    facts: [cableOf(b), 'Must carry data'], spec: `Board end: ${cableOf(b)}\nLaptop end: whatever your laptop takes\nRequirement: a cable that carries data`,
+    buy: `One ${cableOf(b)} cable that carries data, not only power, 1 m or less`
+  }),
+  esp32_tray: (b) => ({
+    facts: [`For the ${b.title}`, 'Two hooks', 'End stops'],
+    spec: `Size: ${[b.tray_mm[1], b.tray_mm[0]].map(Math.round).join(' × ')} mm, for the ${b.name}\nMarked: ${rig.prints.esp32_tray.label} ${b.tray_mark}\nOn the printer: floor down, no supports\nAnother board needs only another tray: the base stays the same`
+  }),
+  breadboard: (b) => ({
+    safety: b.free_holes[1] ? COMPONENT_DB.breadboard.safety
+      : 'This ESP32-S3 board is wide. Only the side with 3V3 has free holes. On the other side, three flat jumpers under it bring GND out past its ends.'
+  })
+};
 const PIEZO_ON_PATH_C = `Contact microphone on the lower rear glass (taped by its flat brass side). On Path C the ESP32-S3 reads it on GPIO ${rig.piezo_adc.adc_gpio}, through the bias and clamp circuit.`;
 
 // --- The full window: wiring with pin names, and the parts it joins ---

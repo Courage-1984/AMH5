@@ -12,18 +12,23 @@ from amh5 import config
 from amh5.config import PHONE, PROJECT_ROOT
 from amh5.geometry import BODY, smooth
 from amh5.schematics import (
+    AUDIO_SPEC_PATH,
     FILES,
     SPEC_PATH,
     _tolerance,
+    audio_box_files,
+    audio_box_table,
     reference_files,
     spec_table,
     tolerance_mm,
 )
 
+REFERENCE = reference_files() | audio_box_files()
 
-@pytest.mark.parametrize("name", sorted(reference_files()))
+
+@pytest.mark.parametrize("name", sorted(REFERENCE))
 def test_every_label_is_on_the_sheet(name: str) -> None:
-    text = reference_files()[name]
+    text = REFERENCE[name]
     root = ET.fromstring(text)
     wide, high = float(root.get("width")), float(root.get("height"))
     for label in root.iter("{http://www.w3.org/2000/svg}text"):
@@ -31,10 +36,10 @@ def test_every_label_is_on_the_sheet(name: str) -> None:
         assert 0 < float(label.get("y")) < high, label.text
 
 
-@pytest.mark.parametrize("name", sorted(reference_files()))
+@pytest.mark.parametrize("name", sorted(REFERENCE))
 def test_drawing_works_as_a_plain_image(name: str) -> None:
     """GitHub shows these inside <img>: no page styles, and some viewers skip the root's font."""
-    text = reference_files()[name]
+    text = REFERENCE[name]
     root = ET.fromstring(text)
     assert all(root.get(k) for k in ("width", "height", "viewBox"))
     assert not re.search(r"foreignObject|<style|var\(|class=", text)
@@ -138,3 +143,31 @@ def test_no_pdf_is_ever_committed() -> None:
         ["git", "ls-files"], cwd=PROJECT_ROOT, capture_output=True, text=True, check=True
     ).stdout.splitlines()
     assert [f for f in files if f.lower().endswith(".pdf")] == []
+
+
+def test_the_audio_box_page_is_up_to_date() -> None:
+    text = audio_box_table()
+    assert AUDIO_SPEC_PATH.read_text(encoding="utf-8") == text
+    for name in audio_box_files():
+        assert f"(../schematics/{name})" in text
+
+
+@pytest.mark.parametrize("key", sorted(config.AUDIO_BOXES))
+def test_everything_on_an_audio_box_lies_on_its_face(key: str) -> None:
+    box = config.AUDIO_BOXES[key]
+    assert config.PARTS[key].size_mm == box.size_mm
+    wide, deep, high = box.size_mm
+    assert box.foot_high_mm >= 0
+    for face, items in box.faces.items():
+        across = box.body_deep_mm if face == "left" else wide
+        down = box.body_deep_mm if face == "top" else box.body_high_mm
+        assert len({i.name for i in items}) == len(items)
+        for item in items:
+            w, h = item.size_mm
+            assert item.kind in config.PANEL_OUT_MM
+            assert w / 2 <= item.x_mm <= across - w / 2, item.name
+            assert h / 2 <= item.y_mm <= down - h / 2, item.name
+    sockets = [i.x_mm for i in box.faces["front"] if i.kind == "combo"]
+    sockets = sockets or [i.x_mm for i in box.faces["rear"] if i.kind == "rca"]
+    plug = config.AUDIO_PLUGS["rca" if key == "uca222" else "jack"]
+    assert all(b - a > plug.diameter_mm for a, b in zip(sockets, sockets[1:], strict=False))

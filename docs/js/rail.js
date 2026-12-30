@@ -1,6 +1,5 @@
 // The left side of the screen: what the wire colours mean, the steps of the build guide, or the prints to tick off. One at a time.
 import { rig } from './data.js';
-import { printKeys } from './guide.js';
 import { state } from './state.js';
 
 // Ticks are kept in this browser only. Where it does not allow that, they last for this visit.
@@ -26,16 +25,16 @@ const row = (mark, name) => { const button = make('button', ''); button.append(m
 export const onRail = { signal: () => {}, step: () => {}, print: () => {} };
 const signalButtons = Object.entries(SIGNALS).map(([path, [name, meaning]]) => {
   const button = row(make('i', `dot path-${path.toLowerCase()}`), name);
-  button.dataset.signal = path; button.title = meaning; button.setAttribute('aria-label', name);
+  button.dataset.signal = path; button.dataset.tip = `${name}: ${meaning}`; button.setAttribute('aria-label', name);
   button.addEventListener('click', () => onRail.signal(path));
   return button;
 });
 $('rail-signals').append(make('p', 'caption', 'Signals'), ...signalButtons);
 
 let stepButtons = [];
-// *steps* are the guide's, *at* is the open one or -1, and *printing* says whether the Prints panel is open.
-export function drawRail(steps, at, printing) {
-  const show = at >= 0 ? 'rail-steps' : printing ? 'rail-prints' : 'rail-signals';
+// *steps* are the guide's, *at* is the open one or -1, and *prints* are those of the open Prints panel, or null.
+export function drawRail(steps, at, prints) {
+  const show = at >= 0 ? 'rail-steps' : prints ? 'rail-prints' : 'rail-signals';
   ['rail-signals', 'rail-steps', 'rail-prints'].forEach((id) => { $(id).hidden = id !== show; });
   signalButtons.forEach((b) => b.setAttribute('aria-pressed', String(state.paths[b.dataset.signal])));
   if (show === 'rail-steps') {
@@ -51,12 +50,12 @@ export function drawRail(steps, at, printing) {
     stepButtons.forEach((button, i) => {
       const done = stepsDone.has(steps[i].title);
       button.classList.toggle('done', done);
-      button.title = `${steps[i].title}${done ? ', checked' : ''}`;
+      button.dataset.tip = `${steps[i].title}${done ? ', checked' : ''}`;
       if (i === at) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
     });
     stepButtons[at].scrollIntoView({ block: 'nearest' });
   }
-  if (show === 'rail-prints') drawPrints(printKeys(state));
+  if (show === 'rail-prints') drawPrints(prints);
 }
 let listed = '';
 function drawPrints(keys) {
@@ -65,9 +64,9 @@ function drawPrints(keys) {
     $('rail-prints').replaceChildren(make('p', 'caption'), ...keys.map((key, i) => {
       const { name, quantity } = rig.prints[key], line = make('div', 'print'), tick = make('input', ''), button = row(make('i', 'number', String(i + 1)), quantity > 1 ? `${name} ×${quantity}` : name);
       tick.type = 'checkbox'; tick.checked = printsDone.has(key);
-      tick.setAttribute('aria-label', `${name} is printed`); tick.dataset.printed = key;
+      tick.setAttribute('aria-label', `${name} is printed`); tick.dataset.printed = key; tick.dataset.tip = 'Tick it once it is printed';
       tick.addEventListener('change', () => { printsDone.put(key, tick.checked); count(keys); });
-      button.dataset.print = key; button.title = `Show the ${name.toLowerCase()} alone`;
+      button.dataset.print = key; button.dataset.tip = `Show the ${name.toLowerCase()} alone`;
       button.addEventListener('click', () => onRail.print(key));
       line.append(tick, button);
       return line;

@@ -1,10 +1,10 @@
-// Desk, breadboard, ESP32-S3, Path C parts, sound card and laptop, in millimetres.
+// Desk, breadboard, ESP32-S3 boards, Path C parts, sound card and laptop, in millimetres.
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { world } from './units.js';
-import { BOARD_TOP, add, axial, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor, rounded } from './parts.js';
+import { BOARD_TOP, add, axial, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor, rounded, xhPair } from './parts.js';
 import { createDeskGridTexture, laptopScreenTex } from './textures.js';
-import { addAnchor, registerComp } from './registry.js';
+import { addAnchor, registerComp, showOnly } from './registry.js';
 
 const PITCH = rig.breadboard_pitch_mm;
 
@@ -36,59 +36,103 @@ for (let row = 0; row < 63; row += 5) label(breadboard, String(row + 1), 3.4, 1.
 [...'abcdefghij'].forEach((letter, i) => label(breadboard, letter, 2, 2, columnX[i], bbHeight + 0.15, rowZ(0) - 2.6, '#45475a'));
 registerComp(breadboard, 'breadboard');
 
-// --- ESP32-S3 board: both 22-pin headers labelled; antenna −Z, USB sockets +Z ---
-const [espLength, espWidth, espThick] = rig.parts.esp32.size_mm;
+// --- ESP32-S3 boards, one model for each in config.py; the chosen one is shown. Antenna −Z, USB sockets +Z, header J1 on −X. ---
+const { can_mm: [canLong, canWide], can_from_lower_edge_mm: canFrom, size_mm: [moduleLong, moduleWide, moduleHigh], pcb_mm: modulePcb, antenna_mm: antennaLong } = rig.wroom;
+const PINS = 22, gold = metal(0xd4af37);
 export const esp = group(world);
-export const espPcb = box(esp, espWidth, espThick, espLength, mat(0x15161e, 0.45), 0, 0, 0);
-const top = espThick / 2;
-box(esp, 18, 0.8, 25.5, mat(0x20222e, 0.5), 0, top + 0.4, -espLength / 2 + 12.75);          // WROOM module
-box(esp, 16, 2.4, 17, metal(0xbac2de), 0, top + 2.0, -espLength / 2 + 15.5);                // RF shield
-label(esp, 'ESP32-S3-N16R8', 15, 3, 0, top + 3.25, -espLength / 2 + 15.5, '#1e1e2e');
-const usbX = 6.5;
-[[usbX, 'USB'], [-usbX, 'UART']].forEach(([x, name]) => {
-  registerComp(rounded(esp, 8.9, 3.2, 7.3, 1.2, metal(0x9399b2), x, top + 1.6, espLength / 2 - 2.6), name === 'USB' ? 'esp32_usb' : 'esp32_uart');
-  label(esp, name, 7, 2.2, x, top + 0.15, espLength / 2 - 8);
-});
-[[-6, 'BOOT'], [6, 'RST']].forEach(([x, name]) => {
-  box(esp, 3.5, 1.6, 4, metal(0xc0c5ce), x, top + 0.8, 16);
-  label(esp, name, 4.5, 1.6, x, top + 0.15, 12.8);
-});
-box(esp, 3, 1, 3, mat(0xa6e3a1, 0.4, 0, { emissive: 0xa6e3a1, emissiveIntensity: 1.4 }), 0, top + 0.5, 6);
-
-// Header strips and pins under the board.
-[-11.43, 11.43].forEach((x) => {
-  box(esp, 2.5, 2.5, 22 * PITCH, mat(0x11111b, 0.6), x, -top - 1.25, 2);
-  for (let i = 0; i < 22; i++) box(esp, 0.6, 6, 0.6, metal(0xd4af37), x, -top - 5.5, -24.67 + i * PITCH);
-});
-
-// Header pin n (1 is nearest the antenna) sits at these local X/Z.
-const headerLocal = (header, n) => [header === 'J1' ? -11.43 : 11.43, -24.67 + (n - 1) * PITCH];
+export let espPcb = null;   // the chosen board's own plate
 const hazards = Object.keys(netlist.hazard_pins);
-export let hazardMarker = null;
-Object.entries(netlist.esp32_headers).forEach(([header, names]) => names.forEach((name, i) => {
-  const [x, z] = headerLocal(header, i + 1);
-  const danger = hazards.includes(`esp32.${header}-${i + 1}`);
-  const pad = cylinder(esp, 0.8, 0.5, danger ? mat(0xf38ba8, 0.4, 0, { emissive: 0xf38ba8, emissiveIntensity: 0.9 }) : metal(0xd4af37), x, top + 0.1, z, 10);
-  if (danger) pad.scale.set(1.6, 7, 1.6);   // an insulating cap, so that no wire can touch it
-  label(esp, name, 3.4, 1.7, x * 0.73, top + 0.12, z, danger ? '#f38ba8' : '#e6e9ef');
-  if (danger) hazardMarker = pad;
-}));
+// A header pin's place on its board: x and z from the middle. Pin 1 is nearest the antenna.
+const headerLocal = (b, header, n) => [(header === 'J1' ? -1 : 1) * b.row_spacing_mm / 2, b.size_mm[0] / 2 - b.last_pin_mm - (PINS - n) * PITCH];
+function boardPlate(parent, [long, wide, thick], corner, holes) {
+  const shape = new THREE.Shape(), [x, z] = [wide / 2, long / 2], r = Math.max(corner, 0.01);
+  [[x - r, z - r, 0], [r - x, z - r, 1], [r - x, r - z, 2], [x - r, r - z, 3]].forEach(([cx, cz, turn]) => shape.absarc(cx, cz, r, turn * Math.PI / 2, (turn + 1) * Math.PI / 2, false));
+  if (holes) [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => shape.holes.push(new THREE.Path().absarc(sx * (x - holes[1]), sz * (z - holes[1]), holes[0] / 2, 0, Math.PI * 2, true))));
+  return add(parent, new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false, curveSegments: 6 }).rotateX(Math.PI / 2).translate(0, thick / 2, 0), mat(0x15161e, 0.7, 0.05, { envMapIntensity: 0.4 }));
+}
+function buildBoard(b) {
+  const on = group(esp), [long, wide, thick] = b.size_mm, top = thick / 2, fromUsb = (y) => long / 2 - y;
+  const pcb = boardPlate(on, b.size_mm, b.corner_mm, b.holes_mm);
+  // The module. Its antenna end sticks out past the board, or lies level with it.
+  const far = -long / 2 - b.antenna_overhang_mm;
+  box(on, moduleWide, modulePcb, moduleLong, mat(0x20222e, 0.5), 0, top + modulePcb / 2, far + moduleLong / 2);
+  box(on, canWide, moduleHigh - modulePcb, canLong, metal(0xbac2de), 0, top + (moduleHigh + modulePcb) / 2, far + moduleLong - canFrom - canLong / 2);
+  label(on, 'ESP32-S3-WROOM-1', 14, 2, 0, top + moduleHigh + 0.05, far + moduleLong - canFrom - canLong / 2 - 3, '#1e1e2e');
+  label(on, 'N16R8', 6, 2, 0, top + moduleHigh + 0.05, far + moduleLong - canFrom - canLong / 2 + 1, '#1e1e2e');
+  for (let i = 0; i < 6; i++) box(on, 0.5, 0.1, antennaLong - 2, gold, -5 + 2 * i, top + modulePcb + 0.05, far + antennaLong / 2);
+  for (let i = 0; i < 5; i++) box(on, 2.5, 0.1, 0.5, gold, -4 + 2 * i, top + modulePcb + 0.05, far + (i % 2 ? 1.25 : antennaLong - 1.25));
+  // Sockets, buttons, light and regulator, where the maker puts them.
+  const [socketWide, socketLong, socketHigh] = b.socket_mm, mouth = long / 2 + b.socket_lip_mm;
+  b.sockets.forEach(({ label: name, x_mm: x, native }) => {
+    const socket = group(on, x, top + socketHigh / 2, mouth - socketLong / 2), flat = b.connector === 'USB-C';
+    rounded(socket, socketWide, socketHigh, socketLong, flat ? socketHigh / 2 - 0.05 : 0.5, metal(0x9399b2), 0, 0, 0);
+    rounded(socket, socketWide - 0.8, socketHigh - 0.8, 0.3, 0.1, mat(0x11111b, 0.8), 0, 0, socketLong / 2);
+    registerComp(socket, native ? 'esp32_usb' : 'esp32_uart');
+    label(on, name, 6, 2, x, top + 0.12, mouth - socketLong - 1.4);
+  });
+  b.buttons.forEach(({ name, x_mm: x, y_mm: y, size_mm: [w, d] }) => {
+    box(on, w, 1.5, d, metal(0xc0c5ce), x, top + 0.75, fromUsb(y));
+    cylinder(on, 0.8, 0.6, mat(0x11111b), x, top + 1.7, fromUsb(y), 16);
+    label(on, name, 4.4, 1.5, x, top + 0.12, fromUsb(y) - d / 2 - 1);
+  });
+  const { light, regulator } = b;
+  box(on, light.size_mm[0], 1, light.size_mm[1], mat(0xa6e3a1, 0.4, 0, { emissive: 0xa6e3a1, emissiveIntensity: 1.4 }), light.x_mm, top + 0.5, fromUsb(light.y_mm));
+  box(on, ...[regulator.size_mm[0], 1.7, regulator.size_mm[1]], mat(0x1b1b22, 0.5), regulator.x_mm, top + 0.85, fromUsb(regulator.y_mm));
+  // Header strips with their pins under the board, and the name of every pin beside it.
+  const middle = (headerLocal(b, 'J1', 1)[1] + headerLocal(b, 'J1', PINS)[1]) / 2;
+  Object.entries(netlist.esp32_headers).forEach(([header, names]) => {
+    box(on, 2.5, 2.5, PINS * PITCH, mat(0x11111b, 0.6), headerLocal(b, header, 1)[0], -top - 1.25, middle);
+    names.forEach((name, i) => {
+      const [x, z] = headerLocal(b, header, i + 1), danger = hazards.includes(`esp32.${header}-${i + 1}`);
+      box(on, 0.6, 6, 0.6, gold, x, -top - 5.5, z);
+      const pad = cylinder(on, 0.8, 0.5, danger ? mat(0xf38ba8, 0.4, 0, { emissive: 0xf38ba8, emissiveIntensity: 0.9 }) : gold, x, top + 0.1, z, 10);
+      if (danger) { pad.scale.set(1.6, 7, 1.6); registerComp(pad, 'esp32_5v'); }   // an insulating cap, so that no wire can touch it
+      label(on, name, 2.4, 1.5, x - Math.sign(x) * 2, top + 0.12, z, danger ? '#f38ba8' : '#e6e9ef');
+    });
+  });
+  // The body of the cable's plug.
+  const [plugWide, plugLong, plugHigh] = rig.esp32_tray.plug_mm, usb = b.sockets.find((s) => s.native);
+  registerComp(rounded(on, plugWide, plugHigh, plugLong, 1.4, mat(0x313244, 0.6), usb.x_mm, top + socketHigh / 2, mouth + plugLong / 2), 'usb_cable');
+  registerComp(on, 'esp32');
+  return { on, pcb, usbAt: [usb.x_mm, top + socketHigh / 2, mouth + plugLong] };
+}
+const models = Object.fromEntries(Object.entries(rig.esp32_boards).map(([name, b]) => [name, buildBoard(b)]));
 // Wire anchors for the header pins that the netlist uses.
 const usedHeaderPins = [...new Set(netlist.nets.flatMap((n) => n.ends).filter((e) => /^esp32\.J/.test(e)))];
 const headerAnchors = usedHeaderPins.map((end) => [end.split('.')[1].split('-'), pin(end, esp, 0, 0, 0)]);
-// On a breadboard a wire plugs into the free column beside the pin; in the cradle it is soldered on.
-export function seatEspPins(onBreadboard) {
-  headerAnchors.forEach(([[header, n], anchor]) => {
-    const [x, z] = headerLocal(header, Number(n));
-    anchor.position.set(onBreadboard ? Math.sign(x) * 13.97 : x, onBreadboard ? bbHeight - esp.position.y : top + 0.4, z);
-  });
+const usbAnchor = pin('esp32.USB', esp, 0, 0, 0), fiveVolt = group(esp), boardAnchor = group(esp);
+addAnchor('esp32', boardAnchor);
+addAnchor('esp32_5v', fiveVolt);
+// On the breadboard pin 1 lands in row 53. J1, which has most of the wires, always has a free column outside it. A board with
+// rows 25.40 apart covers both columns on the other side but one: there flat jumpers, laid before the board goes in, bring the three
+// used ground pins out from under it. *row* is how many rows past the pin its wire then goes in.
+const BESIDE = 13.97, JUMPED = { 21: 4, 22: 2, 1: -2 };
+export const espJumpers = group(breadboard);
+export function boardPlace(name) {
+  const b = rig.esp32_boards[name], half = b.row_spacing_mm / 2;
+  return { x: b.free_holes[1] ? 0 : BESIDE - PITCH - half, z: rowZ(53) + headerLocal(b, 'J1', 1)[1] };
 }
-pin('esp32.USB', esp, usbX, top + 1.6, espLength / 2 + 8);
-registerComp(rounded(esp, 8.4, 4.4, 8, 1.4, mat(0x313244, 0.6), usbX, top + 1.6, espLength / 2 + 4.5), 'usb_cable');   // plug overmould
-registerComp(hazardMarker, 'esp32_5v');
-registerComp(esp, 'esp32');
-addAnchor('esp32', espPcb, 0, 4, -8);
-addAnchor('esp32_5v', hazardMarker);
+Object.entries(JUMPED).forEach(([n, rows], i) => {
+  const from = rowZ(53 - (Number(n) - 1)), to = from - rows * PITCH, x = columnX[i === 1 ? 2 : 1];   // two columns, so that none crosses another
+  box(espJumpers, 0.7, 0.7, Math.abs(to - from) + 0.7, mat(0x181825, 0.5), x, bbHeight + 0.6, (from + to) / 2);
+});
+registerComp(espJumpers, 'breadboard');
+// Puts the chosen board in the scene, and its wire ends where they belong: on the pins in the cradle, in the free holes on the breadboard.
+export function seatEspBoard(name, onBreadboard) {
+  const b = rig.esp32_boards[name], top = b.size_mm[2] / 2;
+  showOnly(esp, Object.fromEntries(Object.entries(models).map(([key, m]) => [key, m.on])), name);
+  espPcb = models[name].pcb;
+  usbAnchor.position.set(...models[name].usbAt);
+  headerAnchors.forEach(([[header, number], anchor]) => {
+    const n = Number(number), [x, z] = headerLocal(b, header, n), jumped = header === 'J3' && !b.free_holes[1];
+    if (!onBreadboard) anchor.position.set(x, top + 0.4, z);
+    else anchor.position.set(jumped ? x : x + Math.sign(x) * (b.free_holes[1] ? BESIDE - b.row_spacing_mm / 2 : PITCH), bbHeight - esp.position.y, z + (jumped ? JUMPED[n] * PITCH : 0));
+  });
+  const [x5, z5] = headerLocal(b, 'J1', 21);
+  fiveVolt.position.set(x5, top + 2, z5);
+  boardAnchor.position.set(0, top + 3, -8);
+  espJumpers.visible = onBreadboard && !b.free_holes[1];
+}
 
 // --- Path C board, the alternative to Path B. Its socket for the piezo's plug faces the phone. ---
 export const pathCBoard = group(world);
@@ -106,12 +150,10 @@ registerComp(axial(cParts, -3.81, 6.35, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e
   ['d1.cathode', -3.81, 5.08], ['d1.anode', 6.35, 5.08], ['d2.anode', -3.81, 10.16], ['d2.cathode', 6.35, 10.16]]
   .forEach(([name, x, z]) => leg(name, pathCBoard, x, z));
 // The same 2-way plug as on the hub: it moves here.
-const [pcWide, , pcHigh] = rig.parts.sensor_connector.size_mm, pcSocket = group(pathCBoard, 12.7, BOARD_TOP, 0);
+const [pcWide, pcLong, pcHigh] = rig.parts.sensor_connector.size_mm, pcSocket = group(pathCBoard, 12.7, BOARD_TOP, 0);
 export const pathCPlug = group(pathCBoard, 12.7, BOARD_TOP, 0);
 const twoWide = pcWide - 2.5 * 4;
-box(pcSocket, 9, pcHigh, twoWide, mat(0xe6e9ef, 0.5), 3, pcHigh / 2, 0);
-box(pathCPlug, 6.5, pcHigh - 1.4, twoWide - 1.4, mat(0xbac2de, 0.5), 9.6, pcHigh / 2, 0);
-box(pathCPlug, 4, 0.9, twoWide * 0.4, mat(0xf9e2af, 0.5), 10, pcHigh - 0.3, 0);   // the key
+xhPair(pcSocket, pathCPlug, twoWide, pcLong, pcHigh);
 leg('hub_c.1', pathCBoard, 12.7, -1.25); leg('hub_c.2', pathCBoard, 12.7, 1.25);
 registerComp(pcSocket, 'pathc_plug');
 registerComp(pathCPlug, 'sensor_connector');
@@ -154,6 +196,8 @@ const audioPort = pin('laptop.USB_2', laptop, -160, 8, 20);
 const thirdPort = pin('laptop.USB_3', laptop, -160, 8, -5);
 export function setAudioPortSide(side) {
   audioPort.position.x = thirdPort.position.x = side * 160;
+  // On the left side the sound card's cable lies outside the UCA222's, so there it takes the further port.
+  [audioPort.position.z, thirdPort.position.z] = side < 0 ? [-5, 20] : [20, -5];
 }
 registerComp(laptop, 'laptop');
 addAnchor('laptop', lidBack);

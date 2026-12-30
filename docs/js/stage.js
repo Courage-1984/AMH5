@@ -28,7 +28,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
 controls.minDistance = 2;
-controls.maxDistance = 75;
+controls.maxDistance = 130;   // the widest build on a narrow phone screen
 
 // A plain room with soft light panels, for metal and glass to reflect. Drawn here, so there is no image to load.
 const room = new THREE.Scene();

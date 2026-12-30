@@ -10,7 +10,7 @@ All values use metric units and UK-English spelling, matching ``CLAUDE.md``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -256,12 +256,15 @@ class PiezoAdcSpec:
     A 1 MΩ / 1 MΩ divider sets a 1.65 V midpoint bias (~16–19 Hz high-pass cutoff
     depending on the disc — NOT 100 kΩ). The divider also discharges the piezo:
     a further 1 MΩ load across it would pull the bias to 1.10 V. It is followed by a 10 kΩ
-    series resistor and dual Schottky clamping diodes (1N5819 / BAT54S) to 3V3 and
-    GND, feeding ADC1 on GPIO 4.
+    series resistor and dual Schottky clamping diodes (BAT54S) to 3V3 and GND,
+    feeding ADC1 on GPIO 4.
 
     The bias source is 500 kΩ, so every 1 µA of diode leakage imbalance moves the
-    midpoint by 0.5 V. Measure it (``hardware/BENCH_CHECKS.md``) before settling on a
-    part; the BAV199 is the low-leakage alternative.
+    midpoint by 0.5 V. The 1N5819 as drawn typically leaks 1.6 to 35 µA near 2 V, the
+    BAT54S about 0.03 µA; the BAV199 is the low-leakage alternative. Measure it before
+    settling on a part. The bias has two more problems, both open: it lies in the band that
+    Espressif forbids on an ADC pin at start-up, and it puts steady DC on the piezo. The
+    options are in ``hardware/BENCH_CHECKS.md``.
     """
 
     adc_gpio: int = 4
@@ -269,7 +272,7 @@ class PiezoAdcSpec:
     bias_voltage: float = 1.65
     highpass_cutoff_hz: float = 19.0
     series_resistor_ohms: float = 10_000.0
-    clamp_diodes: tuple[str, ...] = ("1N5819", "BAT54S")
+    clamp_diodes: tuple[str, ...] = ("BAT54S", "1N5819")  # in order of preference
     low_leakage_diode: str = "BAV199"
     clamp_rails: tuple[str, ...] = ("3V3", "GND")
 
@@ -320,11 +323,15 @@ class HubSpec:
 
     #: Resettable fuse in the sensor's 3.3 V. Bourns MF-R005 datasheet: 50 mA hold, 100 mA
     #: trip, 7.3 Ω at least when new, 22 Ω at most after a trip. The ADXL345 draws 0.14 mA.
+    #: It is slow. Bourns promises 5 s at 500 mA, and nothing at 100 mA.
     fuse_model: str = "Bourns MF-R005 or equal"
     fuse_hold_ma: float = 50.0
     fuse_trip_ma: float = 100.0
     fuse_min_ohms: float = 7.3
+    fuse_new_max_ohms: float = 11.1
     fuse_max_ohms: float = 22.0
+    #: How long a dead short takes to trip it, read off Bourns's typical curve.
+    fuse_short_trip_s: tuple[float, float] = (2.0, 8.0)
     #: In series with SCK, MOSI, MISO and CS. Limits a wiring mistake to 15 mA, and is small
     #: enough for a 5 MHz clock.
     signal_series_ohms: float = 220.0
@@ -332,6 +339,11 @@ class HubSpec:
     #: Two in opposite directions across the piezo: a knock can make 20–50 V.
     piezo_clamp_diode: str = "1N4148"
     board_mm: tuple[float, float] = (47.0, 35.0)  # as a 170-point breadboard: 17 rows
+
+    @property
+    def fuse_short_a(self) -> tuple[float, float]:
+        """Current through a new fuse when the sensor's 3.3 V is shorted to ground."""
+        return 3.3 / self.fuse_new_max_ohms, 3.3 / self.fuse_min_ohms
 
     @property
     def signal_fault_ma(self) -> float:
@@ -377,8 +389,11 @@ class AudioSetup:
     inst_max_vrms: float | None = None
     #: The sync pulse is mixed into the phone's input, for want of a third one.
     sync_on_phone_input: bool = False
-    #: What the maker's own page does not state.
+    #: What the maker does not state.
     unconfirmed: tuple[str, ...] = ()
+    #: One contact of a line input to ground. The UCA222's is Behringer's. The UMC202HD's was worked
+    #: out from the input circuit of a sister model, the UMC204HD, and is unconfirmed for this box.
+    line_input_ohms: float | None = None
 
     @property
     def piezo_hears_haptics(self) -> bool:
@@ -459,6 +474,7 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         piezo_input_ohms=PiezoAudioSpec.sound_card_input_ohms,  # its own sound card
         one_clock=False,
         line_max_vrms=1.26,  # 2 dBV
+        line_input_ohms=27_000.0,
         price_zar=(700, 899),
     ),
     # Limits: https://www.behringer.com/en/products/0805-AAR?tab=specifications, 29/12/2026.
@@ -476,7 +492,8 @@ AUDIO_SETUPS: dict[AudioSetupName, AudioSetup] = {
         price_zar=(1_960, 2_485),
         inst_max_vrms=dbu_vrms(-3),
         sync_on_phone_input=True,
-        unconfirmed=("size", "line input impedance", "where 48 V reaches"),
+        unconfirmed=("line input impedance", "where 48 V reaches"),
+        line_input_ohms=21_000.0,
     ),
 }
 
@@ -779,6 +796,555 @@ SIDE_WALL_KEEPOUT_Y_MM: tuple[float, float] = (103.09 - 12.55, 103.09 + 12.55)
 SIDE_WALL_KEEPOUT_WIDTH_MM: float = 5.26
 
 
+class Basis(StrEnum):
+    """Where a figure of a part comes from."""
+
+    OFFICIAL = "official"  # printed or drawn by the maker
+    SISTER = "official, sister board"  # the maker's file of a board with the same outline
+    #: Scaled from a maker's drawing that carries no dimensions: about ±1 mm.
+    READ_OFF = "read off"
+    ASSUMED = "assumed"
+
+
+@dataclass(frozen=True)
+class PanelItem:
+    """A socket, knob, button, light, screw or foot on one face of an audio box.
+
+    On the front and the rear, *x* runs from the left edge of the face you look at and *y* down
+    from the top of the body, without the feet. The UCA222's own faces are explained at
+    :data:`AUDIO_BOXES`.
+    """
+
+    name: str
+    kind: str  # one of PANEL_OUT_MM
+    label: str
+    x_mm: float
+    y_mm: float
+    wide_mm: float
+    high_mm: float | None = None  # None: round
+    #: For a place that is partly a guess, such as the height of the UCA222's sockets.
+    basis: Basis = Basis.READ_OFF
+
+    @property
+    def size_mm(self) -> tuple[float, float]:
+        """Width and height; both are the diameter of a round item."""
+        return self.wide_mm, self.high_mm or self.wide_mm
+
+
+#: How far each kind of item stands out from its face. No drawing shows the boxes from the side,
+#: so all are assumed, apart from the UCA222's RCA sockets and its cable (read off).
+PANEL_OUT_MM: dict[str, float] = {
+    "combo": 2.0,
+    "jack": 2.0,
+    "rca": 8.7,
+    "xlr": 1.5,
+    "din": 1.0,
+    "dc": 0.6,
+    "usb_b": 0.6,
+    "minijack": 0.6,
+    "optical": 0.6,
+    "knob": 11.0,
+    "wheel": 1.0,
+    "button": 2.5,
+    "slide": 1.2,
+    "light": 0.4,
+    "lock": 0.1,
+    "screw": 0.8,
+    "cable": 7.0,
+}
+
+
+@dataclass(frozen=True)
+class AudioBoxSpec:
+    """An audio box as a whole, and everything on its faces.
+
+    Sizes and mass are Behringer's own. The rest is read off its drawings, which show the front and
+    the rear (or the top) only: nothing is known of the box from the side.
+    """
+
+    name: str
+    size_mm: tuple[float, float, float]  # wide, deep, high, all included
+    mass_g: float
+    #: The body without its feet. The drawings give it, and the feet are what is left of the height.
+    body_high_mm: float
+    body_deep_mm: float  # without the UCA222's RCA sockets
+    corner_mm: float  # radius of the corners: of the front, or of the UCA222 seen from above
+    faces: dict[str, tuple[PanelItem, ...]]
+    foot_mm: tuple[float, float] = (0.0, 0.0)  # middle of the feet, from each side; none: 0
+    foot_wide_mm: float = 10.4
+    foot_basis: Basis = Basis.READ_OFF
+    rim_mm: float = 0.0  # the light edge around the front
+    #: Printed lines on a face: x, and from y to y.
+    lines: dict[str, tuple[tuple[float, float, float], ...]] = field(default_factory=dict)
+
+    @property
+    def foot_high_mm(self) -> float:
+        """What the published height leaves for the feet."""
+        return round(self.size_mm[2] - self.body_high_mm, 2)
+
+    def item(self, face: str, name: str) -> PanelItem:
+        """One item by its name."""
+        return next(i for i in self.faces[face] if i.name == name)
+
+
+def _channels(
+    count: int, x0: float, step: float, line_y: float, pad: float, gain: tuple[float, float]
+) -> tuple[PanelItem, ...]:
+    """The LINE/INST and PAD buttons, the GAIN knob and the two lights of each input."""
+    big = count == 2
+    button = (7.4, 6.0) if big else (7.0, 5.6)
+    lights = (27.6, 34.0) if big else (27.1, 33.3)
+    out = []
+    for i in range(count):
+        n, x = i + 1, round(x0 + step * i, 1)
+        out += [
+            PanelItem(f"line_inst{n}", "button", "LINE / INST", x, line_y, *button),
+            PanelItem(f"pad{n}", "button", "PAD", round(x + pad, 1), line_y, *button),
+            PanelItem(
+                f"gain{n}",
+                "knob",
+                f"GAIN {n}",
+                round(x + gain[0], 1),
+                gain[1],
+                12.5 if big else 12.3,
+            ),
+            PanelItem(f"clip{n}", "light", "CLIP", round(x - 1.3, 1), lights[0], 2.0, 1.0),
+            PanelItem(f"signal{n}", "light", "SIG", round(x - 1.3, 1), lights[1], 2.0, 1.0),
+        ]
+    return tuple(out)
+
+
+#: The three audio boxes. Sizes and masses: Behringer's U-PHORIA Quick Start Guide of 09/11/2022,
+#: page 62, and its UCA222 user manual of 13/02/2024, page 77.
+#:
+#: The UCA222 lies flat, and its drawing shows it from above, with the RCA sockets at the back. Its
+#: ``rear`` and ``front`` are listed as that drawing shows them: *x* from the left edge **seen from
+#: above with the RCA sockets away from you**. On its ``left`` side *x* runs forward from the rear
+#: edge, and on its ``top`` *y* does. No drawing shows how high anything on its sides is: the middle
+#: of the case is assumed.
+AUDIO_BOXES: dict[str, AudioBoxSpec] = {
+    "umc202hd": AudioBoxSpec(
+        "Behringer UMC202HD",
+        size_mm=(170.0, 125.0, 46.45),
+        mass_g=500.0,
+        body_high_mm=44.5,
+        body_deep_mm=125.0,
+        corner_mm=8.2,
+        rim_mm=1.75,
+        foot_mm=(20.4, 20.6),
+        faces={
+            "front": (
+                PanelItem("input1", "combo", "INPUT 1", 23.5, 22.2, 23.4),
+                PanelItem("input2", "combo", "INPUT 2", 51.7, 22.2, 23.4),
+                *_channels(2, 73.5, 25.6, 15.2, 12.8, (10.2, 30.8)),
+                PanelItem("monitor", "button", "DIRECT MONITOR", 129.8, 15.2, 7.4, 6.0),
+                PanelItem("output", "knob", "OUTPUT", 129.8, 30.8, 12.5),
+                PanelItem("power", "light", "POWER", 141.4, 27.6, 2.0, 1.0),
+                PanelItem("phantom_light", "light", "+48 V", 141.4, 34.0, 2.0, 1.0),
+                PanelItem("phones_knob", "knob", "PHONES", 152.9, 13.6, 12.5),
+                PanelItem("phones", "jack", "", 152.9, 30.8, 11.2),
+            ),
+            "rear": (
+                PanelItem("usb", "usb_b", "USB", 33.7, 31.9, 11.5, 10.2),
+                PanelItem("phantom", "slide", "+48 V", 94.0, 30.2, 9.8, 4.0),
+                PanelItem("lock", "lock", "", 94.0, 16.2, 7.4, 3.3),
+                PanelItem("output2", "jack", "2 (R)", 128.0, 30.7, 10.2),
+                PanelItem("output1", "jack", "1 (L)", 146.0, 30.7, 10.2),
+                PanelItem("screw1", "screw", "", 5.0, 24.5, 5.7),
+                PanelItem("screw2", "screw", "", 85.0, 5.3, 5.7),
+                PanelItem("screw3", "screw", "", 165.0, 24.5, 5.7),
+            ),
+        },
+        lines={
+            "front": tuple((x, 3.0, 41.4) for x in (67.1, 92.7, 118.3)),
+            "rear": ((82.1, 17.0, 37.6), (105.8, 17.0, 37.6)),
+        },
+    ),
+    "umc404hd": AudioBoxSpec(
+        "Behringer UMC404HD",
+        size_mm=(292.0, 130.0, 45.81),
+        mass_g=1200.0,
+        body_high_mm=43.9,
+        body_deep_mm=130.0,
+        corner_mm=8.2,
+        rim_mm=1.9,
+        foot_mm=(20.4, 20.6),
+        foot_basis=Basis.ASSUMED,  # its drawing leaves the feet out
+        faces={
+            "front": (
+                *(
+                    PanelItem(f"input{n}", "combo", f"INPUT {n}", x, 22.0, 23.4)
+                    for n, x in enumerate((23.5, 51.5, 79.4, 107.4), start=1)
+                ),
+                *_channels(4, 130.3, 25.4, 14.6, 12.6, (10.2, 30.0)),
+                PanelItem("mono", "button", "STEREO / MONO", 231.9, 14.6, 7.0, 5.7),
+                PanelItem("midi_in_light", "light", "IN", 231.9, 27.1, 2.0, 1.0),
+                PanelItem("midi_out_light", "light", "OUT", 231.9, 33.3, 2.0, 1.0),
+                PanelItem("mix", "knob", "MIX", 245.8, 13.0, 12.3),
+                PanelItem("main_out", "knob", "MAIN OUT", 245.8, 30.0, 12.3),
+                PanelItem("monitor", "button", "MONITOR A / B", 260.9, 14.6, 7.0, 5.7),
+                PanelItem("power", "light", "POWER", 261.0, 27.1, 2.0, 1.0),
+                PanelItem("phantom_light", "light", "+48 V", 261.0, 33.3, 2.0, 1.0),
+                PanelItem("phones_knob", "knob", "PHONES", 275.0, 13.0, 12.3),
+                PanelItem("phones", "jack", "", 275.0, 30.8, 11.0),
+            ),
+            "rear": (
+                PanelItem("power_in", "dc", "DC IN", 15.3, 30.9, 8.0, 9.8),
+                PanelItem("usb", "usb_b", "USB", 33.2, 31.0, 11.1, 9.8),
+                PanelItem("midi_out", "din", "MIDI OUT", 56.1, 26.4, 15.9),
+                PanelItem("midi_in", "din", "MIDI IN", 77.1, 26.4, 15.9),
+                PanelItem("phantom", "slide", "+48 V", 101.3, 29.6, 9.7, 4.0),
+                PanelItem("lock", "lock", "", 100.0, 15.6, 7.2, 3.2),
+                PanelItem("play3", "jack", "3 / L", 120.4, 14.0, 10.2),
+                PanelItem("play4", "jack", "4 / R", 120.4, 30.1, 10.2),
+                PanelItem("play3_rca", "rca", "", 136.2, 14.4, 8.0),
+                PanelItem("play4_rca", "rca", "", 136.2, 29.9, 8.0),
+                PanelItem("play1_rca", "rca", "", 150.3, 14.4, 8.0),
+                PanelItem("play2_rca", "rca", "", 150.3, 29.9, 8.0),
+                PanelItem("play1", "jack", "1 / L", 166.1, 14.0, 10.2),
+                PanelItem("play2", "jack", "2 / R", 166.1, 30.1, 10.2),
+                PanelItem("main_l", "jack", "L", 183.1, 14.0, 10.2),
+                PanelItem("main_r", "jack", "R", 183.1, 30.1, 10.2),
+                PanelItem("main_r_xlr", "xlr", "MAIN R", 206.9, 23.5, 21.5),
+                PanelItem("main_l_xlr", "xlr", "MAIN L", 232.8, 23.5, 21.5),
+                PanelItem("insert3", "jack", "3", 254.8, 14.0, 10.2),
+                PanelItem("insert4", "jack", "4", 254.8, 30.1, 10.2),
+                PanelItem("insert1", "jack", "1", 272.9, 14.0, 10.2),
+                PanelItem("insert2", "jack", "2", 272.9, 30.1, 10.2),
+                PanelItem("screw1", "screw", "", 143.5, 22.1, 5.7),
+            ),
+        },
+        lines={
+            "front": tuple((x, 3.0, 40.8) for x in (123.8, 149.2, 174.6, 199.9, 225.6)),
+            "rear": tuple((x, 5.4, 38.8) for x in (111.7, 175.0, 247.9)),
+        },
+    ),
+    "uca222": AudioBoxSpec(
+        "Behringer UCA222",
+        size_mm=(88.0, 60.0, 22.0),
+        mass_g=100.0,
+        body_high_mm=22.0,
+        body_deep_mm=51.3,
+        corner_mm=5.0,
+        faces={
+            "rear": (
+                PanelItem("monitor", "slide", "MONITOR", 16.8, 11.0, 5.0, 2.4, Basis.ASSUMED),
+                PanelItem("input_l", "rca", "INPUT L", 34.0, 11.0, 8.2),
+                PanelItem("input_r", "rca", "INPUT R", 48.7, 11.0, 8.2),
+                PanelItem("output_l", "rca", "OUTPUT L", 61.9, 11.0, 8.2),
+                PanelItem("output_r", "rca", "OUTPUT R", 76.7, 11.0, 8.2),
+            ),
+            "front": (
+                PanelItem("optical", "optical", "OPTICAL", 34.1, 11.0, 9.5, 9.0, Basis.ASSUMED),
+                PanelItem("phones", "minijack", "PHONES", 49.4, 11.0, 6.0, None, Basis.ASSUMED),
+                PanelItem("volume", "wheel", "VOLUME", 69.4, 11.0, 16.0, 3.0, Basis.ASSUMED),
+            ),
+            "left": (PanelItem("usb", "cable", "USB", 34.8, 11.0, 4.2),),
+            "top": (PanelItem("power", "light", "USB", 25.1, 36.2, 3.0),),
+        },
+    ),
+}
+
+
+@dataclass(frozen=True)
+class AudioPlugSpec:
+    """The part of a plug that stays outside its socket, from one documented example."""
+
+    example: str
+    diameter_mm: float
+    outside_mm: float  # worked out from the maker's drawing: about ±1 mm
+
+
+AUDIO_PLUGS: dict[str, AudioPlugSpec] = {
+    "jack": AudioPlugSpec("Neutrik NP2X, 6.35 mm", 14.5, 60.0),
+    "rca": AudioPlugSpec("REAN NYS352, RCA", 11.3, 35.0),
+}
+
+
+# --------------------------------------------------------------------------- #
+# ESP32-S3 boards
+# --------------------------------------------------------------------------- #
+
+#: Headers of the ESP32-S3-DevKitC-1 v1.1, pin 1 first (Espressif user guide). With the antenna at
+#: the top, J1 is the left header. Every board below has this same order, by its maker's schematic.
+ESP32_HEADERS: dict[str, tuple[str, ...]] = {
+    "J1": tuple("3V3 3V3 RST 4 5 6 7 15 16 17 18 8 3 46 9 10 11 12 13 14 5V G".split()),
+    "J3": tuple("G TX RX 1 2 42 41 40 39 38 37 36 35 0 45 48 47 21 20 19 G G".split()),
+}
+HEADER_PITCH_MM: float = 2.54
+
+
+@dataclass(frozen=True)
+class WroomModule:
+    """The ESP32-S3-WROOM-1 module, the same on every board (Espressif's drawing)."""
+
+    size_mm: tuple[float, float, float] = (25.5, 18.0, 3.1)  # along, across, high
+    pcb_mm: float = 0.8
+    can_mm: tuple[float, float] = (17.6, 15.8)  # along, across
+    can_from_lower_edge_mm: float = 1.05
+    antenna_mm: float = 6.0  # the far end, over the full width
+    #: Espressif asks for this much free space round the antenna. It matters only with radio on,
+    #: and this rig sends everything over USB.
+    antenna_clear_mm: float = 15.0
+
+
+WROOM = WroomModule()
+
+
+@dataclass(frozen=True)
+class BoardItem:
+    """Something on a board, seen from above with the antenna at the top.
+
+    ``x_mm`` runs to the right from the centre line, ``y_mm`` up from the edge with the USB sockets.
+    """
+
+    name: str
+    x_mm: float
+    y_mm: float
+    size_mm: tuple[float, float]  # across, along
+
+
+@dataclass(frozen=True)
+class BoardSocket:
+    """A USB socket on the lower edge of a board."""
+
+    label: str  # as printed on the board
+    x_mm: float
+    #: True where the ESP32-S3's own USB arrives, on GPIO 19 and 20.
+    native: bool
+
+
+class Esp32BoardName(StrEnum):
+    """Names of the boards, also used in links."""
+
+    YD = "yd"
+    DEVKITC = "devkitc"
+    WAVESHARE = "waveshare"
+
+
+@dataclass(frozen=True)
+class Esp32Board:
+    """One ESP32-S3-N16R8 board. Every field is the maker's own printed figure, unless it is named
+    in ``read_off`` (taken from the geometry of the maker's drawing) or in ``assumed``."""
+
+    name: str
+    title: str  # on the page's button
+    maker: str
+    line: str  # one short line on why to choose it
+    size_mm: tuple[float, float, float]  # the PCB: along, across, thick
+    corner_mm: float
+    antenna_overhang_mm: float  # how far the module sticks out past the PCB
+    row_spacing_mm: float
+    first_pin_mm: float  # pin 1 to the antenna end of the PCB
+    last_pin_mm: float  # pin 22 to the USB end
+    connector: str  # "USB-C" or "Micro-B"
+    sockets: tuple[BoardSocket, ...]
+    socket_mm: tuple[float, float, float]  # across, along, high
+    socket_lip_mm: float  # how far the sockets stand out past the PCB
+    buttons: tuple[BoardItem, ...]
+    light: BoardItem
+    light_gpio: int
+    regulator: BoardItem
+    regulator_type: str
+    uart_chip: str
+    five_volt: str  # what the 5V pin does
+    five_volt_feeds: bool  # True: it carries 5 V whenever USB is plugged in
+    source: str
+    tray_mark: str  # marked on its tray, after the name of the print
+    holes_mm: tuple[float, float] | None = None  # diameter, centre to both edges
+    read_off: tuple[str, ...] = ()
+    assumed: tuple[str, ...] = ()
+
+    @property
+    def overall_mm(self) -> float:
+        """From the lip of the sockets to the tip of the antenna."""
+        return self.size_mm[0] + self.antenna_overhang_mm + self.socket_lip_mm
+
+    @property
+    def native(self) -> BoardSocket:
+        """The socket for the laptop's cable."""
+        return next(s for s in self.sockets if s.native)
+
+    def pin_at(self, end: str) -> tuple[float, float]:
+        """Place of a header pin such as ``J1-18``: x from the centre line, y from the USB end."""
+        header, number = end.split("-")
+        side = -1 if header == "J1" else 1
+        up = (len(ESP32_HEADERS[header]) - int(number)) * HEADER_PITCH_MM
+        return side * self.row_spacing_mm / 2, round(self.last_pin_mm + up, 2)
+
+    @property
+    def free_holes(self) -> tuple[bool, bool]:
+        """Whether a breadboard (27.94 between its outer columns) leaves a hole beside J1 and J3."""
+        both = self.row_spacing_mm + 2 * HEADER_PITCH_MM <= 27.95
+        return True, both
+
+
+ESP32_BOARDS: dict[Esp32BoardName, Esp32Board] = {
+    Esp32BoardName.YD: Esp32Board(
+        name="YD-ESP32-S3",
+        title="YD-ESP32-S3",
+        maker="VCC-GND Studio",
+        line="Two USB-C sockets",
+        size_mm=(57.15, 27.94, 1.6),
+        corner_mm=0.0,
+        antenna_overhang_mm=6.24,
+        row_spacing_mm=25.40,
+        first_pin_mm=1.91,
+        last_pin_mm=1.91,
+        connector="USB-C",
+        sockets=(BoardSocket("USB", -5.97, True), BoardSocket("COM", 5.97, False)),
+        socket_mm=(8.65, 8.1, 3.2),
+        socket_lip_mm=0.0,
+        buttons=(
+            BoardItem("RST", 5.16, 33.5, (4.0, 3.0)),
+            BoardItem("BOOT", 5.16, 28.2, (4.0, 3.0)),
+        ),
+        light=BoardItem("RGB", -5.16, 18.4, (5.0, 5.0)),
+        light_gpio=48,
+        regulator=BoardItem("3.3 V", -4.6, 28.6, (3.7, 6.7)),
+        regulator_type="CJ6107A33GW",
+        uart_chip="CH343P",
+        five_volt="Takes 5 V in only. Bridging the IN-OUT pads on the board lets 5 V out as well.",
+        five_volt_feeds=False,
+        source="https://github.com/vcc-gnd/YD-ESP32-S3",
+        tray_mark="YD",
+        read_off=("sockets", "socket_mm", "buttons", "light", "regulator"),
+        assumed=("thickness", "corner_mm", "socket height"),
+    ),
+    Esp32BoardName.DEVKITC: Esp32Board(
+        name="ESP32-S3-DevKitC-1",
+        title="DevKitC-1",
+        maker="Espressif",
+        line="Espressif's own, two Micro-B sockets",
+        size_mm=(62.74, 25.40, 1.6),
+        corner_mm=0.5,
+        antenna_overhang_mm=6.3,
+        row_spacing_mm=22.86,
+        first_pin_mm=1.4,
+        last_pin_mm=8.0,
+        connector="Micro-B",
+        sockets=(BoardSocket("UART", -6.7, False), BoardSocket("USB", 6.7, True)),
+        socket_mm=(7.4, 6.7, 2.8),
+        socket_lip_mm=0.9,
+        buttons=(
+            BoardItem("BOOT", -5.17, 13.96, (4.2, 3.25)),
+            BoardItem("RESET", 5.21, 13.96, (4.2, 3.25)),
+        ),
+        light=BoardItem("RGB", -5.21, 29.08, (2.8, 4.8)),
+        light_gpio=38,
+        regulator=BoardItem("3.3 V", -0.4, 36.35, (6.4, 6.7)),
+        regulator_type="SGM2212-3.3",
+        uart_chip="CP2102N",
+        five_volt="Joined to the board's 5 V rail, so it feeds 5 V out whenever USB is plugged in.",
+        five_volt_feeds=True,
+        source=(
+            "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/"
+            "esp32-s3-devkitc-1/user_guide_v1.1.html"
+        ),
+        tray_mark="DEVKITC",
+        read_off=(
+            "corner_mm",
+            "antenna_overhang_mm",
+            "sockets",
+            "socket_mm",
+            "socket_lip_mm",
+            "buttons",
+            "light",
+            "regulator",
+        ),
+        assumed=("thickness", "socket height"),
+    ),
+    Esp32BoardName.WAVESHARE: Esp32Board(
+        name="ESP32-S3-DEV-KIT",
+        title="Waveshare",
+        maker="Waveshare",
+        line="One USB-C socket for both",
+        size_mm=(63.30, 25.40, 1.6),
+        corner_mm=1.0,
+        antenna_overhang_mm=0.0,
+        row_spacing_mm=22.86,
+        first_pin_mm=4.91,
+        last_pin_mm=5.05,
+        connector="USB-C",
+        sockets=(BoardSocket("USB", 0.0, True),),
+        socket_mm=(9.2, 7.7, 3.1),
+        socket_lip_mm=0.5,
+        buttons=(
+            BoardItem("BOOT", -7.45, 3.1, (4.2, 3.2)),
+            BoardItem("RESET", 7.45, 3.1, (4.2, 3.2)),
+        ),
+        light=BoardItem("RGB", 0.0, 20.7, (1.8, 1.8)),
+        light_gpio=38,
+        regulator=BoardItem("3.3 V", 0.0, 29.2, (3.6, 6.5)),
+        regulator_type="SGM2212-3.3 or AMS1117",
+        uart_chip="CH343P, behind a CH334F hub",
+        five_volt="Joined to the board's 5 V rail, so it feeds 5 V out whenever USB is plugged in.",
+        five_volt_feeds=True,
+        source="https://www.waveshare.com/wiki/ESP32-S3-DEV-KIT-N8R8-M",
+        tray_mark="WAVESHARE",
+        holes_mm=(2.0, 1.8),
+        read_off=("socket_mm", "socket_lip_mm", "light", "regulator"),
+    ),
+}
+DEFAULT_ESP32_BOARD = Esp32BoardName.YD
+
+
+@dataclass(frozen=True)
+class Esp32TraySpec:
+    """The ESP32 tray. Every board has a variant of this one print, and all of them fit the same two
+    pegs and one screw on the electronics base, so another board costs one small reprint.
+
+    Lengths along the tray are measured from its USB end.
+    """
+
+    width_mm: float = 34.0
+    usb_end_mm: float = 25.2  # the board's USB end: room for a plug's body before the tie
+    past_board_mm: float = 3.8  # floor beyond the board's other end
+    lift_mm: float = 10.0  # underside of the board above the floor: its pins hang down 8.5
+    play_mm: float = 0.3
+    post_mm: float = 2.4  # thinner posts snap across the printed layers
+    #: The lips end before the solder of the pins, which starts 0.47 from the edge. So that they still
+    #: hold, the hooks stand closer to the board than the guides do.
+    lip_mm: float = 0.45
+    hook_play_mm: float = 0.1
+    #: One hook on each long edge, beside pin 12 of both headers, where no wire ever lands. None
+    #: stands at the antenna's end: the module sticks out there.
+    hook_pin: int = 12
+    hook_long_mm: float = 5.0
+    #: Bars under the board: along, from its USB end and back from its antenna end.
+    rests_mm: tuple[tuple[float, float], tuple[float, float]] = ((10.0, 13.0), (5.0, 8.0))
+    rest_wide_mm: float = 12.0
+    #: Guides beside the long edges, in the same way.
+    guides_mm: tuple[tuple[float, float], tuple[float, float]] = ((13.0, 18.0), (9.0, 14.0))
+    #: The end stops. At the antenna's end only the two corners reach the board, beside the module
+    #: and below it. At the USB end they leave room for the plug's body.
+    stop_mm: float = 3.0
+    stop_from_centre_mm: float = 9.6
+    end_wall_mm: float = 5.0  # joins the two corners, well below the antenna
+    plug_half_mm: float = 6.3  # half a plug's body, and a little play
+    #: The USB cable's tie, straight behind the socket.
+    tie_mm: float = 3.8
+    #: Shared by every variant: the two pegs and the screw, as (across, along).
+    pegs_mm: tuple[tuple[float, float], tuple[float, float]] = ((13.4, 10.7), (0.0, 68.0))
+    screw_mm: tuple[float, float] = (-13.4, 10.7)
+    #: The body of the cable's plug, as drawn: across, along, high. Makers' plugs differ.
+    plug_mm: tuple[float, float, float] = (12.0, 18.0, 6.4)
+
+    def size_mm(self, board: Esp32Board) -> tuple[float, float]:
+        """Outside (length, width) of the variant for *board*."""
+        return round(self.usb_end_mm + board.size_mm[0] + self.past_board_mm, 2), self.width_mm
+
+    def stops_mm(self, board: Esp32Board) -> tuple[tuple[float, float], ...]:
+        """Where the stops at the USB end stand, across: beside the plug, never behind it."""
+        edge, x, half = board.size_mm[1] / 2 - 0.3, board.native.x_mm, self.plug_half_mm
+        spans = ((-edge, x - half), (x + half, edge))
+        # Half a board carries a wide one. A narrow strip on the plug's other side is left out.
+        return tuple((round(a, 2), round(b, 2)) for a, b in spans if b - a >= 4)
+
+
+ESP32_TRAY = Esp32TraySpec()
+
+
 @dataclass(frozen=True)
 class PartSpec:
     """A real part of the rig. ``size_mm`` is (length, width, height)."""
@@ -793,17 +1359,20 @@ class PartSpec:
 
 PARTS: dict[str, PartSpec] = {
     "esp32": PartSpec(
-        "ESP32-S3-N16R8 dev board, two USB-C",
-        (62.74, 25.40, 1.6),
-        notes=(
-            "Size and 22.86 header row spacing are Espressif's DevKitC-1. Clones vary: "
-            "measure the board in hand."
-        ),
+        f"ESP32-S3-N16R8 dev board ({ESP32_BOARDS[DEFAULT_ESP32_BOARD].name})",
+        ESP32_BOARDS[DEFAULT_ESP32_BOARD].size_mm,
+        notes="Every board to choose from is in ESP32_BOARDS. Measure the one in hand.",
     ),
     "breadboard": PartSpec("830-point breadboard", (165.1, 54.6, 8.5), notes="63 rows"),
-    "adxl345": PartSpec("ADXL345 breakout (Adafruit 1231)", (25.0, 19.0, 3.1), 1.27),
-    "lis3dh": PartSpec("LIS3DH breakout (Adafruit 2809)", (20.6, 20.3, 2.6), 1.5),
-    "piezo": PartSpec("Piezo disc (Murata 7BB-27-4 class)", (27.0, 27.0, 0.54)),
+    # Every hole and chip of this board is in BREAKOUT, and both discs are in PIEZO_DISCS.
+    "adxl345": PartSpec(
+        "ADXL345 breakout (Adafruit 1231, sold since 23/03/2022)",
+        (25.40, 17.78, 4.53),
+        1.5,
+        notes="Mass is that of the sister board 2809. Older stock is 24.13 × 19.05.",
+    ),
+    "lis3dh": PartSpec("LIS3DH breakout (Adafruit 2809)", (25.40, 17.78, 4.53), 1.5),
+    "piezo": PartSpec("Piezo disc (Murata 7BB-27-4, or PUI AB2746B)", (27.0, 27.0, 0.54)),
     "c1": PartSpec("1 µF film capacitor (WIMA MKS2 class)", (7.2, 5.0, 10.0), notes="5.0 pitch"),
     "schottky": PartSpec("1N5819 (DO-41)", (5.2, 2.7, 2.7)),
     "resistor": PartSpec("1/4 W resistor", None),
@@ -816,8 +1385,8 @@ PARTS: dict[str, PartSpec] = {
     ),
     "sensor_connector": PartSpec(
         "JST XH plugs with side-entry headers, 6-way and 2-way",
-        (17.4, 14.5, 6.1),  # the 6-way pair: across, along the wires, high
-        notes="2.5 pitch, 3 A, for 30 to 22 AWG wire. Length when joined is an assumption.",
+        (17.4, 14.3, 6.1),  # the 6-way pair, joined: across, along the wires, high
+        notes="2.5 pitch, 3 A, for 30 to 22 AWG wire. The header is 11.5 long, 2.3 of it behind its pins.",
     ),
     "hub_breadboard": PartSpec("170-point mini breadboard", (47.0, 35.0, 8.5), notes="17 rows"),
     "fuse": PartSpec("Bourns MF-R005 resettable fuse", (8.0, 3.1, 8.3), notes="5.1 pitch"),
@@ -827,18 +1396,14 @@ PARTS: dict[str, PartSpec] = {
         notes="Silent or soft type: a click would be recorded. Size without the cap.",
     ),
     "pod_connector": PartSpec(
-        "JST XH plug with side-entry header, 4-way", (12.4, 14.5, 6.1), notes="2.5 pitch"
+        "JST XH plug with side-entry header, 4-way", (12.4, 14.3, 6.1), notes="2.5 pitch"
     ),
     "led": PartSpec("3 mm green LED", (3.0, 3.0, 5.0)),
     "sync_socket": PartSpec("3.5 mm panel socket", None),
-    "umc404hd": PartSpec("Behringer UMC404HD", (292.0, 130.0, 46.0), 1200.0),
-    "uca222": PartSpec("Behringer UCA222", (88.0, 60.0, 22.0), 100.0),
-    "umc202hd": PartSpec(
-        "Behringer UMC202HD",
-        (170.0, 124.0, 46.0),
-        500.0,
-        notes="Size and mass from a shop's listing. Behringer's page gives neither: assumed.",
-    ),
+    **{
+        key: PartSpec(box.name, box.size_mm, box.mass_g, notes="Behringer's own figures")
+        for key, box in AUDIO_BOXES.items()
+    },
     "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
 }
 
@@ -904,6 +1469,133 @@ BREADBOARD_PITCH_MM: float = 2.54
 
 
 @dataclass(frozen=True)
+class BoardPad:
+    """A soldering hole of the breakout, seen from the side of the chip, from the lower left."""
+
+    name: str
+    x_mm: float
+    y_mm: float
+    #: The wire that goes there: its end in NETLIST. Empty: leave the hole free.
+    wire: str = ""
+
+
+@dataclass(frozen=True)
+class BreakoutItem:
+    """A component on the breakout: its middle, and its size across, up and high as it lies."""
+
+    kind: str
+    x_mm: float
+    y_mm: float
+    size_mm: tuple[float, float, float]
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class BreakoutSpec:
+    """The accelerometer board: Adafruit 1231, as sold since 23/03/2022.
+
+    Measured in Adafruit's own Eagle file and checked on its fabrication print. That file has no
+    heights, so they come from the STEP file of the 4097, which has the same outline. Everything
+    is seen from the side of the chip, with the printed text upright: x to the right and y up,
+    from the lower left corner.
+    """
+
+    name: str = "Adafruit 1231"
+    outline_mm: tuple[float, float] = (25.40, 17.78)
+    corner_radius_mm: float = 2.54
+    pcb_mm: float = 1.57
+    holes_mm: tuple[tuple[float, float], ...] = (
+        (2.54, 2.54), (22.86, 2.54), (2.54, 15.24), (22.86, 15.24),
+    )  # fmt: skip
+    hole_diameter_mm: float = 2.5
+    hole_ring_mm: float = 3.2  # the metal round each hole
+    pad_diameter_mm: float = 1.778
+    pad_drill_mm: float = 1.0
+    #: Two rows. Both GND holes are the same copper: the one in the row with SDO makes the shorter wire.
+    pads: tuple[BoardPad, ...] = (
+        BoardPad("VIN", 6.35, 2.54, "mems.VIN"),
+        BoardPad("3Vo", 8.89, 2.54),
+        BoardPad("GND", 11.43, 2.54),
+        BoardPad("SCL", 13.97, 2.54, "mems.SCL"),
+        BoardPad("SDA", 16.51, 2.54, "mems.SDA"),
+        BoardPad("INT1", 19.05, 2.54),
+        BoardPad("GND", 8.89, 15.24, "mems.GND"),
+        BoardPad("INT2", 11.43, 15.24),
+        BoardPad("SDO", 13.97, 15.24, "mems.SDO"),
+        BoardPad("CS", 16.51, 15.24, "mems.CS"),
+    )
+    items: tuple[BreakoutItem, ...] = (
+        BreakoutItem("chip", 12.70, 8.636, (5.0, 3.0, 1.0), "ADXL345"),
+        BreakoutItem("regulator", 7.747, 8.509, (2.84, 1.62, 1.4), "3.3 V regulator"),
+        BreakoutItem("socket", 2.315, 8.89, (4.25, 6.0, 2.96), "STEMMA QT socket"),
+        BreakoutItem("socket", 23.085, 8.89, (4.25, 6.0, 2.96), "STEMMA QT socket"),
+        BreakoutItem("shifter", 17.78, 6.096, (1.25, 2.0, 1.1), "Level shifter, 2 × BSS138"),
+        BreakoutItem("resistors", 17.717, 9.716, (1.6, 3.04, 0.5), "10 kΩ × 4"),
+        BreakoutItem("resistors", 8.636, 12.065, (3.04, 1.6, 0.5), "10 kΩ × 4"),
+        BreakoutItem("capacitor", 7.366, 5.525, (2.0, 1.25, 1.0)),
+        BreakoutItem("capacitor", 5.842, 12.573, (1.25, 2.0, 1.0)),
+        BreakoutItem("capacitor", 12.954, 11.176, (1.6, 0.9, 0.8)),
+        BreakoutItem("diode", 19.685, 12.70, (2.7, 1.36, 1.1), "1N4148 in CS"),
+        BreakoutItem("light", 3.556, 12.573, (0.8, 1.6, 0.71)),
+    )
+    #: The arrows printed on the board, as directions in its own x and y. Z points out of the chip.
+    #: They agree with the chip's datasheet: +X runs along its long side, towards pins 1 and 14.
+    x_arrow: tuple[float, float] = (1.0, 0.0)
+    y_arrow: tuple[float, float] = (0.0, 1.0)
+    #: The arrows' own place on the board: the middle of the printed cross.
+    arrows_at_mm: tuple[float, float] = (19.67, 15.54)
+    basis: tuple[tuple[str, Basis, str], ...] = (
+        ("Outline, corners and mounting holes", Basis.OFFICIAL, "Eagle file, fabrication print"),
+        ("Solder holes and their names", Basis.OFFICIAL, "Eagle file, fabrication print"),
+        ("Direction of the X and Y arrows", Basis.OFFICIAL,
+         "Eagle file, fabrication print, chip datasheet"),
+        ("Place of the chip and the other parts", Basis.OFFICIAL, "Eagle file"),
+        ("Thickness of the board, height of the parts", Basis.SISTER, "STEP file of the 4097"),
+        ("Size of the sockets", Basis.SISTER, "STEP and STL files of the 4097"),
+        ("Mass, 1.5 g", Basis.SISTER, "product page of the 2809"),
+        ("Colour, as drawn on the page", Basis.ASSUMED, "not checked"),
+    )  # fmt: skip
+
+    @property
+    def height_mm(self) -> float:
+        """From the glass side to the top of the sockets."""
+        return self.pcb_mm + max(item.size_mm[2] for item in self.items)
+
+    @property
+    def chip(self) -> BreakoutItem:
+        """The accelerometer itself."""
+        return next(item for item in self.items if item.kind == "chip")
+
+
+BREAKOUT = BreakoutSpec()
+
+
+@dataclass(frozen=True)
+class PiezoDisc:
+    """A bare piezo disc, from its maker's drawing. ``None``: the drawing gives no figure."""
+
+    name: str
+    plate_mm: tuple[float, float]  # the brass: across, thick
+    ceramic_mm: float
+    electrode_mm: float | None
+    total_mm: float
+    plate_tolerance_mm: float | None
+    capacitance_nf: float
+    capacitance_tolerance: float = 0.30
+    resonance_khz: tuple[float, float] = (4.6, 0.5)  # of the free disc, and its tolerance
+    notes: str = ""
+
+
+#: The disc as drawn, then its stand-in. Both have to fit the placement and the jig.
+PIEZO_DISCS: tuple[PiezoDisc, ...] = (
+    PiezoDisc("Murata 7BB-27-4", (27.0, 0.30), 19.7, 18.2, 0.54, None, 20.0,
+              notes="Withdrawn: last orders closed on 31/03/2026. Buy it while shops have stock."),
+    PiezoDisc("PUI Audio AB2746B", (27.0, 0.25), 20.0, None, 0.51, 0.1, 16.0,
+              notes="The documented stand-in. 20 V peak to peak at most."),
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
 class SensorPlacement:
     """Where the sensors sit on the rear glass, as their full envelopes."""
 
@@ -911,8 +1603,10 @@ class SensorPlacement:
     mems: Rect
     piezo: Circle
     #: Rows map sensor axes onto phone X (right, seen from the screen), Y (towards the
-    #: top) and Z (out of the screen).
+    #: top) and Z (out of the screen). The page turns the whole board by it.
     sensor_to_phone: tuple[tuple[float, float, float], ...]
+    #: The same thing in words that a builder can follow. The chip always faces away from the glass.
+    vin_row_faces: str
     notes: str = ""
 
 
@@ -920,12 +1614,21 @@ class SensorPlacement:
 #: MagSafe surround, so nothing on them may be steel or magnetic.
 PLACEMENT_A = SensorPlacement(
     name="A",
-    mems=Rect.centred(54.0, 124.5, 19.0, 25.0),
-    piezo=Circle(29.0, 125.0, 27.0),
-    # Chip facing away from the glass, with the sensor's Y arrow towards the bottom edge.
+    mems=Rect.centred(54.0, 124.5, BREAKOUT.outline_mm[1], BREAKOUT.outline_mm[0]),
+    piezo=Circle(29.0, 125.0, PIEZO_DISCS[0].plate_mm[0]),
+    # The board's long side, and with it the sensor's X arrow, lies along the phone. Turned by 90°
+    # the arrows would match the phone's own, but the board would come within 0.7 mm of a no-metal
+    # corner, need a hatch and an opening 6.4 mm wider, and send every wire over the 4.5 mm high
+    # socket on its short side. This way both rows of holes lie side on to the electronics, and the
+    # maths is a swap of two axes that a test works out again from the printed arrows.
+    #
+    # The VIN row faces the piezo. The wires then reach the hub's plug in the order of its pins,
+    # and only the 3.3 V wire crosses others. So the X arrow points at the bottom edge, and Y away
+    # from the piezo, towards the volume buttons: phone X = −Y, phone Y = −X, phone Z = −Z.
     # The gravity check catches a flipped board but not one turned about Z, so compare
     # the arrows printed on the real board before the first take.
-    sensor_to_phone=((1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0)),
+    sensor_to_phone=((0.0, -1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, -1.0)),
+    vin_row_faces="piezo",
     notes="27 mm piezo only: a 35 mm disc does not fit beside the MEMS board.",
 )
 
@@ -956,7 +1659,6 @@ class CradleSpec:
     #: costs one small reprint. The sync board lies in the strip beyond the ESP32-S3's tray.
     electronics_base_mm: tuple[float, float] = (118.4, 114.5)  # along, across
     hub_tray_mm: tuple[float, float] = (61.0, 51.0)
-    esp32_tray_mm: tuple[float, float] = (78.0, 34.0)
     #: In the corner of the base furthest from the ESP32-S3's antenna.
     path_c_tray_mm: tuple[float, float] = (40.0, 49.0)
     tray_floor_mm: float = 1.6
@@ -982,10 +1684,6 @@ class CradleSpec:
     hatch_button_at_mm: tuple[tuple[float, float], ...] = ((24.5, 151.0), (56.0, 151.0))
     hatch_boss_mm: tuple[float, float] = (8.0, 4.0)  # across, height above the floor
     hatch_screw_mm: tuple[float, float, float] = (8.0, 5.5, 1.65)  # length, head across, head high
-    esp32_post_mm: float = 2.4  # hook posts; thinner ones snap across the printed layers
-    #: Behind the ESP32-S3, on the half without the USB cable: how far the wall that keeps the board
-    #: in place, when that cable is pulled out, reaches from the middle to the side.
-    esp32_stop_mm: tuple[float, float] = (-0.3, 12.4)
     #: Play between a board and the printed stops around it.
     board_play_mm: float = 0.4
     #: Strips of hook-and-loop tape, cut 4 mm wide, go through slots of this size.
@@ -1058,7 +1756,7 @@ class CradleSpec:
             "hatch_button": self.hatch_button_mm[:2],
             "electronics_base": self.electronics_base_mm,
             "hub_tray": self.hub_tray_mm,
-            "esp32_tray": self.esp32_tray_mm,
+            "esp32_tray": ESP32_TRAY.size_mm(ESP32_BOARDS[DEFAULT_ESP32_BOARD]),
             "path_c_tray": self.path_c_tray_mm,
             "button_pod": self.button_pod_mm,
             "mixer_tray": self.mixer_tray_mm,
@@ -1189,13 +1887,6 @@ SIMULATION = SimulationSpec()
 # --------------------------------------------------------------------------- #
 # Connections (exported to docs/data/netlist.json)
 # --------------------------------------------------------------------------- #
-
-#: ESP32-S3-DevKitC-1 v1.1 headers, pin 1 first (Espressif user guide). With the
-#: antenna at the top, J1 is the left header.
-ESP32_HEADERS: dict[str, tuple[str, ...]] = {
-    "J1": tuple("3V3 3V3 RST 4 5 6 7 15 16 17 18 8 3 46 9 10 11 12 13 14 5V G".split()),
-    "J3": tuple("G TX RX 1 2 42 41 40 39 38 37 36 35 0 45 48 47 21 20 19 G G".split()),
-}
 
 
 @dataclass(frozen=True)

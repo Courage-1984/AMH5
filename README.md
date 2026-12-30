@@ -34,7 +34,8 @@ the parts list and the circuit drawings. It opens on the printed cradle with bui
 **Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
 current one.
 
-At the right, **Next view** goes through fifteen views (hover over it to pick one). **Phone** and **Prints** open
+At the right, **Views** lists fifteen views (`V` goes through them), and the square pad under the orbit ball slides the
+scene when you hold and drag on it. Hover over any button to see what it does. **Phone** and **Prints** open
 panels: X-Ray, keep-outs and dimensions for the phone, and each print alone in the middle of the screen or on the
 printer's bed. **Section** cuts the rig anywhere and fills the cut faces. At the left are the signal colours, the
 steps of the build guide, or a list of prints to tick off. **Copy link** shares exactly what is on the screen, and

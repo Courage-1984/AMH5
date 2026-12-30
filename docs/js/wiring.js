@@ -86,8 +86,8 @@ export function updateWiring() {
     w.mesh.visible = wireShown(w);
     if (!w.mesh.visible) return;
     const a = pinPosition(w.from), b = pinPosition(w.to);
-    if (w.rig === state.rig && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
-    w.a.copy(a); w.b.copy(b); w.rig = state.rig; moved.add(w);
+    if (w.rig === state.rig && w.board === state.espBoard && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
+    w.a.copy(a); w.b.copy(b); w.rig = state.rig; w.board = state.espBoard; moved.add(w);
     w.curve.set(route(w, a, b));
     updateTube(w.mesh.geometry, w.curve);
   });

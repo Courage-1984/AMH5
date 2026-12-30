@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { rig } from './data.js';
 import { world } from './units.js';
-import { BOARD_TOP, axial, box, cylinder, group, label, leg, mat, metal, perfboard, resistor, rounded } from './parts.js';
+import { BOARD_TOP, XH, axial, box, cylinder, group, label, leg, mat, metal, perfboard, resistor, rounded, xhPair } from './parts.js';
 import { addAnchor, registerComp } from './registry.js';
 
 const PITCH = rig.breadboard_pitch_mm;
@@ -64,7 +64,8 @@ function along(column, from, to, build) {
   turned.rotation.y = -Math.PI / 2;   // its X runs towards higher rows
   return build(turned, -half, half);
 }
-registerComp(along('b', 9, 14, (g, a, b) => resistor(g, a, b, 0, 5)), 'r1');
+// R1's body sits towards row 14, clear of the back of the piezo's socket.
+registerComp(along('b', 9, 14, (g, a, b) => resistor(g, a, b, 0, 5, [1, 0], 2)), 'r1');
 hole('r1.1', 'b9'); hole('r1.2', 'b14');
 // The band marks the cathode; the two diodes face opposite ways.
 const clamp = (band) => (g, a, b) => axial(g, a, b, 0, 4, 0.95, 0xc8553d, [[band, 0x11111b]]);
@@ -81,16 +82,14 @@ hole('hub.mic', 'j11'); hole('hub.inst', 'j9'); hole('hub.shield', 'j14');
 
 // The keyed plugs: 6-way for the accelerometer and 2-way for the piezo, so neither fits the other's socket.
 // The sockets stay on the hub; the plugs stay on the sensors' wires.
-const [sixWide, , plugH] = rig.parts.sensor_connector.size_mm;
-export const PLUG = { rise: 3.2, back: 13 };   // from a contact: up to the wires' level, out to the plug's back
+const [sixWide, plugLong, plugH] = rig.parts.sensor_connector.size_mm;
+export const PLUG = { rise: 3.2, back: plugLong - XH.behind + 0.15 };   // from a contact: up to the wires' level, out to the plug's back
 export const connector = group(hub);
 export const plugs = {}, sockets = {};
 [['A', 'hub_a', 1, 6], ['B', 'hub_b', 9, 2]].forEach(([path, name, first, count]) => {
   const z = (rowZ(first) + rowZ(first + count - 1)) / 2, width = sixWide - 2.5 * (6 - count);
   const socket = group(connector, COLUMN.a, BOARD_TOP, z), plug = group(connector, COLUMN.a, BOARD_TOP, z);
-  box(socket, 9, plugH, width, mat(0xe6e9ef, 0.5), 3, plugH / 2, 0);
-  box(plug, 6.5, plugH - 1.4, width - 1.4, mat(0xbac2de, 0.5), 9.6, plugH / 2, 0);
-  box(plug, 4, 0.9, width * 0.4, mat(0xf9e2af, 0.5), 10, plugH - 0.3, 0);   // the key
+  xhPair(socket, plug, width, plugLong, plugH);
   for (let i = 0; i < count; i++) hole(`${name}.${i + 1}`, `a${first + i}`);
   plugs[path] = plug; sockets[path] = socket;
 });

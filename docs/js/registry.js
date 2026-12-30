@@ -34,6 +34,22 @@ export function registerComp(obj, compId) {
   });
 }
 
+// Shows one of several builds of the same thing. The others leave the scene and the list above, so nothing picks, frames,
+// measures, turns or cuts them.
+export function showOnly(parent, groups, name) {
+  Object.entries(groups).forEach(([key, g]) => {
+    const wanted = key === name;
+    if (g.visible === wanted && (g.parent === parent) === wanted) return;
+    g.visible = wanted;
+    if (wanted) parent.add(g); else parent.remove(g);
+    const own = new Set();
+    g.traverse((o) => { if (o.userData.compId && o.isMesh) own.add(o); });
+    const others = interactables.filter((o) => !own.has(o));
+    interactables.length = 0;
+    interactables.push(...others, ...(wanted ? own : []));
+  });
+}
+
 // The point a part's label points at: *x, y, z* millimetres from the object's origin.
 export function addAnchor(id, obj, x = 0, y = 0, z = 0) {
   anchors.set(id, { obj, offset: new THREE.Vector3(x, y, z).multiplyScalar(MM) });

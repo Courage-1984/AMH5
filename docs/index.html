@@ -23,19 +23,19 @@
   <header id="top-bar" class="surface">
     <h1>AMH5</h1>
     <div class="segments" role="group" aria-label="Rig">
-      <button data-rig="cradle">Cradle</button>
-      <button data-rig="foam">Foam</button>
-      <button data-rig="desk" aria-label="Desk, comparison only">Desk<span class="warn-icon" aria-hidden="true">⚠</span></button>
+      <button data-rig="cradle" data-tip="The printed cradle: the main rig" data-key="M">Cradle</button>
+      <button data-rig="foam" data-tip="Phone face down on foam" data-key="M">Foam</button>
+      <button data-rig="desk" data-tip="Comparison only: the desk distorts readings" data-key="M" aria-label="Desk, comparison only">Desk<span class="warn-icon" aria-hidden="true">⚠</span></button>
     </div>
     <span class="spacer"></span>
-    <button id="open-guide" data-open="guide">Build guide</button>
-    <button id="open-parts" data-open="parts">Parts</button>
-    <button id="open-diagrams" data-open="diagrams">Diagrams</button>
-    <button id="menu-more-button" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
-    <button id="menu-main-button" aria-expanded="false" aria-controls="menu-main">Menu</button>
+    <button id="open-guide" data-open="guide" data-tip="Build the rig step by step">Build guide</button>
+    <button id="open-parts" data-open="parts" data-tip="Every part and wire, by group">Parts</button>
+    <button id="open-diagrams" data-open="diagrams" data-tip="Circuit and phone drawings" data-key="D">Diagrams</button>
+    <button id="menu-more-button" data-tip="Shortcuts, reset and GitHub" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
+    <button id="menu-main-button" data-tip="Guide, parts, diagrams and more" aria-expanded="false" aria-controls="menu-main">Menu</button>
   </header>
   <div id="notes">
-    <button id="build-tag" class="surface" data-menu="menu-wiring" title="Change the build"></button>
+    <button id="build-tag" class="surface" data-menu="menu-wiring" data-tip="Change the build" aria-expanded="false"></button>
     <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
     <ul id="keepout-legend" class="surface" aria-label="Keep-out colours" hidden>
       <li class="no-metal">No metal or conductors</li>
@@ -50,35 +50,44 @@
   </div>
 
   <div id="menu-wiring" class="menu surface" role="group" aria-label="Wiring" hidden>
+    <header><h2>Wiring</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
     <p class="caption" id="build-caption">Build</p>
     <div id="build-list" role="group" aria-labelledby="build-caption"></div>
     <hr />
-    <button class="switch" data-path="A">Path A</button>
-    <button class="switch" data-path="B" title="Replaces Path C">Path B</button>
-    <button class="switch" data-path="C" title="Replaces Path B">Path C</button>
-    <button class="switch" data-path="S">Buttons</button>
-    <button class="switch" data-path="P">Phone audio</button>
+    <button class="switch" data-path="A" data-tip="Accelerometer to the ESP32-S3">Path A</button>
+    <button class="switch" data-path="B" data-tip="Piezo to an audio input. Replaces Path C">Path B</button>
+    <button class="switch" data-path="C" data-tip="Piezo to the ESP32-S3. Replaces Path B" data-key="C">Path C</button>
+    <button class="switch" data-path="S" data-tip="SYNC, MARK and the sync pulse">Buttons</button>
+    <button class="switch" data-path="P" data-tip="The phone&#39;s own sound">Phone audio</button>
     <hr />
     <p class="caption" id="audio-caption">Audio</p>
     <div class="segments wide" role="group" aria-labelledby="audio-caption">
-      <button data-audio="two_input" title="Two inputs">UMC202HD</button>
-      <button data-audio="small_box" title="Small box">UCA222</button>
-      <button data-audio="one_box" title="One box">UMC404HD</button>
+      <button data-audio="two_input" data-tip="Two inputs, one sound clock">UMC202HD</button>
+      <button data-audio="small_box" data-tip="Small box: phone and sync pulse only">UCA222</button>
+      <button data-audio="one_box" data-tip="Four inputs: everything in one box">UMC404HD</button>
     </div>
     <p class="caption" id="hub-caption">Sensor board</p>
     <div class="segments wide" role="group" aria-labelledby="hub-caption">
-      <button data-hub="breadboard">Breadboard</button>
-      <button data-hub="soldered">Soldered</button>
+      <button data-hub="breadboard" data-tip="For the trial, with jumper links">Breadboard</button>
+      <button data-hub="soldered" data-tip="The final board, for real takes">Soldered</button>
+    </div>
+    <p class="caption" id="esp-caption">ESP32 board</p>
+    <div class="segments wide" role="group" aria-labelledby="esp-caption">
+      <button data-esp="yd" data-tip="Two USB-C sockets, 57 × 28 mm">YD-ESP32-S3</button>
+      <button data-esp="devkitc" data-tip="Espressif&#39;s own, two Micro-B sockets, 63 × 25 mm">DevKitC-1</button>
+      <button data-esp="waveshare" data-tip="One USB-C socket, 63 × 25 mm">Waveshare</button>
     </div>
   </div>
 
   <div id="menu-more" class="menu surface" role="group" aria-label="More" hidden>
-    <button id="open-shortcuts">Shortcuts</button>
-    <button id="reset">Reset</button>
+    <header><h2>More</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
+    <button id="open-shortcuts" data-tip="Every key" data-key="?">Shortcuts</button>
+    <button id="reset" data-tip="Back to the first rig, build and view" data-key="R">Reset</button>
     <a class="link" href="https://github.com/Courage-1984/AMH5" target="_blank" rel="noopener">GitHub</a>
   </div>
 
   <div id="menu-main" class="menu surface" role="group" aria-label="Menu" hidden>
+    <header><h2>Menu</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
     <button data-open="guide">Build guide</button>
     <button data-open="parts">Parts</button>
     <button data-open="diagrams">Diagrams</button>
@@ -88,128 +97,130 @@
   <div id="tools">
     <div id="camera-tools" class="surface" role="group" aria-label="Camera">
       <svg id="orb" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
-      <button id="tool-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
-      <button id="tool-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
-      <button id="tool-fit" aria-label="Fit all" title="Fit all"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
-      <button data-toggle="flat" aria-label="Flat view" title="Flat view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM4 10h12M10 4v12"/></svg></button>
-      <button id="tool-back" aria-label="Previous view" title="Previous view" aria-disabled="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3L3 7l4 4M3 7h9a4.5 4.5 0 0 1 0 9H7"/></svg></button>
+      <button id="tool-out" aria-label="Zoom out" data-tip="Zoom out" data-key="−"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+      <button id="tool-in" aria-label="Zoom in" data-tip="Zoom in" data-key="+"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
+      <button id="tool-fit" aria-label="Fit all" data-tip="Fit the rig, or the chosen part" data-key="F"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+      <button data-toggle="flat" aria-label="Flat view" data-tip="Flat, as in a technical drawing" data-key="P"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM4 10h12M10 4v12"/></svg></button>
+      <button id="tool-back" aria-label="Previous view" data-tip="Back to where the camera was" data-key="Z" aria-disabled="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3L3 7l4 4M3 7h9a4.5 4.5 0 0 1 0 9H7"/></svg></button>
     </div>
-    <button id="tools-toggle" class="surface" aria-expanded="false" aria-controls="tool-strip">Tools</button>
+    <button id="pan-pad" class="surface" aria-label="Pan. Drag, or use the arrow keys" data-tip="Hold and drag to slide the scene"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5v30M5 20h30M16 9l4-4l4 4M16 31l4 4l4-4M9 16l-4 4l4 4M31 16l4 4l-4 4"/></svg></button>
+    <button id="tools-toggle" data-tip="Camera, views and tools" class="surface" aria-expanded="false" aria-controls="tool-strip">Tools</button>
     <div id="tool-strip" class="surface" role="group" aria-label="Tools">
-      <button id="tool-views" aria-label="Next view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
-      <div class="fly surface" id="fly-views" role="group" aria-label="Views" hidden></div>
-      <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" title="Wiring"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
-      <button id="tool-labels" aria-label="Labels"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6.5l7.5 7.5l-6.5 6.5L3 9.5zM6.3 6.3v0.1"/></svg></button>
+      <button id="tool-views" aria-label="Views" data-tip="Views" data-key="V"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
+      <div class="fly surface" id="fly-views" role="group" aria-label="Views" hidden><header><h2>Views</h2><button data-close-fly aria-label="Close" data-tip="Close">✕</button></header></div>
+      <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" data-tip="Builds, paths and boards"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
+      <button id="tool-labels" aria-label="Labels" data-tip="Labels" data-key="L"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6.5l7.5 7.5l-6.5 6.5L3 9.5zM6.3 6.3v0.1"/></svg></button>
       <div class="fly surface" role="group" aria-label="Labels" hidden>
-        <div class="row">Labels
-          <div class="segments"><button data-labels="off">Off</button><button data-labels="main">Main</button><button data-labels="all">All</button></div>
-        </div>
+        <header><h2>Labels</h2><button data-close-fly aria-label="Close" data-tip="Close">✕</button></header>
+        <div class="segments wide"><button data-labels="off" data-tip="No names">Off</button><button data-labels="main" data-tip="Names of up to five main parts">Main</button><button data-labels="all" data-tip="Every part that there is room for">All</button></div>
       </div>
-      <button id="tool-phone" aria-label="Phone" title="Phone" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg></button>
-      <button id="tool-prints" aria-label="Prints" title="Prints" aria-expanded="false" aria-controls="panel-prints"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9l6-3l6 3v6l-6 3l-6-3zM4 9l6 3l6-3M10 12v6M7 2h6"/></svg></button>
-      <button id="tool-section" class="gap" aria-label="Section" title="Section" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
-      <button id="tool-explode" aria-label="Explode"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
+      <button id="tool-phone" aria-label="Phone" data-tip="Phone: sides, layers and sizes" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg></button>
+      <button id="tool-prints" aria-label="Prints" data-tip="Prints, one at a time" aria-expanded="false" aria-controls="panel-prints"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9l6-3l6 3v6l-6 3l-6-3zM4 9l6 3l6-3M10 12v6M7 2h6"/></svg></button>
+      <button id="tool-section" class="gap" aria-label="Section" data-tip="Cut through the rig" data-key="S" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
+      <button id="tool-explode" aria-label="Explode" data-tip="Explode" data-key="E"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
       <div class="fly surface" role="group" aria-label="Explode" hidden>
-        <div class="row"><label for="explode">Explode</label><input type="range" id="explode" min="0" max="100" value="0" /><output id="explode-value" for="explode">0%</output></div>
+        <header><h2>Explode</h2><button data-close-fly aria-label="Close" data-tip="Close">✕</button></header>
+        <div class="segments wide"><button data-explode="0" data-tip="Every part in its place" data-key="E">Together</button><button data-explode="50" data-tip="Halfway apart">Half</button><button data-explode="100" data-tip="As far apart as they go" data-key="E">Apart</button></div>
+        <div class="row"><input type="range" id="explode" aria-label="Explode, in per cent" min="0" max="100" value="0" /><output id="explode-value" for="explode">0%</output></div>
       </div>
-      <button id="tool-measure" class="gap" aria-label="Measure" title="Measure"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg></button>
-      <button id="tool-save" class="gap" aria-label="Save picture" title="Save picture"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg></button>
-      <button id="tool-link" aria-label="Copy link" title="Copy a link to what you see now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M9 6l2-2a3.2 3.2 0 0 1 5 5l-2 2M11 14l-2 2a3.2 3.2 0 0 1-5-5l2-2"/></svg></button>
-      <button id="tool-full" aria-label="Full screen" title="Full screen" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6"/></svg></button>
-      <button id="tool-hide" aria-label="Hide panels" title="Hide panels"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M5.5 6.5C4 7.5 3 8.7 2 10c3.5 5.5 9 6.5 13 3.5M9 5c4-0.5 7 1.5 9 5c-0.4 0.7-0.9 1.3-1.4 1.9"/></svg></button>
+      <button id="tool-measure" class="gap" aria-label="Measure" data-tip="Distance between two points" data-key="N"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg></button>
+      <button id="tool-save" class="gap" aria-label="Save picture" data-tip="Save a picture of the scene"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg></button>
+      <button id="tool-link" aria-label="Copy link" data-tip="Copy a link to what you see now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M9 6l2-2a3.2 3.2 0 0 1 5 5l-2 2M11 14l-2 2a3.2 3.2 0 0 1-5-5l2-2"/></svg></button>
+      <button id="tool-full" aria-label="Full screen" data-tip="Full screen" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6"/></svg></button>
+      <button id="tool-hide" aria-label="Hide panels" data-tip="Hide every panel" data-key="H"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M5.5 6.5C4 7.5 3 8.7 2 10c3.5 5.5 9 6.5 13 3.5M9 5c4-0.5 7 1.5 9 5c-0.4 0.7-0.9 1.3-1.4 1.9"/></svg></button>
     </div>
     <section id="panel-phone" class="panel surface" aria-label="Phone" hidden>
-      <header><h2>Phone</h2><button data-close-panel aria-label="Close" title="Close">✕</button></header>
-      <div class="segments wide" role="group" aria-label="Look at"><button data-phone-face="screen">Screen</button><button data-phone-face="rear">Rear</button><button data-phone-face="ports">Ports</button></div>
+      <header><h2>Phone</h2><button data-close-panel aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
+      <div class="segments wide" role="group" aria-label="Look at"><button data-phone-face="screen" data-tip="Straight at the glass">Screen</button><button data-phone-face="rear" data-tip="Straight at the rear glass">Rear</button><button data-phone-face="ports" data-tip="The Lightning port and speaker">Ports</button></div>
       <hr />
       <div class="switches">
-      <button class="switch" data-toggle="xrayMode">X-Ray</button>
-      <button class="switch" data-toggle="showTaptic">Taptic Engine</button>
-      <button class="switch" data-toggle="showMagsafe">MagSafe ring</button>
-      <button class="switch" data-toggle="showKeepOuts">Keep-outs</button>
-      <button class="switch" data-toggle="showArrows">Sensor arrows</button>
-      <button class="switch" data-toggle="showSizes">Dimensions</button>
+      <button class="switch" data-toggle="xrayMode" data-tip="See through the phone" data-key="X">X-Ray</button>
+      <button class="switch" data-toggle="showTaptic" data-tip="The motor that is measured">Taptic Engine</button>
+      <button class="switch" data-toggle="showMagsafe" data-tip="The magnets behind the rear glass">MagSafe ring</button>
+      <button class="switch" data-toggle="showKeepOuts" data-tip="Apple&#39;s zones to keep clear">Keep-outs</button>
+      <button class="switch" data-toggle="showArrows" data-tip="Directions that the accelerometer measures">Sensor arrows</button>
+      <button class="switch" data-toggle="showSizes" data-tip="The phone&#39;s length, width and thickness">Dimensions</button>
       </div>
       <hr />
       <div class="switches">
-      <button class="switch" data-toggle="phoneOnly">Phone only</button>
-      <button class="switch" data-toggle="phoneOut">Lift out</button>
+      <button class="switch" data-toggle="phoneOnly" data-tip="Hide everything but phone and sensors">Phone only</button>
+      <button class="switch" data-toggle="phoneOut" data-tip="Lift the phone out with its sensors">Lift out</button>
       </div>
     </section>
     <section id="panel-prints" class="panel surface" aria-label="Prints" hidden>
-      <header><h2>Prints</h2><button data-close-panel aria-label="Close" title="Close">✕</button></header>
-      <div class="stepper"><button id="print-back" aria-label="Previous print">‹</button><div aria-live="polite"><strong id="print-name"></strong><span id="print-count"></span></div><button id="print-next" aria-label="Next print">›</button></div>
+      <header><h2>Prints</h2><button data-close-panel aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
+      <div class="stepper"><button id="print-back" data-tip="Previous print" data-key="←" aria-label="Previous print">‹</button><div aria-live="polite"><strong id="print-name"></strong><span id="print-count"></span></div><button id="print-next" data-tip="Next print" data-key="→" aria-label="Next print">›</button></div>
       <p id="print-line"></p>
       <ul id="print-facts" class="facts"></ul>
-      <div class="segments wide"><button id="print-alone">Show alone</button><button id="print-bed">On printer</button></div>
-      <div class="segments wide" role="group" aria-label="Which prints"><button data-print-set="build">This build</button><button data-print-set="all">All</button></div>
+      <div class="segments wide"><button id="print-alone" data-tip="This print and nothing else">Show alone</button><button id="print-bed" data-tip="As it lies on the printer">On printer</button></div>
+      <div class="segments wide" role="group" aria-label="Which prints"><button data-print-set="build" data-tip="Only the prints this build needs">This build</button><button data-print-set="all" data-tip="Every print, whatever the build">All</button></div>
       <hr />
-      <button class="switch" data-toggle="printColours">Colours</button>
+      <button class="switch" data-toggle="printColours" data-tip="A colour of its own for each print">Colours</button>
       <div class="row">Shell
         <div class="segments" role="group" aria-label="Shell">
-          <button data-shell="1" data-cradle-only>Solid</button>
-          <button data-shell="0.3" data-cradle-only>Faded</button>
-          <button data-shell="0" data-cradle-only>Off</button>
+          <button data-shell="1" data-tip="Prints as they are" data-cradle-only>Solid</button>
+          <button data-shell="0.3" data-tip="See through the prints" data-cradle-only>Faded</button>
+          <button data-shell="0" data-tip="Hide every print" data-cradle-only>Off</button>
         </div>
       </div>
     </section>
     <section id="panel-section" class="panel surface" aria-label="Section" hidden>
-      <header><h2>Section</h2><button data-close-panel aria-label="Close, keep the cut" title="Close, keep the cut">✕</button></header>
+      <header><h2>Section</h2><button data-close-panel aria-label="Close, keep the cut" data-tip="Close, keep the cut">✕</button></header>
       <div class="segments wide" role="group" aria-label="Direction">
-        <button data-cut-axis="x" title="Moves across the phone">X across</button>
-        <button data-cut-axis="y" title="Moves along the phone">Y along</button>
-        <button data-cut-axis="z" title="Moves up and down">Z height</button>
+        <button data-cut-axis="x" data-tip="Moves across the phone">X across</button>
+        <button data-cut-axis="y" data-tip="Moves along the phone">Y along</button>
+        <button data-cut-axis="z" data-tip="Moves up and down">Z height</button>
       </div>
       <div class="row"><input type="range" id="cut-at" step="0.5" aria-label="Place of the cut, in millimetres" /><output id="cut-value" for="cut-at"></output></div>
-      <div class="segments wide"><button id="cut-flip">Flip</button><button id="cut-face">Face it</button></div>
+      <div class="segments wide"><button id="cut-flip" data-tip="Take away the other side">Flip</button><button id="cut-face" data-tip="Look straight at the cut">Face it</button></div>
       <p class="caption" id="cut-stops">Cut through</p>
       <div class="grid" role="group" aria-labelledby="cut-stops">
-        <button data-cut-stop="sensors">Sensors</button>
-        <button data-cut-stop="adapter">Adapter</button>
-        <button data-cut-stop="hatch" data-cradle-only>Hatch button</button>
-        <button data-cut-stop="esp32" data-cradle-only>ESP32-S3</button>
+        <button data-cut-stop="sensors" data-tip="Through both sensors">Sensors</button>
+        <button data-cut-stop="adapter" data-tip="Along the Lightning adapter">Adapter</button>
+        <button data-cut-stop="hatch" data-tip="Through a screw that holds the hatch" data-cradle-only>Hatch button</button>
+        <button data-cut-stop="esp32" data-tip="Through the ESP32-S3 and its tray" data-cradle-only>ESP32-S3</button>
       </div>
     </section>
   </div>
 
-  <button id="show-panels" class="surface" aria-label="Show panels" title="Show panels (H)" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c4-7 12-7 16 0c-4 7-12 7-16 0M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
+  <button id="show-panels" class="surface" aria-label="Show panels" data-tip="Show the panels" data-key="H" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c4-7 12-7 16 0c-4 7-12 7-16 0M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button>
 
   <main id="canvas-container" aria-label="3D model of the capture rig. Use the Parts button in the top bar to reach every part by keyboard."></main>
   <div id="label-layer" aria-hidden="true"><svg id="label-lines"></svg><div id="measure-readout" hidden><b></b><span></span></div></div>
 
   <section id="card" class="side surface" aria-label="Selected part" hidden>
-    <header><h2 id="card-name"></h2><button id="card-close" data-close aria-label="Close">✕</button></header>
+    <header><h2 id="card-name"></h2><button id="card-close" data-close aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
     <div aria-live="polite">
       <p id="card-line"></p>
       <ul id="card-facts" class="facts"></ul>
       <p id="card-warn" class="warning" hidden></p>
       <p id="clearance" hidden></p>
     </div>
-    <div class="actions"><button id="show-only" aria-pressed="false">Show only</button><button id="turn-open" title="Turn this part on its own">Rotate</button><button id="open-details" class="primary">Details</button></div>
+    <div class="actions"><button id="show-only" aria-pressed="false" data-tip="Hide everything else" data-key="I">Show only</button><button id="turn-open" data-tip="Turn this part on its own" data-key="O">Rotate</button><button id="open-details" data-tip="Wiring, size, what to buy and a check" class="primary">Details</button></div>
   </section>
 
   <section id="turn" class="side surface" aria-label="Rotate the part" hidden>
     <header><h2 id="turn-title"></h2></header>
     <div class="angles">
-      <label class="x" title="Across the phone">X<input type="range" data-angle="x" min="-180" max="180" step="1" value="0" aria-label="Turn about X, across the phone, in degrees" /><output>0°</output></label>
-      <label class="turn-y" title="Along the phone">Y<input type="range" data-angle="y" min="-180" max="180" step="1" value="0" aria-label="Turn about Y, along the phone, in degrees" /><output>0°</output></label>
-      <label class="z" title="Upright">Z<input type="range" data-angle="z" min="-180" max="180" step="1" value="0" aria-label="Turn about Z, upright, in degrees" /><output>0°</output></label>
+      <label class="x" data-tip="Across the phone">X<input type="range" data-angle="x" min="-180" max="180" step="1" value="0" aria-label="Turn about X, across the phone, in degrees" /><output>0°</output></label>
+      <label class="turn-y" data-tip="Along the phone">Y<input type="range" data-angle="y" min="-180" max="180" step="1" value="0" aria-label="Turn about Y, along the phone, in degrees" /><output>0°</output></label>
+      <label class="z" data-tip="Upright">Z<input type="range" data-angle="z" min="-180" max="180" step="1" value="0" aria-label="Turn about Z, upright, in degrees" /><output>0°</output></label>
     </div>
     <div class="faces" role="group" aria-label="Show a side">
       <button data-face="front">Front</button><button data-face="back">Back</button><button data-face="left">Left</button>
       <button data-face="right">Right</button><button data-face="top">Top</button><button data-face="bottom">Bottom</button>
     </div>
-    <div class="actions"><button id="turn-reset">Reset</button><button id="turn-done" class="primary">Done</button></div>
+    <div class="actions"><button id="turn-reset" data-tip="Back to how it stood">Reset</button><button id="turn-done" data-tip="Put the part back" data-key="Esc" class="primary">Done</button></div>
   </section>
 
   <section id="guide" class="side surface" aria-label="Build guide" hidden>
-    <header><span id="guide-count"></span><button id="guide-drawing">Drawing</button><button id="guide-back">Back</button><button id="guide-next" class="primary">Next</button><button data-close aria-label="Close guide">✕</button></header>
+    <header><span id="guide-count"></span><button id="guide-drawing" data-tip="Circuit drawing for this step">Drawing</button><button id="guide-back" data-tip="Step before" data-key="←">Back</button><button id="guide-next" data-tip="Next step" data-key="→" class="primary">Next</button><button data-close aria-label="Close guide" data-tip="Close" data-key="Esc">✕</button></header>
     <div aria-live="polite"><h2 id="guide-title"></h2><p id="guide-text"></p></div>
     <label><input type="checkbox" id="guide-done" /><span id="guide-check"></span></label>
   </section>
 
   <section id="parts" class="side surface" aria-label="Parts list" hidden>
-    <header><h2>Parts</h2><button data-close aria-label="Close parts list">✕</button></header>
+    <header><h2>Parts</h2><button data-close aria-label="Close parts list" data-tip="Close" data-key="Esc">✕</button></header>
     <div id="parts-list"></div>
   </section>
 
@@ -220,19 +231,19 @@
       <div class="scope-head"><strong>Simulated signals</strong><span id="event-name">Idle</span></div>
       <div class="scope-head"><span>Accelerometer</span><span><b class="x">X</b> <b class="y">Y</b> <b class="z">Z</b></span><span>Peak <b id="peak-value">0.00 g</b></span></div>
       <canvas id="mems-scope" class="scope" role="img" aria-label="Simulated accelerometer trace, gravity removed"></canvas>
-      <div class="scope-head"><span class="piezo">Piezo onset</span><button id="sound">Sound</button></div>
+      <div class="scope-head"><span class="piezo">Piezo onset</span><button id="sound" data-tip="Hear the piezo trace">Sound</button></div>
       <canvas id="piezo-scope" class="scope" role="img" aria-label="Simulated piezo trace"></canvas>
       <div class="scope-head"><span class="phone">Phone audio</span><span id="phone-note">Simulated</span></div>
       <canvas id="phone-scope" class="scope" role="img" aria-label="Simulated phone audio trace"></canvas>
     </div>
     <div class="dock-row">
-      <button data-trigger="click">Click</button>
-      <button data-trigger="typing" data-cradle-only>Type</button>
-      <button data-trigger="sync" title="Tap the phone and press SYNC together">Sync</button>
-      <button data-trigger="music">Music</button>
+      <button data-trigger="click" data-tip="One tap of the Taptic Engine" data-key="Space">Click</button>
+      <button data-trigger="typing" data-tip="A finger types on the screen" data-key="G" data-cradle-only>Type</button>
+      <button data-trigger="sync" data-tip="Tap the phone and press SYNC together" data-key="T">Sync</button>
+      <button data-trigger="music" data-tip="Music with haptics" data-key="B">Music</button>
       <canvas id="mini-scope" aria-hidden="true"></canvas>
-      <span id="live-value" title="Simulated acceleration now">0.0 g</span>
-      <button id="dock-toggle" aria-expanded="false" aria-controls="dock-more" aria-label="Simulated signals">⌃</button>
+      <span id="live-value" data-tip="Simulated acceleration now">0.0 g</span>
+      <button id="dock-toggle" data-tip="Show the simulated traces" aria-expanded="false" aria-controls="dock-more" aria-label="Simulated signals">⌃</button>
     </div>
   </section>
 
@@ -251,6 +262,12 @@
     <form method="dialog"><h2 id="diagrams-title">Diagrams</h2><a id="diagram-file" class="link" target="_blank" rel="noopener">Full size</a><button aria-label="Close diagrams">✕</button></form>
     <div id="diagram-tabs" role="group" aria-label="Drawing"></div>
     <div id="diagram-frame" tabindex="0"><img id="diagram-image" alt="" /></div>
+  </dialog>
+
+  <dialog id="link-box" class="surface" aria-labelledby="link-title">
+    <form method="dialog"><h2 id="link-title">Copy this link</h2><button aria-label="Close" data-tip="Close">✕</button></form>
+    <p>The browser did not allow copying. Press Ctrl+C, or hold the link on a phone.</p>
+    <input id="link-text" type="text" readonly aria-label="Link to what you see now" />
   </dialog>
 
   <dialog id="shortcuts" class="surface" aria-labelledby="shortcuts-title">

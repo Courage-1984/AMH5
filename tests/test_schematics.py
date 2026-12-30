@@ -8,9 +8,11 @@ import pytest
 
 from amh5.config import PIEZO_ADC, Net
 from amh5.schematics import (
+    ESP32_PATH,
     SCHEMATICS_DIR,
     SITE_DIAGRAMS_DIR,
     Sheet,
+    esp32_page,
     resistor_bands,
     schematic_files,
 )
@@ -23,6 +25,20 @@ def test_drawings_are_valid_and_up_to_date(name: str) -> None:
     ET.fromstring(text)
     assert (SCHEMATICS_DIR / name).read_text(encoding="utf-8") == text
     assert (SITE_DIAGRAMS_DIR / name).read_text(encoding="utf-8") == text  # the page's copy
+
+
+def test_esp32_page_is_up_to_date_and_its_drawings_stay_on_the_sheet() -> None:
+    page = esp32_page()
+    assert ESP32_PATH.read_text(encoding="utf-8") == page
+    drawings = {name: text for name, text in schematic_files().items() if name.startswith("esp32-")}
+    assert len(drawings) == 6
+    for name, text in drawings.items():
+        assert name in page
+        root = ET.fromstring(text)
+        wide, high = float(root.get("width")), float(root.get("height"))
+        for label in root.iter("{http://www.w3.org/2000/svg}text"):
+            assert 0 < float(label.get("x")) < wide - 5, label.text
+            assert 0 < float(label.get("y")) < high, label.text
 
 
 def test_resistor_colour_bands() -> None:

@@ -7,8 +7,19 @@ Part specifications for the dual-sensor capture rig. Quantities are for one rig.
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
 | Target device | Bare iPhone 14 Plus (no case) | 1 | 160.84 × 78.07 × 7.80 mm, 203 g, Lightning. |
-| MCU | ESP32-S3-N16R8 dev board, two USB-C | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. |
+| MCU | ESP32-S3-N16R8 dev board: YD-ESP32-S3, or one of [two others](#which-esp32-s3-board) | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. With its header pins soldered on. |
 | Capture host | Windows laptop/PC | 1 | Records motion and sound; RTX 4080 for Phase 2. |
+
+## Which ESP32-S3 board
+
+Pick one before you print the ESP32 tray: each has a tray of its own. The pins are the same on all three, so the wiring
+does not change. Sizes and pins: [`ESP32_BOARDS.md`](../reference/ESP32_BOARDS.md). The page's **Wiring** menu switches between them.
+
+| Board | For | Against | In South Africa, 30/12/2026 (search results, pages not opened) |
+| --- | --- | --- | --- |
+| **YD-ESP32-S3** N16R8, VCC-GND Studio (default) | Two USB-C sockets. Its 5V pin gives nothing out | Wide: on a breadboard one side has no free holes | Not found under this name. The maker sells through AliExpress. Unnamed two-USB-C N16R8 boards: Fruugo R229 + R306 postage, Ubuy R624 for three. Compare the sizes first |
+| **ESP32-S3-DevKitC-1** N16R8, Espressif | The original, with the best documents | Two Micro-B sockets, so it needs another cable | Nothing from a local distributor. Boards sold under this name at Desertcart (diymore, R502) and Bob Shop (R618) are clones |
+| **ESP32-S3-DEV-KIT-N16R8**, Waveshare | One USB-C socket: no wrong one to choose. Fully dimensioned by its maker | A hub chip sits between the laptop and the ESP32-S3 | Bob Shop lists Waveshare boards. The N8R8 version was R525. Check for N16R8 before you order |
 
 ## Choose a build
 
@@ -113,7 +124,7 @@ hole, onto perfboard. A breadboard's grip can loosen with vibration, so it is no
 | --- | --- | --- | --- |
 | Mini breadboard | 170 points, 47 × 35 mm | 1 | For the trial. |
 | Perfboard | 2.54 mm pitch, 47 × 35 mm | 1 | For the final board. |
-| Fuse F1 | Resettable, 50 mA hold, 60 V, wire legs: Bourns MF-R005 | 2 | One spare. A 100 mA part (MF-R010, about R6 each at DigiKey) also works, but trips at 200 mA. |
+| Fuse F1 | Resettable, 50 mA hold, 60 V, wire legs: Bourns MF-R005 | 2 | One spare. 8.0 × 8.3 × 3.1 mm. Slow: a dead short takes about 2 to 8 s. A 100 mA part (MF-R010, about R6 each at DigiKey) also works, but trips at 200 mA and is 12.7 mm tall. |
 | Resistors R10–R13 | 220 Ω, 1/4 W | 4 | One in each signal wire. |
 | Capacitor C2 | 10 µF ceramic, 10 V or more | 1 | |
 | Capacitor C3 | 100 nF ceramic | 1 | |
@@ -130,7 +141,7 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | 1 | AMH5 default, for ground truth: 1.6 kHz bandwidth. |
+| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | 1 | AMH5 default, for ground truth: 1.6 kHz bandwidth. Adafruit 1231. Its level shifters may be too slow for the full rate: see gate 5 of the [bench checks](../BENCH_CHECKS.md). The way out is the SparkFun SEN-09836, without shifters or regulator: 3.3 V only. |
 | LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | alt | Fallback. Bandwidth only ~149 Hz. No 8-bit low-power. |
 | MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | alt | Alternative; DLPF bypassed. |
 | Silicone hook-up wire | see the cable table | 6 | Slack and flexible, so it does not tug the phone. |
@@ -142,7 +153,7 @@ The piezo disc itself is needed for every build. C1, the TRS plug and the sound 
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Piezo disc | 27 mm brass/ceramic, passive | 1 | A 35 mm disc does not fit beside the MEMS board. Tape on its flat brass side; never an active buzzer. |
+| Piezo disc | 27 mm brass/ceramic, passive: Murata 7BB-27-4, or PUI Audio AB2746B | 1 | Murata has withdrawn its disc, so buy it while shops have stock. The PUI one fits the same place, at 16 nF instead of 20 nF. A 35 mm disc does not fit beside the MEMS board. Tape on its flat brass side; never an active buzzer. |
 | Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
 | 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
@@ -151,12 +162,14 @@ The piezo disc itself is needed for every build. C1, the TRS plug and the sound 
 
 ## Path C — piezo → ESP32-S3 ADC (build 2)
 
+**Do not buy these yet.** The bias has two open problems: see Path C in the [bench checks](../BENCH_CHECKS.md).
+
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
 | Bias resistors | 1 MΩ (×2) | 2 | 1.65 V midpoint divider; ~16–19 Hz cutoff. NOT 100 kΩ. No third 1 MΩ across the piezo. |
 | Series resistor | 10 kΩ | 1 | ADC pin protection. |
-| Clamping diodes | 1N5819 (or BAT54S) Schottky | 2 | Dual clamp to 3V3 / GND. Not final: leakage may shift the bias. |
-| Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; needs an SOT-23 adapter board. |
+| Clamping diodes | BAT54S, two Schottky in one SOT-23 | 1 | Dual clamp to 3V3 / GND, on an SOT-23 adapter board. Not final. Not a 1N5819: it leaks too much here. |
+| Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; same adapter board. |
 | Perfboard | 2.54 mm pitch, 42 × 28 mm | 1 | Try the circuit on a breadboard first. It feeds ADC1 on GPIO 4. |
 | Socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Takes the piezo's own plug, which then does not go into the hub. |
 
@@ -175,7 +188,7 @@ parts are measured (gate 1).
 | Hatch button, print two | 8 × 16 mm | all | Turns over the hatch to hold it shut | Plain face down, countersink up |
 | Electronics base | 115 × 118 mm | all | Its trays and the sync board | Floor down |
 | Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board | Floor down |
-| ESP32 tray | 34 × 78 mm | all | The ESP32-S3 | Floor down |
+| ESP32 tray | 34 × 86 mm | all | The ESP32-S3 | Floor down. 34 × 92 mm for the DevKitC-1 or the Waveshare. It is marked with its board |
 | Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna | Floor down |
 | Button pod | 68 × 46 mm | all | SYNC, MARK and the light. Stands on its own | Floor down |
 | Mixer tray | 50 × 48 mm | 1, 2, 3 | The mixer | Floor down |
@@ -193,15 +206,15 @@ Buy these with the rig, so that the design uses their real sizes.
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
-| Foam for pads and bumpers | open-cell polyurethane, very soft: 16–32 kPa, at least 15 mm thick, 200 × 200 mm | 1 | Shops rarely state this, so buy two or three soft kinds and test them (gate 2, foam). |
+| Foam for pads and bumpers | open-cell polyurethane, very soft: **CV40 of about 3 to 4 kPa**, at least 15 mm thick, 200 × 200 mm | 1 | CV40 (ISO 3386-1) is the figure that shops use. The 16–32 kPa in our calculations is another one, the foam's stiffness. The match rests on one published curve, so buy two or three kinds and test them (gate 2, foam). |
 | Soft foam pads | cut to size, 15 mm tall | 6 | Under the rear glass. The phone touches only these and the bumpers. |
 | Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
 | Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 12 to 20 | Four under each print that stands on the desk. Buy 25. They stop sliding and let air reach the vents. |
 | Foam saddle and foam foot | same foam: 15 × 6 mm, two of 4 × 4 mm, all 11.5 mm long; and 12 × 12 mm, 6.5 mm tall | 1 set | For the arm. The saddle holds the adapter's socket; the foot steadies the arm while the rubber feet carry the cradle. |
 | Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
 | Hook-and-loop tape | the kind that sticks to itself, any width | 0.5 m | Cut into strips 4 mm wide and about 100 mm long, to fit the 5 × 2.5 mm slots. Up to seven are needed: one wherever a cable is tied down. |
-| Screws | Nylon, M3 × 6 mm | 4 or 5 | One holds each tray to the electronics base, and two hold the arm to the cradle. They cut their own thread. Buy 10. Non-magnetic. |
-| Screws, countersunk | Nylon, M3 × 8 mm | 2 | One for each hatch button. They cut their own thread in a hole of about 2.6 mm. Buy 10. |
+| Screws | Nylon, M3 × 6 mm | 4 or 5 | One holds each tray to the electronics base, and two hold the arm to the cradle. Turn a steel M3 screw in and out first to cut the thread, then fit the nylon one fingertip tight: 0.1 N·m at most. Buy 10. Non-magnetic. |
+| Screws, countersunk | Nylon, M3 × 8 mm | 2 | One for each hatch button. The hole is about 2.6 mm: cut its thread with a steel screw first, as above. Buy 10. |
 
 ### What holds each part
 
@@ -212,7 +225,7 @@ Buy these with the rig, so that the design uses their real sizes.
 | Cradle arm | Two pegs and two nylon screws, on the cradle's lip |
 | Sensors | Thin removable double-sided tape |
 | Hub board, Path C board | Printed stops on all four sides, on their trays |
-| ESP32-S3 | Two rests, three hooks, two guides, and a wall behind the USB end that takes the pull of the cable |
+| ESP32-S3 | Two rests, a hook on each long side, four guides, and stops at both ends. Those beside the plug take the pull of the cable |
 | Trays on the base | Two pegs and one nylon screw each |
 | Sync board | Foam tape under it, between the base's outer wall and printed stops |
 | Hatch | A sloped seat, a hook at one end and two turn-buttons at the other |
@@ -228,7 +241,7 @@ Buy these with the rig, so that the design uses their real sizes.
 | Place | Foam tape? |
 | --- | --- |
 | Under the mixer and the sync board | **Yes.** It stops them sliding and buzzing. |
-| Under the phone | **No.** It is far firmer than the 16–32 kPa the pads need. |
+| Under the phone | **No.** It is far firmer than the pads need. |
 | Between a sensor and the glass | **No.** It is made to absorb the vibration we want to measure. |
 
 There are six pads and six bumpers. None of them covers Apple's three patches on the rear or the
@@ -255,7 +268,7 @@ print files exist. South African shops listed PETG at about R250–R350 per kilo
 | --- | --- | --- | --- |
 | Open-cell acoustic foam | 20–30 mm thick | 1 | Mode 1 pad, the measurement reference. |
 | Microfibre cloth | clean, lint-free | 1 | Protects screen in Mode 1. |
-| Mounting tape | Thin, clear, double-sided, **removable**, about 0.15 mm: 3M 9425 or similar | 1 | Holds both sensors on the glass. See below. |
+| Mounting tape | Thin, clear, double-sided, **removable**, about 0.15 mm: 3M 9425 or similar | 1 | Holds both sensors on the glass. **3M 9425: put the liner side on the glass.** The other side is permanent. See below. |
 | Prestik (adhesive putty) | thin dabs | — | Quick trials only. |
 | Bluetooth headphones (alt) | — | 1 | Silences the speaker (rule 1), but the sound cannot be recorded. |
 
@@ -265,7 +278,7 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 
 | From → to | Use | Length | Why |
 | --- | --- | --- | --- |
-| Accelerometer → hub | 6 silicone wires, 28–30 AWG, stranded | ~12 cm | Soft enough not to pull on the phone. JST XH contacts take 30 AWG at the thinnest. |
+| Accelerometer → hub | 6 silicone wires, 28–30 AWG, stranded | ~12 cm | Soft enough not to pull on the phone. 28 AWG is the safer choice: JST XH contacts need insulation at least 0.9 mm across, and some 30 AWG silicone wire is 0.8 mm. |
 | Piezo → hub | The disc's own leads, or 30 AWG silicone, twisted together | ~12 cm | Twisting keeps hum out. |
 | Hub → ESP32-S3 | 6 silicone wires, 26–28 AWG | ~8 cm | Short wires keep the fast clock clean. |
 | Hub → sound card, or the INST input | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
@@ -274,7 +287,7 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 | Mixer → audio box | Shielded lead, cut short: 6.35 mm mono (UMC202HD) or RCA (UCA222, white input) | ~15 cm | Its screen goes to the mixer's ground. |
 | Phone adapter → UMC404HD | Shielded Y-cable | 1–2 m | |
 | SYNC socket → mixer (UMC202HD), or audio box | Shielded, 3.5 mm **mono** plug | 0.5–2 m | |
-| ESP32-S3 → laptop | USB-C cable that carries **data** | 1 m or less | A charge-only cable gives power but no COM port. |
+| ESP32-S3 → laptop | Cable that carries **data**: USB-C at the board, or Micro-USB for the DevKitC-1. Plug body at most 12 × 18 mm | 1 m or less | A charge-only cable gives power but no COM port. A longer plug body runs into its tie. |
 | Audio box → laptop | The cable that comes with it | — | |
 
 Tie each cable to the print it leaves. The adapter's own cable is only 28.5 mm long, so it runs straight out:

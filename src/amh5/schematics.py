@@ -16,7 +16,17 @@ from pathlib import Path
 
 from . import config
 from .config import KEEP_OUTS, PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
-from .geometry import BODY, GLASS_IN, PLATEAU, PLATEAU_TOP, WALL, inset, smooth
+from .geometry import (
+    BODY,
+    GLASS_IN,
+    PLATEAU,
+    PLATEAU_TOP,
+    WALL,
+    clearance_mm,
+    inset,
+    on_phone,
+    smooth,
+)
 
 __all__ = [
     "SCHEMATICS_DIR",
@@ -853,7 +863,16 @@ def _placement() -> str:
     m, p = place.mems, place.piezo
     mx, my = (m.x_min_mm + m.x_max_mm) / 2, (m.y_min_mm + m.y_max_mm) / 2
     ly = (lra.y_min_mm + lra.y_max_mm) / 2
-    v.cross(mx, my)
+    # The board as it is taped on, chip towards the viewer, with its holes and arrows in place.
+    board = config.BREAKOUT
+    for pad in board.pads:
+        ink = _wire_ink(pad.wire) if pad.wire else MUTED
+        v.circle(Circle(*on_phone(pad.x_mm, pad.y_mm), 1.6), ink, 0.8, ink if pad.wire else "none")
+    chip, (cx, cy) = board.chip, on_phone(board.chip.x_mm, board.chip.y_mm)
+    v.rect(Rect.centred(cx, cy, chip.size_mm[1], chip.size_mm[0]), fill=DARK, width=0.8)
+    for name, (dx, dy), ink in (("X", board.x_arrow, RED), ("Y", board.y_arrow, "#2e8b3d")):
+        tip = on_phone(chip.x_mm + 6.6 * dx, chip.y_mm + 6.6 * dy)
+        _axis(s, v.at(cx, cy), v.at(*tip), name, ink)
     v.cross(p.x_mm, p.y_mm)
     foot, side, far = v.at(0, L)[1], v.at(0, 0)[0], v.at(W, 0)[0]
     s.across(side, v.at(p.x_mm, 0)[0], foot + 26, f"{p.x_mm:.2f}", start=foot)
@@ -881,7 +900,9 @@ def _placement() -> str:
     s.tag(v.at(74, 72), (to, 330), "Purple: no magnets, no steel",
           "The sensors overlap it, so nothing on them may be magnetic.", ink=PURPLE)  # fmt: skip
     s.tag(v.at(m.x_max_mm - 2, m.y_min_mm + 2), (to, 500), "Accelerometer board",
-          f"{m.x_max_mm - m.x_min_mm:g} × {m.y_max_mm - m.y_min_mm:g}. Measure the real board.")  # fmt: skip
+          f"{m.x_max_mm - m.x_min_mm:.2f} × {m.y_max_mm - m.y_min_mm:.2f}, chip away from the glass.")  # fmt: skip
+    s.tag(v.at(*on_phone(board.pads[0].x_mm, board.pads[0].y_mm)), (to, 560),
+          f"The VIN row faces the {place.vin_row_faces}", "Then X points at the bottom edge.")  # fmt: skip
     s.tag(v.at(lra.x_max_mm - 1, ly), (to, 625), "Taptic Engine, inside the phone",
           f"About {L - ly:.0f} from the bottom edge, ±2. Scaled from a repair photo.")  # fmt: skip
     s.tag(v.at(p.x_mm + 5, p.y_mm + 11), (to, 735), f"Piezo disc, Ø {p.diameter_mm:g}",
@@ -2086,6 +2107,942 @@ def reference_files() -> dict[str, str]:
     return {f"iphone-{name}.svg": make() for (name, _), make in zip(FILES, makers, strict=True)}
 
 
+# --------------------------------------------------------------------------- #
+# Audio boxes
+#
+# Our own reference for the three boxes: dimensioned drawings and a table, from AUDIO_BOXES. Places
+# are measured on the maker's undimensioned drawings; none of that artwork is in this repo.
+# --------------------------------------------------------------------------- #
+
+AUDIO_SPEC_PATH = PROJECT_ROOT / "hardware" / "reference" / "AUDIO_BOXES.md"
+#: What each item is, by its name without the channel number.
+AUDIO_ITEMS = {
+    "input": "Input, XLR and 6.35 mm in one", "line_inst": "LINE / INST button",
+    "pad": "PAD button", "gain": "GAIN knob", "clip": "CLIP light", "signal": "SIG light",
+    "monitor": "DIRECT MONITOR button", "output": "OUTPUT knob", "power": "Power light",
+    "phantom_light": "+48 V light", "phones_knob": "PHONES knob", "phones": "Phones, 6.35 mm",
+    "usb": "USB, type B", "phantom": "+48 V switch", "lock": "Lock slot", "screw": "Screw",
+    "mono": "STEREO / MONO button", "midi_in_light": "MIDI IN light",
+    "midi_out_light": "MIDI OUT light", "mix": "MIX knob", "main_out": "MAIN OUT knob",
+    "power_in": "DC IN", "midi_out": "MIDI OUT, 5-pin DIN", "midi_in": "MIDI IN, 5-pin DIN",
+    "play": "Playback output, 6.35 mm", "play_rca": "Playback output, RCA",
+    "main_l": "MAIN OUT left, 6.35 mm", "main_r": "MAIN OUT right, 6.35 mm",
+    "main_l_xlr": "MAIN OUT left, XLR", "main_r_xlr": "MAIN OUT right, XLR",
+    "insert": "Insert, 6.35 mm", "input_l": "INPUT left, RCA", "input_r": "INPUT right, RCA",
+    "output_l": "OUTPUT left, RCA", "output_r": "OUTPUT right, RCA",
+    "optical": "Optical output, Toslink", "volume": "Volume wheel",
+}  # fmt: skip
+#: Names that mean something else on one face of one box.
+AUDIO_ITEMS_HERE = {
+    ("umc202hd", "rear", "output"): "Line output, 6.35 mm",
+    ("umc404hd", "front", "monitor"): "MONITOR A / B button",
+    ("uca222", "rear", "monitor"): "MONITOR switch, off or on",
+    ("uca222", "front", "phones"): "Phones, 3.5 mm",
+    ("uca222", "left", "usb"): "USB cable, fixed",
+}
+AUDIO_FACES = {
+    "umc202hd": ("front", "rear"),
+    "umc404hd": ("front", "rear"),
+    "uca222": ("top", "rear", "front"),
+}
+
+
+def _stem(name: str) -> str:
+    return "".join(c for c in name if not c.isdigit())
+
+
+def _item_name(key: str, face: str, item: config.PanelItem) -> str:
+    stem = _stem(item.name)
+    return AUDIO_ITEMS_HERE.get((key, face, stem), AUDIO_ITEMS[stem])
+
+
+def _item_size(item: config.PanelItem) -> str:
+    wide, high = item.wide_mm, item.high_mm
+    return f"{wide:g} × {high:g}" if high else f"Ø {wide:g}"
+
+
+def _spread(places: list[float], gap: float) -> list[float]:
+    """Move labels apart until neighbours are *gap* or more from each other, about their middle."""
+    groups = [[p, 1] for p in places]
+    i = 0
+    while i < len(groups) - 1:
+        (a, n), (b, m) = groups[i], groups[i + 1]
+        if b - a < gap * (n + m) / 2:
+            groups[i : i + 2] = [[(a * n + b * m) / (n + m), n + m]]
+            i = max(i - 1, 0)
+        else:
+            i += 1
+    return [c + (j - (n - 1) / 2) * gap for c, n in groups for j in range(n)]
+
+
+def _audio_item(s: Draft, item: config.PanelItem, x: float, y: float, k: float) -> None:
+    """One item on a face, in our own plain style."""
+    w, h = (a * k for a in item.size_mm)
+
+    def disc(r: float, fill: str, cx: float = 0, cy: float = 0) -> None:
+        s.shapes.append(
+            f'<circle cx="{x + cx * k:.2f}" cy="{y + cy * k:.2f}" r="{r:.2f}" fill="{fill}" '
+            f'stroke="{INK}" stroke-width="1"/>'
+        )
+
+    def plate(wide: float, high: float, fill: str, r: float = 1.5, dash: str = "") -> None:
+        dashes = f' stroke-dasharray="{dash}"' if dash else ""
+        s.shapes.append(
+            f'<rect x="{x - wide / 2:.2f}" y="{y - high / 2:.2f}" width="{wide:.2f}" '
+            f'height="{high:.2f}" rx="{r:g}" fill="{fill}" stroke="{INK}" stroke-width="1"{dashes}/>'
+        )
+
+    kind = item.kind
+    if kind == "combo":
+        for side in (-1, 1):
+            disc(4.2 * k, METAL, side * 10.1, side * 11.6)
+            disc(1.8 * k, "#ffffff", side * 10.1, side * 11.6)
+        disc(w / 2 + 0.9 * k, METAL)
+        disc(w / 2, DARK)
+        disc(w / 2 - 1.9 * k, "#dfe3ea")
+        disc(4.3 * k, DARK)
+    elif item.high_mm is None:
+        disc(w / 2, "#ffffff" if kind in ("knob", "light") else METAL)
+        if kind == "knob":
+            s.line([(x - 0.12 * w, y + 0.2 * w), (x - 0.27 * w, y + 0.44 * w)], INK, 2)
+        elif kind not in ("light", "screw"):
+            disc(w * 0.32, DARK)
+        elif kind == "screw":
+            for turn in (0.4, 0.4 + math.pi / 2):
+                a = (math.cos(turn) * w * 0.3, math.sin(turn) * w * 0.3)
+                s.line([(x - a[0], y - a[1]), (x + a[0], y + a[1])], INK, 1.6)
+    else:
+        fill = {"light": "#ffffff", "button": "#dfe3ea", "lock": "#ffffff"}.get(kind, METAL)
+        plate(w, h, fill)
+        if kind == "usb_b":
+            plate(w - 3 * k, h - 2.7 * k, DARK)
+        elif kind == "dc":
+            disc(2.9 * k, DARK)
+
+
+def _audio_face(key: str, face: str) -> str:
+    """One face of a box, with every place measured from its left and its top edge."""
+    box = config.AUDIO_BOXES[key]
+    flat = face == "top"
+    wide, high = box.size_mm[0], box.body_deep_mm if flat else box.body_high_mm
+    small = key == "uca222"
+    k = 7.0 if small else 5.6 if wide < 200 else 3.55
+    left, top = (1240 - wide * k) / 2 + (20 if wide < 200 else 0), 190 if flat else 150
+    items = list(box.faces[face])
+    if flat:  # what sticks out of its sides belongs on this view too
+        items += [i for side in ("rear", "front", "left") for i in box.faces[side]]
+    seen = {
+        "front": "Seen from the front.",
+        "rear": "Seen from behind.",
+        "top": "Seen from above, with the RCA sockets away from you.",
+    }[face]
+    legend: dict[str, list[config.PanelItem]] = {}
+    for item in items:
+        legend.setdefault(_item_name(key, "left" if item.kind == "cable" else next(
+            f for f, there in box.faces.items() if item in there), item), []).append(item)  # fmt: skip
+    rows = (len(legend) + 1) // 2
+    height = int(top + high * k + 190 + rows * 21 + 24)
+    s = Draft(f"{box.name}: {face}", f"To scale. {seen} All sizes in millimetres.", 1240, height)
+    # Seen from behind, the UCA222's left end is on the right.
+    flip = small and face == "rear"
+    at = lambda x, y: (left + (wide - x if flip else x) * k, top + y * k)  # noqa: E731
+    (x0, y0), (x1, y1) = (left, top), (left + wide * k, top + high * k)
+    foot = box.foot_high_mm * k
+    if foot and not flat:
+        dash = "" if box.foot_basis is config.Basis.READ_OFF else ' stroke-dasharray="4 3"'
+        near, far = box.foot_mm
+        for x in (near, wide - far):
+            s.shapes.append(
+                f'<rect x="{left + (x - box.foot_wide_mm / 2) * k:.2f}" y="{y1:.2f}" '
+                f'width="{box.foot_wide_mm * k:.2f}" height="{foot:.2f}" fill="{METAL}" '
+                f'stroke="{INK}"{dash}/>'
+            )
+    # The corners belong to the front of the big boxes, and to the small one seen from above.
+    corner = box.corner_mm * k if flat or not small else 1.6 * k
+    s.shapes.append(
+        f'<rect x="{x0:.2f}" y="{y0:.2f}" width="{x1 - x0:.2f}" height="{y1 - y0:.2f}" '
+        f'rx="{corner:.2f}" fill="{GLASS if face != "front" else METAL}" stroke="{INK}" '
+        f'stroke-width="1.8"/>'
+    )
+    if box.rim_mm and face == "front":
+        r = box.rim_mm * k
+        s.shapes.append(
+            f'<rect x="{x0 + r:.2f}" y="{y0 + r:.2f}" width="{x1 - x0 - 2 * r:.2f}" '
+            f'height="{y1 - y0 - 2 * r:.2f}" rx="{corner - r:.2f}" fill="#f4f6fa" stroke="{INK}" '
+            f'stroke-width="0.9"/>'
+        )
+    for x, a, b in box.lines.get(face, ()):
+        s.line([at(x, a), at(x, b)], MUTED, 1)
+    marks: list[tuple[config.PanelItem, float, float]] = []
+    for item in items:
+        x, y = item.x_mm, item.y_mm
+        if flat and item not in box.faces["top"]:
+            w, out = item.wide_mm, config.PANEL_OUT_MM[item.kind]
+            if item.kind == "cable":
+                spot = (-out, x - w / 2, 0.0, x + w / 2)
+                x, y = 0.0, x
+            else:
+                rear = item in box.faces["rear"]
+                spot = (
+                    x - w / 2,
+                    *((-out, x + w / 2, 0.0) if rear else (high, x + w / 2, high + out)),
+                )
+                y = 0.0 if rear else high
+            (a, b), (c, d) = at(spot[0], spot[1]), at(spot[2], spot[3])
+            s.shapes.append(
+                f'<rect x="{a:.2f}" y="{b:.2f}" width="{c - a:.2f}" height="{d - b:.2f}" '
+                f'fill="{METAL}" stroke="{INK}" stroke-width="1"/>'
+            )
+        else:
+            _audio_item(s, item, *at(x, y), k)
+        marks.append((item, x, y))
+    # Places: below the box from its left edge, and to its left from its top edge.
+    places = sorted({x for item, x, _ in marks if item.kind != "cable"})
+    if foot and not flat and box.foot_basis is config.Basis.READ_OFF:
+        places = sorted({*places, box.foot_mm[0], round(wide - box.foot_mm[1], 1)})
+    row = y1 + (foot if not flat else config.PANEL_OUT_MM["wheel"] * k) + 34
+    screen = sorted((at(x, 0)[0], x) for x in places)
+    for (px, x), lx in zip(screen, _spread([p for p, _ in screen], 17), strict=True):
+        lowest = max((y for _, ix, y in marks if ix == x), default=high)
+        s.line([(px, at(0, lowest)[1]), (px, row - 18), (lx, row - 4), (lx, row + 4)], DIM, 0.7)
+        s.put(lx + 4.5, row + 24, f"{x:g}", size=12, ink=DIM, bold=True, turn=True)
+    # Heights that lie closer than the drawing is exact share one line.
+    heights: list[list[float]] = []
+    for y in sorted({y for _, _, y in marks if not flat or 0 < y < high}):
+        if heights and y - heights[-1][0] < 0.6:
+            heights[-1].append(y)
+        else:
+            heights.append([y])
+    assumed = small and not flat
+    column = x0 - (config.PANEL_OUT_MM["cable"] * k if flat else 0) - 30
+    levels = [at(0, (group[0] + group[-1]) / 2)[1] for group in heights]
+    for group, level, py in zip(heights, levels, _spread(levels, 16), strict=True):
+        first = min(at(x, 0)[0] for _, x, y in marks if y in group)
+        route = [(first, level), (x0 - 8, level), (column, py), (column - 6, py)]
+        s.line(route, DIM, 0.7, "4 3" if assumed else "")
+        words = f"{group[0]:g}" + (f"–{group[-1]:g}" if len(group) > 1 else "")
+        words += " (assumed)" if assumed else ""
+        s.put(column - 10, py + 4.5, words, size=12, ink=DIM, anchor="end", bold=True)
+    # Overall sizes. The whole height is official; the body's is read off.
+    over = y0 - (config.PANEL_OUT_MM["rca"] * k if flat else 0)
+    s.across(x0, x1, over - 34, f"{wide:g}", start=y0)
+    if flat:
+        s.down(y0, y1, x1 + 40, f"{high:g}", start=x1, name="case")
+        s.down(over, y1, x1 + 84, f"{box.size_mm[1]:g}", start=x1, name="with sockets")
+    else:
+        s.down(y0, y1, x1 + 30, f"{high:g}", start=x1, name="" if small else "body")
+        if foot:
+            s.down(y0, y1 + foot, x1 + 66, f"{box.size_mm[2]:g}", start=x1, name="with feet")
+    # The key: a number on every item, and what it is below.
+    base = row + 76
+    s.put(60, base, f"Numbers below the box: from its {'right' if flip else 'left'} edge. "
+          f"On its left: from {'the rear edge' if flat else 'the top of the body'}. "
+          "All to the middle of the item.", anchor="start", ink=MUTED)  # fmt: skip
+    for i, (name, group) in enumerate(legend.items()):
+        for item in group:
+            x, y = next((a, b) for there, a, b in marks if there is item)
+            px, py = at(x, y)
+            if item.kind == "light" and item.high_mm:
+                if item is not group[0]:
+                    continue
+                px -= 12
+            elif flat and item not in box.faces["top"]:
+                px, py = (
+                    (px + 20, py) if item.kind == "cable" else (px, py + (14 if y == 0 else -14))
+                )
+            s.shapes.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="8" fill="#ffffff" '
+                            f'stroke="{INK}" stroke-width="1"/>')  # fmt: skip
+            s.put(px, py + 3.8, str(i + 1), size=11, bold=True, halo=0)
+        x, y = (60, 640)[i // rows], base + 28 + i % rows * 21
+        s.put(x, y, f"{i + 1}", anchor="start", bold=True)
+        many = f"{len(group)} × " if len(group) > 1 else ""
+        mark = ", size assumed" if group[0].basis is config.Basis.ASSUMED else ""
+        s.put(x + 26, y, f"{many}{name}: {_item_size(group[0])}{mark}", anchor="start")
+    s.put(60, height - 22, "Overall sizes are Behringer's. The rest is read off its drawing, which "
+          "carries no dimensions: about ±1 mm." + (" Heights are assumed." if assumed else ""),
+          size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def audio_box_files() -> dict[str, str]:
+    """File name to exact content of the audio boxes' drawings."""
+    return {
+        f"{key}-{face}.svg": _audio_face(key, face)
+        for key, faces in AUDIO_FACES.items()
+        for face in faces
+    }
+
+
+def audio_box_table() -> str:
+    """The three audio boxes as one Markdown page."""
+    lines = [
+        "# Audio boxes: sizes and panels", "",
+        "<!-- Generated by scripts/export_site_data.py. Do not edit by hand. -->", "",
+        "Our own tables and drawings of the three Behringer boxes, made from `AUDIO_BOXES` in",
+        "`src/amh5/config.py`. The 3D page is built from the same numbers. What the boxes do, and every",
+        "source, is in [Parts and their specifications](PART_SPECS.md#details-audio-boxes-and-computer).", "",
+        "- All sizes are in millimetres.",
+        "- **Official**: printed by Behringer.",
+        "- **Read off**: scaled from Behringer's drawing, which carries no dimensions. About ±1 mm.",
+        "- **Assumed**: on no drawing. It only serves the picture.",
+        "- X runs from the left edge of the face you look at, Y down from the top of the body.",
+        "- Measure the box in hand with callipers before you build anything around it.", "",
+    ]  # fmt: skip
+    for key, faces in AUDIO_FACES.items():
+        box = config.AUDIO_BOXES[key]
+        wide, deep, high = box.size_mm
+        lines += [f"## {box.name}", ""]
+        for face in faces:
+            lines += [f"![{box.name}, {face}](../schematics/{key}-{face}.svg)", ""]
+        lines += [
+            "| Whole box | Size | Basis |", "| --- | --- | --- |",
+            f"| Width × depth × height | {wide:g} × {deep:g} × {high:g} | official |",
+            f"| Mass | {box.mass_g:g} g | official |",
+        ]  # fmt: skip
+        if box.foot_high_mm:
+            lines += [
+                f"| Height of the body | {box.body_high_mm:g} | read off |",
+                f"| Height of the feet | {box.foot_high_mm:g} | what is left of the official height |",
+                f"| Feet: middle from the left and the right side | {box.foot_mm[0]:g} and "
+                f"{box.foot_mm[1]:g} | {box.foot_basis} |",
+                f"| Corner radius of the front | {box.corner_mm:g} | read off |",
+                f"| Light edge around the front | {box.rim_mm:g} | read off |",
+            ]
+        else:
+            out = config.PANEL_OUT_MM["rca"]
+            lines += [
+                f"| Depth of the case, without the RCA sockets | {box.body_deep_mm:g} | read off |",
+                f"| RCA sockets stand out | {out:g} | read off |",
+                f"| Corner radius seen from above | {box.corner_mm:g} | read off |",
+            ]
+        lines.append("")
+        combos = [i.x_mm for i in box.faces["front"] if i.kind == "combo"]
+        if combos:
+            gaps = " and ".join(sorted({f"{b - a:.1f}" for a, b in pairwise(combos)}))
+            lines += [f"Neighbouring inputs are {gaps} apart, middle to middle.", ""]
+        for face, items in box.faces.items():
+            head = {
+                "top": "Top: X from the left edge, Y forward from the rear edge",
+                "left": "Left side: X forward from the rear edge",
+            }.get(face, f"{face.capitalize()}, seen from "
+                  + ("above with the RCA sockets away from you" if key == "uca222"
+                     else "behind" if face == "rear" else "the front"))  # fmt: skip
+            lines += [f"### {box.name.split()[1]}: {head[0].lower() + head[1:]}", "",
+                      "| Item | X | Y | Size | Basis |", "| --- | --- | --- | --- | --- |"]  # fmt: skip
+            for item in items:
+                number = "".join(c for c in item.name if c.isdigit())
+                name = _item_name(key, face, item) + (f" ({number})" if number else "")
+                sides = key == "uca222" and face != "top"
+                basis = "X read off, Y and size assumed" if item.basis is config.Basis.ASSUMED else (
+                    "X and size read off, Y assumed" if sides else str(item.basis))  # fmt: skip
+                lines.append(
+                    f"| {name} | {item.x_mm:g} | {item.y_mm:g} | {_item_size(item)} | {basis} |"
+                )
+            lines.append("")
+    plugs = config.AUDIO_PLUGS.values()
+    lines += [
+        "## Plugs", "",
+        "What stays outside the socket, from one documented example of each. Any brand will do.", "",
+        "| Example | Diameter | Outside the socket |", "| --- | --- | --- |",
+        *(f"| {p.example} | {p.diameter_mm:g} | about {p.outside_mm:g} |" for p in plugs), "",
+        "## Not known", "",
+        "- How far anything stands out from a face, apart from the UCA222's RCA sockets and cable. No drawing",
+        "  shows a box from the side.",
+        "- How far the feet sit from the front and the rear, and where the UMC404HD's feet are at all.",
+        "- How high the UCA222's sockets sit. The middle of the case is assumed.",
+        "- Whether the official depth includes the knobs. The 3D model lets them stand out beyond it.",
+        "- The colours. The 3D model uses our own.", "",
+    ]  # fmt: skip
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# Sensors: the accelerometer board, the piezo disc and a page with their figures.
+#
+# Drawn from BREAKOUT, PIEZO_DISCS and PLACEMENT_A, to scale. Nothing is traced from a maker's
+# artwork; hardware/reference/PART_SPECS.md links to it.
+# --------------------------------------------------------------------------- #
+
+SENSORS_PATH = config.PROJECT_ROOT / "hardware" / "reference" / "SENSORS.md"
+SENSOR_FILES = (
+    ("sensor-placement", "Where they go on the phone"),
+    ("sensor-board", "Accelerometer board"),
+    ("sensor-piezo", "Piezo disc"),
+)
+#: How a component is filled on the drawing.
+_ITEM_FILL = {"chip": "#2a303a", "socket": "#e6e9ef", "light": "#bfe8c4", "capacitor": "#d8c3a0"}
+
+
+def _wire_ink(end: str) -> str:
+    """The colour of the wire that goes to one of the sensor's holes."""
+    return WIRE_INK[next(net.colour for net in config.NETLIST if end in net.ends)]
+
+
+def _axis(s: Draft, start: Point, to: Point, name: str, ink: str) -> None:
+    """One arrow of the sensor, with its letter at the tip."""
+    angle = math.atan2(to[1] - start[1], to[0] - start[0])
+    back = [
+        (to[0] - 13 * math.cos(angle + a), to[1] - 13 * math.sin(angle + a)) for a in (0.4, -0.4)
+    ]
+    s.line([start, to], ink, 3)
+    s.line([to, *back], ink, 1, fill=ink, close=True)
+    s.put(to[0] + 14 * math.cos(angle), to[1] + 14 * math.sin(angle) + 5, name, size=16, ink=ink,
+          bold=True)  # fmt: skip
+
+
+def _sensor_board() -> str:
+    b = config.BREAKOUT
+    (long, wide), k, x0, y0 = b.outline_mm, 24, 190, 190
+    s = Draft(f"Accelerometer board: {b.name}, chip side", "The board sold since 23/03/2022. To "
+              "scale, in millimetres. Older stock has one row of nine holes.", 1100, 1010)  # fmt: skip
+
+    def at(x: float, y: float) -> Point:
+        return x0 + x * k, y0 + (wide - y) * k
+
+    def disc(
+        x: float, y: float, across: float, fill: str, ink: str = INK, width: float = 1
+    ) -> None:
+        cx, cy = at(x, y)
+        s.shapes.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{across / 2 * k:.2f}" '
+                        f'fill="{fill}" stroke="{ink}" stroke-width="{width:g}"/>')  # fmt: skip
+
+    s.shapes.append(f'<rect x="{x0}" y="{y0}" width="{long * k:g}" height="{wide * k:g}" '
+                    f'rx="{b.corner_radius_mm * k:g}" fill="#dfe7f5" stroke="{INK}" '
+                    'stroke-width="2"/>')  # fmt: skip
+    for x, y in b.holes_mm:
+        disc(x, y, b.hole_ring_mm, "#e6cf87")
+        disc(x, y, b.hole_diameter_mm, "#ffffff")
+    for item in b.items:
+        (w, h, _), (cx, cy) = item.size_mm, at(item.x_mm, item.y_mm)
+        s.shapes.append(f'<rect x="{cx - w / 2 * k:.2f}" y="{cy - h / 2 * k:.2f}" '
+                        f'width="{w * k:.2f}" height="{h * k:.2f}" '
+                        f'fill="{_ITEM_FILL.get(item.kind, "#aab3c0")}" stroke="{INK}"/>')  # fmt: skip
+    chip, low = b.chip, min(p.y_mm for p in b.pads)
+    for p in b.pads:
+        ink = _wire_ink(p.wire) if p.wire else MUTED
+        disc(p.x_mm, p.y_mm, b.pad_diameter_mm, ink if p.wire else "#e6cf87", ink)
+        disc(p.x_mm, p.y_mm, b.pad_drill_mm, "#ffffff", ink)
+        cx, cy = at(p.x_mm, p.y_mm + (-1.5 if p.y_mm == low else 1.25))
+        s.put(cx, cy, p.name, size=14, ink=ink, bold=bool(p.wire))
+    cx, cy = at(chip.x_mm, chip.y_mm)
+    for name, (dx, dy), ink in (("X", b.x_arrow, RED), ("Y", b.y_arrow, "#2e8b3d")):
+        _axis(s, (cx, cy), (cx + dx * 3.6 * k, cy - dy * 3.6 * k), name, ink)
+    s.shapes.append(f'<circle cx="{cx:g}" cy="{cy:g}" r="9" fill="#ffffff" stroke="{BLUE}" '
+                    f'stroke-width="3"/><circle cx="{cx:g}" cy="{cy:g}" r="3" fill="{BLUE}"/>')  # fmt: skip
+    s.put(cx - 19, cy + 26, "Z", size=16, ink=BLUE, bold=True)
+
+    top, foot, left, right = y0, y0 + wide * k, x0, x0 + long * k
+    (hx0, hy0), (hx1, _), (_, hy1), _ = b.holes_mm
+    upper = [p for p in b.pads if p.y_mm != low]
+    lower = [p for p in b.pads if p.y_mm == low]
+    s.across(at(upper[0].x_mm, 0)[0], at(upper[1].x_mm, 0)[0], top - 34,
+             f"{upper[1].x_mm - upper[0].x_mm:.2f} between holes", start=top, right=True)  # fmt: skip
+    s.across(left, at(upper[0].x_mm, 0)[0], top - 62, f"{upper[0].x_mm:.2f}", start=top)
+    s.across(at(hx0, 0)[0], at(hx1, 0)[0], top - 90, f"{hx1 - hx0:.2f}", start=top)
+    s.across(left, at(lower[0].x_mm, 0)[0], foot + 34, f"{lower[0].x_mm:.2f}", start=foot)
+    s.across(left, right, foot + 62, f"{long:.2f}", start=foot)
+    s.down(at(0, hy1)[1], at(0, hy0)[1], left - 34, f"{hy1 - hy0:.2f}", start=left,
+           name="between the rows")  # fmt: skip
+    s.down(top, foot, left - 74, f"{wide:.2f}", start=left)
+    s.down(at(0, hy0)[1], foot, left - 114, f"{hy0:.2f}", start=left)
+    to = right + 50
+    s.tag(at(hx1 + 0.9, hy1 + 0.9), (to, top - 6), f"4 holes, Ø {b.hole_diameter_mm:g}",
+          f"Metal ring Ø {b.hole_ring_mm:g}. Not used here.")  # fmt: skip
+    s.tag(at(23.6, 11), (to, top + 82), "STEMMA QT socket", "One at each end. Leave both empty.")
+    s.tag(at(chip.x_mm + 2, chip.y_mm + 1), (to, top + 170), "ADXL345",
+          f"Middle at {chip.x_mm:.2f}, {chip.y_mm:.2f}")  # fmt: skip
+    s.tag(at(18.2, 6), (to, top + 258), "Level shifter", "On SCL and SDA, with 10 kΩ to 3.3 V")
+    s.tag(at(16.51, low), (to, top + 346), "Coloured hole: wired", "The colour is that of its wire")
+
+    # From the side: the same length, with every height.
+    base = foot + 260
+    s.heading(left, foot + 122, "From the side, chip up",
+              "The bottom face is the one taped to the glass, over insulating film.")  # fmt: skip
+    s.shapes.append(f'<rect x="{left}" y="{base - b.pcb_mm * k:g}" width="{long * k:g}" '
+                    f'height="{b.pcb_mm * k:g}" fill="#dfe7f5" stroke="{INK}" stroke-width="2"/>')  # fmt: skip
+    for item in sorted(b.items, key=lambda i: -i.y_mm):
+        w, _, h = item.size_mm
+        s.shapes.append(f'<rect x="{at(item.x_mm - w / 2, 0)[0]:.2f}" '
+                        f'y="{base - (b.pcb_mm + h) * k:.2f}" width="{w * k:.2f}" '
+                        f'height="{h * k:.2f}" fill="{_ITEM_FILL.get(item.kind, "#aab3c0")}" '
+                        f'stroke="{INK}"/>')  # fmt: skip
+    s.down(base - b.pcb_mm * k, base, left - 60, f"{b.pcb_mm:.2f}", start=left)
+    s.down(base - b.height_mm * k, base, right + 34, f"{b.height_mm:.2f}", start=right)
+    chip_top = b.pcb_mm + chip.size_mm[2]
+    s.tag((at(chip.x_mm, 0)[0], base - chip_top * k), (at(chip.x_mm, 0)[0] + 90, base + 34),
+          f"Chip, {chip.size_mm[2]:g} high")  # fmt: skip
+    s.put(left, base + 70, "Heights come from the maker's file of a sister board with the same "
+          "outline. The rest is from this board's own file.", size=12, anchor="start", ink=MUTED)  # fmt: skip
+    return s.svg()
+
+
+def _sensor_piezo() -> str:
+    disc, other = config.PIEZO_DISCS
+    (across, thick), k, cx, cy = disc.plate_mm, 14, 300, 330
+    s = Draft(f"Piezo disc: {disc.name}", "Face to scale. The section on the right is stretched "
+              "10 times in thickness. Millimetres.", 1100, 700)  # fmt: skip
+    rings = ((across, "#e2bf5a"), (disc.ceramic_mm, "#efe8d6"), (disc.electrode_mm, "#d6dae0"))
+    for size, fill in rings:
+        s.shapes.append(f'<circle cx="{cx}" cy="{cy}" r="{size / 2 * k:.2f}" fill="{fill}" '
+                        f'stroke="{INK}" stroke-width="1.5"/>')  # fmt: skip
+    for (x, y), ink in (((-6, 0), WIRE_INK["red"]), ((-11.8, 3), WIRE_INK["black"])):
+        s.shapes.append(f'<circle cx="{cx - x * k:g}" cy="{cy + y * k:g}" r="{1.1 * k:g}" '
+                        f'fill="#c0c5ce" stroke="{ink}" stroke-width="3"/>')  # fmt: skip
+    foot = cy + across / 2 * k
+    for i, (size, _) in enumerate(reversed(rings)):
+        s.across(cx - size / 2 * k, cx + size / 2 * k, foot + 26 + 30 * i, f"{size:.1f}", start=cy)
+    s.tag((cx + 6 * k, cy), (cx + 100, cy - 200), "Red lead", "on the silver")
+    s.tag((cx + 11.8 * k, cy + 3 * k), (560, cy + 100), "Black lead", "on the bare brass rim")
+
+    # The section, upright, with its brass on the left: that side goes on the glass.
+    x0, kt, half = 760, 140, 11
+    layers = ((0, thick, across, "#e2bf5a"), (thick, disc.total_mm - 0.02, disc.ceramic_mm, "#efe8d6"),
+              (disc.total_mm - 0.02, disc.total_mm, disc.electrode_mm, "#9aa3af"))  # fmt: skip
+    for a, b, size, fill in layers:
+        s.shapes.append(f'<rect x="{x0 + a * kt:.2f}" y="{cy - size * half / 2:.2f}" '
+                        f'width="{(b - a) * kt:.2f}" height="{size * half:.2f}" fill="{fill}" '
+                        f'stroke="{INK}"/>')  # fmt: skip
+    top, low = cy - across * half / 2, cy + across * half / 2
+    s.across(x0, x0 + thick * kt, top - 26, f"{thick:.2f}", start=top, right=True)
+    s.across(x0, x0 + disc.total_mm * kt, low + 30, f"{disc.total_mm:.2f}", start=low, right=True)
+    s.tag((x0 + 0.1 * kt, cy + 60), (x0 - 40, cy - 90), "Brass plate", "Tape this side", left=True)
+    s.tag((x0 + 0.42 * kt, cy - 40), (x0 + 130, cy - 70), "Ceramic", "Never press on it")
+    s.tag((x0 + disc.total_mm * kt, cy + 20), (x0 + 130, cy + 10), "Silver", "Do not touch it bare")
+    s.put(30, 670, f"{other.name} fits the same place: {other.plate_mm[0]:.1f} across, "
+          f"{other.total_mm:.2f} thick, ceramic {other.ceramic_mm:.1f}, about "
+          f"{other.capacitance_nf:g} nF instead of {disc.capacitance_nf:g} nF.",
+          anchor="start")  # fmt: skip
+    return s.svg()
+
+
+def _sensor_page() -> str:
+    """The sensors' figures and drawings as one Markdown page."""
+    b, place, c = config.BREAKOUT, config.PLACEMENT_A, config.CRADLE
+    gap = clearance_mm(place.mems, place.piezo)
+    corner = clearance_mm(place.mems, ZONE["bottom_corner_far_side"].shape)
+    hang = c.cavity_depth_mm - max(c.settle_mm) - config.MOUNT_LAYER_MM - b.height_mm
+    lines = [
+        "# Sensors: sizes, axes and placement", "",
+        "<!-- Generated by scripts/export_site_data.py. Do not edit by hand. -->", "",
+        "Our own tables and drawings, made from `BREAKOUT`, `PIEZO_DISCS` and `PLACEMENT_A` in",
+        "`src/amh5/config.py`. The makers' files are linked in",
+        "[the parts and their specifications](PART_SPECS.md#links-boards-sensors-and-chips); their",
+        "artwork is not in this repo. All sizes are in millimetres.", "",
+        "**Measure the parts in hand before printing the jig**: shops may still hold the older board.",
+        "", "## Drawings", "",
+    ]  # fmt: skip
+    for name, title in SENSOR_FILES:
+        lines += [f"### {title}", "", f"![{title}](../schematics/{name}.svg)", ""]
+    lines += [
+        "## Which way the board goes", "",
+        "1. The chip faces **away** from the glass, and the row with **VIN** is beside the "
+        f"{place.vin_row_faces}.",
+        "2. The printed X arrow then points at the phone's bottom edge, and Y at the volume buttons.",
+        "3. Solder the wires in from the chip's side and trim the joints flush on the other one. A lump "
+        "of solder there would lift the board off its thin tape.",
+        "4. Cover that flat side with insulating film before the tape: both rows of holes are live.", "",
+        "| Phone axis | Reads | Why |", "| --- | --- | --- |",
+    ]  # fmt: skip
+    why = ("the Taptic Engine's assumed direction", "along the phone", "typing and gravity")
+    names = ("X, to the right on the screen", "Y, towards the top edge", "Z, out of the screen")
+    for name, row, reason in zip(names, place.sensor_to_phone, why, strict=True):
+        i = next(i for i, v in enumerate(row) if v)
+        lines.append(f"| {name} | {'−' if row[i] < 0 else ''}{'XYZ'[i]} of the sensor | {reason} |")
+    lines += [
+        "",
+        "A test works this table out again from the printed arrows. The board could also be turned by 90°, "
+        "so that its X lies along the phone's X. That was turned down: it would come within 0.7 of a "
+        "no-metal corner, need a wider opening and hatch, and lead every wire over a socket.", "",
+        "The ball and the ruler on the 3D page count Y towards the bottom edge and Z out of the rear glass, the "
+        "other way round from this table.", "",
+        "## Where they sit", "",
+        "| What | Value |", "| --- | --- |",
+        f"| Board, middle from the camera side and from the top | "
+        f"{(place.mems.x_min_mm + place.mems.x_max_mm) / 2:.2f}, "
+        f"{(place.mems.y_min_mm + place.mems.y_max_mm) / 2:.2f} |",
+        f"| Piezo, middle from the same edges | {place.piezo.x_mm:.2f}, {place.piezo.y_mm:.2f} |",
+        f"| Gap between them | {gap:.2f} |",
+        f"| Board to the nearest no-metal zone | {corner:.2f} |",
+        f"| Board to the hatch, with the phone settled | {hang:.1f}, of {c.min_clearance_mm:g} needed |",
+        "", "## Accelerometer board", "",
+        f"{b.name}. Places are from the lower left corner, seen from the chip's side.", "",
+        "| What | Size |", "| --- | --- |",
+        f"| Outline | {b.outline_mm[0]:.2f} × {b.outline_mm[1]:.2f}, corners R {b.corner_radius_mm:.2f} |",
+        f"| Thickness of the board, and with its sockets | {b.pcb_mm:.2f}, {b.height_mm:.2f} |",
+        f"| Mounting holes | 4 × Ø {b.hole_diameter_mm:g}, ring Ø {b.hole_ring_mm:g} |",
+        f"| Solder holes | Ø {b.pad_drill_mm:.2f}, ring Ø {b.pad_diameter_mm:.2f} |", "",
+        "| Hole | x | y | Wire |", "| --- | --- | --- | --- |",
+        *(f"| {p.name} | {p.x_mm:.2f} | {p.y_mm:.2f} | "
+          f"{next(n.colour for n in config.NETLIST if p.wire in n.ends) if p.wire else 'none'} |"
+          for p in b.pads), "",
+        "Both GND holes are joined on the board. The one in the row with SDO makes the shorter wire.", "",
+        "| Part | Middle, x | y | Across | Up | High |", "| --- | --- | --- | --- | --- | --- |",
+        *(f"| {i.name or i.kind.capitalize()} | {i.x_mm:.2f} | {i.y_mm:.2f} | "
+          + " | ".join(f"{v:.2f}" for v in i.size_mm) + " |" for i in b.items), "",
+        "| What | Basis | Read from |", "| --- | --- | --- |",
+        *(f"| {what} | {basis.value} | {source} |" for what, basis, source in b.basis), "",
+        "## Piezo disc", "",
+        "| What | " + " | ".join(d.name for d in config.PIEZO_DISCS) + " |", "| --- | --- | --- |",
+    ]  # fmt: skip
+    rows = (
+        ("Brass plate", lambda d: f"{d.plate_mm[0]:.1f} × {d.plate_mm[1]:.2f}"),
+        ("Ceramic", lambda d: f"{d.ceramic_mm:.1f}"),
+        ("Silver", lambda d: f"{d.electrode_mm:.1f}" if d.electrode_mm else "no figure"),
+        ("Total thickness", lambda d: f"{d.total_mm:.2f}"),
+        ("Capacitance", lambda d: f"{d.capacitance_nf:g} nF ±{d.capacitance_tolerance:.0%}"),
+        ("Resonance, free", lambda d: "{:g} ±{:g} kHz".format(*d.resonance_khz)),
+        ("Note", lambda d: d.notes),
+    )
+    lines += [f"| {what} | " + " | ".join(get(d) for d in config.PIEZO_DISCS) + " |"
+              for what, get in rows]  # fmt: skip
+    lines += ["", "All official, from each maker's own drawing. Where the two solder joints sit is our "
+              "assumption: discs with leads vary.", ""]  # fmt: skip
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# ESP32-S3 boards
+# --------------------------------------------------------------------------- #
+
+ESP32_PATH = PROJECT_ROOT / "hardware" / "reference" / "ESP32_BOARDS.md"
+BOARD_INK, MODULE, PRINTED, USED = "#dfe6dd", "#eef0f4", "#dbe3f6", "#1f6fd6"
+
+
+def _pin_name(end: str) -> str:
+    """``J1-18`` as printed on the boards, with GPIO in front of a bare number."""
+    header, number = end.split("-")
+    name = config.ESP32_HEADERS[header][int(number) - 1]
+    return f"GPIO {name}" if name.isdigit() else {"G": "GND"}.get(name, name)
+
+
+def _pin_uses() -> dict[str, tuple[str, str]]:
+    """Every header pin that a wire goes to: what for, and the wire's colour."""
+    uses = {}
+    for net in config.NETLIST:
+        for end in net.ends:
+            if end.startswith("esp32.J"):
+                what = net.name.replace("BTN_SYNC", "SYNC button").replace(
+                    "BTN_MARK", "MARK button"
+                )
+                what = {"GND_BTN": "GND, pod", "GND_SYNC": "GND, sync", "GND_C": "GND, Path C",
+                        "3V3_C": "3V3, Path C", "ADC": "Piezo, Path C", "PULSE": "Sync pulse",
+                        "LED": "Light", "GND": "GND, hub", "3V3": "3V3, hub"}.get(net.name, what)  # fmt: skip
+                uses[end.removeprefix("esp32.")] = (what, WIRE_INK[net.colour])
+    return uses
+
+
+def _block(s: Draft, x0: float, y0: float, x1: float, y1: float, fill: str, ink: str = INK,
+           *, radius: float = 0, width: float = 1.2, dash: str = "") -> None:  # fmt: skip
+    dashes = f' stroke-dasharray="{dash}"' if dash else ""
+    s.shapes.append(
+        f'<rect x="{min(x0, x1):.2f}" y="{min(y0, y1):.2f}" width="{abs(x1 - x0):.2f}" '
+        f'height="{abs(y1 - y0):.2f}" rx="{radius:.2f}" fill="{fill}" stroke="{ink}" '
+        f'stroke-width="{width:g}"{dashes}/>'
+    )
+
+
+def _esp32_board(key: config.Esp32BoardName) -> str:
+    b, w, k = config.ESP32_BOARDS[key], config.WROOM, 9.0
+    long, wide, _ = b.size_mm
+    tip = long + b.antenna_overhang_mm
+    cx, foot = 620.0, 95 + (tip + w.antenna_clear_mm) * k
+    s = Draft(f"{b.name}: sizes and pins",
+              f"{b.maker}, N16R8. Seen from above. Millimetres. Our own drawing from the maker's figures.",
+              1240, round(foot + 170))  # fmt: skip
+    at = lambda x, y: (cx + x * k, foot - y * k)  # noqa: E731
+    clear, half = w.antenna_clear_mm, w.size_mm[1] / 2
+    s.shapes.append("<defs>" + _hatch("clear", WARN) + "</defs>")
+    low = tip - w.antenna_mm
+    _block(s, *at(-half - clear, low - clear), *at(half + clear, tip + clear), "url(#clear)", WARN,
+           radius=clear * k, width=1, dash="6 4")  # fmt: skip
+    s.put(cx, at(0, tip + clear)[1] + 24, f"Keep metal {clear:g} mm away while the radio is on",
+          size=12, ink=WARN, bold=True)  # fmt: skip
+    _block(s, *at(-wide / 2, 0), *at(wide / 2, long), BOARD_INK, radius=b.corner_mm * k, width=1.8)
+    if b.holes_mm:
+        across, inset_by = b.holes_mm
+        for x in (inset_by - wide / 2, wide / 2 - inset_by):
+            for y in (inset_by, long - inset_by):
+                hx, hy = at(x, y)
+                s.shapes.append(f'<circle cx="{hx:.2f}" cy="{hy:.2f}" r="{across / 2 * k:.2f}" '
+                                f'fill="#ffffff" stroke="{INK}" stroke-width="1"/>')  # fmt: skip
+    # The module, its can and its antenna.
+    end = tip - w.size_mm[0]
+    _block(s, *at(-half, end), *at(half, tip), MODULE)
+    can = end + w.can_from_lower_edge_mm
+    _block(s, *at(-w.can_mm[1] / 2, can), *at(w.can_mm[1] / 2, can + w.can_mm[0]), METAL, radius=3)
+    _block(s, *at(-half, low), *at(half, tip), "#fff3cf", MUTED)
+    s.put(cx, at(0, low + 2.4)[1], "Antenna", bold=True)
+    s.put(cx, at(0, can + 9.4)[1], "ESP32-S3-WROOM-1", bold=True)
+    s.put(cx, at(0, can + 7.4)[1], "N16R8", ink=MUTED)
+    # What stands on the board.
+    for socket in b.sockets:
+        x, (sw, sl, _) = socket.x_mm, b.socket_mm
+        _block(s, *at(x - sw / 2, -b.socket_lip_mm), *at(x + sw / 2, sl - b.socket_lip_mm),
+               "#cfe3ff" if socket.native else METAL, radius=5)  # fmt: skip
+        px, py = at(x, sl / 2 - b.socket_lip_mm)
+        s.put(px, py, socket.label, bold=True)
+        s.put(px, py + 15, "use this" if socket.native else "leave empty", size=11,
+              ink=USED if socket.native else MUTED)  # fmt: skip
+    for item in (*b.buttons, b.light, b.regulator):
+        x, y, (sw, sl) = item.x_mm, item.y_mm, item.size_mm
+        _block(s, *at(x - sw / 2, y - sl / 2), *at(x + sw / 2, y + sl / 2), "#ffffff", radius=2)
+        px, py = at(x, y)
+        s.put(px, py + 4, item.name, size=11 if sw * k > 7 * len(item.name) else 10)
+    # Both headers, pin by pin.
+    uses = _pin_uses()
+    danger = {name.removeprefix("esp32."): text for name, text in config.HAZARD_PINS.items()}
+    for header, names in config.ESP32_HEADERS.items():
+        side = -1 if header == "J1" else 1
+        anchor = "end" if side < 0 else "start"
+        for number in range(1, len(names) + 1):
+            pin = f"{header}-{number}"
+            px, py = at(*b.pin_at(pin))
+            what, ink = uses.get(pin, ("", MUTED))
+            ink = WARN if pin in danger else ink
+            s.shapes.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="6.5" '
+                            f'fill="{ink if what or pin in danger else "#ffffff"}" stroke="{INK}"/>')  # fmt: skip
+            name = _pin_name(pin)
+            label = what if what.startswith(name) else f"{name}: {what}" if what else name
+            label = "5V: never connect" if pin in danger else label
+            outer = cx + side * (wide / 2 * k + 12)
+            s.put(outer, py + 4.5, f"{number}", size=11, ink=MUTED, anchor=anchor)
+            s.put(outer + side * 22, py + 4.5, label, size=12, anchor=anchor, bold=bool(what) or pin in danger,
+                  ink=ink if what or pin in danger else MUTED)  # fmt: skip
+        x, y = at(b.pin_at(f"{header}-1")[0], long)
+        s.put(cx + side * (wide / 2 * k + 20), y - 9, header, size=15, bold=True, anchor=anchor)
+    # Sizes. Read-off ones are marked.
+    left, right = cx - wide / 2 * k, cx + wide / 2 * k
+    about = lambda name: "≈ " if name in b.read_off else ""  # noqa: E731
+    s.down(at(0, long)[1], foot, 170, f"{long:.2f}", start=left - 190)
+    s.down(at(0, tip)[1], foot + b.socket_lip_mm * k, 110, f"{b.overall_mm:.1f}", start=left - 190,
+           name="overall")  # fmt: skip
+    if b.antenna_overhang_mm:
+        s.down(at(0, tip)[1], at(0, long)[1], 960, f"{about('antenna_overhang_mm')}{b.antenna_overhang_mm:.2f}",
+               start=right + 150, name="overhang")  # fmt: skip
+    first, last = b.pin_at("J3-1")[1], b.pin_at("J3-22")[1]
+    s.down(at(0, long)[1], at(0, first)[1], 1050, f"{b.first_pin_mm:.2f}", start=right + 160)
+    s.down(at(0, first)[1], at(0, last)[1], 1050, "21 × 2.54 = 53.34", start=right + 160)
+    s.down(at(0, last)[1], foot, 1050, f"{last:.2f}", start=right + 160)
+    if len(b.sockets) > 1:
+        s.across(at(b.sockets[0].x_mm, 0)[0], at(b.sockets[1].x_mm, 0)[0], foot + 34,
+                 f"≈ {b.sockets[1].x_mm - b.sockets[0].x_mm:.1f}", start=foot + 8)  # fmt: skip
+    s.across(cx - b.row_spacing_mm / 2 * k, cx + b.row_spacing_mm / 2 * k, foot + 68,
+             f"{b.row_spacing_mm:.2f} between the rows", start=foot + 8)  # fmt: skip
+    s.across(left, right, foot + 102, f"{wide:.2f}", start=foot + 8)
+    for i, line in enumerate((
+        f"5V pin: {b.five_volt}",
+        f"{b.connector} sockets, light on GPIO {b.light_gpio}, UART chip {b.uart_chip}, regulator {b.regulator_type}. "
+        "Coloured pins are the ones this rig uses.",
+    )):  # fmt: skip
+        s.put(60, foot + 134 + i * 19, line, size=12, anchor="start", ink=MUTED if i else WARN)
+    return s.svg()
+
+
+def _esp32_tray(key: config.Esp32BoardName) -> str:
+    b, t, k = config.ESP32_BOARDS[key], config.ESP32_TRAY, 9.5
+    long, wide = t.size_mm(b)
+    s = Draft(f"ESP32 tray for the {b.name}",
+              f"Marked “{config.PRINTS['esp32_tray'].label} {b.tray_mark}”. Floor down, no supports. Millimetres.",
+              1240, 890)  # fmt: skip
+    x0, cy = 130.0, 335.0
+    at = lambda along, across: (x0 + along * k, cy + across * k)  # noqa: E731
+    blong, bwide, thick = b.size_mm
+    usb, far, edge = t.usb_end_mm, t.usb_end_mm + blong, bwide / 2
+    _block(s, *at(0, -wide / 2), *at(long, wide / 2), "#f3f6fd", width=1.8)
+    piece = lambda a0, a1, c0, c1: _block(s, *at(a0, c0), *at(a1, c1), PRINTED)  # noqa: E731
+    # The cable's tie, with a slot on each side for the strip.
+    radius, native = 2.2, b.native.x_mm
+    slot_long, slot_wide = config.CRADLE.tie_slot_mm
+    for side in (-1, 1):
+        piece(
+            t.tie_mm - slot_long / 2,
+            t.tie_mm + slot_long / 2,
+            native + side * 2.3,
+            native + side * 4.7,
+        )
+        off = native + side * (radius + 4.6)
+        _block(s, *at(t.tie_mm - slot_long / 2, off - slot_wide / 2),
+               *at(t.tie_mm + slot_long / 2, off + slot_wide / 2), "#ffffff")  # fmt: skip
+    for (a0, a1), (b0, b1) in (t.rests_mm,):
+        for from_, to in ((usb + a0, usb + a1), (far - b1, far - b0)):
+            piece(from_, to, -t.rest_wide_mm / 2, t.rest_wide_mm / 2)
+    (a0, a1), (b0, b1) = t.guides_mm
+    hook = usb + b.pin_at(f"J1-{t.hook_pin}")[1]
+    for side in (-1, 1):
+        face = side * (edge + t.play_mm)
+        for from_, to in ((usb + a0, usb + a1), (far - b1, far - b0)):
+            piece(from_, to, face, face + side * t.post_mm)
+        piece(hook - t.hook_long_mm / 2, hook + t.hook_long_mm / 2, side * (edge - t.lip_mm),
+              face + side * t.post_mm)  # fmt: skip
+        piece(far + t.play_mm, far + t.play_mm + t.stop_mm, side * t.stop_from_centre_mm,
+              side * (edge - 0.3))  # fmt: skip
+    for from_, to in t.stops_mm(b):
+        piece(usb - t.play_mm - t.stop_mm, usb - t.play_mm, from_, to)
+    holes = [(at(a, -x), 3.8) for x, a in t.pegs_mm] + [(at(t.screw_mm[1], -t.screw_mm[0]), 3.4)]
+    for (hx, hy), across in holes:
+        s.shapes.append(
+            f'<circle cx="{hx:.2f}" cy="{hy:.2f}" r="{across / 2 * k:.2f}" fill="#ffffff" stroke="{INK}"/>'
+        )
+    # The board, its antenna and the plug's body, as dashed outlines.
+    tip = far + b.antenna_overhang_mm
+    _block(s, *at(usb, -edge), *at(far, edge), "none", USED, dash="7 4", width=1.4)
+    _block(s, *at(tip - config.WROOM.antenna_mm, -9), *at(tip, 9), "none", WARN, dash="4 3")
+    s.put(*at(tip - 3, 0.4), "Antenna", size=11, ink=WARN)
+    plug_wide, plug_long, _ = t.plug_mm
+    mouth = usb - b.socket_lip_mm
+    _block(s, *at(mouth - plug_long, native - plug_wide / 2), *at(mouth, native + plug_wide / 2),
+           "none", MUTED, dash="4 3")  # fmt: skip
+    s.put(*at(mouth - 11, native + 0.4), "plug's body", size=11, ink=MUTED)
+    s.put(*at(usb + blong / 2 - 3, 9), "board", ink=USED, bold=True)
+    top, under = at(0, -wide / 2)[1], at(0, wide / 2)[1]
+    s.across(*(at(v, 0)[0] for v in (0, long)), top - 74, f"{long:.2f}", start=top)
+    s.across(*(at(v, 0)[0] for v in (usb, far)), top - 40, f"{blong:.2f} board", start=top)
+    s.across(*(at(v, 0)[0] for v in (0, usb)), top - 40, f"{usb:.1f}", start=top)
+    s.down(top, under, 62, f"{wide:.0f}", start=x0)
+    s.across(*(at(v, 0)[0] for v in (0, hook)), under + 40, f"{hook:.1f} to the hooks", start=under)
+    (_, near), (_, away) = t.pegs_mm
+    s.across(*(at(v, 0)[0] for v in (near, away)), under + 76,
+             f"{away - near:.1f} between the pegs: the same for every board", start=under)  # fmt: skip
+    # From the side.
+    floor = 800.0
+    plate = config.CRADLE.tray_floor_mm
+    up = lambda along, h: (x0 + along * k, floor - h * k)  # noqa: E731
+    _block(s, *up(0, 0), *up(long, plate), "#f3f6fd", width=1.8)
+    lift, on = plate + t.lift_mm, plate + t.lift_mm + thick
+    side_piece = lambda a, z, h: _block(s, *up(a, plate), *up(z, h), PRINTED)  # noqa: E731
+    side_piece(
+        t.tie_mm - slot_long / 2, t.tie_mm + slot_long / 2, on + b.socket_mm[2] / 2 + radius + 0.8
+    )
+    for from_, to in ((usb + 10, usb + 13), (far - 8, far - 5)):
+        side_piece(from_, to, lift)
+    side_piece(
+        hook - t.hook_long_mm / 2, hook + t.hook_long_mm / 2, on + 0.1 + t.lip_mm + t.hook_play_mm
+    )
+    side_piece(usb - t.play_mm - t.stop_mm, usb - t.play_mm, on - 0.2)
+    side_piece(far + t.play_mm, far + t.play_mm + t.stop_mm, on - 0.2)
+    _block(s, *up(usb, lift), *up(far, on), BOARD_INK, USED)
+    module = tip - config.WROOM.size_mm[0]
+    _block(s, *up(module, on), *up(tip, on + config.WROOM.pcb_mm), MODULE)
+    _block(s, *up(module + 1.05, on + config.WROOM.pcb_mm), *up(module + 18.65, on + 3.1), METAL)
+    _block(s, *up(mouth - plug_long, on + b.socket_mm[2] / 2 - t.plug_mm[2] / 2),
+           *up(mouth, on + b.socket_mm[2] / 2 + t.plug_mm[2] / 2), "none", MUTED, dash="4 3")  # fmt: skip
+    s.down(
+        up(0, lift)[1], up(0, plate)[1], x0 + (long + 3) * k, f"{t.lift_mm:g}", start=x0 + long * k
+    )
+    s.put(60, 612, "From the side", size=15, anchor="start", bold=True)
+    for i, line in enumerate((
+        "The two pegs, the screw and the base are the same for every board. Only this tray changes.",
+        "The end stops stay below the antenna. Nothing holds the board down there, and the tray has no metal there.",
+    )):  # fmt: skip
+        s.put(130, 838 + i * 19, line, size=12, anchor="start", ink=MUTED)
+    return s.svg()
+
+
+def esp32_page() -> str:
+    """The reference page of the boards, like the phone's."""
+    boards = list(config.ESP32_BOARDS.items())
+
+    def basis(b: config.Esp32Board, name: str) -> str:
+        return " (read off)" if name in b.read_off else " (assumed)" if name in b.assumed else ""
+
+    row = lambda what, cell: f"| {what} | " + " | ".join(cell(b) for _, b in boards) + " |"  # noqa: E731
+    uses = _pin_uses()
+    default = config.ESP32_BOARDS[config.DEFAULT_ESP32_BOARD]
+    lines = [
+        "# ESP32-S3 boards: sizes and pins",
+        "",
+        "Made by `src/amh5/schematics.py` from `ESP32_BOARDS` and `ESP32_TRAY` in `config.py`. Do not edit by hand. "
+        "The 3D page builds each board and its tray from the same values.",
+        "",
+        "Sizes are in millimetres, with the antenna at the top. A plain figure is printed by the maker. "
+        "“Read off” means taken from the geometry of the maker's drawing. “Assumed” means that the maker does not say.",
+        "**None of these boards has been measured here: measure yours before you print its tray.**",
+        "",
+        "## Which board",
+        "",
+        f"- **Default: {default.name}** ({default.maker}). Two USB-C sockets, as the plan asked for.",
+        "- **ESP32-S3-DevKitC-1** (Espressif). The original, and the best documented. Its sockets are Micro-B.",
+        "- **ESP32-S3-DEV-KIT-N16R8** (Waveshare). One USB-C socket, so the cable cannot go into the wrong one. "
+        "A hub chip on the board splits it, and Windows shows two COM ports.",
+        "- Many shops sell boards named “DevKitC-1” with two USB-C sockets. They are clones, and their sizes differ. "
+        "Compare the rows and the length with this table first.",
+        "",
+        "## Compared",
+        "",
+        "| | " + " | ".join(b.name for _, b in boards) + " |",
+        "| --- |" + " --- |" * len(boards),
+        row("Maker", lambda b: b.maker),
+        row("Board, long × wide", lambda b: "{:.2f} × {:.2f}".format(*b.size_mm)),
+        row("Board, thick", lambda b: f"{b.size_mm[2]}{basis(b, 'thickness')}"),
+        row("Corner radius", lambda b: f"{b.corner_mm:g}{basis(b, 'corner_mm')}"),
+        row("Antenna past the board's end", lambda b: f"{b.antenna_overhang_mm:.2f}{basis(b, 'antenna_overhang_mm')}"
+            if b.antenna_overhang_mm else "none: level with it"),
+        row("Overall, socket to antenna", lambda b: f"{b.overall_mm:.1f}"),
+        row("Between the header rows", lambda b: f"{b.row_spacing_mm:.2f}"),
+        row("Pin 1 to the antenna end", lambda b: f"{b.first_pin_mm:.2f}"),
+        row("Pin 22 to the USB end", lambda b: f"{b.last_pin_mm:.2f}"),
+        row("Sockets", lambda b: f"{len(b.sockets)} × {b.connector}"),
+        row("Socket for the laptop", lambda b: f"{b.native.label}, " + ("left" if b.native.x_mm < 0 else "right" if b.native.x_mm else "middle")
+            + (f", {abs(b.native.x_mm):.2f} from the middle{basis(b, 'sockets')}" if b.native.x_mm else "")),
+        row("Socket, wide × deep × high", lambda b: "{:.1f} × {:.1f} × {:.1f}".format(*b.socket_mm) + basis(b, "socket_mm")
+            + (", height assumed" if "socket height" in b.assumed else "")),
+        row("Socket past the board's end", lambda b: f"{b.socket_lip_mm:g}{basis(b, 'socket_lip_mm')}"),
+        row("Mounting holes", lambda b: "four, Ø {:g}, {:g} from both edges".format(*b.holes_mm) if b.holes_mm else "none"),
+        row("Light", lambda b: f"GPIO {b.light_gpio}"),
+        row("Regulator", lambda b: b.regulator_type),
+        row("USB-to-UART chip", lambda b: b.uart_chip),
+        row("5V pin", lambda b: b.five_volt),
+        row("Free breadboard hole", lambda b: "beside every pin" if b.free_holes[1] else "beside J1 only"),
+        row("Its tray, long × wide", lambda b: "{:.2f} × {:.0f}".format(*config.ESP32_TRAY.size_mm(b))),
+        "",
+        "## Pins",
+        "",
+        "All three makers use the same order on both headers, so the wiring never changes. Pin 1 is at the antenna.",
+        "",
+        "| Pin | Name | Used for |",
+        "| --- | --- | --- |",
+        *(f"| {pin} | {_pin_name(pin)} | {uses[pin][0]} |" for pin in
+          sorted(uses, key=lambda p: (p[:2], int(p[3:])))),
+        "",
+        "- **J1-21 is 5 V on every board, right beside GND.** Cap it before you wire anything. On the "
+        "DevKitC-1 and the Waveshare it carries 5 V whenever USB is plugged in. On the YD-ESP32-S3 it is an input behind "
+        "a diode, unless its IN-OUT pads are bridged. Treat it as live on all of them.",
+        "- The YD board also has pads marked USB-OTG on its back. Leave them open: bridged, they send 5 V back "
+        "to the laptop.",
+        "- GPIO 35 to 37 are on the headers, but the module's own memory uses them. Leave them open.",
+        "- **The socket for the laptop is on the left of the YD board and on the right of the DevKitC-1.** Read the print.",
+        "",
+        "## On a breadboard",
+        "",
+        "The outer columns of a breadboard are 27.94 apart. Rows 22.86 apart leave a free column on both sides. "
+        "Rows 25.40 apart (YD-ESP32-S3) leave one on one side only.",
+        "",
+        "- Put J1 in column i. Column j beside it stays free, and most wires go there.",
+        "- J3 then stands in column a. Only its three ground pins are used. Before the board goes in, lay flat jumpers under "
+        "it: from J3-21 to four rows past it, from J3-22 to two rows past it (both towards the USB end), "
+        "and from J3-1 to two rows past it (towards the antenna, for Path C only). The wires go into those rows.",
+        "",
+        "## The antenna",
+        "",
+        f"Espressif asks for {config.WROOM.antenna_clear_mm:g} mm of free space round it. The rig sends everything over USB and needs no "
+        "radio, so this is good practice here, not a condition. The tray has only plastic near it: two corner "
+        "stops that end below the antenna, and no hook. The wires to pins 1 and 2 cannot keep that distance on any board.",
+        "",
+    ]  # fmt: skip
+    for key, b in boards:
+        lines += [
+            f"## {b.name}",
+            "",
+            f"![{b.name}: sizes and pins](../schematics/esp32-{key}.svg)",
+            "",
+            f"![The tray for the {b.name}](../schematics/esp32-tray-{key}.svg)",
+            "",
+            f"Maker's files: {b.source}",
+            "",
+        ]
+    return "\n".join(lines)
+
+
 def schematic_files() -> dict[str, str]:
     """File name to exact expected content, for writing and for the drift test."""
     return {
@@ -2097,7 +3054,12 @@ def schematic_files() -> dict[str, str]:
         "audio-small-box.svg": _audio_small_box(),
         "audio-two-input.svg": _audio_two_input(),
         "sensor-placement.svg": _placement(),
+        "sensor-board.svg": _sensor_board(),
+        "sensor-piezo.svg": _sensor_piezo(),
         **reference_files(),
+        **audio_box_files(),
+        **{f"esp32-{key}.svg": _esp32_board(key) for key in config.ESP32_BOARDS},
+        **{f"esp32-tray-{key}.svg": _esp32_tray(key) for key in config.ESP32_BOARDS},
     }
 
 
@@ -2106,7 +3068,10 @@ def write_schematics(
 ) -> list[Path]:
     """Regenerate the drawings, also for the web page, and the iPhone table."""
     SPEC_PATH.write_text(spec_table(), encoding="utf-8", newline="\n")
-    paths = [SPEC_PATH]
+    AUDIO_SPEC_PATH.write_text(audio_box_table(), encoding="utf-8", newline="\n")
+    SENSORS_PATH.write_text(_sensor_page(), encoding="utf-8", newline="\n")
+    ESP32_PATH.write_text(esp32_page(), encoding="utf-8", newline="\n")
+    paths = [SPEC_PATH, AUDIO_SPEC_PATH, SENSORS_PATH, ESP32_PATH]
     for directory in directories:
         directory.mkdir(parents=True, exist_ok=True)
         for name, text in schematic_files().items():

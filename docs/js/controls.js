@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { rig } from './data.js';
 import { world } from './units.js';
-import { BOARD_TOP, add, box, cylinder, group, label, leg, mat, metal, perfboard, resistor, rounded } from './parts.js';
+import { BOARD_TOP, add, box, cylinder, group, label, leg, mat, metal, perfboard, resistor, rounded, xhPair } from './parts.js';
 import { plug35, PAIR } from './audio.js';
 
 import { addAnchor, registerComp } from './registry.js';
@@ -29,18 +29,17 @@ export const syncPlug = group(controlBoard, -12.5, BOARD_TOP + 4.5, socketZ);
 syncPlug.rotation.y = -Math.PI / 2;   // its cable leaves towards -X
 plug35(syncPlug, 'sync_plug', 'sync_lead', [['tip', 0, PAIR], ['sleeve', 0, -PAIR]]);
 // The 4-way plug: keyed like the hub's two, and of another width, so it fits neither of them.
-const [fourWide, , plugH] = rig.parts.pod_connector.size_mm, plugZ = 30;
+const [fourWide, plugLong, plugH] = rig.parts.pod_connector.size_mm, plugZ = 30;
 export const podPlug = group(controlBoard, 0, BOARD_TOP, plugZ);
 const housing = group(controlBoard, 0, BOARD_TOP, plugZ);
-box(housing, fourWide, plugH, 9, mat(0xe6e9ef, 0.5), 0, plugH / 2, 3);
-box(podPlug, fourWide - 1.4, plugH - 1.4, 6.5, mat(0xbac2de, 0.5), 0, plugH / 2, 9.6);
-box(podPlug, (fourWide - 1.4) * 0.4, 0.9, 4, mat(0xf9e2af, 0.5), 0, plugH - 0.3, 10);   // the key
+housing.rotation.y = podPlug.rotation.y = -Math.PI / 2;   // its wires leave towards +Z
+xhPair(housing, podPlug, fourWide, plugLong, plugH);
 [-3.75, -1.25, 1.25, 3.75].forEach((x, i) => leg(`pod.${i + 1}`, controlBoard, x, plugZ));
 leg('base.gnd', controlBoard, -7.62, 27);
 registerComp(housing, 'pod_plug'); registerComp(podPlug, 'pod_plug');
 registerComp(controlBoard, 'control_board');
 addAnchor('sync_socket', socket, 0, 9, 0);
-addAnchor('pod_plug', housing, 0, plugH, 3);
+addAnchor('pod_plug', housing, 3, plugH, 0);
 addAnchor('control_board', on, 0, 0, -33);
 
 // --- The pod's own small board: two buttons and the light. The lead arrives on its -X side. ---

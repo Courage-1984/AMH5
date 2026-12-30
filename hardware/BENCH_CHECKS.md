@@ -46,18 +46,23 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 
 | Part | Assumed (L × W × H) | Measured | Exact model bought |
 | --- | --- | --- | --- |
-| ESP32-S3 board | 62.74 × 25.40 | | |
-| ADXL345 breakout | 25.0 × 19.0 × 3.1 | | |
-| Piezo disc, diameter | 27.0 | | |
+| ESP32-S3 board: YD-ESP32-S3 | 57.15 × 27.94 | | |
+| or DevKitC-1 | 62.74 × 25.40 | | |
+| or Waveshare DEV-KIT | 63.30 × 25.40 | | |
+| ESP32-S3 board, between the header rows | 25.40 (YD), 22.86 (the others) | | |
+| ESP32-S3 board, thickness | 1.6 | | |
+| USB plug's body at the board | 12.0 × 18.0 × 6.4 | | |
+| ADXL345 breakout | 25.40 × 17.78 × 4.53, two rows of holes 12.70 apart | | |
+| Piezo disc, across × thick | 27.0 × 0.54 | | |
 | Sound card | not set | | |
-| Behringer UCA222 | 88.0 × 60.0 × 22.0 | | |
-| Behringer UMC202HD | 170.0 × 124.0 × 46.0, a shop's figure | | |
+| Behringer UCA222 | 88.0 × 60.0 × 22.0, with its sockets | | |
+| Behringer UMC202HD | 170.0 × 125.0 × 46.45 | | |
 | Mixer socket | not set | | |
 | Rubber feet, height | 3.0 | | |
 | Foam tape, thickness once pressed | 1.5 | | |
 | 3.5 mm screw terminal | not set | | |
-| JST XH 6-way pair, joined | 17.4 × 14.5 × 6.1 | | |
-| JST XH 2-way pair, joined | 7.4 × 14.5 × 6.1 | | |
+| JST XH 6-way pair, joined | 17.4 × 14.3 × 6.1 | | |
+| JST XH 2-way pair, joined | 7.4 × 14.3 × 6.1 | | |
 | Mini breadboard | 47.0 × 35.0 × 8.5 | | |
 | Mounting tape, thickness | 0.15 | | |
 | Tactile switch, without cap | 12.0 × 12.0 × 7.3 | | |
@@ -90,7 +95,8 @@ After entering new sizes, run `uv run python scripts/export_site_data.py`.
 
 USB unplugged, nothing on the phone. Set the multimeter to beep for a connection.
 
-1. The 5V pin has its cap, and no wire goes near it.
+1. The 5V pin has its cap, and no wire goes near it. No solder bridges the pads marked IN-OUT or USB-OTG
+   on a YD-ESP32-S3.
 2. No beep between 3V3 and GND, on the ESP32-S3 and on the hub. The capacitors may give one
    short beep; a steady one means a short.
 3. No beep between any two neighbouring pins of the 6-way socket.
@@ -111,14 +117,19 @@ Then plug in USB with **no sensor connected**:
 9. Unplug USB, connect the accelerometer, plug in again. Pin 6 still reads 3.2–3.4 V.
 10. Build 2: node A on the Path C board reads about 1.6 V with a normal multimeter.
 
-If the fuse trips, the voltage at pin 6 collapses. Unplug, find the short, and wait a few
-minutes for the fuse to cool.
+The fuse is slow: with a dead short it needs about 2 to 8 seconds, and a smaller fault may never trip it.
+So unplug at the first odd reading. If it does trip, the voltage at pin 6 collapses. Find the short, and
+wait a few minutes for the fuse to cool.
 
 ### Accelerometer wiring
 
-1. Compare the axis arrows printed on the board with Placement A: X across the phone, Y
-   towards the bottom edge, Z away from the glass. If they differ, change
-   `sensor_to_phone` in `config.py`.
+1. Look at the board: it must have two rows of holes, with SDO and CS in the row opposite VIN. An older
+   board has one row, and neither the jig nor these steps fit it. See [the sensors](reference/SENSORS.md).
+2. Solder the six wires in from the chip's side. Trim the other side flush: it lies on 0.15 mm of tape.
+   GND goes in the hole that is in the row with SDO.
+3. Compare the axis arrows printed on the board with [Placement A](schematics/sensor-placement.svg): with
+   the VIN row beside the piezo, X points at the phone's bottom edge, Y at the volume buttons and Z away
+   from the glass. If they differ, change `sensor_to_phone` in `config.py`.
 
 ### Mounting tape
 
@@ -189,7 +200,7 @@ with the pod's lead plugged in, and again while you bend the lead at both ends.
 The phone swings on its pads in six ways. All six should lie between 10 and 25 Hz, so the
 foam must be neither too firm nor too soft. This is calculated in `amh5.isolation`:
 
-| Foam firmness | Slowest and fastest swing | Verdict |
+| Foam stiffness | Slowest and fastest swing | Verdict |
 | --- | --- | --- |
 | 16 kPa | 10 and 18 Hz | softest that passes |
 | 20 kPa | 11 and 20 Hz | good |
@@ -202,8 +213,12 @@ Firm packing foam is often above 100 kPa. Sorbothane is firmer still: a publishe
 its hardest grade is about 830 kPa. Its softest grade was not found, so it is not
 recommended here.
 
-1. **Weight test.** Cut a block 50 × 50 mm and 15 mm tall. Rest a 1 kg weight on it (a
-   full 1-litre bottle on a flat plate). It should sink between 1.8 and 3.7 mm.
+These are stiffnesses, not the hardness on a shop's label. Ask a shop for a CV40 of about 3 to 4 kPa.
+
+1. **Weight test.** Cut a block 50 × 50 mm and 15 mm tall. Rest **370 g** on it, plate included. That
+   presses as hard as the phone does on its pads. It should sink between 0.7 and 1.4 mm: measure with
+   callipers. Do not use more weight: foam gives way faster under a heavier load, so the result would
+   mislead.
 2. Repeat it after a week. Foam slackens, so replace pads that have changed clearly.
 
 The tap test in gate 5 confirms the result once the accelerometer can be read.
@@ -245,9 +260,12 @@ stillness baseline before each take measures.
 
 ### Path C: which diode?
 
-The bias comes from a 500 kΩ source, so leakage in D1 and D2 can move it. The 1N5819
-is a 1 A power diode, rated to leak up to 1 mA at 40 V. It leaks far less at 3.3 V, but
-even 1 µA is 0.5 V here.
+The bias comes from a 500 kΩ source, so leakage in D1 and D2 can move it: 1 µA is 0.5 V here. The two
+resistors themselves carry only 1.65 µA. Makers' curves near 2 V at 25 °C give:
+
+- **BAT54S: about 0.03 µA. Try this one first.** One part holds both diodes.
+- **BAV199:** about 0.02 nA. The one to use if the BAT54S still moves the bias.
+- **1N5819:** 1.6 to 35 µA, by maker. That is as much as the bias carries or more, so expect it to fail.
 
 A normal 10 MΩ multimeter also loads this circuit. It reads about 1.57 V when the true
 value is 1.65 V. So compare readings, and do not look for exactly 1.65 V.
@@ -267,6 +285,27 @@ Leave GPIO 4 disconnected and let the readings settle.
   limits and put a second 10 kΩ resistor between node B and GPIO 4.
 - Record the choice in `PiezoAdcSpec.clamp_diodes`.
 
+### Path C: decide before building it (build 2)
+
+Two more problems come from the bias itself, and no diode solves them. The circuit is not changed yet.
+
+1. **Start-up.** Since 27/11/2026 Espressif asks that an ADC pin stays at or below 1.4 V, or above 2.0 V,
+   for the first 5 ms of every start. The 1.65 V bias lies between them, and pressing RESET always breaks
+   the rule. Espressif says that it may disturb the start.
+2. **Steady voltage on the disc.** Murata says to avoid DC on it for long, because the silver can creep
+   through the ceramic. Path C keeps 1.65 V on it whenever the power is on.
+
+| Option | Solves | Cost |
+| --- | --- | --- |
+| A. Use build 1, 3 or 4 | Both | Path B needs none of this |
+| B. Lower the bias: 1.8 MΩ for R2 gives about 1.18 V | Start-up | About 1.2 V of swing downwards instead of 1.65 V. The DC on the disc stays, a little lower |
+| C. A film capacitor in series with the disc, and a resistor across the disc | DC on the disc | Two more parts, and the low-frequency limit must be worked out again |
+| D. B and C together | Both | As above |
+| E. Power the bias from a spare pin, switched on after the start | Start-up | One more pin. DC stays while recording |
+| F. Leave it as it is and unplug the piezo between sessions | Neither, but limits the DC | The chip may start badly after a RESET |
+
+B to E are our own suggestions, worked out and not tested. Owner's choice: ______. Date: ______
+
 ## Gate 3: fit coupons
 
 Small test prints, in the final material. Each one replaces a guess before a big print is made.
@@ -279,8 +318,8 @@ Small test prints, in the final material. Each one replaces a guess before a big
 | 30 mm of the open slot, with its rail | Both plugs pass through, and the floor beside it does not flex | |
 | One end of the hatch in its sloped seat, with one turn-button on its boss | The hatch swings in, lies flush and stays shut when shaken. The button turns with one finger, twenty times, without the screw working loose, and stays on when open | |
 | The same coupon, stood on its rubber feet | A sheet of thin card, about 0.5 mm, slides freely between the button and the desk | |
-| One ESP32-S3 hook on a piece of tray | The board clicks in and out ten times without a crack | |
-| The ESP32 tray, whole | Plug the USB cable in and pull it out ten times: the board stays where it is, and the plug does not touch the wall behind the board | |
+| One ESP32-S3 hook on a piece of tray | The board clicks in and out ten times without a crack, and the lip touches no soldered wire | |
+| The ESP32 tray, whole | Plug the USB cable in and pull it out ten times: the board stays where it is, the plug does not touch the stop beside it, and nothing touches the antenna | |
 | One cable block with its two slots | A 4 mm strip of hook-and-loop goes through both slots and holds the cable | |
 | One tray corner with its peg | The tray drops on by hand and does not rattle | |
 | The sensor jig, whole | It slides on and off without scratching. Each sensor sits against its outer finger and the bar below it, and the stub does not bend | |
@@ -297,9 +336,24 @@ cradle.
 ### Accelerometer
 
 1. Record 60 s at rest. No samples may be missing. Write down the true rate: ____ Hz.
+   **Do this before the sensor goes on the phone: it decides whether the Adafruit 1231 can be used.** Its
+   level shifters may be too slow for the 2 to 5 MHz that the ADXL345 needs at 3,200 Hz. That is worked
+   out from the data sheets, not measured. Try three clock speeds, reading the sensor's fixed identity
+   number (`0xE5`) 10,000 times at each. Every reading must be right, and no sample may be missing:
+
+   | Clock | Wrong identity readings | Missing samples in 60 s |
+   | --- | --- | --- |
+   | 2 MHz | ____ | ____ |
+   | 4 MHz | ____ | ____ |
+   | 5 MHz | ____ | ____ |
+
+   Use the fastest clock that is faultless, and correct the clock in `config.py`. If 2 MHz already
+   fails, change to the SparkFun SEN-09836, which has no level shifters. It has no regulator either:
+   it must only ever get 3.3 V.
 2. The axis pointing up must read about 1 g. Turn the board to check all three.
 3. Tilt test, with the sensor fitted and the phone screen-up: raise the phone's top edge.
-   Y must change clearly while X stays almost the same. If X changes instead, the two are
+   The phone's Y must change clearly while its X stays almost the same. In the sensor's own readings
+   that is X, because the board lies along the phone. If it is the other way round, the two are
    swapped, so correct `sensor_to_phone`.
 4. Foam tap test: tap the phone's edge lightly from the side, the end and above. The
    ringing must stay between 10 and 25 Hz each time.

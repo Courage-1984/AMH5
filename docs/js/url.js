@@ -3,9 +3,10 @@ import { DEFAULTS, applyBuild, buildNow, linked, setPathState, state } from './s
 import { COMPONENT_DB } from './components.js';
 import { netlist, rig } from './data.js';
 import { VIEW_NAMES } from './views.js';
+import { poseInWords } from './camera.js';
 
 const FLAGS = { colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'hide', 'section', 'arrows', 'print', 'bed', ...Object.keys(FLAGS)];
+const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'cam', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
 const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
 const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links
@@ -23,6 +24,7 @@ export function readUrl() {
   if ((q.get('hide') ?? '').includes('s')) state.paths.S = false;
   if (Object.hasOwn(AUDIO, q.get('audio') ?? '')) state.audio = AUDIO[q.get('audio')];
   if (['breadboard', 'soldered'].includes(q.get('hub'))) state.hubBuild = q.get('hub');
+  if (Object.hasOwn(rig.esp32_boards, q.get('board') ?? '')) state.espBoard = q.get('board');
   if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
   const part = q.get('part') ?? '', known = Object.hasOwn(RENAMED, part) ? RENAMED[part] : part;
@@ -42,11 +44,10 @@ export function readUrl() {
 
 let timer = 0;
 export function writeUrl() {
-  clearTimeout(timer);   // browsers limit how often the address may change
-  timer = setTimeout(writeNow, 150);
+  if (!timer) timer = setTimeout(writeNow, 150);   // browsers limit how often the address may change. One that waits is never put off
 }
 export function writeNow() {
-  clearTimeout(timer);
+  clearTimeout(timer); timer = 0;
   const q = new URLSearchParams(window.location.search);
   OWN.forEach((name) => q.delete(name));
   if (state.rig !== DEFAULTS.rig) q.set('rig', state.rig);
@@ -60,6 +61,7 @@ export function writeNow() {
     q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
     q.set('hub', state.hubBuild);
   }
+  if (state.espBoard !== DEFAULTS.espBoard) q.set('board', state.espBoard);
   if (state.labels !== 'off') q.set('labels', state.labels);
   if (state.selected) q.set('part', state.selected);
   if (linked('shellOpacity') !== 1) q.set('shell', String(linked('shellOpacity') * 100));
@@ -69,6 +71,8 @@ export function writeNow() {
   if (state.viewing && state.onBed) q.set('bed', '1');
   if (!state.showArrows) q.set('arrows', '0');
   if (linked('sectionCut')) q.set('section', `${linked('cutAxis')}${linked('cutAt')}${linked('cutFlip') ? 'f' : ''}`);
-  const query = q.toString();
-  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  const cam = poseInWords();   // only once the camera has left the named views
+  if (cam) q.set('cam', cam);
+  const query = q.toString(), address = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+  if (address !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(null, '', address);
 }

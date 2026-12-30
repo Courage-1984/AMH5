@@ -12,7 +12,9 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 - [`BENCH_CHECKS.md`](BENCH_CHECKS.md) — the measurements and gates to pass, and
   the owner's approval that must come before any code.
 - [`cad/`](cad/) — print files for the cradle. Empty until gates 1 and 2 pass.
-- [`reference/`](reference/) — two illustrations (see below).
+- [`reference/PART_SPECS.md`](reference/PART_SPECS.md) — every part's specification, with sources, gaps and
+  differences from `config.py`.
+- [`reference/`](reference/) — also the phone's sizes and two illustrations (see below).
 
 ## Diagrams
 
@@ -25,8 +27,11 @@ Wire from these. They are generated from `config.py`, and a test fails if they d
 - [Audio, two inputs: UMC202HD](schematics/audio-two-input.svg)
 - [Audio, one box: UMC404HD](schematics/audio-one-box.svg)
 - [iPhone 14 Plus sizes and keep-out zones](reference/IPHONE_14_PLUS.md), with eight drawings
+- [ESP32-S3 boards: sizes, pins and trays](reference/ESP32_BOARDS.md), with six drawings
 - [Audio, small box: UCA222](schematics/audio-small-box.svg)
+- [The three audio boxes: sizes and panels](reference/AUDIO_BOXES.md), with seven drawings
 - [Sensor placement, to scale](schematics/sensor-placement.svg)
+- [Sensors: sizes, holes, axes and placement](reference/SENSORS.md), with three drawings
 
 ```mermaid
 flowchart TD

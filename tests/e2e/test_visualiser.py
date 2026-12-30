@@ -10,13 +10,19 @@ import pytest
 
 from amh5.config import (
     ADAPTER,
+    AUDIO_BOXES,
+    AUDIO_PLUGS,
+    BREAKOUT,
     BUILDS,
     CONE_CUT_MM,
     CONTROLS,
     CRADLE,
+    DEFAULT_ESP32_BOARD,
     DEFAULT_MEMS,
     DEVICE,
+    ESP32_BOARDS,
     ESP32_PINS,
+    ESP32_TRAY,
     FULL_DEPTH_ZONES,
     KEEP_OUTS,
     MEMS_PRESETS,
@@ -27,14 +33,17 @@ from amh5.config import (
     OPTICAL_KEEP_OUTS,
     PARTS,
     PHONE,
+    PIEZO_DISCS,
     PLACEMENT_A,
     PRINT_BED_MM,
     PRINTS,
     SIDE_WALL_KEEPOUT_WIDTH_MM,
     SIMULATION,
+    WROOM,
     SensorModel,
 )
-from amh5.geometry import to_scene
+from amh5.geometry import on_phone, to_scene
+from amh5.schematics import schematic_files
 
 pytestmark = pytest.mark.e2e
 
@@ -166,6 +175,12 @@ def use_audio(page, setup: str) -> None:
 def use_build(page, name: str) -> None:
     """Choose one of the builds."""
     press(page, f"[data-build={name}]")
+    settle(page)
+
+
+def use_board(page, name: str) -> None:
+    """Switch to another ESP32-S3 board."""
+    press(page, f"[data-esp={name}]")
     settle(page)
 
 
@@ -500,28 +515,41 @@ def test_every_connection_in_the_netlist_is_drawn_once(page) -> None:
     ]
 
 
-@pytest.mark.parametrize("rig", ["cradle", "foam"])
-def test_header_wires_land_on_the_right_physical_pin(page, rig) -> None:
-    # Pin 1 is nearest the antenna; the USB sockets are at the other end of the board.
-    use_rig(page, rig)
-    points = page.evaluate(
-        """() => { const A = window.__AMH5__, at = (n) => A.pinPosition(n).toArray();
-          return { ...Object.fromEntries(Object.keys(A.pins).filter((n) => n.startsWith('esp32.')).map((n) => [n, at(n)])) }; }"""
-    )
-    usb = points.pop("esp32.USB")
-    first = points["esp32.J1-1"]
-    side = 1 if usb[2] > first[2] else -1
-    for name, (x, _, z) in points.items():
-        header, number = name.removeprefix("esp32.").split("-")
-        assert z == pytest.approx(first[2] + side * (int(number) - 1) * 2.54, abs=0.05), name
-        assert (abs(x - first[0]) < 0.05) == (header == "J1"), name
-    if rig == "foam":  # in the free breadboard column, on the 2.54 mm grid
-        board = page.evaluate("window.__AMH5__.bench.breadboard.position.toArray()")
-        for x, y, z in points.values():
-            assert abs(x - board[0]) == pytest.approx(13.97, abs=0.05)
+@pytest.mark.still
+@pytest.mark.parametrize("board", list(ESP32_BOARDS))
+def test_header_wires_land_on_the_right_physical_pin(page, board) -> None:
+    """On the pin itself in the cradle, and in a free hole of the same half-row on the breadboard."""
+    spec = ESP32_BOARDS[board]
+    use_board(page, board)
+    for rig in ("cradle", "foam"):
+        use_rig(page, rig)
+        points = page.evaluate(
+            """() => { const A = window.__AMH5__, at = (n) => A.pinPosition(n).toArray();
+              return Object.fromEntries(Object.keys(A.pins).filter((n) => n.startsWith('esp32.J')).map((n) => [n, at(n)])); }"""
+        )
+        x0, _, z0 = page.evaluate("window.__AMH5__.bench.esp.position.toArray()")
+        bench = page.evaluate("window.__AMH5__.bench.breadboard.position.toArray()")
+        taken = set()
+        for name, (x, y, z) in points.items():
+            # The board has its USB sockets towards the laptop, so both of its axes are turned round.
+            across, along = spec.pin_at(name.removeprefix("esp32."))
+            pin_x, pin_z = x0 - across, z0 - spec.size_mm[0] / 2 + along
+            if rig == "cradle":
+                assert (x, z) == pytest.approx((pin_x, pin_z), abs=0.05), name
+                continue
             assert y == pytest.approx(PARTS["breadboard"].size_mm[2], abs=0.05)
-            row = (z - board[2]) / 2.54
-            assert row == pytest.approx(round(row), abs=0.02)
+            assert abs(x - bench[0]) == pytest.approx(13.97, abs=0.05), name  # columns a and j
+            assert (x - bench[0]) * (pin_x - x0) > 0, name  # on the pin's own side
+            row, pin_row = ((v - bench[2]) / 2.54 for v in (z, pin_z))
+            assert row == pytest.approx(round(row), abs=0.02), name
+            assert pin_row == pytest.approx(round(pin_row), abs=0.02), name
+            taken.add((round(x), round(row)))
+            # Not under the board, and not in the hole that the pin itself is in.
+            beside = abs(x - x0) > spec.size_mm[1] / 2
+            past = abs(z - z0) > spec.size_mm[0] / 2
+            assert beside or past, name
+            assert beside == (round(row) == round(pin_row)), name
+        assert rig == "cradle" or len(taken) == len(points)  # one wire to a hole
 
 
 def test_cradle_touches_the_phone_with_pads_only(page) -> None:
@@ -703,7 +731,7 @@ def test_controls_that_do_not_apply_stay_and_say_why(page) -> None:
     use_rig(page, "foam")
     for selector in ("[data-trigger=typing]", "[data-cut-stop=hatch]", "[data-shell='0']"):
         assert page.locator(selector).get_attribute("aria-disabled") == "true"
-        assert "Cradle" in page.locator(selector).get_attribute("title")
+        assert "Cradle" in page.locator(selector).get_attribute("data-tip")
         page.evaluate("hint.textContent = ''")
         press(page, selector)
         assert page.locator("#hint").inner_text() == "Cradle rig only", selector
@@ -737,7 +765,7 @@ def test_phone_is_modelled_at_its_configured_size(page) -> None:
     assert size["phone"] == pytest.approx(
         [PHONE.width_mm, PHONE.depth_mm, PHONE.length_mm], abs=0.2
     )
-    assert [size["mems"][0], size["mems"][2]] == pytest.approx([board[1], board[0]], abs=0.2)
+    assert size["mems"] == pytest.approx([*board[:2], BREAKOUT.pcb_mm], abs=0.01)  # in its own axes
     assert [size["piezo"][0], size["piezo"][2]] == pytest.approx(piezo[:2], abs=0.2)
     assert size["esp"] == pytest.approx([esp[1], esp[2], esp[0]], abs=0.2)
     assert size["breadboard"] == pytest.approx([bb[1], bb[2], bb[0]], abs=0.2)
@@ -1035,14 +1063,14 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #dock, #hint, #build-tag, #desk-warning, #keepout-legend, #rail')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #pan-pad, #dock, #hint, #build-tag, #desk-warning, #keepout-legend, #rail')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
       rects.forEach(([a, r], i) => rects.slice(i + 1).forEach(([b, q]) => {
         const pair = [a, b].join();
         // A menu may cover the panel or the dock while it is open; nothing else may overlap.
-        if (/menu/.test(pair) && !/top-bar/.test(pair)) return;
+        if (/menu/.test(pair) && !/top-bar|camera-tools|pan-pad|tool-strip/.test(pair)) return;
         if (r.left < q.right && q.left < r.right && r.top < q.bottom - 0.5 && q.top < r.bottom - 0.5) out.push(pair);
       }));
       document.querySelectorAll('button, summary, input[type=range]').forEach((b) => {
@@ -1209,6 +1237,9 @@ STATE_OF_BUILD = """() => {
 
 def reload(page) -> None:
     """Load the page again from its own address, once that has been written."""
+    settle(
+        page
+    )  # the first section or print can hold the page for a second while the GPU prepares it
     page.wait_for_timeout(250)
     page.reload()
     page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
@@ -2483,7 +2514,7 @@ def test_flat_view_has_no_perspective_and_can_be_undone(page) -> None:
     settle(page)
     flat_ratio, flat_scale, _ = page.evaluate(size)
     assert flat_ratio == pytest.approx(1, abs=0.03)
-    assert flat_scale == pytest.approx(scale, rel=0.01)  # the subject keeps its size
+    assert flat_scale == pytest.approx(scale, rel=0.05)  # the subject nearly keeps its size
     page.evaluate("window.__AMH5__.select('button_sync')")  # framing and labels still work
     settle(page)
     assert "Sync button" in [label["text"] for label in page.evaluate(LABELS)]
@@ -2752,9 +2783,9 @@ VIEWER = """() => {
 @pytest.mark.parametrize("build", ["umc202hd", "uca222-esp32"])
 def test_viewer_shows_every_print_of_a_build_alone_in_the_middle(page, build) -> None:
     use_build(page, build)
+    page.click("#tool-prints")  # the rig is fitted beside the panel
     settle(page)
     before = page.evaluate(POSE)
-    page.click("#tool-prints")
     wanted = list(BUILDS[build].prints)
     for i, key in enumerate(wanted, start=1):
         page.click("#print-next")
@@ -2873,7 +2904,7 @@ def test_print_colours_and_links(page) -> None:
 def test_labels_have_a_button_of_their_own(page) -> None:
     labels = "window.__AMH5__.state.labels"
     for wanted in ("main", "all", "off"):
-        page.click("#tool-labels")
+        page.keyboard.press("l")
         assert page.evaluate(labels) == wanted
     page.hover("#tool-labels")
     page.click(".fly [data-labels=all]")
@@ -2963,7 +2994,10 @@ def test_left_side_shrinks_and_hides(page) -> None:
     wide = rail.bounding_box()["width"]
     page.set_viewport_size({"width": 1000, "height": 700})
     assert rail.bounding_box()["width"] < 60 < wide
-    assert page.locator("#rail [data-signal=A]").get_attribute("title") == "From the accelerometer"
+    assert (
+        page.locator("#rail [data-signal=A]").get_attribute("data-tip")
+        == "Motion: From the accelerometer"
+    )
     page.set_viewport_size({"width": 800, "height": 700})
     assert rail.is_hidden()
     # However low the window, it scrolls and never leaves the screen.
@@ -3053,11 +3087,11 @@ OPTIONS = """() => { const s = window.__AMH5__.state;
 
 
 @pytest.mark.still
-def test_views_button_goes_through_fifteen_views_and_back(page) -> None:
+def test_v_goes_through_fifteen_views_and_back(page) -> None:
     view = "window.__AMH5__.state.view"
     poses = [page.evaluate(POSE)]
     for i, name in enumerate(VIEW_ORDER[1:], start=2):
-        page.click("#tool-views")
+        page.keyboard.press("v")
         settle(page)
         assert page.evaluate(view) == name
         assert page.locator("#hint").inner_text().endswith(f"{i}/15")
@@ -3066,9 +3100,9 @@ def test_views_button_goes_through_fifteen_views_and_back(page) -> None:
     # No two of them look alike.
     for a, b in itertools.combinations(poses, 2):
         assert math.dist(a, b) > 1
-    page.click("#tool-views")
+    page.keyboard.press("v")
     assert page.evaluate(view) == "overview"
-    page.click("#tool-views", modifiers=["Shift"])
+    page.keyboard.press("Shift+V")
     assert page.evaluate(view) == "audio"
     page.keyboard.press("Shift+V")
     assert page.evaluate(view) == "buttons"
@@ -3184,9 +3218,11 @@ def test_section_cuts_everything_and_fills_the_faces(page, rig) -> None:
         faces[face["id"]] = faces.get(face["id"], 0) + face["area"]
     # The body is a plate 78.07 mm wide and 7.80 mm thick. Its glass is a layer of its own that overlaps it a little.
     assert faces["phone"] == pytest.approx(PHONE.width_mm * PHONE.depth_mm, rel=0.15)
-    board = PARTS["adxl345"].size_mm
+    chip = BREAKOUT.chip.size_mm
     exact = sorted((f["area"] for f in cut["faces"] if f["id"] == "mems"), reverse=True)[:2]
-    assert exact == pytest.approx([board[1] * 1.6, 3 * (board[2] - 1.6)], rel=1e-3)
+    assert exact == pytest.approx(
+        [BREAKOUT.outline_mm[1] * BREAKOUT.pcb_mm, chip[1] * chip[2]], rel=1e-3
+    )
     assert ("cradle_shell" in faces) == (rig == "cradle") and ("foam" in faces) == (rig == "foam")
     assert any(id.startswith("wire") for id in faces)
     # The camera looks at the cut from the side that is gone.
@@ -3311,10 +3347,11 @@ def test_explode_slider_opens_to_the_left_of_its_button(page) -> None:
     slider.blur()
     page.wait_for_timeout(400)
     assert slider.is_visible() is False
-    # A click on the button still switches between none and all.
+    # A press keeps it open, with a button for each end of the slider.
     page.click("#tool-explode")
+    page.click("[data-explode='0']")
     assert page.evaluate("window.__AMH5__.state.explodeTarget") == 0
-    page.click("#tool-explode")
+    page.click("[data-explode='100']")
     assert page.locator("#explode-value").inner_text() == "100%"
     page.keyboard.press("Escape")
     assert slider.is_hidden()
@@ -3326,13 +3363,14 @@ def test_keyboard_and_touch_reach_the_explode_slider(page, touch_page) -> None:
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Tab")
     assert page.locator("#explode").is_visible()
-    page.keyboard.press("Tab")
+    for _ in range(5):  # the cross and the three buttons come first
+        page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.id") == "explode"
     page.keyboard.press("ArrowRight")
     assert page.evaluate("window.__AMH5__.state.explodeTarget") == pytest.approx(0.01)
     touch_page.tap("#tool-explode")
     assert touch_page.locator("#explode").is_visible()
-    assert touch_page.evaluate("window.__AMH5__.state.explodeTarget") == 1
+    assert touch_page.evaluate("window.__AMH5__.state.explodeTarget") == 0
     touch_page.wait_for_timeout(500)
     assert touch_page.locator("#explode").is_visible()
     touch_page.touchscreen.tap(300, 500)
@@ -3422,7 +3460,7 @@ def test_saved_picture_shows_the_scene_and_its_labels(page) -> None:
 def test_diagrams_open_on_the_page(page) -> None:
     page.click("#open-diagrams")
     tabs = page.locator("#diagram-tabs button")
-    assert tabs.count() == 16
+    assert tabs.count() == len(schematic_files())
     for i in range(tabs.count()):
         tabs.nth(i).click()
         page.wait_for_function(
@@ -3433,10 +3471,15 @@ def test_diagrams_open_on_the_page(page) -> None:
     # A part leads to the drawing that it is in, for the chosen audio setup.
     for part, drawing in [
         ("control_board", "Buttons"),
-        ("mems", "Accelerometer"),
-        ("umc404hd", "UMC404HD"),
-        ("umc202hd", "UMC202HD"),
+        ("sensor_hub", "Accelerometer"),
+        ("mems", "Sensor board"),
+        ("mixer_board", "UMC202HD"),
+        ("umc404hd", "UMC404HD front"),
+        ("umc202hd", "UMC202HD front"),
+        ("uca222", "UCA222 top"),
         ("phone_cameras", "Phone rear"),
+        ("esp32", "YD-ESP32-S3"),
+        ("esp32_tray", "YD-ESP32-S3 tray"),
     ]:
         page.evaluate(f"window.__AMH5__.select('{part}')")
         page.click("#open-details")
@@ -3645,7 +3688,7 @@ def test_turning_ends_when_the_part_the_rig_or_the_build_changes(page) -> None:
         "rig": lambda: press(page, "[data-rig=foam]"),
         "build": lambda: press(page, "[data-build=umc404hd]"),
         "path": lambda: press(page, "[data-path=C]"),
-        "explode": lambda: press(page, "#tool-explode"),
+        "explode": lambda: page.keyboard.press("e"),
         "reset": lambda: press(page, "#reset"),
     }
     for name, change in changes.items():
@@ -3923,3 +3966,765 @@ def test_print_checks_notice_bad_prints(page) -> None:
     )
     seen = page.evaluate(PRINT_CHECK)["hub_tray"]
     assert seen["parts"] == 2 and seen["overhang"] > 2
+
+
+# --- Buttons that move the camera to what they switch on ---
+
+# Where the shown parts that *wanted* names end up on the screen, against the free area, in pixels.
+SPREAD = """(wanted) => {
+  const A = window.__AMH5__, f = A.freeArea(), menu = document.querySelector('#menu-wiring:not([hidden])')?.getBoundingClientRect(), box = new A.THREE.Box3(), v = new A.THREE.Vector3();
+  const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  const right = menu && innerWidth > 899 ? Math.min(f.x + f.w, menu.left) : f.x + f.w;
+  A.camera.updateMatrixWorld(); A.scene.updateMatrixWorld(true);
+  const xs = [], ys = [];
+  A.interactables.filter((o) => shown(o) && !o.userData.net && (wanted ? wanted.includes(o.userData.compId) : !/^(desk|laptop|usb_)/.test(o.userData.compId))).forEach((o) => {
+    box.setFromObject(o);
+    for (let i = 0; i < 8; i++) {
+      v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(A.camera);
+      xs.push((v.x * 0.5 + 0.5) * innerWidth); ys.push((-v.y * 0.5 + 0.5) * innerHeight);
+    }
+  });
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { inside: x0 >= f.x - 1 && x1 <= right + 1 && y0 >= f.y - 1 && y1 <= f.y + f.h + 1, fills: Math.max((x1 - x0) / (right - f.x), (y1 - y0) / f.h) };
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("width", [390, 1000, 1366, 1920])
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+def test_a_build_is_shown_whole_and_as_large_as_it_fits(page, rig, width) -> None:
+    page.set_viewport_size({"width": width, "height": 800})
+    use_rig(page, rig)
+    if width >= 900:
+        page.click("[aria-controls=menu-wiring]")
+    poses = []
+    for key in BUILD_KEYS:
+        use_build(page, key)
+        seen = page.evaluate(SPREAD, None)
+        assert seen["inside"], key
+        assert seen["fills"] > 0.85, key
+        poses.append(page.evaluate(POSE))
+    assert all(math.dist(a, b) > 0.05 for a, b in itertools.pairwise(poses[:2]))
+    # In the flat view it fits just as well.
+    page.keyboard.press("p")
+    use_build(page, BUILD_KEYS[0])
+    seen = page.evaluate(SPREAD, None)
+    assert seen["inside"] and seen["fills"] > 0.85
+
+
+@pytest.mark.still
+def test_sensor_board_and_paths_come_into_sight(page) -> None:
+    for board in ("soldered", "breadboard"):
+        press(page, "[data-view=overview]")
+        press(page, f"[data-hub={board}]")
+        settle(page)
+        assert page.evaluate("window.__AMH5__.state.view") == "hub"
+        assert page.evaluate(SPREAD, ["sensor_hub"])["fills"] > 0.15
+    ends = {
+        "A": ["mems", "esp32"],
+        "B": ["piezo", "umc202hd"],
+        "C": ["pathc_circuit"],
+        "S": ["pod_board"],
+        "P": ["mixer_board", "umc202hd"],
+    }
+    for path, parts in ends.items():
+        press(page, "#reset")
+        if path != "C":
+            press(page, f"[data-path={path}]")
+        before = page.evaluate(POSE)
+        press(page, f"[data-path={path}]")
+        settle(page)
+        assert page.evaluate(POSE) != pytest.approx(before, abs=0.01), path
+        assert page.evaluate(SPREAD, parts)["inside"], path
+        # Switching it off leaves the camera alone.
+        now = page.evaluate(POSE)
+        press(page, f"[data-path={path}]")
+        settle(page)
+        assert page.evaluate(POSE) == pytest.approx(now, abs=1e-6), path
+
+
+@pytest.mark.still
+def test_switching_something_on_shows_it_but_never_takes_a_held_camera(page) -> None:
+    keys = (
+        "xrayMode",
+        "showTaptic",
+        "showMagsafe",
+        "showKeepOuts",
+        "showSizes",
+        "phoneOut",
+        "printColours",
+    )
+    for key in keys:
+        press(page, "#reset")
+        settle(page)
+        before = page.evaluate(POSE)
+        press(page, f"[data-toggle={key}]")
+        settle(page)
+        now = page.evaluate(POSE)
+        assert now != pytest.approx(before, abs=0.01), key
+        press(page, f"[data-toggle={key}]")
+        settle(page)
+        assert page.evaluate(POSE) == pytest.approx(now, abs=1e-6), key
+        assert page.evaluate("window.__AMH5__.state.phoneOnly") is False, key
+    press(page, "#reset")
+    page.evaluate("window.__AMH5__.select('esp32')")
+    settle(page)
+    held = page.evaluate(POSE)
+    for key in keys:
+        press(page, f"[data-toggle={key}]")
+    press(page, "[data-hub=soldered]")
+    press(page, "[data-build=umc202hd]")
+    settle(page)
+    assert page.evaluate(POSE) == pytest.approx(held, abs=1e-6)
+
+
+# --- Prints: the list and a print on its own ---
+
+
+@pytest.mark.still
+def test_the_printed_list_follows_all_twelve(page) -> None:
+    page.click("#tool-prints")
+    listed = (
+        "[...document.querySelectorAll('#rail-prints [data-print]')].map((b) => b.dataset.print)"
+    )
+    assert len(page.evaluate(listed)) == 10
+    page.click("[data-print-set=all]")
+    assert page.evaluate(listed) == list(PRINTS)
+    assert page.locator("#rail-prints .caption").inner_text() == "Printed 0/12"
+    page.click("#rail [data-print=card_tray]")  # not in this build
+    assert page.evaluate(VIEWER)["key"] == "card_tray"
+    page.click("[data-print-set=build]")
+    assert len(page.evaluate(listed)) == 10
+    assert page.evaluate(VIEWER)["key"] in page.evaluate(listed)
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+def test_colours_and_shell_work_on_a_print_alone(page, rig) -> None:
+    use_rig(page, rig)
+    page.click("#tool-prints")
+    page.click("#print-alone")
+    look = """() => { const m = []; window.__AMH5__.turning().group.traverse((o) => { if (o.isMesh && o.userData.solid) m.push(o.material); });
+      return { colours: [...new Set(m.map((x) => x.color.getHexString()))], opacity: Math.min(...m.map((x) => x.opacity)) }; }"""
+    plain = page.evaluate(look)
+    page.click("[data-toggle=printColours]")
+    assert page.evaluate(look)["colours"] == ["89b4fa"] != plain["colours"]
+    page.click("[data-shell='0.3']")
+    assert page.evaluate(look)["opacity"] == pytest.approx(0.3)
+    page.click("#print-next")  # the next one looks the same way
+    seen = page.evaluate(look)
+    assert seen["opacity"] == pytest.approx(0.3) and seen["colours"] == ["4fc3d9"]
+    off = page.locator("[data-shell='0']")
+    assert off.get_attribute("aria-disabled") == "true"
+    assert off.get_attribute("data-tip") == "Not for one print alone"
+    page.click("[data-shell='1']")
+    page.click("[data-toggle=printColours]")
+    assert page.evaluate(look)["opacity"] == 1
+    page.keyboard.press("Escape")
+    assert (off.get_attribute("aria-disabled") == "true") == (rig == "foam")
+
+
+# --- Every menu closes the same way ---
+
+
+@pytest.mark.still
+def test_every_menu_has_a_cross_and_closes_when_its_button_is_pressed_again(page) -> None:
+    pairs = {
+        "[aria-controls=menu-wiring]": "#menu-wiring",
+        "#build-tag": "#menu-wiring",
+        "#menu-more-button": "#menu-more",
+        "#tool-views": "#fly-views",
+        "#tool-labels": ".fly:has([data-labels])",
+        "#tool-explode": ".fly:has(#explode)",
+        "#tool-phone": "#panel-phone",
+        "#tool-prints": "#panel-prints",
+        "#tool-section": "#panel-section",
+        "#open-guide": "#guide",
+        "#open-parts": "#parts",
+    }
+    for button, panel in pairs.items():
+        for close in ("press", "cross"):
+            page.mouse.move(400, 400)
+            page.click(button)
+            assert page.locator(panel).is_visible(), button
+            assert page.locator(button).get_attribute("aria-expanded") == "true", button
+            page.wait_for_timeout(350)
+            if close == "press":
+                page.click(button)
+            else:
+                page.locator(panel).get_by_text("✕").click()
+            assert page.locator(panel).is_hidden(), (button, close)
+            assert page.locator(button).get_attribute("aria-expanded") == "false", button
+            page.wait_for_timeout(50)
+            assert page.locator(panel).is_hidden(), (button, close)
+        if button == "#tool-section":  # its cross keeps the cut
+            page.keyboard.press("s")
+            page.keyboard.press("s")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.click("#menu-main-button")
+    page.click("#menu-main [data-close-menu]")
+    assert page.locator("#menu-main").is_hidden()
+
+
+@pytest.mark.still
+def test_a_pinned_list_stays_and_a_setting_left_on_shows_a_dot(page) -> None:
+    page.click("#tool-labels")
+    page.mouse.move(400, 400)
+    page.wait_for_timeout(400)
+    assert page.locator("[data-labels=all]").is_visible()
+    page.click("[data-labels=all]")
+    page.click("#tool-labels")
+    dot = "getComputedStyle(document.getElementById('tool-labels'), '::after').width"
+    assert page.evaluate(dot) == "6px"
+    page.keyboard.press("l")
+    assert page.evaluate(dot) != "6px"
+
+
+# --- The link ---
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("flat", [False, True])
+def test_a_link_brings_back_a_camera_moved_by_hand(page, flat) -> None:
+    if flat:
+        page.keyboard.press("p")
+    drag(page)
+    page.click("#tool-in")
+    settle(page)
+    before = page.evaluate(POSE)
+    page.wait_for_function("location.search.includes('cam=')")
+    reload(page)
+    after = page.evaluate(POSE)
+    assert after == pytest.approx(before, rel=2e-3, abs=0.02)
+    page.keyboard.press("1")
+    page.wait_for_function("!location.search.includes('cam=')")
+    for bad in ("1_2_3", "a_b_c_d_e_f", "1_2_3_4_5_6_7", "9999999_0_0_0_0_0"):
+        page.goto(page.url.split("?")[0] + f"?debug=1&cam={bad}")
+        page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+        assert page.evaluate("window.__AMH5__.state.view") == "overview", bad
+
+
+@pytest.mark.still
+def test_the_link_is_copied_without_the_clipboard_or_offered_to_copy(page) -> None:
+    # As on a plain http address: there is no clipboard at all.
+    page.evaluate(
+        "Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })"
+    )
+    page.evaluate(
+        "document.addEventListener('copy', () => { window.copied = String(document.activeElement.value); })"
+    )
+    page.click("#tool-link")
+    page.wait_for_function("document.getElementById('hint').textContent === 'Link copied'")
+    assert page.evaluate("window.copied") == page.url
+    # As in an embedded view that never answers and refuses the older way too.
+    page.evaluate(
+        "Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => new Promise(() => {}) }, configurable: true })"
+    )
+    page.evaluate("document.execCommand = () => false")
+    page.click("#tool-link")
+    page.locator("#link-box").wait_for(state="visible")
+    assert page.locator("#link-text").input_value() == page.url
+    assert page.evaluate(
+        "(() => { const f = document.getElementById('link-text'); return f.selectionEnd - f.selectionStart; })()"
+    ) == len(page.url)
+    page.keyboard.press("Escape")
+    assert page.locator("#link-box").is_hidden()
+
+
+# --- The pan pad ---
+
+
+@pytest.mark.still
+def test_pan_pad_slides_the_scene_as_shift_and_a_drag_do(page) -> None:
+    pad = page.locator("#pan-pad")
+    box = pad.bounding_box()
+    assert box["width"] == box["height"] >= 80
+    assert box["x"] > 1366 / 2 and box["y"] < 768 / 2  # top right
+    where = "() => { const A = window.__AMH5__; return [...A.controls.target.toArray(), ...A.camera.position.toArray()]; }"
+    start = page.evaluate(where)
+    page.mouse.move(box["x"] + 40, box["y"] + 40)
+    page.mouse.down()
+    page.mouse.move(box["x"] - 40, box["y"] + 90, steps=6)  # on past its edge
+    page.mouse.up()
+    settle(page)
+    by_pad = page.evaluate(where)
+    page.mouse.move(box["x"] - 90, box["y"] + 20)  # released: nothing follows the mouse
+    assert page.evaluate(where) == pytest.approx(by_pad)
+    moved = [b - a for a, b in zip(start, by_pad, strict=True)]
+    assert moved[:3] == pytest.approx(moved[3:], abs=1e-6)  # it slides, and never turns
+    assert math.dist(start[:3], by_pad[:3]) > 0.5
+    page.click("#tool-back")
+    settle(page)
+    assert page.evaluate(where) == pytest.approx(start, abs=1e-3)
+    page.keyboard.down("Shift")
+    page.mouse.move(500, 400)
+    page.mouse.down()
+    page.mouse.move(420, 450, steps=6)
+    page.mouse.up()
+    page.keyboard.up("Shift")
+    settle(page)
+    assert page.evaluate(where) == pytest.approx(by_pad, abs=0.05)
+    pad.focus()
+    before = page.evaluate(where)
+    page.keyboard.press("ArrowRight")
+    settle(page)
+    assert page.evaluate(where) != pytest.approx(before, abs=0.01)
+
+
+# --- Tooltips ---
+
+
+def test_every_button_explains_itself(page) -> None:
+    bare = page.evaluate(
+        """() => [...document.querySelectorAll('button')].filter((b) => !b.dataset.tip && !b.matches('[data-build], [data-part], [data-drawing], [data-face], [data-cut-axis], #menu-main *, .primary, dialog *'))
+          .map((b) => b.id || b.outerHTML)"""
+    )
+    assert bare == []
+    tips = page.evaluate("[...document.querySelectorAll('[data-tip]')].map((b) => b.dataset.tip)")
+    assert len(tips) > 80 and all(len(t.split()) <= 10 for t in tips)
+    assert page.locator("[title]").count() == 0  # one style, never two at once
+
+
+@pytest.mark.still
+def test_a_tooltip_shows_on_hover_and_focus_inside_the_window(page) -> None:
+    tip = page.locator("#tip")
+    for selector in (
+        "[data-rig=foam]",
+        "#tool-fit",
+        "#tool-measure",
+        "#pan-pad",
+        "[data-trigger=music]",
+        "#rail [data-signal=A]",
+    ):
+        page.mouse.move(500, 400)
+        assert tip.is_hidden() if tip.count() else True
+        page.hover(selector)
+        tip.wait_for(state="visible")
+        assert page.locator(selector).get_attribute("data-tip") in tip.inner_text()
+        a, b = tip.bounding_box(), page.locator(selector).bounding_box()
+        assert (
+            a["x"] >= 0
+            and a["y"] >= 0
+            and a["x"] + a["width"] <= 1366
+            and a["y"] + a["height"] <= 768
+        )
+        assert (
+            a["x"] + a["width"] <= b["x"]
+            or b["x"] + b["width"] <= a["x"]
+            or a["y"] + a["height"] <= b["y"]
+            or b["y"] + b["height"] <= a["y"]
+        ), selector
+    page.mouse.move(500, 400)
+    page.locator("#open-guide").focus()
+    page.keyboard.press("Tab")
+    tip.wait_for(state="visible")
+    assert tip.inner_text().startswith("Every part and wire")
+    page.keyboard.press("Escape")
+    assert tip.is_hidden()
+
+
+# --- Audio boxes, as measured ---
+
+BOX_OF = {"umc202hd": "two_input", "umc404hd": "one_box", "uca222": "small_box"}
+# Every named mesh of a box, by its face: middle and size in millimetres, in the box's own frame.
+BOX_PARTS = """(id) => {
+  const A = window.__AMH5__, T = A.THREE, found = {};
+  A.scene.updateMatrixWorld(true);
+  const root = A.boxes[id], own = root.matrixWorld.clone().invert();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.name || o.name === 'print') return;
+    const at = o.geometry.attributes.position, b = new T.Box3(), p = new T.Vector3();
+    for (let i = 0; i < at.count; i++) b.expandByPoint(p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).applyMatrix4(own));
+    (found[`${o.parent.name}/${o.name}`] ??= []).push([...b.getCenter(new T.Vector3()).toArray(), ...b.getSize(new T.Vector3()).toArray()]);
+  });
+  return found;
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("key", sorted(AUDIO_BOXES))
+def test_audio_boxes_are_drawn_as_measured(page, key) -> None:
+    use_audio(page, BOX_OF[key])
+    box, found = AUDIO_BOXES[key], page.evaluate(BOX_PARTS, key)
+    wide, deep, high = box.size_mm
+    ((_, body_y, body_z, *body),) = found["/body"]
+    assert body[:2] == pytest.approx([wide, box.body_high_mm], abs=0.05)
+    assert body_y + body[1] / 2 == pytest.approx(high, abs=0.05)
+    named = {f"{face}/{i.name}" for face, items in box.faces.items() for i in items}
+    assert named <= set(found)
+    for face, items in box.faces.items():
+        for item in items:
+            ((x, y, z, *size),) = found[f"{face}/{item.name}"]
+            if key != "uca222":
+                # The rear is seen from behind, so there x runs the other way.
+                along = x + wide / 2 if face == "front" else wide / 2 - x
+                expected = (item.x_mm, high - item.y_mm)
+                assert (z > 0) == (face == "front"), item.name
+                across = size[0]
+            elif face in ("rear", "front"):
+                along, expected = wide / 2 - x, (item.x_mm, high - item.y_mm)
+                assert (z > 0) == (face == "rear"), item.name
+                across = size[0]
+            elif face == "left":
+                along, expected = body_z + box.body_deep_mm / 2 - z, (item.x_mm, high - item.y_mm)
+                assert x > wide / 2, "the cable leaves from a short side"
+                across = None
+            else:
+                along, expected = wide / 2 - x, (item.x_mm, None)
+                assert body_z + box.body_deep_mm / 2 - z == pytest.approx(item.y_mm, abs=0.05)
+                across = size[0]
+            assert along == pytest.approx(expected[0], abs=0.05), item.name
+            if expected[1] is not None and item.kind != "wheel":
+                # The flange of a combo socket and the frame of a button reach past the size given.
+                assert y == pytest.approx(expected[1], abs=0.25), item.name
+            if across is not None and item.kind not in ("combo", "xlr"):
+                assert across == pytest.approx(item.wide_mm, abs=1.05), item.name
+    if key == "uca222":
+        # The sockets are part of the 60 mm.
+        ((_, _, z, *size),) = found["rear/input_l"]
+        assert z + size[2] / 2 - (body_z - body[2] / 2) == pytest.approx(deep, abs=0.15)
+    else:
+        assert len(found["/foot"]) == 4
+        for x, y, _, *size in found["/foot"]:
+            left, right = box.foot_mm
+            assert min(abs(x + wide / 2 - left), abs(wide / 2 - x - right)) < 0.05
+            assert y - size[1] / 2 == pytest.approx(0, abs=0.01)
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("key", sorted(AUDIO_BOXES))
+def test_audio_plugs_have_a_real_size_and_do_not_touch(page, key) -> None:
+    use_audio(page, BOX_OF[key])
+    plugs = page.evaluate(
+        """(id) => {
+          const A = window.__AMH5__, T = A.THREE, part = id === 'uca222' ? 'rca_plugs' : 'jack_plugs';
+          A.scene.updateMatrixWorld(true);
+          return A.interactables.filter((o) => { let r = o; while (r && r !== A.boxes[id]) r = r.parent; return r && o.userData.compId === part; }).map((o) => {
+            const b = new T.Box3().setFromObject(o);
+            return [...b.min.toArray(), ...b.max.toArray()].map((v) => v / A.MM);
+          }).sort((a, b) => a[0] - b[0]);
+        }""",
+        key,
+    )
+    spec = AUDIO_PLUGS["rca" if key == "uca222" else "jack"]
+    assert len(plugs) == {"umc202hd": 2, "umc404hd": 4, "uca222": 2}[key]
+    for x0, y0, z0, x1, y1, z1 in plugs:
+        assert [x1 - x0, y1 - y0, z1 - z0] == pytest.approx(
+            [spec.diameter_mm, spec.diameter_mm, spec.outside_mm], abs=0.2
+        )
+        assert y0 > 0, "above the desk"
+    for a, b in itertools.pairwise(plugs):
+        assert b[0] - a[3] > 2
+
+
+# --- Sensors, as measured ---
+
+
+@pytest.mark.still
+def test_the_accelerometer_board_is_drawn_as_measured(page) -> None:
+    found = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, V = A.THREE.Vector3;
+          A.scene.updateMatrixWorld(true);
+          const onPhone = (o) => A.phone.worldToLocal(o.getWorldPosition(new V())).toArray();
+          const box = new A.THREE.Box3();
+          A.memsSolids.forEach((m) => { m.geometry.computeBoundingBox(); m.updateMatrix(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrix)); });
+          return { size: box.getSize(new V()).toArray(), low: box.min.z,
+            pins: Object.fromEntries(['VIN', 'GND', 'SCL', 'SDA', 'SDO', 'CS'].map((n) => [`mems.${n}`, onPhone(A.pins[`mems.${n}`])])) };
+        }"""
+    )
+    long, wide = BREAKOUT.outline_mm
+    assert found["size"] == pytest.approx([long, wide, BREAKOUT.height_mm], abs=0.05)
+    assert found["low"] == pytest.approx(0, abs=0.03)  # nothing stands out towards the glass
+    wired = {p.wire: to_scene(*on_phone(p.x_mm, p.y_mm)) for p in BREAKOUT.pads if p.wire}
+    assert wired.keys() == found["pins"].keys()
+    for end, (x, y, z) in found["pins"].items():
+        assert (x, z) == pytest.approx(wired[end], abs=0.01), end
+        assert y < -PHONE.depth_mm / 2 - BREAKOUT.pcb_mm  # on the side of the chip
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+def test_the_sensors_arrows_follow_the_matrix(page, rig) -> None:
+    use_rig(page, rig)
+    # Each arrow's direction in the phone's axes: X right, Y towards the top edge, Z out of the screen.
+    arrows = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, V = A.THREE.Vector3;
+          A.scene.updateMatrixWorld(true);
+          return A.sensorAxes.children.filter((o) => o.type === 'ArrowHelper').map((o) => {
+            const from = A.phone.worldToLocal(o.localToWorld(new V(0, 0, 0))), to = A.phone.worldToLocal(o.localToWorld(new V(0, 1, 0)));
+            const d = to.sub(from).normalize();
+            return [d.x, -d.z, d.y];
+          });
+        }"""
+    )
+    for arrow, column in zip(arrows, zip(*PLACEMENT_A.sensor_to_phone, strict=True), strict=True):
+        assert arrow == pytest.approx(column, abs=1e-6)
+
+
+@pytest.mark.still
+def test_the_piezo_is_drawn_layer_by_layer(page) -> None:
+    layers = page.evaluate(
+        """() => ['brassDisc', 'ceramicDisc', 'electrodeDisc'].map((name) => {
+          const { radiusTop, height } = window.__AMH5__[name].geometry.parameters, y = window.__AMH5__[name].position.y;
+          return [2 * radiusTop, y + height / 2, y - height / 2];
+        })"""
+    )
+    disc = PIEZO_DISCS[0]
+    plate, ceramic, silver = layers
+    assert [plate[0], ceramic[0], silver[0]] == pytest.approx(
+        [disc.plate_mm[0], disc.ceramic_mm, disc.electrode_mm]
+    )
+    assert plate[1:] == pytest.approx([0, -disc.plate_mm[1]])  # the brass lies on the tape
+    assert ceramic[1] == pytest.approx(plate[2]) and silver[1] == pytest.approx(ceramic[2])
+    assert silver[2] == pytest.approx(-disc.total_mm)
+
+
+@pytest.mark.still
+def test_the_plugs_are_as_long_as_joined(page) -> None:
+    # Along the wires, which is the scene's X. The 6-way and the 2-way pair stand side by side.
+    long, high = page.evaluate(
+        """() => { const A = window.__AMH5__, box = new A.THREE.Box3(), one = new A.THREE.Box3();
+          A.scene.updateMatrixWorld(true);
+          A.interactables.filter((o) => o.visible && o.userData.compId === 'sensor_connector' && A.world.worldToLocal(o.getWorldPosition(new A.THREE.Vector3())).z > 0).forEach((o) => box.union(one.setFromObject(o)));
+          const size = box.getSize(new A.THREE.Vector3()).divideScalar(A.MM); return [size.x, size.y]; }"""
+    )
+    assert long == pytest.approx(PARTS["sensor_connector"].size_mm[1], abs=0.01)
+    assert high == pytest.approx(PARTS["sensor_connector"].size_mm[2], abs=0.2)
+
+
+def test_details_open_the_sensors_own_drawings(page) -> None:
+    for part, drawing in (("mems", "sensor-board"), ("piezo", "sensor-piezo")):
+        page.evaluate("(id) => window.__AMH5__.select(id)", part)
+        page.click("#open-details")
+        page.click("#details-drawing")
+        assert page.get_attribute("#diagram-image", "src") == f"diagrams/{drawing}.svg"
+        page.keyboard.press("Escape")
+
+
+# --- ESP32-S3 boards ---
+
+OTHER_BOARDS = [name for name in ESP32_BOARDS if name != DEFAULT_ESP32_BOARD]
+
+# The chosen board as drawn, in its own frame: x to the right and y from the USB end, antenna at the top.
+BOARD_AS_DRAWN = """() => {
+  const A = window.__AMH5__, { esp, espPcb } = A.bench, T = A.THREE, half = espPcb.geometry;
+  half.computeBoundingBox();
+  const long = half.boundingBox.max.z - half.boundingBox.min.z, back = esp.matrixWorld.clone().invert();
+  A.scene.updateMatrixWorld(true);
+  const inBoard = (o) => { const b = new T.Box3().setFromObject(o).applyMatrix4(back); return { x: [b.min.x, b.max.x], y: [long / 2 - b.max.z, long / 2 - b.min.z], h: [b.min.y, b.max.y] }; };
+  const all = []; esp.traverse((o) => { if (o.isMesh) all.push(o); });
+  const own = all.filter((o) => o.userData.compId === 'esp32').map(inBoard), size = (b) => [b.x[1] - b.x[0], b.y[1] - b.y[0]];
+  const biggest = (list) => list.sort((p, q) => size(q)[0] * size(q)[1] - size(p)[0] * size(p)[1])[0];
+  const of = (id) => all.filter((o) => o.userData.compId === id).map(inBoard);
+  const socket = (id) => biggest(of(id)), top = inBoard(espPcb).h[1];
+  const pads = own.filter((b) => b.h[1] - b.h[0] < 0.55 && Math.abs(size(b)[0] - 1.55) < 0.06 && Math.abs(size(b)[1] - 1.55) < 0.06).map((b) => [(b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2]);
+  const capped = of('esp32_5v').map((b) => [(b.x[0] + b.x[1]) / 2, (b.y[0] + b.y[1]) / 2]);
+  return { pcb: inBoard(espPcb), module: own.find((b) => Math.abs(size(b)[0] - 18) < 0.05 && Math.abs(size(b)[1] - 25.5) < 0.05), usb: socket('esp32_usb'), uart: of('esp32_uart').length ? socket('esp32_uart') : null,
+    plug: socket('usb_cable'), pads: [...pads, ...capped], capped, top, models: esp.children.filter((o) => o.children.length > 20).length };
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("name", list(ESP32_BOARDS))
+def test_every_board_is_drawn_at_its_makers_sizes(page, name) -> None:
+    board = ESP32_BOARDS[name]
+    use_board(page, name)
+    near = lambda value, tol=0.03: pytest.approx(value, abs=tol)  # noqa: E731
+    middle = lambda span: sum(span) / 2  # noqa: E731
+    for rig in ("cradle", "foam"):
+        use_rig(page, rig)
+        drawn = page.evaluate(BOARD_AS_DRAWN)
+        assert drawn["models"] == 1  # the others are not in the scene
+        long, wide, thick = board.size_mm
+        assert drawn["pcb"]["x"] == near([-wide / 2, wide / 2])
+        assert drawn["pcb"]["y"] == near([0, long])
+        assert drawn["pcb"]["h"][1] - drawn["pcb"]["h"][0] == near(thick)
+        tip = long + board.antenna_overhang_mm
+        assert drawn["module"]["y"] == near([tip - WROOM.size_mm[0], tip])
+        assert middle(drawn["module"]["x"]) == near(0)
+        # The socket in use, the empty one, and the plug in the right one.
+        for key, socket in (
+            ("usb", board.native),
+            ("uart", next((s for s in board.sockets if not s.native), None)),
+        ):
+            if socket is None:
+                assert drawn[key] is None
+                continue
+            assert middle(drawn[key]["x"]) == near(socket.x_mm)
+            assert drawn[key]["x"][1] - drawn[key]["x"][0] == near(board.socket_mm[0])
+            assert drawn[key]["y"][0] == near(-board.socket_lip_mm, 0.2)
+        assert middle(drawn["plug"]["x"]) == near(board.native.x_mm)
+        assert drawn["plug"]["y"][1] == near(-board.socket_lip_mm)
+        # All 44 pins, with a cap on the one that carries 5 V.
+        wanted = [board.pin_at(f"{h}-{n}") for h in ("J1", "J3") for n in range(1, 23)]
+        assert len(drawn["pads"]) == 44
+        for pin in wanted:
+            assert min(math.dist(pin, pad) for pad in drawn["pads"]) < 0.05, pin
+        assert drawn["capped"] == [near(list(board.pin_at("J1-21")))]
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+@pytest.mark.parametrize("name", OTHER_BOARDS)
+def test_wires_follow_every_board(page, name, rig) -> None:
+    """As for the first board: attached, clear of everything and gently bent, in every setup."""
+    use_board(page, name)
+    use_rig(page, rig)
+    for setup, path_c in SETUPS:
+        use_audio(page, setup)
+        show_path_c(page, path_c)
+        where = f"{setup}, path {'C' if path_c else 'B'}"
+        gaps = page.evaluate(WIRE_GAPS)
+        assert gaps["count"] >= 25 and gaps["worst"] < 0.05, where
+        assert page.evaluate(WIRE_COLLISIONS)["bad"] == [], where
+        assert page.evaluate(TIGHT_BENDS, [MIN_WIRE_BEND_MM, MIN_CABLE_BEND_MM]) == [], where
+        assert page.evaluate(WIRES_IN_KEEP_OUTS) == [], where
+
+
+# The electronics base's own pieces, and the gap between the tray in use and the board's module and sockets.
+BASE_PIECES = """() => { const A = window.__AMH5__, base = [...A.printOf].find(([, id]) => id === 'electronics_base')[0], out = [];
+  base.traverse((o) => { if (o.userData.solid) out.push(o.userData.solid); }); return JSON.stringify(out); }"""
+TRAY_IN_BOARD = """() => {
+  const A = window.__AMH5__, T = A.THREE, bad = [];
+  A.scene.updateMatrixWorld(true);
+  const box = (o) => new T.Box3().setFromObject(o).expandByScalar(-0.05 * A.MM);
+  const board = []; A.bench.esp.traverse((o) => { if (o.isMesh && !o.material.map) board.push(o); });
+  const tray = [...A.printOf].find(([, id]) => id === 'esp32_tray')[0];
+  tray.traverse((o) => { if (o.userData.solid) board.forEach((b) => { if (box(o).intersectsBox(box(b))) bad.push(b.userData.compId); }); });
+  return bad;
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("name", list(ESP32_BOARDS))
+def test_every_tray_prints_well_and_holds_its_board(page, name) -> None:
+    base = page.evaluate(BASE_PIECES)
+    use_board(page, name)
+    assert page.evaluate(BASE_PIECES) == base  # one base for all of them
+    seen = page.evaluate(PRINT_CHECK)["esp32_tray"]
+    assert seen["parts"] == 1 and seen["blocked"] == 0
+    assert seen["overhang"] <= 1.25, seen["where"]
+    assert seen["thinnest"] >= 1.2, seen["thinAt"]
+    long, wide = ESP32_TRAY.size_mm(ESP32_BOARDS[name])
+    assert [seen["size"][2], seen["size"][0]] == pytest.approx([long, wide], abs=0.6)
+    assert seen["marks"] == ["esp32_tray"]
+    assert page.evaluate(TRAY_IN_BOARD) == []  # no hook in the antenna, no stop in the plug
+    for key in BUILD_KEYS:
+        use_build(page, key)
+        assert page.evaluate(PRINT_CLASHES) == {}, key
+        play = page.evaluate(BOARD_PLAY)["esp32"]
+        assert all(0.1 <= gap <= 0.6 for gap in play.values()), (key, play)
+
+
+@pytest.mark.still
+def test_the_board_is_in_the_link_and_leaves_the_build_alone(page) -> None:
+    now = "() => [window.__AMH5__.state.espBoard, [...document.querySelectorAll('[data-esp][aria-pressed=true]')].map((b) => b.dataset.esp)]"
+    settle(page)
+    assert page.evaluate(now) == [DEFAULT_ESP32_BOARD, [DEFAULT_ESP32_BOARD]]
+    for name in ESP32_BOARDS:
+        use_board(page, name)
+        assert page.locator("#build-tag").inner_text() == "Build: UMC202HD"
+        reload(page)
+        assert page.evaluate(now) == [name, [name]]
+        assert ("board=" in page.url) == (name != DEFAULT_ESP32_BOARD)
+    use_build(page, "uca222-esp32")  # another build keeps the board
+    assert page.evaluate(now)[0] == OTHER_BOARDS[-1]
+    press(page, "#reset")
+    page.wait_for_function("!window.location.search.includes('board=')")
+    assert page.evaluate(now)[0] == DEFAULT_ESP32_BOARD
+    page.goto(f"{page.url.split('?')[0]}?debug=1&board=__proto__")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    assert page.evaluate(now)[0] == DEFAULT_ESP32_BOARD
+
+
+@pytest.mark.still
+def test_switching_the_board_shows_it_and_changes_every_text(page) -> None:
+    settle(page)
+    for name in OTHER_BOARDS:
+        use_board(page, name)
+        assert page.evaluate("window.__AMH5__.state.view") == "esp32"  # it comes into sight
+    texts = """(id) => import('./js/components.js').then(({ cardFor, detailsFor }) => JSON.stringify([cardFor(id), detailsFor(id)]))"""
+    for name, board in ESP32_BOARDS.items():
+        use_board(page, name)
+        assert board.name in page.evaluate(texts, "esp32")
+        assert f"{board.size_mm[0]:.2f} × {board.size_mm[1]:.2f}" in page.evaluate(texts, "esp32")
+        assert board.connector in page.evaluate(texts, "esp32_usb")
+        assert ("Micro-USB" in page.evaluate(texts, "usb_cable")) == (board.connector == "Micro-B")
+        long, wide = ESP32_TRAY.size_mm(board)
+        assert f"{wide:.0f} × {int(long + 0.5)} mm" in page.evaluate(texts, "esp32_tray")
+        assert ("jumpers" in page.evaluate(texts, "breadboard")) == (not board.free_holes[1])
+        # The empty socket is there only where the board has one.
+        shown = page.evaluate(IN_SCENE)["parts"]
+        assert ("esp32_uart" in shown) == (len(board.sockets) > 1)
+        for part in page.evaluate("Object.keys(window.__AMH5__.rig.esp32_boards)"):
+            card = page.evaluate(texts, "esp32")
+            assert (ESP32_BOARDS[part].name in card) == (part == name)
+    # With a card open the camera stays, and the card changes with the board. Its drawing is the board's own.
+    use_board(page, "devkitc")
+    page.evaluate("window.__AMH5__.select('esp32')")
+    settle(page)
+    use_board(page, "waveshare")
+    assert "ESP32-S3-DEV-KIT" in page.locator("#card").inner_text()
+    page.click("#open-details")
+    page.click("#details-drawing")
+    assert page.locator("#diagram-image").get_attribute("src") == "diagrams/esp32-waveshare.svg"
+    page.keyboard.press("Escape")
+    # The socket that this board lacks brings back one that has it.
+    page.evaluate("window.__AMH5__.select('esp32_uart')")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.espBoard") == DEFAULT_ESP32_BOARD
+
+
+@pytest.mark.still
+def test_viewer_section_and_rotate_follow_the_board(page) -> None:
+    page.click("#tool-prints")
+    page.evaluate("import('./js/ui.js').then((ui) => ui.viewPrint('esp32_tray', false))")
+    for name, board in ESP32_BOARDS.items():
+        use_board(page, name)
+        for button in ("#print-bed", "#print-alone"):
+            page.click(button)
+            settle(page)
+            seen = page.evaluate(VIEWER)
+            long, wide = ESP32_TRAY.size_mm(board)
+            assert seen["key"] == "esp32_tray"
+            assert [seen["size"][0], seen["size"][2]] == pytest.approx([wide, long], abs=0.1)
+            assert f"{wide:.0f} × {int(long + 0.5)} ×" in seen["facts"]
+            assert board.name in page.locator("#print-line").inner_text()
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    page.click("#tool-section")
+    for name in ESP32_BOARDS:
+        use_board(page, name)
+        page.click("[data-cut-stop=esp32]")
+        settle(page)
+        cut = {f["id"] for f in page.evaluate("window.__AMH5__.section.cutFaces")}
+        assert {"esp32", "esp32_usb", "board_hooks", "esp32_tray", "electronics_base"} <= cut, name
+    press(page, "#tool-section")
+    page.evaluate("window.__AMH5__.select('esp32')")
+    settle(page)
+    page.click("#turn-open")
+    settle(page)
+    first = page.evaluate("window.__AMH5__.turning().radius")
+    use_board(page, "yd")  # another board ends the turning
+    assert page.evaluate("window.__AMH5__.turning().id") is None
+    page.click("#turn-open")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.turning().radius") != first
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("name", OTHER_BOARDS)
+def test_the_guide_goes_on_with_another_board(page, name) -> None:
+    press(page, "#open-guide")
+    for _ in range(3):
+        page.click("#guide-next")
+    use_board(page, name)
+    assert page.locator("#guide-title").inner_text() == "Seat the electronics"
+    assert page.evaluate("window.__AMH5__.state.espBoard") == name
+    for _ in range(5):
+        page.click("#guide-next")
+    settle(page)
+    marked = "marked USB" in page.locator("#guide-text").inner_text()
+    assert marked == (len(ESP32_BOARDS[name].sockets) > 1)

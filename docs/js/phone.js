@@ -188,38 +188,93 @@ const under = rear - mountLayer;   // the sensors' glass-side face
 const tape = mat(0xf9e2af, 0.6);
 const placement = rig.placement;
 
-// MEMS breakout (ADXL345), chip down, wires soldered to the edge facing the electronics.
-const [boardLong, boardShort, boardTotal] = rig.parts.adxl345.size_mm;
+// The accelerometer board, chip away from the glass, built hole for hole from BREAKOUT in config.py. *onBoard* has the
+// board's own axes, seen from the chip's side: x along its long side, y across it, z out of the chip, from its glass side up.
+const board = rig.breakout, [boardLong, boardWide] = board.outline_mm, pcb = board.pcb_mm;
 const memsRect = placement.mems;
 export const memsGroup = group(sensorsGroup, ax((memsRect.x_min_mm + memsRect.x_max_mm) / 2), under, az((memsRect.y_min_mm + memsRect.y_max_mm) / 2));
-export const memsBoard = box(memsGroup, boardShort, 1.6, boardLong, mat(0x0f4c9e, 0.4, 0.1), 0, -0.8, 0);
-box(memsGroup, 3, boardTotal - 1.6, 5, mat(0x181825, 0.35), 0, -1.6 - (boardTotal - 1.6) / 2, 0);   // ADXL345 chip
-box(memsGroup, 1.8, 1.0, 3, mat(0x26262f, 0.4), 4, -2.1, -7);                                          // regulator
-[-10, 10].forEach((z) => cylinder(memsGroup, 1.6, 1.7, metal(0xcdd6f4), 6, -0.8, z, 16));              // mounting holes
-export const memsPinNames = ['VIN', 'GND', 'SCL', 'SDA', 'SDO', 'CS'];
-memsPinNames.forEach((name, i) => {
-  const z = (i - 2.5) * rig.breadboard_pitch_mm;
-  cylinder(memsGroup, 0.8, 0.4, metal(0xd4af37), -boardShort / 2 + 1.6, -1.75, z, 12);
-  pin(`mems.${name}`, memsGroup, -boardShort / 2 + 1.6, -1.9, z);
-  label(memsGroup, name, 3.6, 1.5, -boardShort / 2 + 4.6, -1.65, z).rotation.x = Math.PI / 2;
+export const onBoard = group(memsGroup);
+// The placement's matrix turns the sensor's axes into the phone's: X right, Y towards the top edge, Z out of the screen. The
+// board and its arrows are both turned by it, so they always show the axes that the data is read in.
+const sensorAxis = (i) => { const [x, y, z] = placement.sensor_to_phone.map((row) => row[i]); return new THREE.Vector3(x, z, -y); };
+onBoard.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(sensorAxis(0), sensorAxis(1), sensorAxis(2)));
+const bx = (x) => x - boardLong / 2, by = (y) => y - boardWide / 2;
+const round = (shape, x, y, r) => shape.holes.push(new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true));
+const extrude = (shape, depth) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 });
+const outlineShape = new THREE.Shape(roundRect(boardLong, boardWide, board.corner_radius_mm).map(([x, y]) => new THREE.Vector2(x, y)));
+const drills = [...board.holes_mm.map(([x, y]) => [x, y, board.hole_ring_mm, board.hole_diameter_mm]), ...board.pads.map((p) => [p.x_mm, p.y_mm, board.pad_diameter_mm, board.pad_drill_mm])];
+drills.forEach(([x, y, wide]) => round(outlineShape, bx(x), by(y), wide / 2));
+export const memsBoard = add(onBoard, extrude(outlineShape, pcb), mat(0x1b2547, 0.45, 0.1));
+// Each hole is a metal sleeve through the board.
+const gold = metal(0xd4af37), solder = metal(0xc0c5ce);
+drills.forEach(([x, y, wide, drill]) => {
+  const ring = new THREE.Shape().absarc(0, 0, wide / 2, 0, Math.PI * 2);
+  round(ring, 0, 0, drill / 2);
+  add(onBoard, extrude(ring, pcb + 0.04), gold, bx(x), by(y), -0.02);
 });
-registerComp(box(memsGroup, boardShort, mountLayer, boardLong, tape, 0, mountLayer / 2, 0), 'mount_tape');
-// Sensor axes: X across the width, Y along the length, Z out of the rear glass.
-export const sensorAxes = group(memsGroup);
-[[[1, 0, 0], 0xf38ba8], [[0, 0, 1], 0xa6e3a1], [[0, -1, 0], 0x89b4fa]].forEach(([dir, colour]) =>
-  sensorAxes.add(new THREE.ArrowHelper(new THREE.Vector3(...dir), new THREE.Vector3(0, -3.4, 0), 12, colour, 3, 2)));
+export const memsPads = board.pads.map((p) => {
+  const inner = p.y_mm < boardWide / 2 ? -1 : 1;
+  label(onBoard, p.name, 2.3, 1.1, bx(p.x_mm), by(p.y_mm) + inner * 1.68, pcb + 0.03).rotation.x = 0;
+  if (!p.wire) return null;
+  // The wire goes in from the chip's side, and the joint stays flush on the side of the glass.
+  const joint = add(onBoard, new THREE.SphereGeometry(board.pad_diameter_mm / 2 - 0.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), solder, bx(p.x_mm), by(p.y_mm), pcb + 0.02);
+  joint.rotation.x = Math.PI / 2;
+  cylinder(onBoard, board.pad_drill_mm / 2, pcb, solder, bx(p.x_mm), by(p.y_mm), pcb / 2, 16).rotation.x = Math.PI / 2;
+  return pin(p.wire, onBoard, bx(p.x_mm), by(p.y_mm), pcb + 0.6);
+}).filter(Boolean);
+// The chip and the other parts, each as large and as high as it is.
+const PACKAGE = { chip: 0x181825, regulator: 0x1e1e26, shifter: 0x1e1e26, diode: 0x23232c, resistors: 0x101018, capacitor: 0xa8895f, light: 0xa6e3a1, socket: 0x2b2d3a };
+board.items.forEach(({ kind, x_mm: x, y_mm: y, size_mm: [w, h, high] }) => {
+  box(onBoard, w, h, high, mat(PACKAGE[kind], 0.45), bx(x), by(y), pcb + high / 2);
+  if (kind === 'chip') cylinder(onBoard, 0.25, 0.02, mat(0xbac2de), bx(x) + w / 2 - 0.6, by(y) + h / 2 - 0.6, pcb + high + 0.01, 12).rotation.x = Math.PI / 2;   // the dot of pin 1
+  // Legs along the two longer sides, or metal ends.
+  const legs = { regulator: [w * 0.8, 0.65, 'y'], shifter: [0.4, h * 0.8, 'x'] }[kind];
+  if (legs) [-1, 1].forEach((side) => box(onBoard, legs[0], legs[1], 0.2, solder, bx(x) + (legs[2] === 'x' ? side * (w / 2 + 0.2) : 0), by(y) + (legs[2] === 'y' ? side * (h / 2 + 0.3) : 0), pcb + 0.12));
+  if (kind === 'capacitor') [-1, 1].forEach((side) => box(onBoard, w > h ? 0.4 : w + 0.04, w > h ? h + 0.04 : 0.4, high + 0.04, solder, bx(x) + (w > h ? side * (w / 2 - 0.2) : 0), by(y) + (w > h ? 0 : side * (h / 2 - 0.2)), pcb + high / 2));
+  if (kind === 'socket') {   // its mouth faces the short edge
+    const out = Math.sign(bx(x));
+    box(onBoard, 0.06, h - 1.4, high - 1, mat(0x050508, 0.9), bx(x) + out * (w / 2 + 0.01), by(y), pcb + high / 2);
+    [-1.5, -0.5, 0.5, 1.5].forEach((dy) => box(onBoard, 0.9, 0.3, 0.2, solder, bx(x) - out * (w / 2 + 0.4), by(y) + dy, pcb + 0.12));
+  }
+});
+label(onBoard, board.items.find((item) => item.kind === 'chip').name, 6, 1.2, bx(12), by(13.4), pcb + 0.03).rotation.x = 0;
+// The little arrows printed on the board: compare them with these on the real one.
+const ink = new THREE.MeshBasicMaterial({ color: 0xe6e9ef }), [printX, printY] = board.arrows_at_mm.map((v, i) => (i ? by(v) : bx(v)));
+[['X', board.x_arrow, [0, -1.34], [-1.1, -1.9]], ['Y', board.y_arrow, [-1.45, 0.2], [-1.8, -1.1]]].forEach(([name, [dx, dy], [x, y], [tx, ty]]) => {
+  const flat = new THREE.Shape([[-0.12, -0.1], [0.7, -0.1], [0.7, -0.4], [1.1, 0], [0.7, 0.4], [0.7, 0.1], [-0.12, 0.1]].map(([a, b]) => new THREE.Vector2(a * dx - b * dy, a * dy + b * dx)));
+  add(onBoard, new THREE.ShapeGeometry(flat), ink, printX + x, printY + y, pcb + 0.03);
+  label(onBoard, name, 1, 1, printX + tx, printY + ty, pcb + 0.03).rotation.x = 0;
+});
+add(onBoard, new THREE.RingGeometry(0.5, 0.75, 24), ink, printX, printY, pcb + 0.03);
+label(onBoard, 'Z', 1, 1, printX + 0.7, printY + 1.1, pcb + 0.03).rotation.x = 0;
+registerComp(box(memsGroup, boardWide, mountLayer, boardLong, tape, 0, mountLayer / 2, 0), 'mount_tape');
+// The sensor's axes, large: X, Y and Z of the chip, from its own place on the board.
+export const sensorAxes = group(onBoard, bx(board.items[0].x_mm), by(board.items[0].y_mm), board.height_mm + 0.4);
+[['X', [1, 0, 0], '#f38ba8'], ['Y', [0, 1, 0], '#a6e3a1'], ['Z', [0, 0, 1], '#89b4fa']].forEach(([name, dir, colour]) => {
+  const way = new THREE.Vector3(...dir), c = document.createElement('canvas'); c.width = c.height = 64;
+  sensorAxes.add(new THREE.ArrowHelper(way, new THREE.Vector3(), 12, colour, 3, 2));
+  const g = c.getContext('2d');
+  g.font = 'bold 52px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = colour; g.fillText(name, 32, 34);
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), toneMapped: false }));
+  sign.scale.setScalar(3.4); sign.position.copy(way).multiplyScalar(14); sensorAxes.add(sign);
+});
 registerComp(memsGroup, 'mems');
 addAnchor('mems', memsBoard);
+// Every solid piece of the board, for the clearance check.
+export const memsSolids = onBoard.children.filter((o) => o.isMesh && !o.material.map);
 
-// Piezo disc: brass 27 mm, ceramic 20 mm, taped by its flat brass side; the ceramic faces away from the glass.
-const piezo = rig.parts.piezo.size_mm;
+// Piezo disc from PIEZO_DISCS: the brass plate, taped by its flat side, the ceramic on it and the silver on that. Two flat
+// solder joints hold its leads, one on the silver and one on the bare rim of the plate.
+const disc = rig.piezo_discs[0], [plateWide, plateThick] = disc.plate_mm, discTotal = disc.total_mm;
 export const piezoGroup = group(sensorsGroup, ax(placement.piezo.x_mm), under, az(placement.piezo.y_mm));
-export const brassDisc = cylinder(piezoGroup, piezo[0] / 2, 0.3, metal(0xd4af37), 0, -0.15, 0, 48);
-cylinder(piezoGroup, 10, piezo[2] - 0.3, mat(0xf5f5f5, 0.35), 0, -0.3 - (piezo[2] - 0.3) / 2, 0, 48);
-registerComp(cylinder(piezoGroup, piezo[0] / 2, mountLayer, tape, 0, mountLayer / 2, 0, 48), 'mount_tape');
-[['ceramic', -6, -piezo[2]], ['brass', -11.8, -0.3]].forEach(([name, x, y]) => {
-  add(piezoGroup, new THREE.SphereGeometry(1.1, 10, 8), metal(0xc0c5ce), x, y, name === 'brass' ? 3 : 0);
-  pin(`piezo.${name}`, piezoGroup, x, y - 0.8, name === 'brass' ? 3 : 0);
+export const brassDisc = cylinder(piezoGroup, plateWide / 2, plateThick, metal(0xd4af37), 0, -plateThick / 2, 0, 64);
+export const ceramicDisc = cylinder(piezoGroup, disc.ceramic_mm / 2, discTotal - plateThick - 0.02, mat(0xe9e2cf, 0.6), 0, -(plateThick + discTotal - 0.02) / 2, 0, 64);
+export const electrodeDisc = cylinder(piezoGroup, disc.electrode_mm / 2, 0.02, mat(0xd6dae0, 0.4, 0.35), 0, -discTotal + 0.01, 0, 64);
+registerComp(cylinder(piezoGroup, plateWide / 2, mountLayer, tape, 0, mountLayer / 2, 0, 64), 'mount_tape');
+[['ceramic', -6, -discTotal, 0], ['brass', -11.8, -plateThick, 3]].forEach(([name, x, y, z]) => {
+  const joint = add(piezoGroup, new THREE.SphereGeometry(1.1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), solder, x, y, z);
+  joint.scale.y = 0.75;
+  pin(`piezo.${name}`, piezoGroup, x, y - 0.6, z);
 });
 registerComp(piezoGroup, 'piezo');
 addAnchor('piezo', brassDisc);

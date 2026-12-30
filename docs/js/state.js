@@ -10,6 +10,7 @@ export const DEFAULTS = {
   labels: 'off',            // 'off', 'main' or 'all'
   audio: first.audio,   // a key of rig.audio_setups: how sound reaches the laptop
   hubBuild: first.hub_board, // 'breadboard' for the trial, 'soldered' for the finished hub
+  espBoard: rig.default_esp32_board,   // a key of rig.esp32_boards. No build depends on it
   xrayMode: false,
   sectionCut: false,        // true: a flat cut through the rig, see cut.js
   cutAxis: 'y',             // the phone's axis that it moves along
@@ -99,6 +100,9 @@ export const OVERLAYS = ['taptic', 'magsafe', 'keep_outs'];
 export const childrenOf = (id) => Object.keys(PARENT).filter((child) => PARENT[child] === id);
 export const familyOf = (id) => [id, ...childrenOf(id)];
 
+// Beside the rig, not part of it: left out when the whole rig is framed.
+export const DESK_THINGS = /^(desk|laptop|usb_)/;
+
 const PATHS_OF = {
   mems: 'A', esp32: 'ACS', breadboard: 'ACS', usb_cable: 'ACS',
   piezo: 'BC', mount_tape: 'ABC', sensor_hub: 'AB', sensor_connector: 'ABC', r1: 'B', d3: 'B', d4: 'B', cap_1uf: 'B',
@@ -114,6 +118,9 @@ export const SETUPS_OF = {
   uca222: ['small_box'], rca_plugs: ['small_box'], cap_1uf: ['small_box'], trs_plug: ['small_box'], soundcard: ['small_box'], card_holder: ['small_box'], card_tray: ['small_box']
 };
 export const inSetup = (setups) => !setups?.length || setups.includes(state.audio);
+// A board with one USB socket has no second one to leave empty.
+export const onBoard = (id) => id !== 'esp32_uart' || espBoard().sockets.length > 1;
+export const espBoard = () => rig.esp32_boards[state.espBoard];
 export const audioSetup = () => rig.audio_setups[state.audio];
 // Where the sync pulse goes through the mixer, the mixer stays while either of the two is shown.
 const SHARED = ['mixer_board', 'wires_audio', 'mixer_tray'];
@@ -129,7 +136,7 @@ const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.ex
 export function partShown(id) {
   if (state.missing?.has(id) || !inRig(RIG_OF[id]) || (id === 'sensor_jig' && !jigOut())) return false;
   if (BUILD_OF[id] && BUILD_OF[id] !== state.hubBuild) return false;
-  if (!inSetup(SETUPS_OF[id])) return false;
+  if (!inSetup(SETUPS_OF[id]) || !onBoard(id)) return false;
   if (PARENT[id] && !partShown(PARENT[id])) return false;
   const paths = pathsOf(id);
   return paths === '' || [...paths].some((p) => state.paths[p]);

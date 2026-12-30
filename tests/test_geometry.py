@@ -4,29 +4,37 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 
 from amh5.config import (
     ADAPTER,
     AUDIO_SETUPS,
+    BREADBOARD_PITCH_MM,
+    BREAKOUT,
     BUILDS,
     CONTROLS,
     CRADLE,
     DEFAULT_BUILD,
     DEVICE,
+    ESP32_BOARDS,
     ESP32_HEADERS,
     ESP32_PIN_SINK_MA,
     ESP32_PIN_SOURCE_MA,
     ESP32_PINS,
+    ESP32_TRAY,
     HAZARD_PINS,
     HUB,
     KEEP_OUTS,
     LIGHTNING_ADAPTER_VRMS,
     MIXER,
+    MOUNT_LAYER_MM,
     NETLIST,
+    PARTS,
     PHONE,
     PIEZO_ADC,
+    PIEZO_DISCS,
     PLACEMENT_A,
     PRINT_BED_MM,
     PRINTS,
@@ -41,6 +49,7 @@ from amh5.config import (
 from amh5.geometry import (
     DATA_DIR,
     clearance_mm,
+    on_phone,
     placement_conflicts,
     site_files,
     to_scene,
@@ -77,13 +86,108 @@ def test_clearance(a: Rect | Circle, b: Rect | Circle, expected: float) -> None:
 
 def test_placement_a_is_clear_of_every_no_metal_zone() -> None:
     assert placement_conflicts(PLACEMENT_A) == []
-    assert clearance_mm(PLACEMENT_A.mems, PLACEMENT_A.piezo) == pytest.approx(2.0)
+    assert clearance_mm(PLACEMENT_A.mems, PLACEMENT_A.piezo) == pytest.approx(2.61)
     # Inside the MagSafe surround, so its parts must not be magnetic.
     assert placement_conflicts(PLACEMENT_A, Material.MAGNETIC)
 
 
+def test_the_matrix_follows_from_the_printed_arrows() -> None:
+    """Worked out again from how the board is taped on, without using the matrix itself."""
+    assert PLACEMENT_A.vin_row_faces == "piezo"  # and the chip faces away from the glass
+    vin = next(p for p in BREAKOUT.pads if p.name == "VIN")
+    cs = next(p for p in BREAKOUT.pads if p.name == "CS")
+    # In the phone's axes: out of the chip is away from the rear glass, so towards -Z.
+    out = (0.0, 0.0, -1.0)
+    # The board's own "up" runs from the VIN row to the other one: away from the piezo.
+    middle = (PLACEMENT_A.mems.x_min_mm + PLACEMENT_A.mems.x_max_mm) / 2
+    away = -math.copysign(1.0, middle - PLACEMENT_A.piezo.x_mm)  # Apple's x runs against phone X
+    up = (away * math.copysign(1.0, cs.y_mm - vin.y_mm), 0.0, 0.0)
+    # Right = up × out, as on any board seen from above.
+    right = (
+        up[1] * out[2] - up[2] * out[1],
+        up[2] * out[0] - up[0] * out[2],
+        up[0] * out[1] - up[1] * out[0],
+    )
+    x, y = (
+        tuple(a * r + b * u for r, u in zip(right, up, strict=True))
+        for a, b in (BREAKOUT.x_arrow, BREAKOUT.y_arrow)
+    )
+    columns = tuple(zip(*PLACEMENT_A.sensor_to_phone, strict=True))
+    assert columns == (pytest.approx(x), pytest.approx(y), pytest.approx(out))
+    # A real turn, not a mirror image: the arrows stay right-handed.
+    (a, b, c), (d, e, f), (g, h, i) = PLACEMENT_A.sensor_to_phone
+    assert a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) == pytest.approx(1)
+
+
+def test_the_boards_holes_land_where_the_wires_expect_them() -> None:
+    mems, piezo = PLACEMENT_A.mems, PLACEMENT_A.piezo
+    at = {(p.name, p.y_mm): on_phone(p.x_mm, p.y_mm) for p in BREAKOUT.pads}
+    for x, y in at.values():
+        assert mems.x_min_mm < x < mems.x_max_mm and mems.y_min_mm < y < mems.y_max_mm
+    rows = {y: {x for (_, row), (x, _) in at.items() if row == y} for y in (2.54, 15.24)}
+    near, far = (abs(next(iter(rows[y])) - piezo.x_mm) for y in (2.54, 15.24))
+    assert near < far and all(len(x) == 1 for x in rows.values())
+    # Every wire of the netlist has one hole, and the hub takes them in the same order but for VIN.
+    wired = {p.wire: on_phone(p.x_mm, p.y_mm)[1] for p in BREAKOUT.pads if p.wire}
+    ends = {end for net in NETLIST for end in net.ends if end.startswith("mems.")}
+    assert set(wired) == ends and len(ends) == 6
+    hub = {
+        end: int(plug.split(".")[1])
+        for net in NETLIST
+        for plug in net.ends
+        for end in net.ends
+        if plug.startswith("hub_a.") and end in ends
+    }
+    order = sorted(ends - {"mems.VIN"}, key=hub.get)
+    assert [wired[e] for e in order] == sorted(wired[e] for e in order)
+
+
+def test_the_breakout_agrees_with_itself() -> None:
+    (long, wide), board = BREAKOUT.outline_mm, BREAKOUT
+    for key in ("adxl345", "lis3dh"):
+        assert PARTS[key].size_mm == pytest.approx((long, wide, board.height_mm))
+    for x, y in board.holes_mm:
+        assert (min(x, long - x), min(y, wide - y)) == pytest.approx((board.corner_radius_mm,) * 2)
+    for item in board.items:
+        w, h, _ = item.size_mm
+        assert w / 2 <= item.x_mm <= long - w / 2 and h / 2 <= item.y_mm <= wide - h / 2
+    ys = {p.y_mm for p in board.pads}
+    assert max(ys) - min(ys) == pytest.approx(12.70)
+    for row in ys:
+        xs = [p.x_mm for p in board.pads if p.y_mm == row]
+        assert all(b - a == pytest.approx(BREADBOARD_PITCH_MM) for a, b in pairwise(xs))
+
+
+def test_either_piezo_disc_fits() -> None:
+    c, first = CRADLE, PIEZO_DISCS[0]
+    assert PARTS["piezo"].size_mm == (first.plate_mm[0], first.plate_mm[0], first.total_mm)
+    for disc in PIEZO_DISCS:
+        # A second disc may be a little larger than the one the jig is made for, by its tolerance.
+        largest = disc.plate_mm[0] + (disc.plate_tolerance_mm or 0)
+        assert largest <= PLACEMENT_A.piezo.diameter_mm + 2 * c.jig_gap_mm
+        assert (
+            placement_conflicts(
+                replace(PLACEMENT_A, piezo=replace(PLACEMENT_A.piezo, diameter_mm=largest))
+            )
+            == []
+        )
+        assert (disc.electrode_mm or 0) < disc.ceramic_mm < disc.plate_mm[0]
+        assert disc.plate_mm[1] < disc.total_mm < BREAKOUT.height_mm
+
+
+def test_the_sensors_hang_clear_of_the_hatch() -> None:
+    lowest = BREAKOUT.height_mm + MOUNT_LAYER_MM + max(CRADLE.settle_mm)
+    assert CRADLE.cavity_depth_mm - lowest >= CRADLE.min_clearance_mm
+
+
+def test_the_fuse_is_slow() -> None:
+    low, high = HUB.fuse_short_a
+    assert (low, high) == pytest.approx((0.30, 0.45), abs=0.005)
+    assert low * 1000 > HUB.fuse_trip_ma  # a dead short does trip it, in the end
+
+
 def test_conflict_check_catches_a_bad_placement() -> None:
-    over_actuator = Rect.centred(65.0, 130.5, 19.0, 25.0)
+    over_actuator = Rect.centred(65.0, 130.5, *BREAKOUT.outline_mm[::-1])
     moved = replace(PLACEMENT_A, mems=over_actuator)
     assert "bottom_corner_far_side" in {z.name for _, z in placement_conflicts(moved)}
 
@@ -430,3 +534,32 @@ def test_documents_state_the_phones_exact_size(name: str) -> None:
     text = (PROJECT_ROOT / name).read_text(encoding="utf-8")
     assert f"{PHONE.length_mm} × {PHONE.width_mm} × {PHONE.depth_mm:.2f}" in text
     assert "160.8 " not in text and "78.1 " not in text
+
+
+@pytest.mark.parametrize("board", ESP32_BOARDS.values(), ids=lambda b: b.title)
+def test_esp32_boards_add_up_and_fit_their_tray(board) -> None:
+    long, wide, thick = board.size_mm
+    # Pin 1, the row of pins and pin 22 fill the length, and the rows lie on the board.
+    assert board.first_pin_mm + 21 * 2.54 + board.last_pin_mm == pytest.approx(long, abs=0.02)
+    assert (wide - board.row_spacing_mm) / 2 == pytest.approx(1.27)
+    assert board.row_spacing_mm / 2.54 == pytest.approx(round(board.row_spacing_mm / 2.54))
+    assert [s.native for s in board.sockets].count(True) == 1
+    # The tray holds the widest part of every board, and its shared pegs miss what stands on it.
+    tray_long, tray_wide = ESP32_TRAY.size_mm(board)
+    assert wide / 2 + ESP32_TRAY.play_mm + ESP32_TRAY.post_mm <= tray_wide / 2
+    far = ESP32_TRAY.usb_end_mm + long
+    assert ESP32_TRAY.pegs_mm[1][1] + 1.9 + 1.2 < far - ESP32_TRAY.rests_mm[1][1]
+    # Room for the plug's body before the tie, and stops beside it that never stand behind it.
+    tie = ESP32_TRAY.tie_mm + CRADLE.tie_slot_mm[0] / 2
+    mouth = ESP32_TRAY.usb_end_mm - board.socket_lip_mm
+    assert mouth - ESP32_TRAY.plug_mm[1] > tie - 0.1
+    stops, half = ESP32_TRAY.stops_mm(board), ESP32_TRAY.plug_mm[0] / 2
+    assert sum(b - a for a, b in stops) >= 11
+    for a, b in stops:
+        assert b <= board.native.x_mm - half or a >= board.native.x_mm + half
+        assert -wide / 2 < a < b < wide / 2
+    # A hook's lip is beside pins that no wire ever uses, on both headers.
+    reach = (ESP32_TRAY.hook_long_mm / 2 + 1) / 2.54
+    used = [end.split("-") for n in NETLIST for end in n.ends if end.startswith("esp32.J")]
+    assert all(abs(int(number) - ESP32_TRAY.hook_pin) > reach for _, number in used)
+    assert thick == 1.6

@@ -77,8 +77,8 @@ export function cableRest(parent, material, { x, y, z, radius, along }, from, na
   put([inner, outer], y - inner, y + radius + 0.8);
 }
 // Each print is marked with its own name. *down* puts it on the underside.
-export function nameOn(parent, id, width, x, y, z, { depth = 3.4, turn = 0, down = false, upright = false } = {}) {
-  const mark = label(parent, rig.prints[id].label, width, depth, x, y + (down ? -0.03 : 0.03), z, '#c6cee6');
+export function nameOn(parent, id, width, x, y, z, { depth = 3.4, turn = 0, down = false, upright = false, text = rig.prints[id].label } = {}) {
+  const mark = label(parent, text, width, depth, x, y + (down ? -0.03 : 0.03), z, '#c6cee6');
   if (down) mark.rotation.x = Math.PI / 2;
   if (upright) mark.rotation.x = 0;
   mark.rotation.z = turn;

@@ -1,4 +1,5 @@
-// The X/Y/Z ball at the top right. Its axes are the phone's, so they match the sensor data:
+// The X/Y/Z ball at the top right. Its axes are the phone's, not those printed on the sensor. Y and Z point the other way from
+// those of sensor_to_phone in config.py:
 // X across the phone, Y towards its bottom edge, Z out of the rear glass.
 import * as THREE from 'three';
 import { camera } from './stage.js';

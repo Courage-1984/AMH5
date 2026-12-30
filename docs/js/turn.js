@@ -32,8 +32,8 @@ export function turnsWith(id) {
 }
 
 const pivot = new THREE.Group();
-let copies = [], hidden = [], radius = 0, began = '', glide = null;
-const situation = () => JSON.stringify([state.rig, state.audio, state.hubBuild, state.paths, state.selected, state.explodeTarget, state.missing && [...state.missing].length, state.aside]);
+let copies = [], originals = [], hidden = [], radius = 0, began = '', glide = null;
+const situation = () => JSON.stringify([state.rig, state.audio, state.hubBuild, state.espBoard, state.paths, state.selected, state.explodeTarget, state.missing && [...state.missing].length, state.aside]);
 // True once the part, the rig, the build or the layout is no longer what it was when the turning began.
 export const outdated = () => Boolean(state.turning) && situation() !== began;
 
@@ -44,6 +44,7 @@ const plain = (material) => {
 };
 // Copies of these meshes on the pivot, around *middle*.
 function copyAll(meshes, middle) {
+  originals = meshes;
   copies = meshes.map((o) => {
     const copy = o.clone(false);
     copy.material = Array.isArray(o.material) ? o.material.map(plain) : plain(o.material);
@@ -51,6 +52,20 @@ function copyAll(meshes, middle) {
     copy.matrix.makeTranslation(-middle.x, -middle.y, -middle.z).multiply(o.matrixWorld);
     pivot.add(copy);
     return copy;
+  });
+}
+
+// The copies take on what has changed since: the colour of each print, and for a print on its own how solid the shell is.
+export function repaint() {
+  const solid = state.viewing && state.shellOpacity > 0 ? state.shellOpacity : 1;   // 'Off' would leave nothing to look at
+  copies.forEach((copy, i) => {
+    const from = [originals[i].material].flat();
+    [copy.material].flat().forEach((m, k) => {
+      if (m.color) m.color.copy(from[k].color);
+      const opacity = (from[k].userData.baseOpacity ?? 1) * solid, transparent = Boolean(from[k].userData.baseTransparent) || opacity < 1;
+      if (m.opacity === opacity && m.transparent === transparent) return;
+      Object.assign(m, { opacity, transparent, needsUpdate: true });
+    });
   });
 }
 
@@ -132,7 +147,7 @@ export function stopTurning() {
   scene.remove(pivot);
   copies.forEach((o) => { pivot.remove(o); [o.material].flat().forEach((m) => m.dispose()); });
   hidden.forEach((o) => o.layers.enable(0));
-  copies = []; hidden = []; glide = null; pointers.clear();
+  copies = []; originals = []; hidden = []; glide = null; pointers.clear();
   world.visible = true; bed.visible = false; state.viewing = null;
   controls.enabled = true;
   state.turning = null;

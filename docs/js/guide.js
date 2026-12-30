@@ -3,6 +3,7 @@
 // drawing that is a function follows the chosen build.
 import { netlist, rig } from './data.js';
 import { partOfNet } from './components.js';
+import { espBoard } from './state.js';
 
 const wiresOf = (path) => netlist.nets.filter((n) => n.path === path && !n.name.startsWith('USB')).map(partOfNet);
 const pin = rig.controls, per = (two_input, small_box, one_box) => (state) => chosen({ two_input, small_box, one_box }[state.audio], state);
@@ -30,7 +31,7 @@ export const STEPS = [
     check: 'Apart from its arm, nothing hard touches the cradle', ids: ['cradle_shell', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'], fits: ['cradle_shell', 'cradle_arm', 'electronics_base', 'hub_tray', 'esp32_tray', 'path_c_tray', 'mixer_tray', 'card_tray'] },
   { title: 'Fit the pads', text: 'Set the six soft pads on the floor of the phone cradle and the six bumpers along its walls. Use the very soft foam here, never foam tape.',
     check: 'The foam passed the weight test', ids: ['cradle_shell', 'cradle_pads'], fits: ['cradle_pads', 'cradle_bumpers'] },
-  { title: 'Seat the electronics', text: 'Slide the ESP32-S3 under the hook at its antenna end, then press the USB end down until it clicks in front of its stop. Lay the sync board in the outer strip, on foam tape. Leave USB unplugged.',
+  { title: 'Seat the electronics', text: 'Stand the ESP32-S3 on its two rests, in front of the stops, and press it down until both side hooks click. Lay the sync board in the outer strip, on foam tape. Leave USB unplugged.',
     check: 'The USB sockets face away from the Lightning slot', ids: ['esp32', 'control_board'], fits: ['esp32', 'breadboard', 'control_board'] },
   { title: 'Wire the sync board', text: `Through its resistor, SYNC goes to GPIO ${pin.sync_gpio}, MARK to GPIO ${pin.mark_gpio} and the light to GPIO ${pin.led_gpio}. The pulse comes from GPIO ${pin.pulse_gpio}. Then join the two grounds.`,
     check: 'R6 is 10 kΩ and R7 is 1 kΩ', ids: ['control_board', 'esp32'], fits: wiresOf('sync'), drawing: 'buttons-and-sync' },
@@ -42,12 +43,12 @@ export const STEPS = [
   { title: 'Wire the piezo', text: orC('Build the Path C board: R2, R3 and R4, then D1 and D2. Run its three wires to the ESP32-S3. The hub needs no piezo half.', per(PIEZO_HALF, `${PIEZO_HALF} C1 goes in line with the Tip.`, PIEZO_HALF)),
     check: orC('R2 and R3 read 1 MΩ each before the diodes went in', per('R1 read 1 MΩ before the diodes went in', 'R1 read 1 MΩ before the diodes, and Ring is empty', 'R1 read 1 MΩ before the diodes went in')), ids: ['pathc_circuit', 'path_c_tray', 'net:NODE_A', 'net:ADC', 'sensor_hub', 'trs_plug', 'r1', 'd3', 'd4', 'net:PIEZO+', 'net:PIEZO-', 'net:MIC', 'net:PIEZO+_ONE', 'net:PIEZO-_ONE', 'net:PIEZO+_TWO', 'net:PIEZO-_TWO'],
     fits: ['r1', 'd3', 'd4', 'cap_1uf', 'trs_plug', 'soundcard', 'card_holder', 'piezo_lead', ...wiresOf('B'), 'pathc_circuit', ...wiresOf('C')], drawing: orC('path-c-piezo-adc', per('audio-two-input', 'path-b-piezo-audio', 'audio-one-box')) },
-  { title: TEST, text: (state) => `Do the checks before first power. Then plug in the socket marked USB and measure pins 1 and 6 of the 6-way socket.${state.paths.C ? ' On the Path C board, node A must read about 1.6 V.' : ''}`,
+  { title: TEST, text: (state) => `Do the checks before first power. Then plug the cable into ${espBoard().sockets.length > 1 ? 'the socket marked USB' : 'the board'} and measure pins 1 and 6 of the 6-way socket.${state.paths.C ? ' On the Path C board, node A must read about 1.6 V.' : ''}`,
     check: 'It reads 3.2 to 3.4 V, and nothing is warm', ids: ['esp32', 'sensor_hub', 'control_board', 'net:3V3'], fits: ['usb_cable', 'laptop'] },
   { title: 'Set the jig', text: 'Unplug USB. Turn the phone over on a clean cloth, with nothing in its Lightning port. Hook the jig over the bottom and volume-side edges.',
     check: 'The jig lies flat and touches both edges', ids: ['phone', 'sensor_jig'], fits: ['phone', 'sensor_jig'], aside: true, drawing: 'sensor-placement' },
-  { title: 'Fix the sensors', text: 'Insulate the underside of the board. Push each sensor against its outer finger and the bar below it, tape it down, then slide the jig off towards the bottom edge.',
-    check: 'No tape or pressure on the white ceramic', ids: ['phone', 'mems', 'piezo', 'sensor_jig'], fits: ['mems', 'piezo', 'mount_tape'], aside: true, drawing: 'sensor-placement' },
+  { title: 'Fix the sensors', text: 'Insulate the flat side of the board. Lay it chip up, with VIN beside the piezo. Push each sensor against its outer finger and the bar below it, tape it down, then slide the jig off towards the bottom edge.',
+    check: 'The X arrow points at the bottom edge, and nothing presses on the ceramic', ids: ['phone', 'mems', 'piezo', 'sensor_jig'], fits: ['mems', 'piezo', 'mount_tape'], aside: true, drawing: 'sensor-placement' },
   { title: 'Lower the phone', text: 'Close the hatch from below and turn both buttons over it. Lower the phone onto the pads, screen up, with the sensor wires in the open slot. Push in both plugs and tie the wires to the rail.',
     check: 'Only soft parts touch the phone', ids: ['phone', 'cradle_pads', 'cradle_hatch', 'sensor_connector'], fits: ['cradle_hatch'], lower: true },
   { title: 'Connect the audio', text: per(`${SADDLE} Run it on to the mixer\'s PHONE socket, and the sync lead to its SYNC socket. The mixer goes to input 1 on LINE, and the piezo to input 2 on INST.`, ({ paths }) => `${SADDLE} Run it on to the mixer's socket. The mixer goes to the white input, and sync to the red one. ${paths.C ? 'The piezo needs no lead here: the ESP32-S3 reads it.' : 'Plug in the sound card too.'}`, `${SADDLE} Phone left and right go to inputs 1 and 2. The piezo goes to input 3, set to INST. Sync goes to input 4.`),

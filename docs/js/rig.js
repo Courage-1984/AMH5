@@ -7,9 +7,9 @@ import { PD, PL, PW, world } from './units.js';
 import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
-import { adapterSocket, breadboard, esp, pathCBoard, rowZ, seatEspPins, setAudioPortSide, soundcard } from './bench.js';
+import { adapterSocket, breadboard, esp, pathCBoard, boardPlace, seatEspBoard, setAudioPortSide, soundcard } from './bench.js';
 import { cradle, cradlePhoneY, hatch, padGroup, pads, turnButtons } from './cradle.js';
-import { POD_FLOOR, arm, base, cardSeat, cardTray, espSeat, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
+import { POD_FLOOR, arm, base, cardSeat, boardSeat, cardTray, chooseTray, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard } from './controls.js';
@@ -40,24 +40,21 @@ export function setFingerHeight(mm) {
 }
 
 // Positions are [x, y, z] in mm, turns are about the vertical axis.
-// On the breadboard, ESP32 pin 1 lands in a row, so every other pin does too.
 const BREADBOARD = [-150, 0, -61.2];
 const bench = {
-  esp: [BREADBOARD[0], 11.8, BREADBOARD[2] + rowZ(53) - 24.67],
   hub: [-100, 0, -26],
   boardC: [-95, 0, 24],
   soundcard: [190, 0, -20], audioSide: 1,
   socketTurn: Math.PI,
-  controls: [-195, 0, -35.5], pod: [-185, 0, 85], umc: [235, 0, -40], umc202: [262, 0, -60], uca: [258, 0, -30], mixer: [122, 0, -60], mixerTurn: 0
+  controls: [-195, 0, -35.5], pod: [-185, 0, 85], umc: [235, 0, -57], umc202: [262, 0, -77], uca: [258, 0, -22.5], mixer: [122, 0, -60], mixerTurn: 0
 };
 const LAYOUTS = {
   cradle: {
     phoneY: cradlePhoneY, flip: 0, phoneLift: 60,
-    esp: [espSeat.x, espSeat.y, espSeat.z],
     hub: [hubSeat.x, hubSeat.y, hubSeat.z], boardC: [pathCSeat.x, pathCSeat.y, pathCSeat.z],
     soundcard: [cardSeat.x, cardSeat.y, cardSeat.z], audioSide: -1,
     socket: [0, rig.cradle.port_height_mm, SOCKET_OUT], socketTurn: 0,
-    controls: [strip.x, strip.y, strip.z], pod: [-160, 0, 205], umc: [-335, 0, -90], umc202: [-250, 0, -126], uca: [-262, 0, -80], mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI / 2
+    controls: [strip.x, strip.y, strip.z], pod: [-160, 0, 205], umc: [-335, 0, -107], umc202: [-250, 0, -143], uca: [-276, 0, -96], mixer: [mixerSeat.x, mixerSeat.y, mixerSeat.z], mixerTurn: Math.PI / 2
   },
   foam: { ...bench, socket: [0, FOAM_MM + SOCKET_R, -SOCKET_OUT], phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, socket: [0, SOCKET_R, -SOCKET_OUT], phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
@@ -72,8 +69,10 @@ export function applyLayout() {
   cradle.visible = cradled;
   breadboard.position.set(...BREADBOARD);
   foamGroup.visible = state.rig === 'foam';
-  esp.position.set(...L.esp); esp.rotation.y = Math.PI;   // USB sockets towards the laptop
-  seatEspPins(!cradled);
+  const onBoard = boardPlace(state.espBoard);
+  esp.position.set(...(cradled ? boardSeat(state.espBoard) : [BREADBOARD[0] + onBoard.x, 11.8, BREADBOARD[2] + onBoard.z]));
+  esp.rotation.y = Math.PI;   // USB sockets towards the laptop
+  seatEspBoard(state.espBoard, !cradled); chooseTray(state.espBoard);
   hub.position.set(...L.hub); hub.position.y += state.hubBuild === 'breadboard' ? BREADBOARD_LIFT : 0;
   pathCBoard.position.set(...L.boardC);
   soundcard.position.set(...L.soundcard); soundcard.rotation.y = Math.PI / 2;   // its plug towards you as well

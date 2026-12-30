@@ -8,14 +8,15 @@ const rand = ([low, high]) => `R${low.toLocaleString('en-GB')}–R${high.toLocal
 const kilo = (ohms) => `${ohms / 1000} kΩ`;
 const inputs = (setup) => setup.inputs.map(({ socket, source }) => `${socket}: ${source}`).join('\n');
 const one = setups.one_box, small = setups.small_box, two = setups.two_input;
+const plugs = rig.audio_plugs, size = (plug) => `${plug.diameter_mm} mm across, about ${plug.outside_mm} mm outside the socket`;
 const volts = (v) => `${v.toFixed(2)} V`;
 const resistor = (name, value, line, role, bands, path, safety = 'Measure it with a multimeter before soldering.') => ({
   card: [`Resistor ${name}`, line, [value]], path, name: `${name}: ${value} Resistor`, role,
   spec: `Value: ${value}, 1/4 W\nColour bands: ${bands}\nEither way round is correct`, buy: `One ${value} resistor, 1/4 W`, safety
 });
 const diode = (name, line, role, safety) => ({
-  card: [`Diode ${name}`, line, ['1N5819', 'Not final']], path: 'C', name: `${name}: Schottky Clamp Diode`, role,
-  spec: 'Type: 1N5819\nThe light band marks the cathode\nAlternatives: BAT54S, or BAV199 for low leakage', buy: 'One 1N5819. Buy a BAV199 too, to compare on the bench', safety
+  card: [`Diode ${name}`, line, ['Better: BAT54S', 'Not final']], path: 'C', name: `${name}: Schottky Clamp Diode`, role,
+  spec: 'Drawn: 1N5819. The light band marks the cathode\nBetter: one BAT54S, which holds D1 and D2 together\nLeast leakage: BAV199, also a pair', buy: 'One BAT54S for D1 and D2 together, on an SOT-23 adapter board. Buy a BAV199 too, to compare on the bench. A 1N5819 leaks more than this circuit can bear', safety
 });
 
 const capacitor = (name, value, line, role) => ({
@@ -83,19 +84,19 @@ export const SMALL_PARTS = {
     card: ['Mounting tape', 'Thin tape that holds the sensors to the glass.', [`${rig.mount_layer_mm} mm thick`, 'Comes off cleanly']], path: 'mech', name: 'Removable Double-Sided Tape',
     role: 'A thin, even layer passes vibration to the sensor. Thick, soft layers such as putty or foam tape act as a spring, so Prestik is for quick trials only.',
     spec: `Thickness: about ${rig.mount_layer_mm} mm\nUnder the whole accelerometer board, over its insulating film\nUnder the whole brass side of the piezo`,
-    buy: '3M 9425 or another thin, clear, removable double-sided tape. Not foam tape',
+    buy: '3M 9425 or another thin, clear, removable double-sided tape. Not foam tape. Its liner side goes on the glass: the other side is permanent',
     safety: 'Removable side on the phone. Test it on spare glass for a day first. To take it off, slide thread or dental floss behind the sensor: never lever against the glass.'
   },
   // On the ESP32-S3
   esp32_usb: {
     card: ['USB socket', 'The correct socket: plug the laptop in here.', ['Marked USB']], path: 'A', name: 'ESP32-S3 USB Socket (native)',
     role: 'Connects straight to the chip, fast enough for the full accelerometer stream. It also powers the board.',
-    spec: 'Type: USB-C\nAppears in Windows as a COM port', safety: 'Read the print on your own board: the two sockets may be the other way round.'
+    spec: 'Appears in Windows as a COM port', safety: 'Read the print on your own board: the two sockets may be the other way round.'
   },
   esp32_uart: {
     card: ['UART socket', 'Leave this one empty.', ['Marked UART or COM']], path: 'A', name: 'ESP32-S3 UART Socket',
     role: 'Goes through a slower converter chip. It is only a fallback for loading firmware.',
-    spec: 'Type: USB-C\nNot used while recording', safety: 'If no data arrives, check that the cable is not in this socket.'
+    spec: 'Not used while recording', safety: 'If no data arrives, check that the cable is not in this socket.'
   },
   esp32_5v: {
     card: ['5V pin', 'Capped, because it sits right beside GND.', ['J1-21', 'Never connect'], 'Would destroy the accelerometer.'], path: 'A', name: '5V Pin: Do Not Use',
@@ -103,12 +104,12 @@ export const SMALL_PARTS = {
     buy: 'A piece of heat-shrink or an empty jumper housing', safety: 'Fit the cap before you wire anything else.'
   },
   // Path B and C components
-  r1: resistor('R1', '1 MΩ', 'Lets charge drain away from the piezo.', 'Sits across the two piezo leads. Without it, charge builds up on the disc and the signal drifts.', 'brown, black, green', 'B'),
+  r1: resistor('R1', '1 MΩ', 'Lets charge drain away from the piezo.', 'Sits across the two piezo leads. Without it, charge builds up on the disc and the signal drifts. Push its body towards row 14: the back of the piezo\'s socket needs the room.', 'brown, black, green', 'B'),
   f1: {
     card: ['Fuse F1', 'Cuts the accelerometer supply if something shorts.', [`Trips at ${hub.fuse_trip_ma} mA`, 'Resets itself']], path: 'A', name: 'F1: Resettable Fuse',
     role: 'Sits in the red 3.3 V wire. A short makes it hot, and its resistance shoots up until the power is off and it has cooled. The accelerometer needs far less than 1 mA, so it never trips in normal use.',
-    spec: `Holds: ${hub.fuse_hold_ma} mA\nTrips: ${hub.fuse_trip_ma} mA, within seconds\nResistance: ${hub.fuse_min_ohms}–${hub.fuse_max_ohms} Ω\nEither way round is correct`,
-    buy: `One ${hub.fuse_model}, with wire legs`, safety: 'It takes seconds to act, so it limits damage and does not replace the checks before first power.'
+    spec: `Holds: ${hub.fuse_hold_ma} mA\nTrips: above ${hub.fuse_trip_ma} mA, but slowly\nDead short: ${hub.fuse_short_a.map((v) => v.toFixed(2)).join('–')} A, cut off after about ${hub.fuse_short_trip_s.join('–')} s\nResistance: ${hub.fuse_min_ohms}–${hub.fuse_max_ohms} Ω\nSize: ${mm(parts.fuse.size_mm)}\nEither way round is correct`,
+    buy: `One ${hub.fuse_model}, with wire legs`, safety: 'It is slow, so it limits damage and does not replace the checks before first power.'
   },
   ...Object.fromEntries([['r10', 'SCK', 'clock'], ['r11', 'MOSI', 'command'], ['r12', 'MISO', 'data'], ['r13', 'CS', 'select']].map(([id, net, what]) => [id,
     resistor(id.toUpperCase(), `${hub.signal_series_ohms} Ω`, `Protects the ${what} wire if it is shorted.`, `Sits in the ${net} wire. If that wire touches ground or 3.3 V, the ESP32-S3 pin carries about ${Math.round(3300 / hub.signal_series_ohms)} mA, which it can take. It also calms the sharp edges of the signal.`, 'red, red, brown', 'A')])),
@@ -153,9 +154,9 @@ export const SMALL_PARTS = {
     spec: `Size: ${sizeOf('hub_tray')}`, buy: PRINTED, safety: 'Trim a breadboard\'s side lugs if it has any: they would not fit between the stops.'
   },
   esp32_tray: {
-    card: ['ESP32 tray', 'Holds the ESP32-S3, also when you unplug USB.', ['Three hooks', 'End stop']], path: 'mech', name: 'ESP32-S3 Tray',
-    role: 'A small print of its own, because makers cut these boards to different sizes. Three hooks hold the board down and two guides hold its sides. A wall behind it takes the pull when you unplug the USB cable. The tray sits on two pegs and one nylon screw holds it.',
-    spec: `Size: ${sizeOf('esp32_tray')}`, buy: PRINTED, safety: 'Measure your own board first. The wall is on the half without the USB cable: if your two sockets are the other way round, print this tray mirrored.'
+    card: ['ESP32 tray', 'Holds the ESP32-S3, also when you unplug USB.', ['Two hooks', 'End stops']], path: 'mech', name: 'ESP32-S3 Tray',
+    role: 'A small print of its own, because makers cut these boards to different sizes. A hook on each long side holds the board down, and guides hold its sides. Stops beside the plug take the pull when you unplug the USB cable, which is tied down on the tray. The tray sits on two pegs and one nylon screw holds it.',
+    spec: `Size: ${sizeOf('esp32_tray')}`, buy: PRINTED, safety: 'Measure your own board first, and see which socket is marked USB. The stop stands on the other half.'
   },
   path_c_tray: {
     card: ['Path C tray', 'Holds the Path C board by its ends.', ['Path C only', 'Lifts out']], path: 'mech', name: 'Path C Tray',
@@ -184,7 +185,7 @@ export const SMALL_PARTS = {
   },
   sensor_jig: {
     card: ['Sensor jig', 'Sets both sensors in the same place every time.', ['Off before a take', `${cradle.jig_gap_mm} mm play`]], path: 'mech', name: 'Sensor Placement Jig',
-    role: 'Hooks over the bottom and volume-side edges of the phone while it lies face down. Push each sensor against its outer finger and the bar below it. A short stub keeps the two apart. The accelerometer sits only half a millimetre from a no-metal corner, which is too close to place by eye.',
+    role: 'Hooks over the bottom and volume-side edges of the phone while it lies face down. Push each sensor against its outer finger and the bar below it. A short stub keeps the two apart. The accelerometer sits only about a millimetre from a no-metal corner, which is too close to place by eye.',
     spec: `Size: ${sizeOf('sensor_jig')}\nWindows open towards the top edge, so it slides off past the wires`, buy: PRINTED, safety: 'Unplug the Lightning adapter first, wipe the jig clean, and take it off before the phone goes into the cradle.'
   },
   module_foam: {
@@ -226,12 +227,12 @@ export const SMALL_PARTS = {
     buy: `One sheet of at least 25 self-adhesive rubber feet, 8 mm wide and ${cradle.foot_mm} mm high`, safety: 'Every foot must touch the desk. Keep them clear of the vents.'
   },
   board_hooks: {
-    card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Three hooks', 'Two guides', 'End stop']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
-    role: 'The board stands on two rests and clicks under three small hooks, sloped on top and flat below. Two guides and a wall behind the USB end stop it sliding or swinging when the cable is pulled.', spec: `Printed with the ESP32 tray\nPosts: ${cradle.esp32_post_mm} mm thick, wider at the root`, safety: 'Measure your own board first: sizes differ between makers.'
+    card: ['Board hooks', 'Hold the ESP32-S3 without screws.', ['Two hooks', 'Four guides', 'End stops']], path: 'mech', name: 'Printed Hooks for the ESP32-S3',
+    role: 'The board stands on two rests and clicks under a hook on each long side, sloped on top and flat below. Guides and end stops keep it from sliding or swinging when the cable is pulled. No hook stands at the antenna\'s end, where the module sticks out.', spec: `Printed with the ESP32 tray\nPosts: ${rig.esp32_tray.post_mm} mm thick, wider at the root`, safety: 'Measure your own board first: sizes differ between makers.'
   },
   cable_clips: {
     card: ['Cable clips', 'Take the strain off wires and cables.', ['USB', 'Pod and piezo', 'Sensor wires']], path: 'mech', name: 'Printed Cable Clips',
-    role: `A tugged cable would move the phone and spoil the take, or tear a soldered joint. Each cable is tied down once, by the print it leaves: the sensor wires on the rail outside the cradle, the audio lead at the end of the cradle's arm, and the USB cable, pod lead and piezo cable each in a block on the electronics base. The button pod and the mixer tray have one too. Slots beside each take ${TIE}.`,
+    role: `A tugged cable would move the phone and spoil the take, or tear a soldered joint. Each cable is tied down once, by the print it leaves: the sensor wires on the rail outside the cradle, the audio lead at the end of the cradle's arm, the USB cable on the ESP32 tray, and the pod lead and piezo cable each in a block on the electronics base. The button pod and the mixer tray have one too. Slots beside each take ${TIE}.`,
     spec: 'Printed with the cradle, its arm and the base', safety: 'Leave loose curves in the sensor wires: a tight wire acts as a spring.'
   },
   card_holder: {
@@ -307,27 +308,27 @@ export const SMALL_PARTS = {
   umc202hd: {
     card: ['UMC202HD', 'Records phone sound, sync and piezo on two inputs.', ['2 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `Two Inputs: ${two.model}`,
     role: 'One box for all sound. Its instrument input suits the piezo, so the piezo can measure the whole haptic band and not only onsets. There is no third input, so the mixer adds the sync pulse to the phone\'s sound. Press SYNC only while the music is stopped. Loud music can bury a MARK pulse, but the ESP32-S3 also logs it.',
-    spec: `${inputs(two)}\nPiezo input: ${two.piezo_input_ohms / 1e6} MΩ, up to ${volts(two.inst_max_vrms)}\nLoudest line input: ${volts(two.line_max_vrms)}\nSize: ${mm(parts.umc202hd.size_mm)}, a shop's figure\nNot stated by Behringer: ${two.unconfirmed.join(', ')}`,
+    spec: `${inputs(two)}\nPiezo input: ${two.piezo_input_ohms / 1e6} MΩ, up to ${volts(two.inst_max_vrms)}\nLoudest line input: ${volts(two.line_max_vrms)}\nSize: ${mm(parts.umc202hd.size_mm)}, ${parts.umc202hd.mass_g / 1000} kg\nLine input: about ${two.line_input_ohms / 1000} kΩ, from a sister model\nNot stated by Behringer: ${two.unconfirmed.join(', ')}`,
     buy: `${two.model}\nListed at ${rand(two.price_zar)}\nThe dearer UMC204HD still has only two inputs`, safety: 'Input 1 on LINE, input 2 on INST. Set input 2\'s GAIN and PAD with a firm tap: a hard knock can overload it even with D3 and D4.'
   },
   umc404hd: {
     card: ['UMC404HD', 'Records phone sound, piezo and sync together.', ['4 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `Four Inputs: ${one.model}`,
     role: 'One box for all sound. Its instrument input suits the piezo, so the piezo can measure the whole haptic band and not only onsets. All four channels share a clock, so they never drift apart.',
-    spec: `${inputs(one)}\nPiezo input: ${one.piezo_input_ohms / 1e6} MΩ, up to ${volts(one.inst_max_vrms)}\nLoudest line input: ${volts(one.line_max_vrms)}\nSize: ${mm(parts.umc404hd.size_mm)}`,
+    spec: `${inputs(one)}\nPiezo input: ${one.piezo_input_ohms / 1e6} MΩ, up to ${volts(one.inst_max_vrms)}\nLoudest line input: ${volts(one.line_max_vrms)}\nSize: ${mm(parts.umc404hd.size_mm)}, ${parts.umc404hd.mass_g / 1000} kg`,
     buy: `${one.model}\nListed at ${rand(one.price_zar)}`, safety: 'Input 3 on INST, the others on LINE. Check the 48 V switch before plugging in the piezo.'
   },
   jack_plugs: {
     card: ['Jack plugs', 'Plug into the front of the audio box.', ['6.35 mm mono']], path: 'P', name: '6.35 mm Plugs',
-    role: 'UMC202HD, two plugs: the mixer on input 1, the piezo on input 2. UMC404HD, four plugs: phone left, phone right, piezo, sync pulse.', spec: 'Type: 6.35 mm mono (TS)\nTip: signal | Sleeve: ground', buy: 'They come with the cables. The piezo needs one plug to bare ends, under 1 m', safety: 'Label the plugs before you connect them.'
+    role: 'UMC202HD, two plugs: the mixer on input 1, the piezo on input 2. UMC404HD, four plugs: phone left, phone right, piezo, sync pulse.', spec: `Type: 6.35 mm mono (TS)\nTip: signal | Sleeve: ground\nDrawn: ${plugs.jack.example}, ${size(plugs.jack)}`, buy: 'They come with the cables. The piezo needs one plug to bare ends, under 1 m', safety: 'Label the plugs before you connect them.'
   },
   uca222: {
     card: ['UCA222', 'Records phone sound and the sync pulse.', ['2 channels', 'Lower cost']], path: 'P', name: `Small Box: ${small.model}`,
     role: 'A small stereo box. The phone is mixed to one channel because the other carries the sync pulse. It has no input that suits the piezo: either the ESP32-S3 records that (Path C), or a USB sound card does, which adds a second sound clock.',
-    spec: `${inputs(small)}\nLoudest line input: ${volts(small.line_max_vrms)}\nSize: ${mm(parts.uca222.size_mm)}`,
+    spec: `${inputs(small)}\nLine input: ${small.line_input_ohms / 1000} kΩ, up to ${volts(small.line_max_vrms)}\nSize: ${mm(parts.uca222.size_mm)} with its sockets, ${parts.uca222.mass_g / 1000} kg`,
     buy: `${small.model}\nListed at ${rand(small.price_zar)}\nWith Path B it also needs the sound card, C1 and the TRS plug`, safety: 'Tap the phone at the start and end of every take: that is what lines up the clocks.'
   },
   rca_plugs: {
-    card: ['RCA plugs', 'White is phone sound, red is sync.', ['Two']], path: 'P', name: 'RCA Plugs', role: 'White goes to the left input and red to the right.', spec: 'Centre pin: signal | Outer ring: ground',
+    card: ['RCA plugs', 'White is phone sound, red is sync.', ['Two']], path: 'P', name: 'RCA Plugs', role: 'White goes to the left input and red to the right.', spec: `Centre pin: signal | Outer ring: ground\nDrawn: ${plugs.rca.example}, ${size(plugs.rca)}`,
     buy: 'They come with the cables', safety: 'Use the sockets marked INPUT, not OUTPUT.'
   },
   mixer_board: {
@@ -361,23 +362,23 @@ export const BUY = {
   phone: 'Your own phone, without its case',
   taptic: 'Built into the phone',
   cradle_shell: 'Printed: PETG first choice, PLA+ second. Two nylon M3 × 6 mm screws for the arm',
-  cradle_pads: 'Very soft open-cell foam, 16–32 kPa, at least 15 mm thick. Shops rarely state this, so buy two or three soft kinds and test them',
+  cradle_pads: 'Very soft open-cell foam, at least 15 mm thick. Ask for a compression hardness (CV40) of about 3 to 4 kPa. Buy two or three kinds and test them',
   cradle_hatch: 'Printed. Its two turn-buttons are listed under their own name',
   sensor_connector: 'JST XH: one 6-way and one 2-way set, each with a side-entry header, housing and crimped leads. Buy ready-crimped leads unless you own the crimping tool',
   foam: 'Open-cell acoustic foam, 20–30 mm thick',
   cloth: 'One clean, lint-free microfibre cloth',
   desk: 'Any steady desk',
-  mems: 'One ADXL345 breakout board. Avoid boards marked 5 V only. Also a piece of polyimide (Kapton) tape to insulate its underside',
-  piezo: 'One passive 27 mm brass piezo disc with leads. Buy a spare: the ceramic cracks easily',
-  esp32: 'One ESP32-S3-N16R8 development board with two USB-C sockets',
+  mems: 'One ADXL345 breakout board: Adafruit 1231 with two rows of holes. Shops may still have the older one with a single row, which the jig does not fit. Also a piece of polyimide (Kapton) tape to insulate its underside',
+  piezo: 'One passive 27 mm brass piezo disc: Murata 7BB-27-4 while shops have it, or PUI Audio AB2746B. Buy a spare: the ceramic cracks easily',
+  esp32: 'One ESP32-S3-N16R8 development board',
   breadboard: 'One 830-point breadboard',
   sensor_hub: 'One 170-point mini breadboard to try it, then perfboard of the same size. The fuse, resistors, capacitors and diodes are listed under their own names',
   cap_1uf: 'One 1 µF film capacitor, non-polarised',
   trs_plug: 'One 3.5 mm TRS plug with screw terminals',
   soundcard: 'One USB sound card with a microphone input that records at 48 kHz',
-  pathc_circuit: 'Two 1 MΩ resistors, one 10 kΩ resistor, two diodes and perfboard',
+  pathc_circuit: 'Two 1 MΩ resistors, one 10 kΩ resistor, one BAT54S on an adapter board, and perfboard',
   lightning_adapter: "Apple's own Lightning to 3.5 mm headphone adapter. It appears to be discontinued, so check stock early",
-  usb_cable: 'One USB-C cable that carries data, not only power',
+  usb_cable: 'One USB cable that carries data, not only power',
   laptop: 'Your own Windows laptop',
-  wire: '28–30 AWG silicone wire, stranded, in several colours. JST XH contacts take 30 AWG at the thinnest'
+  wire: '28–30 AWG silicone wire, stranded, in several colours. JST XH contacts need wire at least 0.9 mm across, insulation included: 28 AWG fits, thin 30 AWG may not'
 };

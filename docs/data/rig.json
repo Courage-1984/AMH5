@@ -856,15 +856,15 @@
   },
   "parts": {
     "esp32": {
-      "name": "ESP32-S3-N16R8 dev board, two USB-C",
+      "name": "ESP32-S3-N16R8 dev board (YD-ESP32-S3)",
       "size_mm": [
-        62.74,
-        25.4,
+        57.15,
+        27.94,
         1.6
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "Size and 22.86 header row spacing are Espressif's DevKitC-1. Clones vary: measure the board in hand."
+      "notes": "Every board to choose from is in ESP32_BOARDS. Measure the one in hand."
     },
     "breadboard": {
       "name": "830-point breadboard",
@@ -878,29 +878,29 @@
       "notes": "63 rows"
     },
     "adxl345": {
-      "name": "ADXL345 breakout (Adafruit 1231)",
+      "name": "ADXL345 breakout (Adafruit 1231, sold since 23/03/2022)",
       "size_mm": [
-        25.0,
-        19.0,
-        3.1
+        25.4,
+        17.78,
+        4.53
       ],
-      "mass_g": 1.27,
+      "mass_g": 1.5,
       "measured": false,
-      "notes": ""
+      "notes": "Mass is that of the sister board 2809. Older stock is 24.13 × 19.05."
     },
     "lis3dh": {
       "name": "LIS3DH breakout (Adafruit 2809)",
       "size_mm": [
-        20.6,
-        20.3,
-        2.6
+        25.4,
+        17.78,
+        4.53
       ],
       "mass_g": 1.5,
       "measured": false,
       "notes": ""
     },
     "piezo": {
-      "name": "Piezo disc (Murata 7BB-27-4 class)",
+      "name": "Piezo disc (Murata 7BB-27-4, or PUI AB2746B)",
       "size_mm": [
         27.0,
         27.0,
@@ -968,12 +968,12 @@
       "name": "JST XH plugs with side-entry headers, 6-way and 2-way",
       "size_mm": [
         17.4,
-        14.5,
+        14.3,
         6.1
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "2.5 pitch, 3 A, for 30 to 22 AWG wire. Length when joined is an assumption."
+      "notes": "2.5 pitch, 3 A, for 30 to 22 AWG wire. The header is 11.5 long, 2.3 of it behind its pins."
     },
     "hub_breadboard": {
       "name": "170-point mini breadboard",
@@ -1012,7 +1012,7 @@
       "name": "JST XH plug with side-entry header, 4-way",
       "size_mm": [
         12.4,
-        14.5,
+        14.3,
         6.1
       ],
       "mass_g": null,
@@ -1037,16 +1037,27 @@
       "measured": false,
       "notes": ""
     },
+    "umc202hd": {
+      "name": "Behringer UMC202HD",
+      "size_mm": [
+        170.0,
+        125.0,
+        46.45
+      ],
+      "mass_g": 500.0,
+      "measured": false,
+      "notes": "Behringer's own figures"
+    },
     "umc404hd": {
       "name": "Behringer UMC404HD",
       "size_mm": [
         292.0,
         130.0,
-        46.0
+        45.81
       ],
       "mass_g": 1200.0,
       "measured": false,
-      "notes": ""
+      "notes": "Behringer's own figures"
     },
     "uca222": {
       "name": "Behringer UCA222",
@@ -1057,18 +1068,7 @@
       ],
       "mass_g": 100.0,
       "measured": false,
-      "notes": ""
-    },
-    "umc202hd": {
-      "name": "Behringer UMC202HD",
-      "size_mm": [
-        170.0,
-        124.0,
-        46.0
-      ],
-      "mass_g": 500.0,
-      "measured": false,
-      "notes": "Size and mass from a shop's listing. Behringer's page gives neither: assumed."
+      "notes": "Behringer's own figures"
     },
     "perfboard": {
       "name": "Perfboard, 2.54 pitch",
@@ -1077,6 +1077,1129 @@
       "measured": false,
       "notes": ""
     }
+  },
+  "audio_boxes": {
+    "umc202hd": {
+      "name": "Behringer UMC202HD",
+      "size_mm": [
+        170.0,
+        125.0,
+        46.45
+      ],
+      "mass_g": 500.0,
+      "body_high_mm": 44.5,
+      "body_deep_mm": 125.0,
+      "corner_mm": 8.2,
+      "faces": {
+        "front": [
+          {
+            "name": "input1",
+            "kind": "combo",
+            "label": "INPUT 1",
+            "x_mm": 23.5,
+            "y_mm": 22.2,
+            "wide_mm": 23.4,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "input2",
+            "kind": "combo",
+            "label": "INPUT 2",
+            "x_mm": 51.7,
+            "y_mm": 22.2,
+            "wide_mm": 23.4,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "line_inst1",
+            "kind": "button",
+            "label": "LINE / INST",
+            "x_mm": 73.5,
+            "y_mm": 15.2,
+            "wide_mm": 7.4,
+            "high_mm": 6.0,
+            "basis": "read off"
+          },
+          {
+            "name": "pad1",
+            "kind": "button",
+            "label": "PAD",
+            "x_mm": 86.3,
+            "y_mm": 15.2,
+            "wide_mm": 7.4,
+            "high_mm": 6.0,
+            "basis": "read off"
+          },
+          {
+            "name": "gain1",
+            "kind": "knob",
+            "label": "GAIN 1",
+            "x_mm": 83.7,
+            "y_mm": 30.8,
+            "wide_mm": 12.5,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "clip1",
+            "kind": "light",
+            "label": "CLIP",
+            "x_mm": 72.2,
+            "y_mm": 27.6,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "signal1",
+            "kind": "light",
+            "label": "SIG",
+            "x_mm": 72.2,
+            "y_mm": 34.0,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "line_inst2",
+            "kind": "button",
+            "label": "LINE / INST",
+            "x_mm": 99.1,
+            "y_mm": 15.2,
+            "wide_mm": 7.4,
+            "high_mm": 6.0,
+            "basis": "read off"
+          },
+          {
+            "name": "pad2",
+            "kind": "button",
+            "label": "PAD",
+            "x_mm": 111.9,
+            "y_mm": 15.2,
+            "wide_mm": 7.4,
+            "high_mm": 6.0,
+            "basis": "read off"
+          },
+          {
+            "name": "gain2",
+            "kind": "knob",
+            "label": "GAIN 2",
+            "x_mm": 109.3,
+            "y_mm": 30.8,
+            "wide_mm": 12.5,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "clip2",
+            "kind": "light",
+            "label": "CLIP",
+            "x_mm": 97.8,
+            "y_mm": 27.6,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "signal2",
+            "kind": "light",
+            "label": "SIG",
+            "x_mm": 97.8,
+            "y_mm": 34.0,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "monitor",
+            "kind": "button",
+            "label": "DIRECT MONITOR",
+            "x_mm": 129.8,
+            "y_mm": 15.2,
+            "wide_mm": 7.4,
+            "high_mm": 6.0,
+            "basis": "read off"
+          },
+          {
+            "name": "output",
+            "kind": "knob",
+            "label": "OUTPUT",
+            "x_mm": 129.8,
+            "y_mm": 30.8,
+            "wide_mm": 12.5,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "power",
+            "kind": "light",
+            "label": "POWER",
+            "x_mm": 141.4,
+            "y_mm": 27.6,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "phantom_light",
+            "kind": "light",
+            "label": "+48 V",
+            "x_mm": 141.4,
+            "y_mm": 34.0,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "phones_knob",
+            "kind": "knob",
+            "label": "PHONES",
+            "x_mm": 152.9,
+            "y_mm": 13.6,
+            "wide_mm": 12.5,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "phones",
+            "kind": "jack",
+            "label": "",
+            "x_mm": 152.9,
+            "y_mm": 30.8,
+            "wide_mm": 11.2,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ],
+        "rear": [
+          {
+            "name": "usb",
+            "kind": "usb_b",
+            "label": "USB",
+            "x_mm": 33.7,
+            "y_mm": 31.9,
+            "wide_mm": 11.5,
+            "high_mm": 10.2,
+            "basis": "read off"
+          },
+          {
+            "name": "phantom",
+            "kind": "slide",
+            "label": "+48 V",
+            "x_mm": 94.0,
+            "y_mm": 30.2,
+            "wide_mm": 9.8,
+            "high_mm": 4.0,
+            "basis": "read off"
+          },
+          {
+            "name": "lock",
+            "kind": "lock",
+            "label": "",
+            "x_mm": 94.0,
+            "y_mm": 16.2,
+            "wide_mm": 7.4,
+            "high_mm": 3.3,
+            "basis": "read off"
+          },
+          {
+            "name": "output2",
+            "kind": "jack",
+            "label": "2 (R)",
+            "x_mm": 128.0,
+            "y_mm": 30.7,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "output1",
+            "kind": "jack",
+            "label": "1 (L)",
+            "x_mm": 146.0,
+            "y_mm": 30.7,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "screw1",
+            "kind": "screw",
+            "label": "",
+            "x_mm": 5.0,
+            "y_mm": 24.5,
+            "wide_mm": 5.7,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "screw2",
+            "kind": "screw",
+            "label": "",
+            "x_mm": 85.0,
+            "y_mm": 5.3,
+            "wide_mm": 5.7,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "screw3",
+            "kind": "screw",
+            "label": "",
+            "x_mm": 165.0,
+            "y_mm": 24.5,
+            "wide_mm": 5.7,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ]
+      },
+      "foot_mm": [
+        20.4,
+        20.6
+      ],
+      "foot_wide_mm": 10.4,
+      "foot_basis": "read off",
+      "rim_mm": 1.75,
+      "lines": {
+        "front": [
+          [
+            67.1,
+            3.0,
+            41.4
+          ],
+          [
+            92.7,
+            3.0,
+            41.4
+          ],
+          [
+            118.3,
+            3.0,
+            41.4
+          ]
+        ],
+        "rear": [
+          [
+            82.1,
+            17.0,
+            37.6
+          ],
+          [
+            105.8,
+            17.0,
+            37.6
+          ]
+        ]
+      },
+      "foot_high_mm": 1.95
+    },
+    "umc404hd": {
+      "name": "Behringer UMC404HD",
+      "size_mm": [
+        292.0,
+        130.0,
+        45.81
+      ],
+      "mass_g": 1200.0,
+      "body_high_mm": 43.9,
+      "body_deep_mm": 130.0,
+      "corner_mm": 8.2,
+      "faces": {
+        "front": [
+          {
+            "name": "input1",
+            "kind": "combo",
+            "label": "INPUT 1",
+            "x_mm": 23.5,
+            "y_mm": 22.0,
+            "wide_mm": 23.4,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "input2",
+            "kind": "combo",
+            "label": "INPUT 2",
+            "x_mm": 51.5,
+            "y_mm": 22.0,
+            "wide_mm": 23.4,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "input3",
+            "kind": "combo",
+            "label": "INPUT 3",
+            "x_mm": 79.4,
+            "y_mm": 22.0,
+            "wide_mm": 23.4,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "input4",
+            "kind": "combo",
+            "label": "INPUT 4",
+            "x_mm": 107.4,
+            "y_mm": 22.0,
+            "wide_mm": 23.4,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "line_inst1",
+            "kind": "button",
+            "label": "LINE / INST",
+            "x_mm": 130.3,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "pad1",
+            "kind": "button",
+            "label": "PAD",
+            "x_mm": 142.9,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "gain1",
+            "kind": "knob",
+            "label": "GAIN 1",
+            "x_mm": 140.5,
+            "y_mm": 30.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "clip1",
+            "kind": "light",
+            "label": "CLIP",
+            "x_mm": 129.0,
+            "y_mm": 27.1,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "signal1",
+            "kind": "light",
+            "label": "SIG",
+            "x_mm": 129.0,
+            "y_mm": 33.3,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "line_inst2",
+            "kind": "button",
+            "label": "LINE / INST",
+            "x_mm": 155.7,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "pad2",
+            "kind": "button",
+            "label": "PAD",
+            "x_mm": 168.3,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "gain2",
+            "kind": "knob",
+            "label": "GAIN 2",
+            "x_mm": 165.9,
+            "y_mm": 30.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "clip2",
+            "kind": "light",
+            "label": "CLIP",
+            "x_mm": 154.4,
+            "y_mm": 27.1,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "signal2",
+            "kind": "light",
+            "label": "SIG",
+            "x_mm": 154.4,
+            "y_mm": 33.3,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "line_inst3",
+            "kind": "button",
+            "label": "LINE / INST",
+            "x_mm": 181.1,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "pad3",
+            "kind": "button",
+            "label": "PAD",
+            "x_mm": 193.7,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "gain3",
+            "kind": "knob",
+            "label": "GAIN 3",
+            "x_mm": 191.3,
+            "y_mm": 30.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "clip3",
+            "kind": "light",
+            "label": "CLIP",
+            "x_mm": 179.8,
+            "y_mm": 27.1,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "signal3",
+            "kind": "light",
+            "label": "SIG",
+            "x_mm": 179.8,
+            "y_mm": 33.3,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "line_inst4",
+            "kind": "button",
+            "label": "LINE / INST",
+            "x_mm": 206.5,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "pad4",
+            "kind": "button",
+            "label": "PAD",
+            "x_mm": 219.1,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.6,
+            "basis": "read off"
+          },
+          {
+            "name": "gain4",
+            "kind": "knob",
+            "label": "GAIN 4",
+            "x_mm": 216.7,
+            "y_mm": 30.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "clip4",
+            "kind": "light",
+            "label": "CLIP",
+            "x_mm": 205.2,
+            "y_mm": 27.1,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "signal4",
+            "kind": "light",
+            "label": "SIG",
+            "x_mm": 205.2,
+            "y_mm": 33.3,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "mono",
+            "kind": "button",
+            "label": "STEREO / MONO",
+            "x_mm": 231.9,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.7,
+            "basis": "read off"
+          },
+          {
+            "name": "midi_in_light",
+            "kind": "light",
+            "label": "IN",
+            "x_mm": 231.9,
+            "y_mm": 27.1,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "midi_out_light",
+            "kind": "light",
+            "label": "OUT",
+            "x_mm": 231.9,
+            "y_mm": 33.3,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "mix",
+            "kind": "knob",
+            "label": "MIX",
+            "x_mm": 245.8,
+            "y_mm": 13.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "main_out",
+            "kind": "knob",
+            "label": "MAIN OUT",
+            "x_mm": 245.8,
+            "y_mm": 30.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "monitor",
+            "kind": "button",
+            "label": "MONITOR A / B",
+            "x_mm": 260.9,
+            "y_mm": 14.6,
+            "wide_mm": 7.0,
+            "high_mm": 5.7,
+            "basis": "read off"
+          },
+          {
+            "name": "power",
+            "kind": "light",
+            "label": "POWER",
+            "x_mm": 261.0,
+            "y_mm": 27.1,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "phantom_light",
+            "kind": "light",
+            "label": "+48 V",
+            "x_mm": 261.0,
+            "y_mm": 33.3,
+            "wide_mm": 2.0,
+            "high_mm": 1.0,
+            "basis": "read off"
+          },
+          {
+            "name": "phones_knob",
+            "kind": "knob",
+            "label": "PHONES",
+            "x_mm": 275.0,
+            "y_mm": 13.0,
+            "wide_mm": 12.3,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "phones",
+            "kind": "jack",
+            "label": "",
+            "x_mm": 275.0,
+            "y_mm": 30.8,
+            "wide_mm": 11.0,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ],
+        "rear": [
+          {
+            "name": "power_in",
+            "kind": "dc",
+            "label": "DC IN",
+            "x_mm": 15.3,
+            "y_mm": 30.9,
+            "wide_mm": 8.0,
+            "high_mm": 9.8,
+            "basis": "read off"
+          },
+          {
+            "name": "usb",
+            "kind": "usb_b",
+            "label": "USB",
+            "x_mm": 33.2,
+            "y_mm": 31.0,
+            "wide_mm": 11.1,
+            "high_mm": 9.8,
+            "basis": "read off"
+          },
+          {
+            "name": "midi_out",
+            "kind": "din",
+            "label": "MIDI OUT",
+            "x_mm": 56.1,
+            "y_mm": 26.4,
+            "wide_mm": 15.9,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "midi_in",
+            "kind": "din",
+            "label": "MIDI IN",
+            "x_mm": 77.1,
+            "y_mm": 26.4,
+            "wide_mm": 15.9,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "phantom",
+            "kind": "slide",
+            "label": "+48 V",
+            "x_mm": 101.3,
+            "y_mm": 29.6,
+            "wide_mm": 9.7,
+            "high_mm": 4.0,
+            "basis": "read off"
+          },
+          {
+            "name": "lock",
+            "kind": "lock",
+            "label": "",
+            "x_mm": 100.0,
+            "y_mm": 15.6,
+            "wide_mm": 7.2,
+            "high_mm": 3.2,
+            "basis": "read off"
+          },
+          {
+            "name": "play3",
+            "kind": "jack",
+            "label": "3 / L",
+            "x_mm": 120.4,
+            "y_mm": 14.0,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play4",
+            "kind": "jack",
+            "label": "4 / R",
+            "x_mm": 120.4,
+            "y_mm": 30.1,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play3_rca",
+            "kind": "rca",
+            "label": "",
+            "x_mm": 136.2,
+            "y_mm": 14.4,
+            "wide_mm": 8.0,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play4_rca",
+            "kind": "rca",
+            "label": "",
+            "x_mm": 136.2,
+            "y_mm": 29.9,
+            "wide_mm": 8.0,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play1_rca",
+            "kind": "rca",
+            "label": "",
+            "x_mm": 150.3,
+            "y_mm": 14.4,
+            "wide_mm": 8.0,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play2_rca",
+            "kind": "rca",
+            "label": "",
+            "x_mm": 150.3,
+            "y_mm": 29.9,
+            "wide_mm": 8.0,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play1",
+            "kind": "jack",
+            "label": "1 / L",
+            "x_mm": 166.1,
+            "y_mm": 14.0,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "play2",
+            "kind": "jack",
+            "label": "2 / R",
+            "x_mm": 166.1,
+            "y_mm": 30.1,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "main_l",
+            "kind": "jack",
+            "label": "L",
+            "x_mm": 183.1,
+            "y_mm": 14.0,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "main_r",
+            "kind": "jack",
+            "label": "R",
+            "x_mm": 183.1,
+            "y_mm": 30.1,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "main_r_xlr",
+            "kind": "xlr",
+            "label": "MAIN R",
+            "x_mm": 206.9,
+            "y_mm": 23.5,
+            "wide_mm": 21.5,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "main_l_xlr",
+            "kind": "xlr",
+            "label": "MAIN L",
+            "x_mm": 232.8,
+            "y_mm": 23.5,
+            "wide_mm": 21.5,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "insert3",
+            "kind": "jack",
+            "label": "3",
+            "x_mm": 254.8,
+            "y_mm": 14.0,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "insert4",
+            "kind": "jack",
+            "label": "4",
+            "x_mm": 254.8,
+            "y_mm": 30.1,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "insert1",
+            "kind": "jack",
+            "label": "1",
+            "x_mm": 272.9,
+            "y_mm": 14.0,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "insert2",
+            "kind": "jack",
+            "label": "2",
+            "x_mm": 272.9,
+            "y_mm": 30.1,
+            "wide_mm": 10.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "screw1",
+            "kind": "screw",
+            "label": "",
+            "x_mm": 143.5,
+            "y_mm": 22.1,
+            "wide_mm": 5.7,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ]
+      },
+      "foot_mm": [
+        20.4,
+        20.6
+      ],
+      "foot_wide_mm": 10.4,
+      "foot_basis": "assumed",
+      "rim_mm": 1.9,
+      "lines": {
+        "front": [
+          [
+            123.8,
+            3.0,
+            40.8
+          ],
+          [
+            149.2,
+            3.0,
+            40.8
+          ],
+          [
+            174.6,
+            3.0,
+            40.8
+          ],
+          [
+            199.9,
+            3.0,
+            40.8
+          ],
+          [
+            225.6,
+            3.0,
+            40.8
+          ]
+        ],
+        "rear": [
+          [
+            111.7,
+            5.4,
+            38.8
+          ],
+          [
+            175.0,
+            5.4,
+            38.8
+          ],
+          [
+            247.9,
+            5.4,
+            38.8
+          ]
+        ]
+      },
+      "foot_high_mm": 1.91
+    },
+    "uca222": {
+      "name": "Behringer UCA222",
+      "size_mm": [
+        88.0,
+        60.0,
+        22.0
+      ],
+      "mass_g": 100.0,
+      "body_high_mm": 22.0,
+      "body_deep_mm": 51.3,
+      "corner_mm": 5.0,
+      "faces": {
+        "rear": [
+          {
+            "name": "monitor",
+            "kind": "slide",
+            "label": "MONITOR",
+            "x_mm": 16.8,
+            "y_mm": 11.0,
+            "wide_mm": 5.0,
+            "high_mm": 2.4,
+            "basis": "assumed"
+          },
+          {
+            "name": "input_l",
+            "kind": "rca",
+            "label": "INPUT L",
+            "x_mm": 34.0,
+            "y_mm": 11.0,
+            "wide_mm": 8.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "input_r",
+            "kind": "rca",
+            "label": "INPUT R",
+            "x_mm": 48.7,
+            "y_mm": 11.0,
+            "wide_mm": 8.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "output_l",
+            "kind": "rca",
+            "label": "OUTPUT L",
+            "x_mm": 61.9,
+            "y_mm": 11.0,
+            "wide_mm": 8.2,
+            "high_mm": null,
+            "basis": "read off"
+          },
+          {
+            "name": "output_r",
+            "kind": "rca",
+            "label": "OUTPUT R",
+            "x_mm": 76.7,
+            "y_mm": 11.0,
+            "wide_mm": 8.2,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ],
+        "front": [
+          {
+            "name": "optical",
+            "kind": "optical",
+            "label": "OPTICAL",
+            "x_mm": 34.1,
+            "y_mm": 11.0,
+            "wide_mm": 9.5,
+            "high_mm": 9.0,
+            "basis": "assumed"
+          },
+          {
+            "name": "phones",
+            "kind": "minijack",
+            "label": "PHONES",
+            "x_mm": 49.4,
+            "y_mm": 11.0,
+            "wide_mm": 6.0,
+            "high_mm": null,
+            "basis": "assumed"
+          },
+          {
+            "name": "volume",
+            "kind": "wheel",
+            "label": "VOLUME",
+            "x_mm": 69.4,
+            "y_mm": 11.0,
+            "wide_mm": 16.0,
+            "high_mm": 3.0,
+            "basis": "assumed"
+          }
+        ],
+        "left": [
+          {
+            "name": "usb",
+            "kind": "cable",
+            "label": "USB",
+            "x_mm": 34.8,
+            "y_mm": 11.0,
+            "wide_mm": 4.2,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ],
+        "top": [
+          {
+            "name": "power",
+            "kind": "light",
+            "label": "USB",
+            "x_mm": 25.1,
+            "y_mm": 36.2,
+            "wide_mm": 3.0,
+            "high_mm": null,
+            "basis": "read off"
+          }
+        ]
+      },
+      "foot_mm": [
+        0.0,
+        0.0
+      ],
+      "foot_wide_mm": 10.4,
+      "foot_basis": "read off",
+      "rim_mm": 0.0,
+      "lines": {},
+      "foot_high_mm": 0.0
+    }
+  },
+  "audio_plugs": {
+    "jack": {
+      "example": "Neutrik NP2X, 6.35 mm",
+      "diameter_mm": 14.5,
+      "outside_mm": 60.0
+    },
+    "rca": {
+      "example": "REAN NYS352, RCA",
+      "diameter_mm": 11.3,
+      "outside_mm": 35.0
+    }
+  },
+  "panel_out_mm": {
+    "combo": 2.0,
+    "jack": 2.0,
+    "rca": 8.7,
+    "xlr": 1.5,
+    "din": 1.0,
+    "dc": 0.6,
+    "usb_b": 0.6,
+    "minijack": 0.6,
+    "optical": 0.6,
+    "knob": 11.0,
+    "wheel": 1.0,
+    "button": 2.5,
+    "slide": 1.2,
+    "light": 0.4,
+    "lock": 0.1,
+    "screw": 0.8,
+    "cable": 7.0
   },
   "adapter": {
     "tip_mm": 6.0,
@@ -1116,10 +2239,10 @@
   "placement": {
     "name": "A",
     "mems": {
-      "x_min_mm": 44.5,
-      "y_min_mm": 112.0,
-      "x_max_mm": 63.5,
-      "y_max_mm": 137.0
+      "x_min_mm": 45.11,
+      "y_min_mm": 111.8,
+      "x_max_mm": 62.89,
+      "y_max_mm": 137.2
     },
     "piezo": {
       "x_mm": 29.0,
@@ -1128,13 +2251,13 @@
     },
     "sensor_to_phone": [
       [
-        1.0,
         0.0,
+        -1.0,
         0.0
       ],
       [
-        0.0,
         -1.0,
+        0.0,
         0.0
       ],
       [
@@ -1143,8 +2266,329 @@
         -1.0
       ]
     ],
+    "vin_row_faces": "piezo",
     "notes": "27 mm piezo only: a 35 mm disc does not fit beside the MEMS board."
   },
+  "breakout": {
+    "name": "Adafruit 1231",
+    "outline_mm": [
+      25.4,
+      17.78
+    ],
+    "corner_radius_mm": 2.54,
+    "pcb_mm": 1.57,
+    "holes_mm": [
+      [
+        2.54,
+        2.54
+      ],
+      [
+        22.86,
+        2.54
+      ],
+      [
+        2.54,
+        15.24
+      ],
+      [
+        22.86,
+        15.24
+      ]
+    ],
+    "hole_diameter_mm": 2.5,
+    "hole_ring_mm": 3.2,
+    "pad_diameter_mm": 1.778,
+    "pad_drill_mm": 1.0,
+    "pads": [
+      {
+        "name": "VIN",
+        "x_mm": 6.35,
+        "y_mm": 2.54,
+        "wire": "mems.VIN"
+      },
+      {
+        "name": "3Vo",
+        "x_mm": 8.89,
+        "y_mm": 2.54,
+        "wire": ""
+      },
+      {
+        "name": "GND",
+        "x_mm": 11.43,
+        "y_mm": 2.54,
+        "wire": ""
+      },
+      {
+        "name": "SCL",
+        "x_mm": 13.97,
+        "y_mm": 2.54,
+        "wire": "mems.SCL"
+      },
+      {
+        "name": "SDA",
+        "x_mm": 16.51,
+        "y_mm": 2.54,
+        "wire": "mems.SDA"
+      },
+      {
+        "name": "INT1",
+        "x_mm": 19.05,
+        "y_mm": 2.54,
+        "wire": ""
+      },
+      {
+        "name": "GND",
+        "x_mm": 8.89,
+        "y_mm": 15.24,
+        "wire": "mems.GND"
+      },
+      {
+        "name": "INT2",
+        "x_mm": 11.43,
+        "y_mm": 15.24,
+        "wire": ""
+      },
+      {
+        "name": "SDO",
+        "x_mm": 13.97,
+        "y_mm": 15.24,
+        "wire": "mems.SDO"
+      },
+      {
+        "name": "CS",
+        "x_mm": 16.51,
+        "y_mm": 15.24,
+        "wire": "mems.CS"
+      }
+    ],
+    "items": [
+      {
+        "kind": "chip",
+        "x_mm": 12.7,
+        "y_mm": 8.636,
+        "size_mm": [
+          5.0,
+          3.0,
+          1.0
+        ],
+        "name": "ADXL345"
+      },
+      {
+        "kind": "regulator",
+        "x_mm": 7.747,
+        "y_mm": 8.509,
+        "size_mm": [
+          2.84,
+          1.62,
+          1.4
+        ],
+        "name": "3.3 V regulator"
+      },
+      {
+        "kind": "socket",
+        "x_mm": 2.315,
+        "y_mm": 8.89,
+        "size_mm": [
+          4.25,
+          6.0,
+          2.96
+        ],
+        "name": "STEMMA QT socket"
+      },
+      {
+        "kind": "socket",
+        "x_mm": 23.085,
+        "y_mm": 8.89,
+        "size_mm": [
+          4.25,
+          6.0,
+          2.96
+        ],
+        "name": "STEMMA QT socket"
+      },
+      {
+        "kind": "shifter",
+        "x_mm": 17.78,
+        "y_mm": 6.096,
+        "size_mm": [
+          1.25,
+          2.0,
+          1.1
+        ],
+        "name": "Level shifter, 2 × BSS138"
+      },
+      {
+        "kind": "resistors",
+        "x_mm": 17.717,
+        "y_mm": 9.716,
+        "size_mm": [
+          1.6,
+          3.04,
+          0.5
+        ],
+        "name": "10 kΩ × 4"
+      },
+      {
+        "kind": "resistors",
+        "x_mm": 8.636,
+        "y_mm": 12.065,
+        "size_mm": [
+          3.04,
+          1.6,
+          0.5
+        ],
+        "name": "10 kΩ × 4"
+      },
+      {
+        "kind": "capacitor",
+        "x_mm": 7.366,
+        "y_mm": 5.525,
+        "size_mm": [
+          2.0,
+          1.25,
+          1.0
+        ],
+        "name": ""
+      },
+      {
+        "kind": "capacitor",
+        "x_mm": 5.842,
+        "y_mm": 12.573,
+        "size_mm": [
+          1.25,
+          2.0,
+          1.0
+        ],
+        "name": ""
+      },
+      {
+        "kind": "capacitor",
+        "x_mm": 12.954,
+        "y_mm": 11.176,
+        "size_mm": [
+          1.6,
+          0.9,
+          0.8
+        ],
+        "name": ""
+      },
+      {
+        "kind": "diode",
+        "x_mm": 19.685,
+        "y_mm": 12.7,
+        "size_mm": [
+          2.7,
+          1.36,
+          1.1
+        ],
+        "name": "1N4148 in CS"
+      },
+      {
+        "kind": "light",
+        "x_mm": 3.556,
+        "y_mm": 12.573,
+        "size_mm": [
+          0.8,
+          1.6,
+          0.71
+        ],
+        "name": ""
+      }
+    ],
+    "x_arrow": [
+      1.0,
+      0.0
+    ],
+    "y_arrow": [
+      0.0,
+      1.0
+    ],
+    "arrows_at_mm": [
+      19.67,
+      15.54
+    ],
+    "basis": [
+      [
+        "Outline, corners and mounting holes",
+        "official",
+        "Eagle file, fabrication print"
+      ],
+      [
+        "Solder holes and their names",
+        "official",
+        "Eagle file, fabrication print"
+      ],
+      [
+        "Direction of the X and Y arrows",
+        "official",
+        "Eagle file, fabrication print, chip datasheet"
+      ],
+      [
+        "Place of the chip and the other parts",
+        "official",
+        "Eagle file"
+      ],
+      [
+        "Thickness of the board, height of the parts",
+        "official, sister board",
+        "STEP file of the 4097"
+      ],
+      [
+        "Size of the sockets",
+        "official, sister board",
+        "STEP and STL files of the 4097"
+      ],
+      [
+        "Mass, 1.5 g",
+        "official, sister board",
+        "product page of the 2809"
+      ],
+      [
+        "Colour, as drawn on the page",
+        "assumed",
+        "not checked"
+      ]
+    ],
+    "height_mm": 4.53
+  },
+  "piezo_discs": [
+    {
+      "name": "Murata 7BB-27-4",
+      "plate_mm": [
+        27.0,
+        0.3
+      ],
+      "ceramic_mm": 19.7,
+      "electrode_mm": 18.2,
+      "total_mm": 0.54,
+      "plate_tolerance_mm": null,
+      "capacitance_nf": 20.0,
+      "capacitance_tolerance": 0.3,
+      "resonance_khz": [
+        4.6,
+        0.5
+      ],
+      "notes": "Withdrawn: last orders closed on 31/03/2026. Buy it while shops have stock."
+    },
+    {
+      "name": "PUI Audio AB2746B",
+      "plate_mm": [
+        27.0,
+        0.25
+      ],
+      "ceramic_mm": 20.0,
+      "electrode_mm": null,
+      "total_mm": 0.51,
+      "plate_tolerance_mm": 0.1,
+      "capacitance_nf": 16.0,
+      "capacitance_tolerance": 0.3,
+      "resonance_khz": [
+        4.6,
+        0.5
+      ],
+      "notes": "The documented stand-in. 20 V peak to peak at most."
+    }
+  ],
   "cradle": {
     "wall_gap_mm": 5.0,
     "wall_mm": 3.0,
@@ -1183,10 +2627,6 @@
     "hub_tray_mm": [
       61.0,
       51.0
-    ],
-    "esp32_tray_mm": [
-      78.0,
-      34.0
     ],
     "path_c_tray_mm": [
       40.0,
@@ -1241,11 +2681,6 @@
       8.0,
       5.5,
       1.65
-    ],
-    "esp32_post_mm": 2.4,
-    "esp32_stop_mm": [
-      -0.3,
-      12.4
     ],
     "board_play_mm": 0.4,
     "tie_slot_mm": [
@@ -1370,7 +2805,7 @@
         51.0
       ],
       "esp32_tray": [
-        78.0,
+        86.15,
         34.0
       ],
       "path_c_tray": [
@@ -1563,6 +2998,404 @@
       46
     ]
   },
+  "esp32_boards": {
+    "yd": {
+      "name": "YD-ESP32-S3",
+      "title": "YD-ESP32-S3",
+      "maker": "VCC-GND Studio",
+      "line": "Two USB-C sockets",
+      "size_mm": [
+        57.15,
+        27.94,
+        1.6
+      ],
+      "corner_mm": 0.0,
+      "antenna_overhang_mm": 6.24,
+      "row_spacing_mm": 25.4,
+      "first_pin_mm": 1.91,
+      "last_pin_mm": 1.91,
+      "connector": "USB-C",
+      "sockets": [
+        {
+          "label": "USB",
+          "x_mm": -5.97,
+          "native": true
+        },
+        {
+          "label": "COM",
+          "x_mm": 5.97,
+          "native": false
+        }
+      ],
+      "socket_mm": [
+        8.65,
+        8.1,
+        3.2
+      ],
+      "socket_lip_mm": 0.0,
+      "buttons": [
+        {
+          "name": "RST",
+          "x_mm": 5.16,
+          "y_mm": 33.5,
+          "size_mm": [
+            4.0,
+            3.0
+          ]
+        },
+        {
+          "name": "BOOT",
+          "x_mm": 5.16,
+          "y_mm": 28.2,
+          "size_mm": [
+            4.0,
+            3.0
+          ]
+        }
+      ],
+      "light": {
+        "name": "RGB",
+        "x_mm": -5.16,
+        "y_mm": 18.4,
+        "size_mm": [
+          5.0,
+          5.0
+        ]
+      },
+      "light_gpio": 48,
+      "regulator": {
+        "name": "3.3 V",
+        "x_mm": -4.6,
+        "y_mm": 28.6,
+        "size_mm": [
+          3.7,
+          6.7
+        ]
+      },
+      "regulator_type": "CJ6107A33GW",
+      "uart_chip": "CH343P",
+      "five_volt": "Takes 5 V in only. Bridging the IN-OUT pads on the board lets 5 V out as well.",
+      "five_volt_feeds": false,
+      "source": "https://github.com/vcc-gnd/YD-ESP32-S3",
+      "tray_mark": "YD",
+      "holes_mm": null,
+      "read_off": [
+        "sockets",
+        "socket_mm",
+        "buttons",
+        "light",
+        "regulator"
+      ],
+      "assumed": [
+        "thickness",
+        "corner_mm",
+        "socket height"
+      ],
+      "overall_mm": 63.39,
+      "free_holes": [
+        true,
+        false
+      ],
+      "tray_mm": [
+        86.15,
+        34.0
+      ],
+      "tray_stops_mm": [
+        [
+          0.33,
+          13.67
+        ]
+      ]
+    },
+    "devkitc": {
+      "name": "ESP32-S3-DevKitC-1",
+      "title": "DevKitC-1",
+      "maker": "Espressif",
+      "line": "Espressif's own, two Micro-B sockets",
+      "size_mm": [
+        62.74,
+        25.4,
+        1.6
+      ],
+      "corner_mm": 0.5,
+      "antenna_overhang_mm": 6.3,
+      "row_spacing_mm": 22.86,
+      "first_pin_mm": 1.4,
+      "last_pin_mm": 8.0,
+      "connector": "Micro-B",
+      "sockets": [
+        {
+          "label": "UART",
+          "x_mm": -6.7,
+          "native": false
+        },
+        {
+          "label": "USB",
+          "x_mm": 6.7,
+          "native": true
+        }
+      ],
+      "socket_mm": [
+        7.4,
+        6.7,
+        2.8
+      ],
+      "socket_lip_mm": 0.9,
+      "buttons": [
+        {
+          "name": "BOOT",
+          "x_mm": -5.17,
+          "y_mm": 13.96,
+          "size_mm": [
+            4.2,
+            3.25
+          ]
+        },
+        {
+          "name": "RESET",
+          "x_mm": 5.21,
+          "y_mm": 13.96,
+          "size_mm": [
+            4.2,
+            3.25
+          ]
+        }
+      ],
+      "light": {
+        "name": "RGB",
+        "x_mm": -5.21,
+        "y_mm": 29.08,
+        "size_mm": [
+          2.8,
+          4.8
+        ]
+      },
+      "light_gpio": 38,
+      "regulator": {
+        "name": "3.3 V",
+        "x_mm": -0.4,
+        "y_mm": 36.35,
+        "size_mm": [
+          6.4,
+          6.7
+        ]
+      },
+      "regulator_type": "SGM2212-3.3",
+      "uart_chip": "CP2102N",
+      "five_volt": "Joined to the board's 5 V rail, so it feeds 5 V out whenever USB is plugged in.",
+      "five_volt_feeds": true,
+      "source": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html",
+      "tray_mark": "DEVKITC",
+      "holes_mm": null,
+      "read_off": [
+        "corner_mm",
+        "antenna_overhang_mm",
+        "sockets",
+        "socket_mm",
+        "socket_lip_mm",
+        "buttons",
+        "light",
+        "regulator"
+      ],
+      "assumed": [
+        "thickness",
+        "socket height"
+      ],
+      "overall_mm": 69.94000000000001,
+      "free_holes": [
+        true,
+        true
+      ],
+      "tray_mm": [
+        91.74,
+        34.0
+      ],
+      "tray_stops_mm": [
+        [
+          -12.4,
+          0.4
+        ]
+      ]
+    },
+    "waveshare": {
+      "name": "ESP32-S3-DEV-KIT",
+      "title": "Waveshare",
+      "maker": "Waveshare",
+      "line": "One USB-C socket for both",
+      "size_mm": [
+        63.3,
+        25.4,
+        1.6
+      ],
+      "corner_mm": 1.0,
+      "antenna_overhang_mm": 0.0,
+      "row_spacing_mm": 22.86,
+      "first_pin_mm": 4.91,
+      "last_pin_mm": 5.05,
+      "connector": "USB-C",
+      "sockets": [
+        {
+          "label": "USB",
+          "x_mm": 0.0,
+          "native": true
+        }
+      ],
+      "socket_mm": [
+        9.2,
+        7.7,
+        3.1
+      ],
+      "socket_lip_mm": 0.5,
+      "buttons": [
+        {
+          "name": "BOOT",
+          "x_mm": -7.45,
+          "y_mm": 3.1,
+          "size_mm": [
+            4.2,
+            3.2
+          ]
+        },
+        {
+          "name": "RESET",
+          "x_mm": 7.45,
+          "y_mm": 3.1,
+          "size_mm": [
+            4.2,
+            3.2
+          ]
+        }
+      ],
+      "light": {
+        "name": "RGB",
+        "x_mm": 0.0,
+        "y_mm": 20.7,
+        "size_mm": [
+          1.8,
+          1.8
+        ]
+      },
+      "light_gpio": 38,
+      "regulator": {
+        "name": "3.3 V",
+        "x_mm": 0.0,
+        "y_mm": 29.2,
+        "size_mm": [
+          3.6,
+          6.5
+        ]
+      },
+      "regulator_type": "SGM2212-3.3 or AMS1117",
+      "uart_chip": "CH343P, behind a CH334F hub",
+      "five_volt": "Joined to the board's 5 V rail, so it feeds 5 V out whenever USB is plugged in.",
+      "five_volt_feeds": true,
+      "source": "https://www.waveshare.com/wiki/ESP32-S3-DEV-KIT-N8R8-M",
+      "tray_mark": "WAVESHARE",
+      "holes_mm": [
+        2.0,
+        1.8
+      ],
+      "read_off": [
+        "socket_mm",
+        "socket_lip_mm",
+        "light",
+        "regulator"
+      ],
+      "assumed": [],
+      "overall_mm": 63.8,
+      "free_holes": [
+        true,
+        true
+      ],
+      "tray_mm": [
+        92.3,
+        34.0
+      ],
+      "tray_stops_mm": [
+        [
+          -12.4,
+          -6.3
+        ],
+        [
+          6.3,
+          12.4
+        ]
+      ]
+    }
+  },
+  "default_esp32_board": "yd",
+  "esp32_tray": {
+    "width_mm": 34.0,
+    "usb_end_mm": 25.2,
+    "past_board_mm": 3.8,
+    "lift_mm": 10.0,
+    "play_mm": 0.3,
+    "post_mm": 2.4,
+    "lip_mm": 0.45,
+    "hook_play_mm": 0.1,
+    "hook_pin": 12,
+    "hook_long_mm": 5.0,
+    "rests_mm": [
+      [
+        10.0,
+        13.0
+      ],
+      [
+        5.0,
+        8.0
+      ]
+    ],
+    "rest_wide_mm": 12.0,
+    "guides_mm": [
+      [
+        13.0,
+        18.0
+      ],
+      [
+        9.0,
+        14.0
+      ]
+    ],
+    "stop_mm": 3.0,
+    "stop_from_centre_mm": 9.6,
+    "end_wall_mm": 5.0,
+    "plug_half_mm": 6.3,
+    "tie_mm": 3.8,
+    "pegs_mm": [
+      [
+        13.4,
+        10.7
+      ],
+      [
+        0.0,
+        68.0
+      ]
+    ],
+    "screw_mm": [
+      -13.4,
+      10.7
+    ],
+    "plug_mm": [
+      12.0,
+      18.0,
+      6.4
+    ]
+  },
+  "wroom": {
+    "size_mm": [
+      25.5,
+      18.0,
+      3.1
+    ],
+    "pcb_mm": 0.8,
+    "can_mm": [
+      17.6,
+      15.8
+    ],
+    "can_from_lower_edge_mm": 1.05,
+    "antenna_mm": 6.0,
+    "antenna_clear_mm": 15.0
+  },
   "piezo_audio": {
     "disc_diameter_mm": 27,
     "parallel_load_ohms": 1000000.0,
@@ -1595,7 +3428,12 @@
     "fuse_hold_ma": 50.0,
     "fuse_trip_ma": 100.0,
     "fuse_min_ohms": 7.3,
+    "fuse_new_max_ohms": 11.1,
     "fuse_max_ohms": 22.0,
+    "fuse_short_trip_s": [
+      2.0,
+      8.0
+    ],
     "signal_series_ohms": 220.0,
     "supply_caps_uf": [
       10.0,
@@ -1605,6 +3443,10 @@
     "board_mm": [
       47.0,
       35.0
+    ],
+    "fuse_short_a": [
+      0.2972972972972973,
+      0.4520547945205479
     ]
   },
   "audio_setups": {
@@ -1639,7 +3481,8 @@
       ],
       "inst_max_vrms": 0.5483748045839532,
       "sync_on_phone_input": false,
-      "unconfirmed": []
+      "unconfirmed": [],
+      "line_input_ohms": null
     },
     "small_box": {
       "name": "Small box",
@@ -1664,7 +3507,8 @@
       ],
       "inst_max_vrms": null,
       "sync_on_phone_input": false,
-      "unconfirmed": []
+      "unconfirmed": [],
+      "line_input_ohms": 27000.0
     },
     "two_input": {
       "name": "Two inputs",
@@ -1690,10 +3534,10 @@
       "inst_max_vrms": 0.5483748045839532,
       "sync_on_phone_input": true,
       "unconfirmed": [
-        "size",
         "line input impedance",
         "where 48 V reaches"
-      ]
+      ],
+      "line_input_ohms": 21000.0
     }
   },
   "builds": {
@@ -1820,8 +3664,8 @@
     "highpass_cutoff_hz": 19.0,
     "series_resistor_ohms": 10000.0,
     "clamp_diodes": [
-      "1N5819",
-      "BAT54S"
+      "BAT54S",
+      "1N5819"
     ],
     "low_leakage_diode": "BAV199",
     "clamp_rails": [

@@ -5,7 +5,8 @@ Authoritative wiring for the three sensor paths, the buttons and the audio setup
 netlist in `config.py` by `scripts/export_site_data.py`, which refuses to draw a wire
 that the netlist does not contain.
 
-[Sensor placement](sensor-placement.svg) shows where the sensors go.
+[Sensor placement](sensor-placement.svg) shows where the sensors go. Sizes, holes and axes are in
+[the sensors](../reference/SENSORS.md).
 
 > **SAFETY:** 3.3 V logic ONLY for the MEMS breakout and ESP32-S3. Avoid PSRAM
 > pins (GPIO 35–37) and strapping pins (0, 3, 45, 46).
@@ -21,8 +22,8 @@ that the netlist does not contain.
 | GPIO 11 (J1-17) | R11, 220 Ω | pin 4 | blue | SDA / SDI (MOSI) |
 | GPIO 12 (J1-18) | R10, 220 Ω | pin 3 | orange | SCL / SCK (clock) |
 | GPIO 13 (J1-19) | R12, 220 Ω | pin 2 | green | SDO / SA0 (MISO) |
-| GND (J1-22) | straight through | pin 1 | black | GND |
-| — | — | — | — | INT1, INT2: leave open |
+| GND (J1-22) | straight through | pin 1 | black | GND, the hole in the row with SDO |
+| — | — | — | — | INT1, INT2, 3Vo, the other GND: leave open |
 
 Ready-made XH leads use their own colour order. Follow the pin numbers, not the colours.
 
@@ -32,16 +33,18 @@ Ready-made XH leads use their own colour order. Follow the pin numbers, not the 
   5.376 kHz 8-bit Low-Power mode.
 - **ADXL345:** 3.2 kHz ODR, Full-Resolution (10–13 bit, 3.9 mg/LSB),
   1.6 kHz bandwidth. Preferred for ground truth. At this rate bit 0 is always 0, so
-  the real step is 7.8 mg.
+  the real step is 7.8 mg. The SPI clock must be 2 to 5 MHz at this rate, which the level shifters on
+  the Adafruit 1231 may not manage: gate 5 of the [bench checks](../BENCH_CHECKS.md) decides.
 - **MPU-6500:** up to 4 kHz via SPI with `ACCEL_FCHOICE_B = 1`.
-- Host link: native **USB-CDC** over USB-C to the laptop.
+- Host link: native **USB-CDC**, by the socket marked USB, to the laptop.
+- The header pins are the same on all three boards to choose from: see [`ESP32_BOARDS.md`](../reference/ESP32_BOARDS.md).
 
 ## Sensor hub: what protects what
 
 | Part | Protects against | Limit |
 | --- | --- | --- |
 | Cap on the 5V pin | 5 V reaching the accelerometer, which survives 3.9 V at most | — |
-| F1, resettable fuse | A short in the sensor's supply | holds 50 mA, trips at 100 mA within seconds |
+| F1, resettable fuse | A short in the sensor's supply | holds 50 mA and trips above 100 mA, but slowly: a dead short draws 0.30 to 0.45 A and takes about 2 to 8 s. Bourns promises only 5 s at 500 mA |
 | R10–R13 | A shorted or wrongly driven signal wire | 15 mA. The ESP32-S3 pin can typically supply 40 mA and sink 28 mA |
 | C2, C3 | Dips and noise on the supply | — |
 | D3, D4 | Piezo spikes of 20–50 V reaching the audio input | about 1 V |
@@ -181,12 +184,12 @@ Piezo(−) blk ──┴────────┴───────┴─�
 ```text
          3V3                  3V3
           │                    │
-      [ R2 1 MΩ ]          [ D1 1N5819 ]   cathode to 3V3
+      [ R2 1 MΩ ]          [ D1 BAT54S ]   cathode to 3V3
           │                    │
 Piezo(+) ─┼───[ R4 10 kΩ ]─────┼──────────► ESP32-S3 GPIO 4 (ADC1)
         node A               node B
           │                    │
-      [ R3 1 MΩ ]          [ D2 1N5819 ]   cathode to node B
+      [ R3 1 MΩ ]          [ D2 BAT54S ]   cathode to node B
           │                    │
 Piezo(−) ─┴────────────────────┴────────── GND
 ```
@@ -197,14 +200,20 @@ Piezo(−) ─┴────────────────────┴
   with R3 and pulls the bias down to 1.10 V; R2/R3 already discharge the piezo.
 - R4 (10 kΩ) is series pin protection.
 - Board pins: 3V3 from **J1-2**, GND from **J3-1**, GPIO 4 is **J1-4**. The MEMS already
-  uses J1-1 and J1-22, and a breadboard leaves one free hole beside each pin.
+  uses J1-1 and J1-22. On a breadboard each pin takes one wire. The DevKitC-1 and the Waveshare leave a free hole beside
+  every pin. The YD-ESP32-S3 leaves them beside J1 only: flat jumpers under the board bring J3-1, J3-21 and J3-22 out
+  past its ends ([how](../reference/ESP32_BOARDS.md#on-a-breadboard)).
 - Never connect Path B and Path C to the same piezo at once. For Path C, the piezo's 2-way plug
   moves from the hub to a socket on the Path C board.
 - D1/D2 clamp spikes to about 0.3 V outside the rails. Piezos can emit 20–50 V spikes
   if tapped/dropped.
 - The diode part is **not settled**. The bias source is 500 kΩ, so 1 µA of leakage
-  imbalance moves the midpoint by 0.5 V. Measure it with
+  imbalance moves the midpoint by 0.5 V. Prefer **BAT54S** (one part holds D1 and D2), or **BAV199** for the
+  least leakage. A 1N5819, as drawn on the 3D page, typically leaks 1.6 to 35 µA: too much here. Measure it with
   [`../BENCH_CHECKS.md`](../BENCH_CHECKS.md) first.
+- **Two open problems.** The 1.65 V bias lies in the band that Espressif forbids on an ADC pin while the
+  chip starts, and it puts steady DC on the disc, which Murata warns against. The options are in the
+  [bench checks](../BENCH_CHECKS.md). Decide before building Path C.
 
 ## Audio isolation (rule 1)
 

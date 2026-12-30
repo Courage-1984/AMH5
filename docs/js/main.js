@@ -7,6 +7,7 @@ import { reducedMotion, state } from './state.js';
 import { camera, controls, framePending, invalidate, renderer, scene, setFrame } from './stage.js';
 import { interactables } from './registry.js';
 import { pins, pinPosition } from './parts.js';
+import { uca, umc, umc202 } from './audio.js';
 import * as bench from './bench.js';
 import * as cradle from './cradle.js';
 import * as phoneParts from './phone.js';
@@ -17,14 +18,16 @@ import { flowing, showSignals } from './flow.js';
 import { drawScopes, isActive, isLit, recorder, signalsNow, stepSimulation, triggerPulse } from './scope.js';
 import * as signals from './signals.js';
 import { applyVisualState, onVisualChange } from './visual.js';
-import { freeArea, goToView, introMove, resizeCamera, startHistory, stepCamera } from './camera.js';
+import { freeArea, goToView, goToWords, introMove, resizeCamera, startHistory, stepCamera } from './camera.js';
 import { updateLabels } from './labels.js';
 import { drawOrb, lookAlong } from './orb.js';
 import { drawMeasure, measured } from './measure.js';
 import { stepTurn, turning } from './turn.js';
 import * as section from './cut.js';
 import { drawPicture } from './picture.js';
-import { readUrl } from './url.js';
+import { readUrl, writeUrl } from './url.js';
+import './tips.js';
+import './pan.js';
 import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView, viewPrint } from './ui.js';
 
 let last = 0, frames = 0;
@@ -69,6 +72,7 @@ function frame(now) {
   updateLabels();
   if (playing || exploding || lowering || lifting || restless || gliding) invalidate(); else if (cameraMoving) invalidate(false);
   running = framePending();
+  if (!running) writeUrl();   // at rest: the address follows the camera
 }
 
 // Internals for the browser checks in tests/e2e; exposed only with ?debug=1.
@@ -76,7 +80,7 @@ const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   window.__AMH5__ = {
     THREE, MM, toScene, cableLength, jackets, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
-    adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, section, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
+    adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, boxes: { umc202hd: umc202, umc404hd: umc, uca222: uca }, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, section, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
   };
@@ -93,6 +97,7 @@ try {
   if (state.selected) { goToView('overview', 0); stepCamera(0); select(state.selected); }
   else if (restored || query.get('debug') === '1') showView(state.view, 0);
   else { introMove(); hint('Tap a part', 8); }
+  if (query.get('cam')) goToWords(query.get('cam'));
   startHistory();
   if (print) viewPrint(print, onBed);
   document.getElementById('boot').style.display = 'none';
