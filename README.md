@@ -91,7 +91,7 @@ uv run pytest -m e2e
   1 MΩ instrument input (builds 1 and 4).
 - **Four builds:** UMC202HD, UCA222 with Path C, UCA222 with a sound card, UMC404HD. The differences and
   a shopping list for each are in the [parts list](hardware/bom/BOM.md).
-- **Path C (piezo to the ESP32-S3, build 2):** 1 MΩ/1 MΩ bias (~16–19 Hz) + 10 kΩ + dual
+- **Path C (piezo to the ESP32-S3, build 2, not recommended):** 1 MΩ/1 MΩ bias (~16–19 Hz) + 10 kΩ + dual
   Schottky clamp (part to be settled on the bench) → ESP32-S3 ADC1 (GPIO 4).
 
 Wiring diagrams are in [`hardware/schematics/`](hardware/schematics/PINOUT.md) and the

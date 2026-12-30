@@ -304,7 +304,8 @@ Two more problems come from the bias itself, and no diode solves them. The circu
 | E. Power the bias from a spare pin, switched on after the start | Start-up | One more pin. DC stays while recording |
 | F. Leave it as it is and unplug the piezo between sessions | Neither, but limits the DC | The chip may start badly after a RESET |
 
-B to E are our own suggestions, worked out and not tested. Owner's choice: ______. Date: ______
+B to E are our own suggestions, worked out and not tested. Owner's choice: **A**. Date: 30/12/2026. Build 2 stays on
+the page, marked "not recommended". Choose again here before building it.
 
 ## Gate 3: fit coupons
 

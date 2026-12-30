@@ -107,6 +107,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 
 ### Path C — piezo → ESP32-S3 ADC1 `GPIO 4` (build 2)
 
+- **Not recommended** (owner, 30/12/2026): build 2 stays on the page with that mark (`Build.not_recommended`). Do not redesign its
+  circuit unless the owner asks.
 - `1 MΩ / 1 MΩ` `1.65 V` midpoint bias divider (`~16–19 Hz` high-pass cutoff —
   **NOT** `100 kΩ`; no extra `1 MΩ` across the piezo, which would pull the bias
   to `1.10 V`) + `10 kΩ` series resistor + dual **BAT54S** Schottky

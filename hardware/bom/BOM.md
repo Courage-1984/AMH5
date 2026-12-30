@@ -31,7 +31,7 @@ Four builds, in the order of preference. They are defined in `BUILDS` in `config
 **Wiring** menu switches between them. Every build starts with the hub on the breadboard: solder it
 before recording anything that counts.
 
-| | 1. UMC202HD (default) | 2. UCA222 + ESP32 | 3. UCA222 + card | 4. UMC404HD |
+| | 1. UMC202HD (default) | 2. UCA222 + ESP32, **not recommended** | 3. UCA222 + card | 4. UMC404HD |
 | --- | --- | --- | --- | --- |
 | Paths | A and B | A and C | A and B | A and B |
 | Phone sound | One channel | One channel | One channel | Left and right |
@@ -161,6 +161,9 @@ The piezo disc itself is needed for every build. C1, the TRS plug and the sound 
 | Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Sound card only: required for any 80–300 Hz use. A 1 MΩ instrument input does not need it. Not a classic TL072. |
 
 ## Path C — piezo → ESP32-S3 ADC (build 2)
+
+**Not recommended** (owner, 30/12/2026): it has three open problems. See the [bench checks](../BENCH_CHECKS.md). Do not buy
+these parts unless you settle them first.
 
 **Do not buy these yet.** The bias has two open problems: see Path C in the [bench checks](../BENCH_CHECKS.md).
 

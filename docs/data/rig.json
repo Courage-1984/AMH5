@@ -3547,6 +3547,7 @@
       "audio": "two_input",
       "piezo_path": "B",
       "hub_board": "breadboard",
+      "not_recommended": "",
       "paths": "ABPS",
       "sound_card": false,
       "prints": [
@@ -3573,6 +3574,7 @@
       "audio": "small_box",
       "piezo_path": "C",
       "hub_board": "breadboard",
+      "not_recommended": "Open problems: diode leakage, start-up and voltage on the piezo.",
       "paths": "ACPS",
       "sound_card": false,
       "prints": [
@@ -3601,6 +3603,7 @@
       "audio": "small_box",
       "piezo_path": "B",
       "hub_board": "breadboard",
+      "not_recommended": "",
       "paths": "ABPS",
       "sound_card": true,
       "prints": [
@@ -3629,6 +3632,7 @@
       "audio": "one_box",
       "piezo_path": "B",
       "hub_board": "breadboard",
+      "not_recommended": "",
       "paths": "ABPS",
       "sound_card": false,
       "prints": [

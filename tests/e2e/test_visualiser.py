@@ -1279,6 +1279,20 @@ def test_a_build_sets_everything_together(page) -> None:
 
 
 @pytest.mark.still
+def test_only_build_two_is_marked_not_recommended(page) -> None:
+    page.click("#build-tag")
+    for key, build in zip(BUILD_KEYS, BUILDS.values(), strict=True):
+        against = key == "uca222-esp32"
+        assert bool(build.not_recommended) == against
+        button = page.locator(f"[data-build={key}]")
+        assert ("Not recommended" in button.inner_text()) == against, key
+        button.click()  # it can still be chosen
+        tag = page.locator("#build-tag")
+        assert tag.inner_text() == f"Build: {build.title}"
+        assert ("Not recommended" in tag.get_attribute("data-tip")) == against, key
+
+
+@pytest.mark.still
 def test_a_changed_build_is_custom_and_reset_returns_to_the_first(page) -> None:
     for change in ("[data-hub=soldered]", "[data-path=S]", "[data-path=C]"):
         press(page, "#reset")

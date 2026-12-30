@@ -2060,6 +2060,8 @@ class Build:
     piezo_path: str  # "B": to an audio input. "C": to the ESP32-S3
     #: Every build starts on the breadboard. Solder it before recording anything that counts.
     hub_board: str = "breadboard"
+    #: Why the owner advises against it, in one short line. Empty: nothing speaks against it.
+    not_recommended: str = ""
 
     @property
     def paths(self) -> str:
@@ -2109,6 +2111,8 @@ BUILDS: dict[BuildName, Build] = {
         "The ESP32-S3 records the piezo, in step with the motion. No sound card.",
         AudioSetupName.SMALL_BOX,
         "C",
+        # Decided by the owner on 30/12/2026. The reasons are in hardware/BENCH_CHECKS.md, Path C.
+        not_recommended="Open problems: diode leakage, start-up and voltage on the piezo.",
     ),
     BuildName.UCA222_CARD: Build(
         "UCA222 + card",

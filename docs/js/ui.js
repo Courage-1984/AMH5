@@ -45,7 +45,13 @@ $('build-list').append(...Object.entries(rig.builds).map(([name, build]) => {
   const button = document.createElement('button'), line = document.createElement('small');
   button.className = 'build'; button.dataset.build = name;
   line.textContent = build.line;
-  button.append(build.title, line);
+  button.append(build.title);
+  if (build.not_recommended) {   // it stays available, but says so before it is chosen
+    const flag = document.createElement('span');
+    flag.className = 'flag'; flag.textContent = 'Not recommended';
+    button.append(flag); button.dataset.tip = build.not_recommended;
+  }
+  button.append(line);
   return button;
 }));
 // --- The views, listed beside their button ---
@@ -85,6 +91,9 @@ export function refresh() {
   const build = buildNow();
   all('[data-build]').forEach((b) => press(b, b.dataset.build === build));
   $('build-tag').textContent = `Build: ${build ? rig.builds[build].title : 'Custom'}`;
+  const against = Boolean(rig.builds[build]?.not_recommended);
+  $('build-tag').classList.toggle('against', against);
+  $('build-tag').dataset.tip = against ? 'Not recommended. Change the build' : 'Change the build';
   all('[data-hub]').forEach((b) => press(b, b.dataset.hub === state.hubBuild));
   all('[data-esp]').forEach((b) => press(b, b.dataset.esp === state.espBoard));
   all('[data-labels]').forEach((b) => press(b, b.dataset.labels === state.labels));
