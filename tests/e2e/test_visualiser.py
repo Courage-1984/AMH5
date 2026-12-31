@@ -1716,7 +1716,7 @@ def test_audio_switch_swaps_the_boxes(page) -> None:
 @pytest.mark.parametrize("part_of", range(4))
 def test_keyboard_reaches_every_part(page, part_of) -> None:
     """Split in four, so that the quarters can run side by side."""
-    page.locator("#open-guide").focus()
+    page.locator("#open-mine").focus()
     page.keyboard.press("Tab")
     page.keyboard.press("Enter")
     listed = page.evaluate(
@@ -5096,7 +5096,7 @@ def test_a_tooltip_shows_on_hover_and_focus_inside_the_window(page) -> None:
             or b["y"] + b["height"] <= a["y"]
         ), selector
     page.mouse.move(500, 400)
-    page.locator("#open-guide").focus()
+    page.locator("#open-mine").focus()
     page.keyboard.press("Tab")
     tip.wait_for(state="visible")
     assert tip.inner_text().startswith("Every part and wire")
@@ -5597,7 +5597,7 @@ def test_soft_shading_darkens_corners_and_can_be_switched_off(page) -> None:
     settle(page)
     cut = page.evaluate(light)
     page.evaluate("window.__AMH5__.state.softShade = false")
-    assert page.evaluate(light) == cut
+    assert page.evaluate(light) == pytest.approx(cut, abs=1e-4)  # a pixel may round the other way
     # Too slow: it goes, and its switch says why.
     page.evaluate("window.__AMH5__.slow.off = true")
     page.evaluate("import('./js/ui.js').then((ui) => ui.refresh())")
