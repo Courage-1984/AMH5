@@ -24,7 +24,7 @@ import { holdPan } from './pan.js';
 import { onAxis } from './orb.js';
 import { drawRail, onRail, stepsDone } from './rail.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
-import { drawingFor, openDiagram, showsSizes } from './diagrams.js';
+import { circuitFor, drawingFor, openDiagram } from './diagrams.js';
 import { applyLens, endScene, flyBack, frameBox, goBack, goToView, here, lookAtParts, lookAtPlace, lookAtPoints, lookAtView, ofTheRig, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { STEPS, chosen as textFor, missingAt, printKeys } from './guide.js';
@@ -310,10 +310,11 @@ function openDetails() {
   $('details-spec').textContent = full.spec;
   $('details-buy').textContent = full.buy;
   $('details-check').textContent = full.safety;
-  const drawing = drawingFor(partOfSelection(id), state.audio);
-  $('details-drawing').hidden = !drawing;
-  $('details-drawing').dataset.drawing = drawing ?? '';
-  $('details-drawing').textContent = drawing && showsSizes(drawing) ? 'Drawing with sizes' : 'Circuit drawing';
+  [['details-drawing', drawingFor], ['details-circuit', circuitFor]].forEach(([button, find]) => {
+    const drawing = find(partOfSelection(id));
+    $(button).hidden = !drawing;
+    $(button).dataset.drawing = drawing ?? '';
+  });
   const related = relatedTo(id);
   $('details-related').hidden = !related.length;
   $('details-links').replaceChildren(...related.map((other) => {
@@ -1072,7 +1073,7 @@ onAxis.callback = (text) => { hint(text, 2.5); refresh(); };
 const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
 onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
 onPress('#guide-drawing', (b) => openDiagram(b.dataset.drawing));
-onPress('#details-drawing', () => { $('details').close(); openDiagram($('details-drawing').dataset.drawing); });
+onPress('#details-drawing, #details-circuit', (b) => { $('details').close(); openDiagram(b.dataset.drawing); });
 onPress('[data-open=guide]', (b) => {
   opener = openerFor(b); closeMenus();
   if (guideStep >= 0) { if (state.selected) closeCard(); closeSide(); return; }   // pressed again: it closes

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import itertools
 import json
 import math
@@ -37,11 +38,13 @@ from amh5.config import (
     PLACEMENT_A,
     PRINT_BED_MM,
     PRINTS,
+    PROJECT_ROOT,
     SIDE_WALL_KEEPOUT_WIDTH_MM,
     SIMULATION,
     WROOM,
     SensorModel,
 )
+from amh5.drawings import SHAPES_PATH
 from amh5.geometry import on_phone, to_scene
 from amh5.schematics import PHONE_DATA_PATH, schematic_files
 
@@ -3628,27 +3631,142 @@ def test_diagrams_open_on_the_page(page) -> None:
         )
     page.keyboard.press("Escape")
     assert page.locator("#diagrams").is_hidden()
-    # A part leads to the drawing that it is in, for the chosen audio setup.
-    for part, drawing in [
-        ("control_board", "Buttons"),
-        ("sensor_hub", "Accelerometer"),
-        ("mems", "Sensor board"),
-        ("mixer_board", "UMC202HD"),
-        ("umc404hd", "UMC404HD front"),
-        ("umc202hd", "UMC202HD front"),
-        ("uca222", "UCA222 top"),
-        ("phone_cameras", "Phone rear"),
-        ("esp32", "YD-ESP32-S3"),
-        ("esp32_tray", "YD-ESP32-S3 tray"),
+    # A part leads to the drawing with its own sizes, and to its circuit.
+    for part, drawing, circuit in [
+        ("control_board", "Sync board", "Buttons"),
+        ("sensor_hub", "Hub, breadboard", "Accelerometer"),
+        ("mems", "Sensor board", "Accelerometer"),
+        ("mixer_board", "Mixer, UMC202HD", "UMC202HD"),
+        ("umc404hd", "UMC404HD front", "UMC404HD"),
+        ("umc202hd", "UMC202HD front", "UMC202HD"),
+        ("uca222", "UCA222 top", "UCA222"),
+        ("phone_cameras", "Phone rear", None),
+        ("esp32", "YD-ESP32-S3", "Accelerometer"),
+        ("esp32_tray", "ESP32 tray, YD-ESP32-S3", None),
+        ("cradle_shell", "Phone cradle", None),
+        ("lightning_adapter", "Lightning adapter", "UCA222"),
     ]:
         page.evaluate(f"window.__AMH5__.select('{part}')")
         page.click("#open-details")
         page.click("#details-drawing")
-        assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == drawing
+        chosen = page.locator("#diagram-tabs [aria-pressed=true]")
+        assert chosen.inner_text() == drawing == page.locator("#diagram-name").inner_text()
         page.keyboard.press("Escape")
-    page.evaluate("window.__AMH5__.select('cradle_shell')")
-    page.click("#open-details")
-    assert page.locator("#details-drawing").is_hidden()
+        page.click("#open-details")
+        assert page.locator("#details-circuit").is_visible() == bool(circuit), part
+        if circuit:
+            page.click("#details-circuit")
+            assert chosen.inner_text() == circuit
+        page.keyboard.press("Escape")
+
+
+def test_every_part_has_a_drawing_that_exists(page) -> None:
+    found = page.evaluate(
+        """async () => {
+          const { drawingFor, circuitFor } = await import('./js/diagrams.js'), { COMPONENT_DB } = await import('./js/components.js');
+          const A = window.__AMH5__, all = {};
+          for (const build of Object.keys(A.rig.builds)) {
+            document.querySelector(`[data-build="${build}"]`).click();
+            for (const hub of ['breadboard', 'soldered']) {
+              document.querySelector(`[data-hub=${hub}]`).click();
+              all[`${build} ${hub}`] = Object.keys(COMPONENT_DB).map((id) => [id, drawingFor(id), circuitFor(id)]);
+            }
+          }
+          return all;
+        }"""
+    )
+    files = {name.removesuffix(".svg") for name in schematic_files()}
+    for choice, parts in found.items():
+        assert [p for p, own, _ in parts if own is None] == ["desk", "cloth", "laptop"], choice
+        assert {d for _, own, circuit in parts for d in (own, circuit) if d} <= files, choice
+
+
+def test_drawings_can_be_searched_zoomed_and_moved(page) -> None:
+    page.click("#open-diagrams")
+    names = "[...document.querySelectorAll('#diagram-tabs button')].map((b) => b.dataset.drawing)"
+    captions = "[...document.querySelectorAll('#diagram-tabs .caption')].map((c) => c.textContent)"
+    # Those of the other builds come last, under a heading of their own.
+    assert page.evaluate(captions)[-1] == "Other builds and boards"
+    order = page.evaluate(names)
+    assert order.index("rig-umc202hd") < order.index("true-size-foam") < order.index("rig-umc404hd")
+    page.fill("#diagram-find", "mixer")
+    assert page.evaluate(names) == [
+        "board-mixer-umc202hd",
+        "print-mixer-tray",
+        "board-mixer-uca222",
+    ]
+    page.fill("#diagram-find", "nothing like this")
+    assert page.evaluate(names) == []
+    page.fill("#diagram-find", "")
+    page.click("[data-drawing=print-hub-tray]")
+    place = """() => { const i = document.getElementById('diagram-image').getBoundingClientRect(), f = document.getElementById('diagram-frame').getBoundingClientRect();
+      return { left: i.left - f.left, top: i.top - f.top, width: i.width, height: i.height, fw: f.width, fh: f.height }; }"""
+    page.wait_for_function("document.getElementById('diagram-image').complete")
+    page.click("#diagram-fit")
+    whole = page.evaluate(place)
+    assert whole["width"] <= whole["fw"] + 1 and whole["height"] <= whole["fh"] + 1
+    page.click("#diagram-in")
+    page.click("#diagram-in")
+    page.click("#diagram-in")
+    large = page.evaluate(place)
+    assert large["width"] == pytest.approx(whole["width"] * 1.35**3, rel=0.01)
+    box = page.locator("#diagram-frame").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y - 60, steps=4)
+    page.mouse.up()
+    assert page.evaluate(place)["top"] == pytest.approx(large["top"] - 60, abs=1)
+    page.mouse.wheel(0, -300)
+    assert page.evaluate(place)["width"] > large["width"]
+    page.keyboard.press("0")
+    assert page.evaluate(place) == pytest.approx(whole, abs=1)
+    page.keyboard.press("ArrowRight")
+    assert page.get_attribute("#diagram-image", "src") != "diagrams/print-hub-tray.svg"
+
+
+def test_the_drawings_window_works_on_a_phone(page) -> None:
+    page.set_viewport_size({"width": 390, "height": 800})
+    press(page, "#open-diagrams")
+    assert page.locator("#diagram-frame").is_visible() and page.locator("#diagram-find").is_hidden()
+    page.click("#diagram-pick")
+    assert page.locator("#diagram-frame").is_hidden() and page.locator("#diagram-find").is_visible()
+    page.click("[data-drawing=board-sync]")
+    assert page.locator("#diagram-frame").is_visible() and page.locator("#diagram-find").is_hidden()
+    assert page.locator("#diagram-name").inner_text() == "Sync board"
+
+
+# Text that runs into other text, or off the sheet.
+CROWDED = """() => {
+  const sheet = document.querySelector('svg'), edge = sheet.getBoundingClientRect(), bad = [];
+  const texts = [...sheet.querySelectorAll('text')].filter((t) => t.textContent.trim()).map((t) => [t.textContent.slice(0, 30), t.getBoundingClientRect()]);
+  texts.forEach(([a, p], i) => {
+    if (p.left < edge.left - 1 || p.right > edge.right + 1 || p.top < edge.top - 1 || p.bottom > edge.bottom + 1) bad.push(`${a} leaves the sheet`);
+    texts.slice(i + 1).forEach(([b, q]) => {
+      const wide = Math.min(p.right, q.right) - Math.max(p.left, q.left), high = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+      if (wide > 1.5 && high > 4.2) bad.push(`${a} / ${b}`);
+    });
+  });
+  return bad;
+}"""
+
+
+@pytest.mark.parametrize("part", range(4))
+def test_no_text_on_any_drawing_is_crowded_or_cut_off(browser, part) -> None:
+    page = browser.new_page(viewport={"width": 2400, "height": 1200})
+    for name, text in sorted(schematic_files().items())[part::4]:
+        page.set_content(f'<body style="margin:0">{text}</body>')
+        assert page.evaluate(CROWDED) == [], name
+    page.close()
+
+
+def test_the_exported_shapes_are_those_of_the_page(browser, page_url) -> None:
+    """Fails when a print, a route or a place changed without scripts/export_shapes.py."""
+    path = PROJECT_ROOT / "scripts" / "export_shapes.py"
+    spec = importlib.util.spec_from_file_location("export_shapes", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    assert script.as_text(script.read_shapes(page_url, browser)) == SHAPES_PATH.read_text("utf-8")
 
 
 def test_small_screen_menu_reaches_everything(page) -> None:

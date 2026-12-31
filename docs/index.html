@@ -30,7 +30,7 @@
     <span class="spacer"></span>
     <button id="open-guide" data-open="guide" data-tip="Build the rig step by step">Build guide</button>
     <button id="open-parts" data-open="parts" data-tip="Every part and wire, by group">Parts</button>
-    <button id="open-diagrams" data-open="diagrams" data-tip="Circuit and phone drawings" data-key="D">Diagrams</button>
+    <button id="open-diagrams" data-open="diagrams" data-tip="Every drawing, most to scale" data-key="D">Diagrams</button>
     <button id="menu-more-button" data-tip="Shortcuts, reset and GitHub" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
     <button id="menu-main-button" data-tip="Guide, parts, diagrams and more" aria-expanded="false" aria-controls="menu-main">Menu</button>
   </header>
@@ -246,7 +246,7 @@
     <form method="dialog"><h2 id="details-name"></h2><button aria-label="Close details">✕</button></form>
     <p id="details-role"></p>
     <section id="details-wiring"><h3>Wiring</h3><dl id="details-wires"></dl></section>
-    <button id="details-drawing">Circuit drawing</button>
+    <div class="row"><button id="details-drawing">Sized drawing</button><button id="details-circuit">Circuit drawing</button></div>
     <h3>Size and type</h3><p id="details-spec"></p>
     <h3>What to buy</h3><p id="details-buy"></p>
     <h3>Check</h3><p id="details-check"></p>
@@ -254,9 +254,23 @@
   </dialog>
 
   <dialog id="diagrams" class="surface" aria-labelledby="diagrams-title">
-    <form method="dialog"><h2 id="diagrams-title">Diagrams</h2><a id="diagram-file" class="link" target="_blank" rel="noopener">Full size</a><button aria-label="Close diagrams">✕</button></form>
-    <div id="diagram-tabs" role="group" aria-label="Drawing"></div>
-    <div id="diagram-frame" tabindex="0"><img id="diagram-image" alt="" /></div>
+    <form method="dialog"><h2 id="diagrams-title">Diagrams</h2><button aria-label="Close diagrams" data-tip="Close" data-key="Esc">✕</button></form>
+    <div id="diagram-body">
+      <div id="diagram-side">
+        <input type="search" id="diagram-find" placeholder="Search" aria-label="Search the drawings" autocomplete="off" />
+        <div id="diagram-tabs" role="group" aria-label="Drawing"></div>
+      </div>
+      <div id="diagram-main">
+        <div id="diagram-bar">
+          <button id="diagram-pick" type="button" data-tip="Every drawing">List</button>
+          <div aria-live="polite"><strong id="diagram-name"></strong><span id="diagram-scale"></span></div>
+          <button id="diagram-out" type="button" aria-label="Smaller" data-tip="Smaller" data-key="−">−</button><output id="diagram-zoom"></output><button id="diagram-in" type="button" aria-label="Larger" data-tip="Larger" data-key="+">+</button>
+          <button id="diagram-fit" type="button" data-tip="Show all of it" data-key="0">Fit</button>
+          <a id="diagram-file" class="link" target="_blank" rel="noopener" data-tip="In a tab of its own, to print">Open</a>
+        </div>
+        <div id="diagram-frame" tabindex="0" aria-label="The drawing. Drag to move, scroll to zoom"><img id="diagram-image" alt="" draggable="false" /></div>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="link-box" class="surface" aria-labelledby="link-title">

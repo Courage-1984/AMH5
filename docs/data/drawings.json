@@ -1,0 +1,693 @@
+[
+ {
+  "title": "Whole rig",
+  "drawings": [
+   {
+    "file": "connect-umc202hd",
+    "title": "Connections, build 1",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "connect-uca222-esp32",
+    "title": "Connections, build 2",
+    "builds": [
+     "uca222-esp32"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "connect-uca222-card",
+    "title": "Connections, build 3",
+    "builds": [
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "connect-umc404hd",
+    "title": "Connections, build 4",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "rig-umc202hd",
+    "title": "Layout, build 1",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "rig-uca222-esp32",
+    "title": "Layout, build 2",
+    "builds": [
+     "uca222-esp32"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "rig-uca222-card",
+    "title": "Layout, build 3",
+    "builds": [
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "rig-umc404hd",
+    "title": "Layout, build 4",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "rig-cradle-section",
+    "title": "Cradle, cut open",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "rig-foam",
+    "title": "Foam rig",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "rig-desk",
+    "title": "Bare desk",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Circuits",
+  "drawings": [
+   {
+    "file": "path-a-mems-spi",
+    "title": "Accelerometer",
+    "builds": [],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "audio-two-input",
+    "title": "UMC202HD",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "audio-small-box",
+    "title": "UCA222",
+    "builds": [
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "audio-one-box",
+    "title": "UMC404HD",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "path-b-piezo-audio",
+    "title": "Piezo",
+    "builds": [
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "path-c-piezo-adc",
+    "title": "Path C",
+    "builds": [
+     "uca222-esp32"
+    ],
+    "board": "",
+    "scale": "no scale"
+   },
+   {
+    "file": "buttons-and-sync",
+    "title": "Buttons",
+    "builds": [],
+    "board": "",
+    "scale": "no scale"
+   }
+  ]
+ },
+ {
+  "title": "Boards",
+  "drawings": [
+   {
+    "file": "board-hub-breadboard",
+    "title": "Hub, breadboard",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "board-hub-soldered",
+    "title": "Hub, soldered",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "board-sync",
+    "title": "Sync board",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "board-pod",
+    "title": "Button pod",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "board-mixer-umc202hd",
+    "title": "Mixer, UMC202HD",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "board-mixer-uca222",
+    "title": "Mixer, UCA222",
+    "builds": [
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "board-path-c",
+    "title": "Path C board",
+    "builds": [
+     "uca222-esp32"
+    ],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Leads and wires",
+  "drawings": [
+   {
+    "file": "leads-sensors",
+    "title": "Sensors, single wires",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "leads-umc202hd",
+    "title": "Leads, build 1",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "leads-uca222-esp32",
+    "title": "Leads, build 2",
+    "builds": [
+     "uca222-esp32"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "leads-uca222-card",
+    "title": "Leads, build 3",
+    "builds": [
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "leads-umc404hd",
+    "title": "Leads, build 4",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Prints",
+  "drawings": [
+   {
+    "file": "print-phone-cradle",
+    "title": "Phone cradle",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-cradle-arm",
+    "title": "Cradle arm",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-sensor-hatch",
+    "title": "Sensor hatch",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-hatch-button",
+    "title": "Hatch button",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-electronics-base",
+    "title": "Electronics base",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-hub-tray",
+    "title": "Hub tray",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "esp32-tray-yd",
+    "title": "ESP32 tray, YD-ESP32-S3",
+    "builds": [],
+    "board": "yd",
+    "scale": "to scale"
+   },
+   {
+    "file": "esp32-tray-devkitc",
+    "title": "ESP32 tray, DevKitC-1",
+    "builds": [],
+    "board": "devkitc",
+    "scale": "to scale"
+   },
+   {
+    "file": "esp32-tray-waveshare",
+    "title": "ESP32 tray, Waveshare",
+    "builds": [],
+    "board": "waveshare",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-path-c-tray",
+    "title": "Path C tray",
+    "builds": [
+     "uca222-esp32"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-button-pod",
+    "title": "Button pod",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-mixer-tray",
+    "title": "Mixer tray",
+    "builds": [
+     "umc202hd",
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-card-tray",
+    "title": "Card tray",
+    "builds": [
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "print-sensor-jig",
+    "title": "Sensor jig",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Sensors",
+  "drawings": [
+   {
+    "file": "sensor-placement",
+    "title": "Sensor placement",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "sensor-board",
+    "title": "Sensor board",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "sensor-piezo",
+    "title": "Piezo disc",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "ESP32-S3",
+  "drawings": [
+   {
+    "file": "esp32-yd",
+    "title": "YD-ESP32-S3",
+    "builds": [],
+    "board": "yd",
+    "scale": "to scale"
+   },
+   {
+    "file": "esp32-devkitc",
+    "title": "DevKitC-1",
+    "builds": [],
+    "board": "devkitc",
+    "scale": "to scale"
+   },
+   {
+    "file": "esp32-waveshare",
+    "title": "Waveshare",
+    "builds": [],
+    "board": "waveshare",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Audio boxes",
+  "drawings": [
+   {
+    "file": "umc202hd-front",
+    "title": "UMC202HD front",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "umc202hd-rear",
+    "title": "UMC202HD rear",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "umc202hd-sides",
+    "title": "UMC202HD sides",
+    "builds": [
+     "umc202hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "umc404hd-front",
+    "title": "UMC404HD front",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "umc404hd-rear",
+    "title": "UMC404HD rear",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "umc404hd-sides",
+    "title": "UMC404HD sides",
+    "builds": [
+     "umc404hd"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "uca222-top",
+    "title": "UCA222 top",
+    "builds": [
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "uca222-rear",
+    "title": "UCA222 rear",
+    "builds": [
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "uca222-front",
+    "title": "UCA222 front",
+    "builds": [
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "uca222-sides",
+    "title": "UCA222 sides",
+    "builds": [
+     "uca222-esp32",
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Parts to buy",
+  "drawings": [
+   {
+    "file": "part-plugs",
+    "title": "Plugs",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-sockets",
+    "title": "Sockets",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-small",
+    "title": "Small electronics",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-breadboards",
+    "title": "Breadboards",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-adapter",
+    "title": "Lightning adapter",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-soundcard",
+    "title": "Sound card",
+    "builds": [
+     "uca222-card"
+    ],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-foam",
+    "title": "Foam pieces",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "part-fixings",
+    "title": "Screws and feet",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Phone",
+  "drawings": [
+   {
+    "file": "iphone-overview",
+    "title": "Phone",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-front",
+    "title": "Phone front",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-rear",
+    "title": "Phone rear",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-edges",
+    "title": "Phone sides",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-bottom",
+    "title": "Phone bottom",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-profiles",
+    "title": "Phone corners",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-zones",
+    "title": "Keep-out zones",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   },
+   {
+    "file": "iphone-cones",
+    "title": "Keep-out cones",
+    "builds": [],
+    "board": "",
+    "scale": "to scale"
+   }
+  ]
+ },
+ {
+  "title": "Print on A4",
+  "drawings": [
+   {
+    "file": "true-size-foam",
+    "title": "Foam templates",
+    "builds": [],
+    "board": "",
+    "scale": "true size"
+   },
+   {
+    "file": "true-size-boards",
+    "title": "Board templates",
+    "builds": [],
+    "board": "",
+    "scale": "true size"
+   },
+   {
+    "file": "true-size-placement",
+    "title": "Sensors and jig",
+    "builds": [],
+    "board": "",
+    "scale": "true size"
+   },
+   {
+    "file": "true-size-cradle",
+    "title": "Cradle and hatch",
+    "builds": [],
+    "board": "",
+    "scale": "true size"
+   }
+  ]
+ }
+]

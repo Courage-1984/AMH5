@@ -57,9 +57,9 @@ registerComp(stand(on, 'hub', 'f1', (at, half) => { rounded(at, fuseW, fuseH - 1
 // Piezo half, rows 9 to 14. The two diodes face opposite ways.
 registerComp(layResistor(on, 'hub', 'r1'), 'r1');
 ['d3', 'd4'].forEach((name) => registerComp(layDiode(on, 'hub', name, 0xc8553d, 0x11111b), name));
-const [capLong, capWide, capHigh] = rig.parts.c1.size_mm;
-export const capBody = rounded(on, capWide, capHigh, capLong, 0.8, mat(0xc0392b, 0.5), COLUMN.g, capHigh / 2 + 0.2, rowZ(10));
-registerComp(label(on, '1µF', 4.6, 3, COLUMN.g, 10.3, rowZ(10)), 'cap_1uf');
+const [capLong, capWide, capHigh] = rig.parts.c1.size_mm, [capFrom, capTo] = boardSpec('hub').parts.c1.body_mm, capX = (capFrom + capTo) / 2;
+export const capBody = rounded(on, capWide, capHigh, capLong, 0.8, mat(0xc0392b, 0.5), capX, capHigh / 2 + 0.2, rowZ(10));
+registerComp(label(on, '1µF', 4.6, 3, capX, 10.3, rowZ(10)), 'cap_1uf');
 registerComp(capBody, 'cap_1uf');
 
 // The keyed plugs: 6-way for the accelerometer and 2-way for the piezo, so neither fits the other's socket.

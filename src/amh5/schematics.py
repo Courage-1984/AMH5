@@ -11,6 +11,7 @@ import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from html import escape
 from itertools import pairwise
 from pathlib import Path
@@ -3099,8 +3100,11 @@ def esp32_page() -> str:
     return "\n".join(lines)
 
 
+@lru_cache
 def schematic_files() -> dict[str, str]:
     """File name to exact expected content, for writing and for the drift test."""
+    from .drawings import drawing_files  # it builds on this module
+
     return {
         "path-a-mems-spi.svg": _circuit_a(),
         "path-b-piezo-audio.svg": _circuit_b(),
@@ -3116,6 +3120,7 @@ def schematic_files() -> dict[str, str]:
         **audio_box_files(),
         **{f"esp32-{key}.svg": _esp32_board(key) for key in config.ESP32_BOARDS},
         **{f"esp32-tray-{key}.svg": _esp32_tray(key) for key in config.ESP32_BOARDS},
+        **drawing_files(),
     }
 
 
@@ -3128,7 +3133,19 @@ def write_schematics(
     AUDIO_SPEC_PATH.write_text(audio_box_table(), encoding="utf-8", newline="\n")
     SENSORS_PATH.write_text(_sensor_page(), encoding="utf-8", newline="\n")
     ESP32_PATH.write_text(esp32_page(), encoding="utf-8", newline="\n")
-    paths = [SPEC_PATH, PHONE_DATA_PATH, AUDIO_SPEC_PATH, SENSORS_PATH, ESP32_PATH]
+    from .drawings import INDEX_DATA_PATH, INDEX_PATH, index_data, index_page
+
+    INDEX_PATH.write_text(index_page(), encoding="utf-8", newline="\n")
+    INDEX_DATA_PATH.write_text(index_data(), encoding="utf-8", newline="\n")
+    paths = [
+        SPEC_PATH,
+        PHONE_DATA_PATH,
+        AUDIO_SPEC_PATH,
+        SENSORS_PATH,
+        ESP32_PATH,
+        INDEX_PATH,
+        INDEX_DATA_PATH,
+    ]
     for directory in directories:
         directory.mkdir(parents=True, exist_ok=True)
         for name, text in schematic_files().items():

@@ -334,7 +334,8 @@ def check_board(key: str) -> None:
             raise ValueError(f"{key}: more than one thing in {sorted(doubles)}")
         _check_nets(key, breadboard=breadboard)
     for build in config.BUILDS.values():
-        _check_bodies(key, build)
+        for breadboard in ways:
+            _check_bodies(key, build, breadboard=breadboard)
 
 
 def _check_nets(key: str, *, breadboard: bool) -> None:
@@ -406,8 +407,26 @@ def _faced(facing: str, at: Point, back: float, front: float, wide: float) -> Bo
     return x - wide / 2, x + wide / 2, z + reach[0], z + reach[1]
 
 
-def _check_bodies(key: str, build: config.Build) -> None:
+#: These lie flat on the board, so nothing may go into a hole under them.
+FLAT_PARTS = ("sensor_connector", "pod_connector", "sync_socket", "button", "c1")
+
+
+def _check_bodies(key: str, build: config.Build, *, breadboard: bool = False) -> None:
     board = config.BOARD_LAYOUTS[key]
+    present = board_parts(key, build)
+    jumpers = board.breadboard_jumpers if breadboard else board.jumpers
+    holes = [(f"{p.name}.{leg}", hole, p.name) for p in present for leg, hole in p.legs.items()]
+    holes += [(end, hole, "") for end, hole in board.wire_holes.items()]
+    holes += [("a jumper", hole, "") for text in jumpers for hole in text.split()]
+    for part in present:
+        if part.part not in FLAT_PARTS:
+            continue
+        x0, x1, z0, z1 = part_box(board, part)
+        for what, hole, owner in holes:
+            x, z = board.hole_mm(hole)
+            # A bare wire or leg is half a millimetre thick.
+            if owner != part.name and x0 - 0.2 < x < x1 + 0.2 and z0 - 0.2 < z < z1 + 0.2:
+                raise ValueError(f"{key}: {part.name} covers the hole {hole} of {what}")
     boxes = [(part.name, part_box(board, part)) for part in board_parts(key, build)]
     for i, (name, a) in enumerate(boxes):
         for other, b in boxes[i + 1 :]:

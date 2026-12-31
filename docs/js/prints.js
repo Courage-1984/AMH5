@@ -89,7 +89,7 @@ TRAYS.forEach((tray) => {
   pegs.forEach(([px, pz]) => post(base, shellMat, px, pz, PEG, floorTop, floorTop + c.tray_floor_mm + 1, 'print'));
   if (!print) return;
   const [long, wide] = size;
-  part(print)(x - wide / 2, x + wide / 2, floorTop + 0.05, trayTop, z - long / 2, z + long / 2, fixings(tray));
+  part(print)(x - wide / 2, x + wide / 2, floorTop, trayTop, z - long / 2, z + long / 2, fixings(tray));
   screwHead(print, sx, trayTop, sz);
 });
 function screwHead(parent, x, y, z) {   // a nylon M3 × 6 mm screw, down through the tray or the arm into the print below
@@ -116,7 +116,7 @@ Object.entries(rig.esp32_boards).forEach(([name, b]) => {
   const on = group(espTray), onTray = part(on), hookGroup = group(on), onHooks = part(hookGroup), [long, wide, boardThick] = b.size_mm, [trayLong] = b.tray_mm;
   const { usbEnd, floor: under } = espSeat, boardTop = under + boardThick, farEnd = usbEnd + long, play = t.play_mm, thickness = t.post_mm;
   const middleX = espTrayX, usb = b.sockets.find((s) => s.native), tie = { x: middleX - usb.x_mm, y: boardTop + b.socket_mm[2] / 2, z: espFrom + t.tie_mm, radius: 2.2, along: 'z' };
-  onTray(middleX - t.width_mm / 2, middleX + t.width_mm / 2, floorTop + 0.05, trayTop, espFrom, espFrom + trayLong, [...fixings(TRAYS.find((tray) => tray.id === 'esp32_tray')), ...tieSlots(tie)]);
+  onTray(middleX - t.width_mm / 2, middleX + t.width_mm / 2, floorTop, trayTop, espFrom, espFrom + trayLong, [...fixings(TRAYS.find((tray) => tray.id === 'esp32_tray')), ...tieSlots(tie)]);
   cableRest(on, shellMat, tie, trayTop, 'print');
   const both = ([[a0, a1], [b0, b1]]) => [[usbEnd + a0, usbEnd + a1], [farEnd - b1, farEnd - b0]];
   both(t.rests_mm).forEach(([from, to]) => onHooks(middleX - t.rest_wide_mm / 2, middleX + t.rest_wide_mm / 2, trayTop, under, from, to));
@@ -151,7 +151,7 @@ const [armLong, armWide] = c.arm_mm, armFrom = outerZ + 0.4, armTo = armFrom + a
 const portZ = PL / 2, portY = c.port_height_mm, socketR = rig.adapter.body_diameter_mm / 2;
 const onArm = part(arm);
 export const leadClamp = { x: 0, y: 14.6, z: portZ + c.arm_clamp_mm, radius: 3.1, along: 'z' };
-onArm(-armWide / 2, armWide / 2, floorTop + 0.05, armTop, armFrom, armTo, [...[-ARM_X, ARM_X].flatMap((x) => [{ x, z: armPegZ, r: PEG_HOLE }, { x, z: armScrewZ, r: SCREW_HOLE }]), ...tieSlots(leadClamp)]);
+onArm(-armWide / 2, armWide / 2, floorTop, armTop, armFrom, armTo, [...[-ARM_X, ARM_X].flatMap((x) => [{ x, z: armPegZ, r: PEG_HOLE }, { x, z: armScrewZ, r: SCREW_HOLE }]), ...tieSlots(leadClamp)]);
 // The ribs run over the joint as well: that is where a push on the far end bends it most.
 [-1, 1].forEach((side) => onArm(...[side * armWide / 2, side * (armWide / 2 - 2.4)].sort((a, b) => a - b), armTop, armTop + 6, armFrom, armTo));
 [-ARM_X, ARM_X].forEach((x) => screwHead(arm, x, armTop, armScrewZ));

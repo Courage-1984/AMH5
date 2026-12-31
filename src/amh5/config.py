@@ -2341,7 +2341,14 @@ BOARD_LAYOUTS: dict[str, BoardLayout] = {
             BoardPart(
                 "d4", "signal_diode", {"cathode": "i9", "anode": "i14"}, HUB.piezo_clamp_diode
             ),
-            BoardPart("c1", "c1", {"1": "g9", "2": "g11"}, f"{PIEZO_AUDIO.dc_block_uf:g} µF"),
+            # C1 leans away from the jumper beside it.
+            BoardPart(
+                "c1",
+                "c1",
+                {"1": "g9", "2": "g11"},
+                f"{PIEZO_AUDIO.dc_block_uf:g} µF",
+                lean_mm=(-0.4, 0.0),
+            ),
         ),
         wire_holes={
             "hub.gnd": "i1",
