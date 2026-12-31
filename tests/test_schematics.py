@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -9,12 +10,15 @@ import pytest
 from amh5.config import PIEZO_ADC, Net
 from amh5.schematics import (
     ESP32_PATH,
+    PHONE_DATA_PATH,
     SCHEMATICS_DIR,
     SITE_DIAGRAMS_DIR,
     Sheet,
     esp32_page,
+    phone_data,
     resistor_bands,
     schematic_files,
+    spec_table,
 )
 
 
@@ -39,6 +43,19 @@ def test_esp32_page_is_up_to_date_and_its_drawings_stay_on_the_sheet() -> None:
         for label in root.iter("{http://www.w3.org/2000/svg}text"):
             assert 0 < float(label.get("x")) < wide - 5, label.text
             assert 0 < float(label.get("y")) < high, label.text
+
+
+def test_phone_tables_for_the_page_are_up_to_date() -> None:
+    text = phone_data()
+    assert PHONE_DATA_PATH.read_text(encoding="utf-8") == text
+    data, page = json.loads(text), spec_table()
+    for section, rows in data["sections"].items():
+        for row in (
+            rows if section != "Taptic Engine" else []
+        ):  # that one is on no drawing of Apple's
+            line = f"| {row['what']} | {row['value']} | {row['tolerance']} | {row['sheet']} |"
+            assert line in page, section
+    assert len(data["rules"]) == 9
 
 
 def test_resistor_colour_bands() -> None:

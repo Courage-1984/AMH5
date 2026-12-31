@@ -63,22 +63,26 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #top-bar h1 { margin: 0 8px 0 4px; font: 700 14px/1 var(--mono); }
 .spacer { flex: 1; }
 .segments { display: flex; }
-#notes { position: fixed; z-index: 10; top: calc(var(--bar) + 8px); left: 8px; max-height: calc(100dvh - var(--bar) - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+#notes { position: fixed; z-index: 10; top: calc(var(--bar) + 8px); left: 8px; max-height: calc(100dvh - var(--bar) - var(--tap) - 32px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
 #build-tag { pointer-events: auto; padding: 0 9px; color: var(--subtext); font: 12px var(--mono); }
 #build-tag.against::after { content: '⚠'; color: var(--yellow); }
 #diagram-tabs .other { opacity: 0.55; }
 #notes > * { flex: none; }
-/* The left side: signal colours, build steps or prints. */
+/* What the scene shows now, with its animation. */
+#view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; pointer-events: auto; }
+#view-bar div { width: 112px; text-align: center; line-height: 1.25; }
+#view-bar strong { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#view-count { display: block; color: var(--subtext); font: 12px var(--mono); }
+#view-bar button { padding: 0 8px; }
+#view-back, #view-next { font-size: 18px; }
+#view-play svg { width: 16px; height: 16px; fill: currentColor; }
+#view-play .stop, #view-play.on .play { display: none; } #view-play.on .stop { display: inline; }
+/* The left side: build steps or prints. */
 #notes #rail { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 3px; pointer-events: auto; }
 #rail .caption { padding: 3px 8px 2px; color: var(--subtext); font-size: 12px; }
 #rail button { display: flex; justify-content: flex-start; gap: 9px; width: 100%; padding: 0 10px 0 8px; }
 #rail i { flex: none; font-style: normal; }
-#rail .dot { width: 11px; height: 11px; border: 2px solid var(--signal); border-radius: 50%; background: var(--signal); }
-#rail [data-signal][aria-pressed] { background: none; color: var(--text); }
-#rail [data-signal]:hover { background: var(--surface0); }
-#rail [data-signal][aria-pressed="false"] { color: var(--subtext); }
-#rail [data-signal][aria-pressed="false"] .dot { background: none; }
-.dot.path-a { --signal: #5aa2ff; } .dot.path-b { --signal: #ff9a4d; } .dot.path-c { --signal: #b77dff; } .dot.path-s { --signal: #ffd84a; } .dot.path-p { --signal: #4fe06a; }
+#rail .print.other { color: var(--subtext); }
 #rail .number { width: 18px; color: var(--subtext); font: 12px var(--mono); text-align: right; }
 #rail [aria-current] { background: var(--surface0); color: var(--blue); }
 #rail .done .number { color: var(--green); }
@@ -98,11 +102,8 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .menu .caption { margin: 0; padding: 6px 9px 2px; color: var(--subtext); font-size: 12px; }
 .panel hr, .menu hr { margin: 4px; border: 0; border-top: 1px solid var(--surface0); }
 .panel .switch { width: 100%; justify-content: flex-start; }
-.panel .switch::after, .menu .switch::after { content: 'Off'; margin-left: auto; color: var(--subtext); font: 12px var(--mono); }
-.panel .switch[aria-pressed="true"]::after, .menu .switch[aria-pressed="true"]::after { content: 'On'; color: inherit; }
-.menu .switch[data-path="A"][aria-pressed="true"] { color: var(--blue); }
-.menu .switch[data-path="B"][aria-pressed="true"] { color: var(--peach); }
-.menu .switch[data-path="C"][aria-pressed="true"] { color: var(--mauve); }
+.panel .switch::after { content: 'Off'; margin-left: auto; color: var(--subtext); font: 12px var(--mono); }
+.panel .switch[aria-pressed="true"]::after { content: 'On'; color: inherit; }
 /* Panels that stay open beside the toolbar while you work in the scene. */
 .panel { position: absolute; top: 0; right: calc(100% + 8px); width: 256px; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 32px); overflow-y: auto; padding: 5px 6px 7px; }
 .panel header, .menu header, .fly header { display: flex; align-items: center; justify-content: space-between; padding-left: 7px; }
@@ -113,18 +114,27 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .stepper button { flex: none; width: var(--tap); padding: 0; background: var(--surface0); font-size: 18px; }
 .stepper div { text-align: center; line-height: 1.25; }
-#print-count { display: block; color: var(--subtext); font: 12px var(--mono); }
+#print-count, #stop-count { display: block; color: var(--subtext); font: 12px var(--mono); }
 #print-line { min-height: 57px; margin: 5px 7px 0; }   /* three lines, so that the buttons below stay in place */
+#stop-line { min-height: 38px; margin: 5px 7px 4px; }
+#stop-rows { height: 176px; overflow-y: auto; margin: 0 1px; border: 1px solid var(--surface0); border-radius: 6px; list-style: none; }
+#stop-rows li { padding: 4px 7px; font-size: 12px; line-height: 1.4; }
+#stop-rows li + li { border-top: 1px solid var(--surface0); }
+#stop-rows b { display: block; font: 600 12px/1.4 var(--mono); }
+#stop-rows small { display: block; color: var(--subtext); font-size: 12px; }
+#stop-rows .about { color: var(--yellow); }
+#stop-drawing { width: 100%; margin-top: 4px; background: var(--surface0); }
+.panel .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+.panel .switches .switch { padding: 0 6px; font-size: 12px; }
 #panel-prints .facts { min-height: 38px; margin: 2px 7px 5px; }
 .panel .segments.wide button { flex: 1; padding: 0 4px; }
 .panel [data-cut-axis="x"] { color: var(--red); } .panel [data-cut-axis="y"] { color: var(--green); } .panel [data-cut-axis="z"] { color: var(--blue); }
 .panel .row, .fly .row, .menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }
 .panel .row input, .fly .row input, .menu .row input { flex: 1; min-width: 0; height: var(--tap); accent-color: var(--blue); }
 .panel .row output, .fly .row output, .menu .row output { min-width: 36px; text-align: right; font: 12px var(--mono); }
-.menu .switch[data-path="S"][aria-pressed="true"] { color: var(--yellow); }
-.menu .switch[data-path="P"][aria-pressed="true"] { color: var(--green); }
 .menu .build { display: block; width: 100%; height: auto; min-height: var(--tap); padding: 5px 9px 6px; text-align: left; white-space: normal; line-height: 1.3; }
 .menu .build .flag { margin-left: 8px; color: var(--yellow); font-size: 12px; }
+.menu .build .paths b { font-weight: 600; } .menu .build .path-a { color: #5aa2ff; } .menu .build .path-b { color: #ff9a4d; } .menu .build .path-c { color: #b77dff; }
 .menu .build small { display: block; color: var(--subtext); font-size: 12px; font-weight: 400; }
 .menu .build[aria-pressed="true"] small { color: inherit; opacity: 0.8; }
 .menu .segments.wide button { flex: 1; padding: 0 4px; font-size: 12px; }
@@ -143,12 +153,16 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #orb:hover { background: var(--surface0); }
 #orb text { font-family: var(--mono); pointer-events: none; }
 #tools-toggle { display: none; }
-#pan-pad { width: 92px; height: 92px; padding: 0; border-color: var(--surface1); background: var(--mantle); cursor: move; touch-action: none; user-select: none; }
+#pan-box { width: 94px; }
+#pan-pad { width: 92px; height: 92px; padding: 0; border-radius: 8px 8px 0 0; cursor: move; touch-action: none; user-select: none; }
+#pan-box label { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--tap); border-top: 1px solid var(--surface0); cursor: pointer; }
+#pan-box input { width: 16px; height: 16px; accent-color: var(--blue); }
+.panning #pan-box { border-color: var(--blue); } .panning #canvas-container { cursor: move; }
 #pan-pad svg { width: 40px; height: 40px; fill: none; stroke: var(--subtext); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 #pan-pad:hover { background: var(--base); }
-#pan-pad:active { border-color: var(--blue); }
+#pan-pad:active { outline: 1px solid var(--blue); outline-offset: -1px; }
 #pan-pad:hover svg, #pan-pad:active svg { stroke: var(--text); }
-#tool-strip { display: flex; flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 2 * var(--tap) - 226px); }
+#tool-strip { display: flex; flex-direction: column; flex-wrap: wrap; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 3 * var(--tap) - 228px); }
 /* A tool that is closed while one of its settings is still on: a dot instead of the colour of an open one. */
 #tool-strip > button { position: relative; }
 #tool-strip > button[aria-expanded="false"] { background: none; color: var(--text); }
@@ -167,11 +181,12 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .fly .caption { padding: 4px 9px 2px; color: var(--subtext); font-size: 12px; white-space: nowrap; }
 #tool-strip .gap { position: relative; margin-top: 7px; }
 #tool-strip .gap::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid var(--surface1); }
-/* Hide panels: only the scene, its labels and one small button to bring everything back. */
+/* Hide panels: only the scene, its labels and the one button that brings everything back, which stays where it is. */
 .bare #top-bar, .bare #notes, .bare #tools, .bare .side, .bare .menu, .bare #dock { display: none !important; }
-#show-panels { position: fixed; z-index: 9; top: 8px; right: 8px; width: var(--tap); padding: 0; opacity: 0.55; }
-#show-panels:hover, #show-panels:focus-visible { opacity: 1; }
-#show-panels svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#tool-hide { position: fixed; z-index: 9; bottom: 8px; left: 8px; width: calc(var(--tap) + 4px); height: calc(var(--tap) + 6px); padding: 0; }
+#tool-hide svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.bare #tool-hide { opacity: 0.55; } .bare #tool-hide:hover, .bare #tool-hide:focus-visible { opacity: 1; }
+body:not(.bare) #tool-hide .off { display: none; }
 .measuring #canvas-container { cursor: crosshair; }
 .panel .row output { width: 68px; white-space: nowrap; }
 #measure-readout { position: absolute; top: 0; left: 0; padding: 4px 10px; border-radius: 4px; background: var(--yellow); color: var(--crust); font: 12px/1.4 var(--mono); white-space: pre; }
@@ -263,10 +278,10 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   #menu-main-button { display: inline-flex; }
   #tools-toggle { display: inline-flex; }
   #fly-views { grid-template-columns: repeat(2, auto); }
-  #tool-strip, #tools:not(.open) #camera-tools button, #tools:not(.open) #pan-pad { display: none; }
+  #tool-strip, #tools:not(.open) #camera-tools button, #tools:not(.open) #pan-box { display: none; }
   #tools:not(.open) #camera-tools { border-radius: 50%; grid-template-columns: 84px; padding: 0; }
-  #pan-pad { position: absolute; top: 175px; right: calc(100% + 8px); }   /* beside the tools: below them there is no room */
-  #tools:has(.flying) #pan-pad { display: none; }   /* a list needs its place */
+  #pan-box { position: absolute; top: 175px; right: calc(100% + 8px); }   /* beside the tools: below them there is no room */
+  #tools:has(.flying) #pan-box { display: none; }   /* a list needs its place */
   #tools.open #tool-strip { display: grid; grid-template-columns: 40px 40px; max-height: none; }
   #tool-strip .gap { margin-top: 0; }
   #tool-strip .gap::before { content: none; }
@@ -274,13 +289,21 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   #diagram-tabs button { flex: none; }
   .menu-open #tools { display: none; }
   #tools:has(~ #parts:not([hidden])) #tools-toggle { display: none; }   /* the long list needs the room */
+  #notes:has(~ #tools.open) :is(#desk-warning, #keepout-legend) { display: none; }   /* the open tools reach across */
+  .panel-open #desk-warning, .panel-open :is(#view-back, #view-next, #view-bar div) { display: none; }   /* an open panel has the name and the arrows itself */
   #keepout-legend { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 9px; }
   #notes { right: 140px; left: 8px; width: auto; transform: none; align-items: flex-start; gap: 6px; }   /* clear of the orb */
   .menu, .side { top: auto; right: 8px; left: 8px; width: auto; }
   .menu { bottom: 8px; max-height: 70dvh; z-index: 30; }
   .panel { position: fixed; top: auto; right: 8px; bottom: calc(var(--dock-height) + 16px); left: 8px; width: auto; max-height: min(44dvh, calc(100dvh - var(--dock-height) - 236px)); }
-  .panel .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+  #stop-rows { height: 116px; }
   .side { bottom: calc(var(--dock-height) + 16px); max-height: 38dvh; }
+  /* The dock takes the whole width, so the eye sits above it, and gives way to whatever opens there. */
+  #tool-hide { bottom: calc(var(--dock-height) + 16px); }
+  .side-open #tool-hide, .panel-open #tool-hide, .menu-open #tool-hide, body:has(.flying) #tool-hide { display: none; }
+  #hint { bottom: calc(var(--dock-height) + 68px); max-width: calc(100vw - 16px); white-space: normal; text-align: center; }
+  #view-bar div { width: 92px; }
+  .side-open #view-bar { display: none; }   /* a sheet needs the room, and has its own way back */
   #guide { height: min(38dvh, 304px); }   /* it stands on the dock, so one height keeps its header in place */
   /* One sheet at a time: the panel returns when the menu closes. */
   .menu-open .side { display: none; }

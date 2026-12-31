@@ -68,7 +68,7 @@ scene.add(rimLight);
 
 // Lights the undersides, only while the camera is below the desk.
 export const underLight = new THREE.DirectionalLight(0xdce6ff, 1.6);
-underLight.position.set(-6, -20, 8);
+underLight.position.set(-20, -16, -10);   // from the side, or the rear glass would mirror it into the sensors' view
 underLight.visible = false;
 scene.add(underLight);
 

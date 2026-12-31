@@ -1,6 +1,5 @@
-// The left side of the screen: what the wire colours mean, the steps of the build guide, or the prints to tick off. One at a time.
+// The left side of the screen: the steps of the build guide, or the prints to tick off. One at a time, or nothing.
 import { rig } from './data.js';
-import { state } from './state.js';
 
 // Ticks are kept in this browser only. Where it does not allow that, they last for this visit.
 function ticks(name) {
@@ -17,26 +16,18 @@ function ticks(name) {
 }
 export const stepsDone = ticks('amh5.steps'), printsDone = ticks('amh5.prints');
 
-const SIGNALS = { A: ['Motion', 'From the accelerometer'], B: ['Piezo', 'Piezo to an audio input'], C: ['Path C', 'Piezo to the ESP32-S3'], S: ['Buttons', 'SYNC, MARK and the sync pulse'], P: ['Phone audio', "The phone's own sound"] };
 const $ = (id) => document.getElementById(id);
 const make = (tag, className, text = '') => { const el = document.createElement(tag); el.className = className; el.textContent = text; return el; };
 const row = (mark, name) => { const button = make('button', ''); button.append(mark, make('span', 'name', name)); return button; };
 
-export const onRail = { signal: () => {}, step: () => {}, print: () => {} };
-const signalButtons = Object.entries(SIGNALS).map(([path, [name, meaning]]) => {
-  const button = row(make('i', `dot path-${path.toLowerCase()}`), name);
-  button.dataset.signal = path; button.dataset.tip = `${name}: ${meaning}`; button.setAttribute('aria-label', name);
-  button.addEventListener('click', () => onRail.signal(path));
-  return button;
-});
-$('rail-signals').append(make('p', 'caption', 'Signals'), ...signalButtons);
-
+export const onRail = { step: () => {}, print: () => {} };
 let stepButtons = [];
-// *steps* are the guide's, *at* is the open one or -1, and *prints* are those of the open Prints panel, or null.
+// *steps* are the guide's, *at* is the open one or -1. *prints* belong to the open Prints panel, or it is null: the *keys* in their
+// order, how many of them the build needs (*mine*), and the one that is shown (*at*).
 export function drawRail(steps, at, prints) {
-  const show = at >= 0 ? 'rail-steps' : prints ? 'rail-prints' : 'rail-signals';
-  ['rail-signals', 'rail-steps', 'rail-prints'].forEach((id) => { $(id).hidden = id !== show; });
-  signalButtons.forEach((b) => b.setAttribute('aria-pressed', String(state.paths[b.dataset.signal])));
+  const show = at >= 0 ? 'rail-steps' : prints ? 'rail-prints' : null;
+  $('rail').hidden = !show;
+  ['rail-steps', 'rail-prints'].forEach((id) => { $(id).hidden = id !== show; });
   if (show === 'rail-steps') {
     if (!stepButtons.length) {
       stepButtons = steps.map(({ title }, i) => {
@@ -58,21 +49,23 @@ export function drawRail(steps, at, prints) {
   if (show === 'rail-prints') drawPrints(prints);
 }
 let listed = '';
-function drawPrints(keys) {
-  if (keys.join() !== listed) {   // only for another set of prints, so that the keyboard keeps its place in the list
-    listed = keys.join();
-    $('rail-prints').replaceChildren(make('p', 'caption'), ...keys.map((key, i) => {
-      const { name, quantity } = rig.prints[key], line = make('div', 'print'), tick = make('input', ''), button = row(make('i', 'number', String(i + 1)), quantity > 1 ? `${name} ×${quantity}` : name);
+function drawPrints({ keys, mine, at }) {
+  if (keys.join() + mine !== listed) {   // only for another build, so that the keyboard keeps its place in the list
+    listed = keys.join() + mine;
+    const lines = keys.map((key, i) => {
+      const { name, quantity } = rig.prints[key], line = make('div', i < mine ? 'print' : 'print other'), tick = make('input', ''), button = row(make('i', 'number', String(i + 1)), quantity > 1 ? `${name} ×${quantity}` : name);
       tick.type = 'checkbox'; tick.checked = printsDone.has(key);
       tick.setAttribute('aria-label', `${name} is printed`); tick.dataset.printed = key; tick.dataset.tip = 'Tick it once it is printed';
-      tick.addEventListener('change', () => { printsDone.put(key, tick.checked); count(keys); });
-      button.dataset.print = key; button.dataset.tip = `Show the ${name.toLowerCase()} alone`;
+      tick.addEventListener('change', () => { printsDone.put(key, tick.checked); count(keys.slice(0, mine)); });
+      button.dataset.print = key; button.dataset.tip = `Show the ${name.toLowerCase()}`;
       button.addEventListener('click', () => onRail.print(key));
       line.append(tick, button);
       return line;
-    }));
-    count(keys);
+    });
+    if (mine < keys.length) lines.splice(mine, 0, make('p', 'caption', 'Not in this build'));
+    $('rail-prints').replaceChildren(make('p', 'caption'), ...lines);
+    count(keys.slice(0, mine));
   }
-  $('rail-prints').querySelectorAll('[data-print]').forEach((b) => { if (b.dataset.print === state.viewing) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  $('rail-prints').querySelectorAll('[data-print]').forEach((b) => { if (b.dataset.print === at) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
 }
 const count = (keys) => { $('rail-prints').querySelector('.caption').textContent = `Printed ${keys.filter((key) => printsDone.has(key)).length}/${keys.length}`; };

@@ -25,7 +25,7 @@ export const spared = (id) => id === 'desk' || id === 'laptop';
 export function placeCut() {
   const side = state.cutFlip ? 1 : -1;
   cutPlane.normal.copy(cutDirection()).multiplyScalar(side);
-  cutPlane.constant = -side * (state.cutAt + NUDGE) * MM;
+  cutPlane.constant = -side * ((state.fx.cutAt ?? state.cutAt) + NUDGE) * MM;
   alsoCut.forEach((m) => {
     const wanted = cutOn() ? planes : null;
     if (m.clippingPlanes !== wanted) { m.clippingPlanes = wanted; m.needsUpdate = true; }

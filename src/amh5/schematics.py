@@ -7,6 +7,7 @@ a diagram cannot disagree with the wiring the way a hand-drawn picture can.
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -29,10 +30,12 @@ from .geometry import (
 )
 
 __all__ = [
+    "PHONE_DATA_PATH",
     "SCHEMATICS_DIR",
     "SITE_DIAGRAMS_DIR",
     "SPEC_PATH",
     "Sheet",
+    "phone_data",
     "reference_files",
     "resistor_bands",
     "schematic_files",
@@ -42,6 +45,8 @@ __all__ = [
 ]
 
 SPEC_PATH = config.PROJECT_ROOT / "hardware" / "reference" / "IPHONE_14_PLUS.md"
+#: The same tables for the web page.
+PHONE_DATA_PATH = config.PROJECT_ROOT / "docs" / "data" / "phone.json"
 SCHEMATICS_DIR: Path = PROJECT_ROOT / "hardware" / "schematics"
 #: The page can only show files from ``docs/``, so it gets its own copies.
 SITE_DIAGRAMS_DIR: Path = PROJECT_ROOT / "docs" / "diagrams"
@@ -1999,13 +2004,13 @@ FILES = (
 )  # fmt: skip
 
 
-def spec_table() -> str:
-    """The whole specification as one Markdown page."""
-    p, wall = PHONE, PHONE.edge_profile_mm[-1][0]
+def _notes() -> dict[str, tuple[str, ...]]:
+    """Section → what the reader has to know beside its rows."""
+    p = PHONE
     plateau, lens = D + p.camera_plateau_height_mm, D + p.camera_lens_height_mm
     cones = {c.name: c.base_depth_mm for c in config.OPTICAL_KEEP_OUTS}
     inside = [cones[n] for n in ("rear_camera_1", "rear_camera_2", "flash_inner")]
-    notes = {
+    return {
         "Body": (
             f"The {p.flat_from_edge_mm} is for the front only. The glass itself starts {GLASS_IN:.2f} "
             f"in, worked out as ({W} − {p.glass_mm[0]}) / 2. The last "
@@ -2033,6 +2038,71 @@ def spec_table() -> str:
             "The patch cones start at the rear glass.",
         ),
     }  # fmt: skip
+
+
+GENERAL_TOLERANCES = (
+    ("under 2", "±0.05"), ("2 to 10", "±0.08"), ("10 to 50", "±0.10"), ("50 to 100", "±0.20"),
+    ("100 to 200", "±0.30"), ("over 200", "±0.40"), ("angles", "±0.50°"),
+)  # fmt: skip
+
+#: Apple's rules for cases, in our words: the rule, what it applies to, and what it means here.
+CASE_RULES = (
+    ("No metal may touch the phone", "everywhere", "Only foam and tape touch it."),
+    ("Leave ports open", "Lightning, microphones, speaker, earpiece", "No bumper covers them."),
+    ("Leave cameras and flash open", "front and rear", "The camera pocket stays open."),
+    ("Leave the front sensors open", "notch", "The phone lies screen-up."),
+    ("Metal in a case must be almost non-magnetic: relative permeability 1.05 at most "
+     "(ASTM A342/A342M-14)", "everywhere", "Fasteners are nylon or brass."),
+    ("Do not touch the glass", "cover glass", "Our pads and sensors do touch the **rear** glass. "
+     "The rule is written for cases, and the note points at the front."),
+    ("No magnets on the rear except MagSafe's", "rear", "The rig has none near the phone."),
+    ("A case back may be 2.1 mm thick at most, so that everything keeps working",
+     "rear, and the three patches again", "Apple gives no detail. Our reading: it protects wireless "
+     "charging, NFC and radio through the back. The rig needs none of them while recording."),
+    ("Even thickness of non-conductive material", "side-wall window and the three patches",
+     "No pad, bumper or wall notch lies over them."),
+)  # fmt: skip
+
+
+def phone_data() -> str:
+    """The same tables as JSON, for the phone tour of the web page."""
+    plain = lambda text: text.replace("**", "")  # noqa: E731
+    e = PHONE.taptic_engine
+    wide, long = e.x_max_mm - e.x_min_mm, e.y_max_mm - e.y_min_mm
+    middle = (e.x_min_mm + e.x_max_mm) / 2, (e.y_min_mm + e.y_max_mm) / 2
+    photo = "repair photo (read off)"
+    sections = {
+        section: [
+            {"what": what, "value": value, "tolerance": _tolerance(size), "sheet": where}
+            for what, value, size, where in rows
+        ]
+        for section, rows in _rows().items()
+    }
+    sections["Taptic Engine"] = [
+        {"what": what, "value": value, "tolerance": tolerance, "sheet": where}
+        for what, value, tolerance, where in (
+            ("Size", f"{wide:.1f} × {long:.1f}", "±2", photo),
+            ("Centre", f"{middle[0]:.1f}, {middle[1]:.1f}", "±2", photo),
+            ("Centre above the bottom edge", f"{L - middle[1]:.1f}", "±2", photo),
+        )
+    ]
+    data = {
+        "sections": sections,
+        "notes": {section: [plain(note) for note in each] for section, each in _notes().items()},
+        "corner": PHONE.corner_profile_mm,
+        "wall": PHONE.edge_profile_mm,
+        "general": GENERAL_TOLERANCES,
+        "rules": [
+            {"rule": rule, "applies": applies, "means": plain(means)}
+            for rule, applies, means in CASE_RULES
+        ],
+    }
+    return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+
+
+def spec_table() -> str:
+    """The whole specification as one Markdown page."""
+    wall, notes = PHONE.edge_profile_mm[-1][0], _notes()
     lines = [
         "# iPhone 14 Plus: sizes and keep-out zones",
         "",
@@ -2077,25 +2147,11 @@ def spec_table() -> str:
         "| From mid-depth | In from the side |", "| --- | --- |",
         *(f"| {a:.2f} | {b:.2f} |" for a, b in PHONE.edge_profile_mm), "",
         "### General tolerances", "",
-        "| Size | Tolerance |", "| --- | --- |", "| under 2 | ±0.05 |", "| 2 to 10 | ±0.08 |",
-        "| 10 to 50 | ±0.10 |", "| 50 to 100 | ±0.20 |", "| 100 to 200 | ±0.30 |",
-        "| over 200 | ±0.40 |", "| angles | ±0.50° |", "",
+        "| Size | Tolerance |", "| --- | --- |",
+        *(f"| {size} | {tolerance} |" for size, tolerance in GENERAL_TOLERANCES), "",
         "## Apple's rules for cases, in our words", "",
         "| Rule | Applies to | What it means for the cradle |", "| --- | --- | --- |",
-        "| No metal may touch the phone | everywhere | Only foam and tape touch it. |",
-        "| Leave ports open | Lightning, microphones, speaker, earpiece | No bumper covers them. |",
-        "| Leave cameras and flash open | front and rear | The camera pocket stays open. |",
-        "| Leave the front sensors open | notch | The phone lies screen-up. |",
-        "| Metal in a case must be almost non-magnetic: relative permeability 1.05 at most "
-        "(ASTM A342/A342M-14) | everywhere | Fasteners are nylon or brass. |",
-        "| Do not touch the glass | cover glass | Our pads and sensors do touch the **rear** glass. "
-        "The rule is written for cases, and the note points at the front. |",
-        "| No magnets on the rear except MagSafe's | rear | The rig has none near the phone. |",
-        "| A case back may be 2.1 mm thick at most, so that everything keeps working | rear, and the three "
-        "patches again | Apple gives no detail. Our reading: it protects wireless charging, NFC and radio "
-        "through the back. The rig needs none of them while recording. |",
-        "| Even thickness of non-conductive material | side-wall window and the three patches | No pad, bumper or "
-        "wall notch lies over them. |",
+        *(f"| {rule} | {applies} | {means} |" for rule, applies, means in CASE_RULES),
         "",
     ]  # fmt: skip
     return "\n".join(lines)
@@ -3068,10 +3124,11 @@ def write_schematics(
 ) -> list[Path]:
     """Regenerate the drawings, also for the web page, and the iPhone table."""
     SPEC_PATH.write_text(spec_table(), encoding="utf-8", newline="\n")
+    PHONE_DATA_PATH.write_text(phone_data(), encoding="utf-8", newline="\n")
     AUDIO_SPEC_PATH.write_text(audio_box_table(), encoding="utf-8", newline="\n")
     SENSORS_PATH.write_text(_sensor_page(), encoding="utf-8", newline="\n")
     ESP32_PATH.write_text(esp32_page(), encoding="utf-8", newline="\n")
-    paths = [SPEC_PATH, AUDIO_SPEC_PATH, SENSORS_PATH, ESP32_PATH]
+    paths = [SPEC_PATH, PHONE_DATA_PATH, AUDIO_SPEC_PATH, SENSORS_PATH, ESP32_PATH]
     for directory in directories:
         directory.mkdir(parents=True, exist_ok=True)
         for name, text in schematic_files().items():

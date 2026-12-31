@@ -11,6 +11,7 @@ import { cutAway } from './cut.js';
 import { isFaded } from './visual.js';
 import { wires } from './wiring.js';
 import { visibleSpots } from './spots.js';
+import { playing } from './scenes.js';
 
 export const MAX_LABELS = 5;
 const MAX_ALL = 60;
@@ -59,7 +60,8 @@ function wanted() {
     if (state.selected === 'esp32') ids.push('esp32_5v');
     const ends = state.selected.startsWith('net:') ? netlist.nets.find((n) => `net:${n.name}` === state.selected).ends : [];
     if (!state.isolate) ids.push(...ends.map(partOfEnd));
-  } else if (state.labels === 'main') ids.push(...MAIN_PARTS);
+  } else if (state.stop || state.printFocus || playing()) return ids;   // the tour draws its own names, one print is the subject, and in a scene everything moves
+  else if (state.labels === 'main') ids.push(...(state.showTaptic ? ['taptic'] : []), ...MAIN_PARTS);
   else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id) && (!(id in PARENT) || closeUp())));
   return [...new Set(ids)];
 }
@@ -82,7 +84,7 @@ let checked = '', hidden = new Set();
 let spots = new Map();   // in 'All', the visible point of each part that its label points at
 // Further out on every side, for crowded views.
 const FAR_PLACES = [...PLACES, ...[90, 125, 165, 210, 260, 320].flatMap((r) => Array.from({ length: 16 }, (_, i) => [Math.round(1.3 * r * Math.cos(i * Math.PI / 8)), Math.round(r * Math.sin(i * Math.PI / 8))]))];
-const tools = [...document.querySelectorAll('#camera-tools, #tools-toggle, #tool-strip, #build-tag')];
+const tools = [...document.querySelectorAll('#camera-tools, #pan-box, #tools-toggle, #tool-strip, #build-tag, #view-bar, #tool-hide')];
 const toolRects = () => tools.map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
 export function updateLabels() {
   const free = freeArea(), placed = [], taken = toolRects();   // no label over the orb or the tools

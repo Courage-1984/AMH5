@@ -48,11 +48,12 @@ perfboard(podBoard, 54, 36);
 const top = group(podBoard, 0, BOARD_TOP, 0);
 const [side, , tall] = rig.parts.button.size_mm;
 export const caps = {};
+const signs = {}, TRAVEL = 1.6;   // millimetres that a cap goes down
 [['sw1', 'button_sync', 'SYNC', -13, 0x89b4fa], ['sw2', 'button_mark', 'MARK', 13, 0xf9e2af]].forEach(([name, part, text, x, colour]) => {
   const button = group(top, x, 0, 4);
   rounded(button, side, tall - 2.5, side, 0.8, mat(0x11111b, 0.6), 0, (tall - 2.5) / 2, 0);
   caps[name] = cylinder(button, 5.6, 6, mat(colour, 0.55), 0, tall, 0, 32);
-  label(button, text, 9.5, 3, 0, tall + 3.05, 0, '#11111b');
+  signs[name] = label(button, text, 9.5, 3, 0, tall + 3.05, 0, '#11111b');
   registerComp(button, part);
   addAnchor(part, caps[name], 0, 3, 0);
   leg(`${name}.2`, podBoard, x, 14);
@@ -65,5 +66,9 @@ cylinder(led, 1.5, 4, glow, 0, 3, 0, 16);
 add(led, new THREE.SphereGeometry(1.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), glow, 0, 5, 0);
 [-1.27, 1.27].forEach((x) => cylinder(led, 0.25, 1.4, metal(0xc0c5ce), x * 0.8, 0.6, 0, 8));
 registerComp(led, 'status_led');
+const lit = led.children.filter((o) => o.material.emissiveIntensity === 1);
+// For the animation: *k* from 0, up or dark, to 1, pressed or lit.
+export const setLight = (k) => lit.forEach((o) => { o.material.emissiveIntensity = k; });
+export function pressCap(name, k) { caps[name].position.y = tall - TRAVEL * k; signs[name].position.y = tall + 3.05 - TRAVEL * k; }
 registerComp(podBoard, 'pod_board');
 addAnchor('pod_board', top, 22, 0, -12);

@@ -1,0 +1,636 @@
+{
+ "sections": {
+  "Body": [
+   {
+    "what": "Width",
+    "value": "78.07",
+    "tolerance": "±0.20",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Length",
+    "value": "160.84",
+    "tolerance": "±0.30",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Thickness, without cameras",
+    "value": "7.80",
+    "tolerance": "±0.08",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "Glass",
+    "value": "75.97 × 158.74",
+    "tolerance": "±0.20 / ±0.30",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Lit screen area",
+    "value": "71.13 × 153.90",
+    "tolerance": "±0.20 / ±0.30",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Edge to lit area, all round",
+    "value": "3.47",
+    "tolerance": "±0.08",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Front: edge to flat glass, all round",
+    "value": "1.15",
+    "tolerance": "±0.05",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Notch",
+    "value": "26.83 × 5.60, measured from the top of the lit area (y 3.47–9.07 from the top edge)",
+    "tolerance": "±0.10 / ±0.08",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Notch radii: top, bottom",
+    "value": "0.83 and 3.71",
+    "tolerance": "±0.05 / ±0.08",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Earpiece / receiver and front microphone: slot",
+    "value": "11.95 × 1.38",
+    "tolerance": "±0.10 / ±0.05",
+    "sheet": "1, detail D"
+   },
+   {
+    "what": "The same slot: centre from the top",
+    "value": "1.74",
+    "tolerance": "±0.05",
+    "sheet": "1, detail D"
+   }
+  ],
+  "Cameras": [
+   {
+    "what": "Ultra-wide camera: centre",
+    "value": "12.55, 12.55",
+    "tolerance": "±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Main camera: centre",
+    "value": "25.30, 25.30",
+    "tolerance": "±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Both cameras: diameter",
+    "value": "14.38",
+    "tolerance": "±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Flash: centre",
+    "value": "26.97, 10.87",
+    "tolerance": "±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Flash: diameter",
+    "value": "6.28",
+    "tolerance": "±0.08",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Rear microphone: centre",
+    "value": "11.29, 26.56",
+    "tolerance": "±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Rear microphone: diameter",
+    "value": "2.10",
+    "tolerance": "±0.08",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Plateau: outer edge, both ways",
+    "value": "1.28 to 36.57 (35.29 each way)",
+    "tolerance": "±0.05 / ±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Plateau: inner edge, both ways",
+    "value": "3.88 to 33.97 (30.09 each way; the sloped edge is 2.60 on all four sides)",
+    "tolerance": "±0.08 / ±0.10",
+    "sheet": "1, detail A"
+   },
+   {
+    "what": "Rear glass to plateau",
+    "value": "1.85",
+    "tolerance": "±0.05",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "Rear glass to camera glass",
+    "value": "3.42",
+    "tolerance": "±0.08",
+    "sheet": "1, side views"
+   }
+  ],
+  "Buttons and SIM tray": [
+   {
+    "what": "Ring/silent switch: centre from the top",
+    "value": "31.98",
+    "tolerance": "±0.10",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "Ring/silent switch: length × width",
+    "value": "5.92 × 2.35",
+    "tolerance": "±0.08 per half-length / ±0.08",
+    "sheet": "1, side views (half-length 2.96)"
+   },
+   {
+    "what": "Ring/silent switch: stands out",
+    "value": "0.60",
+    "tolerance": "±0.05",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Volume up: centre from the top",
+    "value": "45.43",
+    "tolerance": "±0.10",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "Volume up: length × width",
+    "value": "11.84 × 3.31",
+    "tolerance": "±0.08 per half-length / ±0.08",
+    "sheet": "1, side views (half-length 5.92)"
+   },
+   {
+    "what": "Volume up: stands out",
+    "value": "0.45",
+    "tolerance": "±0.05",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Volume down: centre from the top",
+    "value": "59.63",
+    "tolerance": "±0.20",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "Volume down: length × width",
+    "value": "11.84 × 3.31",
+    "tolerance": "±0.08 per half-length / ±0.08",
+    "sheet": "1, side views (half-length 5.92)"
+   },
+   {
+    "what": "Volume down: stands out",
+    "value": "0.45",
+    "tolerance": "±0.05",
+    "sheet": "1, front"
+   },
+   {
+    "what": "Side button: centre from the top",
+    "value": "52.53",
+    "tolerance": "±0.20",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "Side button: length × width",
+    "value": "18.34 × 3.31",
+    "tolerance": "±0.08 per half-length / ±0.08",
+    "sheet": "1, side views (half-length 9.17)"
+   },
+   {
+    "what": "Side button: stands out",
+    "value": "0.45",
+    "tolerance": "±0.05",
+    "sheet": "1, front"
+   },
+   {
+    "what": "SIM tray: centre from the top",
+    "value": "110.70",
+    "tolerance": "±0.30",
+    "sheet": "1, side views"
+   },
+   {
+    "what": "SIM tray: length × width",
+    "value": "15.94 × 2.56",
+    "tolerance": "±0.08 per half-length / ±0.08",
+    "sheet": "1, side views (half-length 7.97)"
+   },
+   {
+    "what": "All: centre from the front or rear face",
+    "value": "3.90",
+    "tolerance": "±0.08",
+    "sheet": "1, side views"
+   }
+  ],
+  "Bottom edge": [
+   {
+    "what": "Lightning opening",
+    "value": "34.81 to 43.26 (8.45 wide)",
+    "tolerance": "±0.10",
+    "sheet": "1, bottom view"
+   },
+   {
+    "what": "Lightning opening: height",
+    "value": "2.70",
+    "tolerance": "±0.08",
+    "sheet": "1, detail C"
+   },
+   {
+    "what": "Plug keep-out",
+    "value": "13.65 × 6.85",
+    "tolerance": "±0.10 / ±0.08",
+    "sheet": "1, detail C"
+   },
+   {
+    "what": "Plug keep-out: radius",
+    "value": "3.40",
+    "tolerance": "±0.08",
+    "sheet": "1, detail C"
+   },
+   {
+    "what": "Plug keep-out: outward",
+    "value": "14.0",
+    "tolerance": "±0.10",
+    "sheet": "1, detail C"
+   },
+   {
+    "what": "Row of 4 holes, outer edges (the second hole is bottom microphone 1)",
+    "value": "20.16 to 28.46",
+    "tolerance": "±0.10",
+    "sheet": "1, bottom view"
+   },
+   {
+    "what": "Row of 6 holes, outer edges (the first five are the loudspeaker, the last is bottom microphone 2)",
+    "value": "49.62 to 62.42",
+    "tolerance": "±0.10 / ±0.20",
+    "sheet": "1, bottom view"
+   },
+   {
+    "what": "Holes: diameter, 10 of them",
+    "value": "1.53",
+    "tolerance": "±0.05",
+    "sheet": "1, bottom view"
+   },
+   {
+    "what": "Screws: centres",
+    "value": "32.64 and 45.43",
+    "tolerance": "±0.10",
+    "sheet": "1, bottom view"
+   },
+   {
+    "what": "Screws: diameter",
+    "value": "1.50",
+    "tolerance": "±0.05",
+    "sheet": "1, bottom view"
+   },
+   {
+    "what": "Holes, screws and Lightning opening: centre line across the depth",
+    "value": "3.90",
+    "tolerance": "±0.08",
+    "sheet": "1, bottom view and detail C"
+   },
+   {
+    "what": "Lightning opening: centre line across the width; the screws sit evenly about it",
+    "value": "39.04",
+    "tolerance": "±0.10",
+    "sheet": "1, detail C"
+   }
+  ],
+  "Keep-out zones on the rear": [
+   {
+    "what": "Bottom band: no metal or other conductive material",
+    "value": "x 0.00–78.07, y 146.84–160.84; full product volume including side walls",
+    "tolerance": "x ±0.20, y ±0.30",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "Bottom corner camera side: no metal or other conductive material",
+    "value": "x 0.00–14.00, y 130.01–160.84; full product volume including side walls",
+    "tolerance": "x ±0.10, y ±0.30",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "Bottom corner far side: no metal or other conductive material",
+    "value": "x 64.07–78.07, y 130.71–160.84; full product volume including side walls",
+    "tolerance": "x ±0.20, y ±0.30",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "Top band: no metal or other conductive material",
+    "value": "x 0.00–78.07, y 0.00–15.97; full product volume including side walls",
+    "tolerance": "x ±0.20, y ±0.10",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "Top corner camera side: no metal or other conductive material",
+    "value": "x 0.00–14.00, y 0.00–35.53; full product volume including side walls",
+    "tolerance": "x ±0.10, y ±0.10",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "Top corner far side: no metal or other conductive material",
+    "value": "x 64.07–78.07, y 0.00–25.84; full product volume including side walls",
+    "tolerance": "x ±0.20, y ±0.10",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "MagSafe inner: no metal, other conductive material or magnetic material",
+    "value": "Ø 57.50 at 39.04, 80.42",
+    "tolerance": "Ø ±0.20, centre ±0.10 / ±0.20",
+    "sheet": "2, rear views"
+   },
+   {
+    "what": "MagSafe surround: no magnetic or magnetisable material, except MagSafe magnets",
+    "value": "flat top at y ≈ 40.2, full width (x 0.00–78.07) down to y 115.52, then closed by an arc of R 52.49 around 39.04, 80.42 (lowest point y 132.91)",
+    "tolerance": "y ±0.30, R ±0.20",
+    "sheet": "2, rear views (top read off)"
+   },
+   {
+    "what": "Camera block: no magnetic or magnetisable material",
+    "value": "x 0.00–36.57, y 0.00 to ≈ 40.2; full product volume including side walls",
+    "tolerance": "x ±0.10",
+    "sheet": "2, rear views (lower edge read off)"
+   },
+   {
+    "what": "Compass: no magnetic or magnetisable material",
+    "value": "Ø ≈ 6.4 at 66.36, 9.88",
+    "tolerance": "centre ±0.20 / ±0.08",
+    "sheet": "2, rear views (Ø read off)"
+   },
+   {
+    "what": "Patch 1: no metal or other conductive material",
+    "value": "12.52 × 7.52, centre 43.43, 18.15 (x 37.17–49.69, y 14.39–21.91)",
+    "tolerance": "size ±0.10 / ±0.08, centre ±0.10",
+    "sheet": "3, detail K (edges worked out)"
+   },
+   {
+    "what": "Patch 2: no metal or other conductive material",
+    "value": "9.40 × 13.22, centre 57.03, 16.04 (x 52.33–61.73, y 9.43–22.65)",
+    "tolerance": "size ±0.08 / ±0.10, centre ±0.20 / ±0.10",
+    "sheet": "3, detail K (edges worked out)"
+   },
+   {
+    "what": "Patch 3: no metal or other conductive material",
+    "value": "26.87 × 10.05, centre 59.45, 34.05 (x 46.015–72.885, y 29.025–39.075)",
+    "tolerance": "size ±0.10, centre ±0.20 / ±0.10",
+    "sheet": "3, detail K (edges worked out)"
+   },
+   {
+    "what": "Side wall, side-button side: no metal or other conductive material",
+    "value": "25.10 × 5.26, centred at y 103.09 (y 90.54–115.64) and at mid-depth",
+    "tolerance": "half-length ±0.10, width ±0.08, centre ±0.30",
+    "sheet": "2, side view"
+   }
+  ],
+  "Keep-outs on the front": [
+   {
+    "what": "Front camera and sensors",
+    "value": "25.36 × 5.70, end radius 2.85, centre 5.32 from the top",
+    "tolerance": "length ±0.10, radius ±0.08, centre ±0.08",
+    "sheet": "2, detail E"
+   },
+   {
+    "what": "Ambient light sensor",
+    "value": "12.49 × 6.68, right edge at x 52.43, top at y 6.94 (x 39.94–52.43, y 6.94–13.62)",
+    "tolerance": "width ±0.10, height and top ±0.08, right edge ±0.20",
+    "sheet": "2, detail E"
+   },
+   {
+    "what": "Earpiece / receiver and front microphone, straight out",
+    "value": "11.70 × 1.38, from y 1.05",
+    "tolerance": "width ±0.10, height and top ±0.05",
+    "sheet": "2, detail E"
+   }
+  ],
+  "Keep-out cones": [
+   {
+    "what": "Front camera and sensors",
+    "value": "90.00°, 3.47 deep",
+    "tolerance": "±0.50° / ±0.08",
+    "sheet": "2"
+   },
+   {
+    "what": "Ambient light sensor",
+    "value": "120.00°, 0.88 deep",
+    "tolerance": "±0.50° / ±0.05",
+    "sheet": "2"
+   },
+   {
+    "what": "Rear camera 1, ultra-wide",
+    "value": "129.61°, starts 8.51 from the front glass",
+    "tolerance": "±0.50° / ±0.08",
+    "sheet": "2"
+   },
+   {
+    "what": "Rear camera 2, main",
+    "value": "80.25°, starts 8.76 from the front glass",
+    "tolerance": "±0.50° / ±0.08",
+    "sheet": "2"
+   },
+   {
+    "what": "Flash, inner",
+    "value": "112.01°, starts 9.05 from the front glass",
+    "tolerance": "±0.50° / ±0.08",
+    "sheet": "2"
+   },
+   {
+    "what": "Flash, outer",
+    "value": "157.00°, takes over from the inner cone at 11.11 from the front glass",
+    "tolerance": "±0.50° / ±0.10",
+    "sheet": "2"
+   },
+   {
+    "what": "Patch 1",
+    "value": "80.00°",
+    "tolerance": "±0.50°",
+    "sheet": "3"
+   },
+   {
+    "what": "Patch 2",
+    "value": "80.00°",
+    "tolerance": "±0.50°",
+    "sheet": "3"
+   },
+   {
+    "what": "Patch 3",
+    "value": "120.00°",
+    "tolerance": "±0.50°",
+    "sheet": "3"
+   }
+  ],
+  "Taptic Engine": [
+   {
+    "what": "Size",
+    "value": "15.0 × 16.0",
+    "tolerance": "±2",
+    "sheet": "repair photo (read off)"
+   },
+   {
+    "what": "Centre",
+    "value": "65.0, 130.5",
+    "tolerance": "±2",
+    "sheet": "repair photo (read off)"
+   },
+   {
+    "what": "Centre above the bottom edge",
+    "value": "30.3",
+    "tolerance": "±2",
+    "sheet": "repair photo (read off)"
+   }
+  ]
+ },
+ "notes": {
+  "Body": [
+   "The 1.15 is for the front only. The glass itself starts 1.05 in, worked out as (78.07 − 75.97) / 2. The last 0.10 must be the rounded edge of the glass."
+  ],
+  "Buttons and SIM tray": [
+   "Apple prints half of each length, measured from the middle, so each half has its own tolerance. The full lengths here are twice that."
+  ],
+  "Keep-out zones on the rear": [
+   "Conductive material includes carbon fibre, graphite and conductive (ESD) foam. Magnetisable material includes plain steel screws, magnetised or not.",
+   "Apple gives no depth for the compass zone. Treat it as the full depth, to be safe.",
+   "Over the three patches and the side wall, even non-conductive material must have the same thickness everywhere.",
+   "Apple does not say what sits behind the side-wall window. Our reading: a mmWave antenna."
+  ],
+  "Keep-out cones": [
+   "The rear cones start inside the camera block, not at its outer glass: 8.51, 8.76, 9.05 are only 0.71, 0.96, 1.25 above the 7.80 rear glass. The plateau is at 9.65 and the camera glass at 11.22.",
+   "The flash cone widens at 11.11, which is 1.46 above the plateau.",
+   "The patch cones start at the rear glass."
+  ]
+ },
+ "corner": [
+  [
+   0.0,
+   15.96
+  ],
+  [
+   0.17,
+   11.32
+  ],
+  [
+   1.35,
+   6.85
+  ],
+  [
+   4.1,
+   3.14
+  ],
+  [
+   8.1,
+   0.85
+  ],
+  [
+   12.67,
+   0.07
+  ],
+  [
+   17.32,
+   0.0
+  ]
+ ],
+ "wall": [
+  [
+   2.71,
+   0.0
+  ],
+  [
+   3.14,
+   0.01
+  ],
+  [
+   3.55,
+   0.14
+  ],
+  [
+   3.79,
+   0.49
+  ],
+  [
+   3.82,
+   0.91
+  ]
+ ],
+ "general": [
+  [
+   "under 2",
+   "±0.05"
+  ],
+  [
+   "2 to 10",
+   "±0.08"
+  ],
+  [
+   "10 to 50",
+   "±0.10"
+  ],
+  [
+   "50 to 100",
+   "±0.20"
+  ],
+  [
+   "100 to 200",
+   "±0.30"
+  ],
+  [
+   "over 200",
+   "±0.40"
+  ],
+  [
+   "angles",
+   "±0.50°"
+  ]
+ ],
+ "rules": [
+  {
+   "rule": "No metal may touch the phone",
+   "applies": "everywhere",
+   "means": "Only foam and tape touch it."
+  },
+  {
+   "rule": "Leave ports open",
+   "applies": "Lightning, microphones, speaker, earpiece",
+   "means": "No bumper covers them."
+  },
+  {
+   "rule": "Leave cameras and flash open",
+   "applies": "front and rear",
+   "means": "The camera pocket stays open."
+  },
+  {
+   "rule": "Leave the front sensors open",
+   "applies": "notch",
+   "means": "The phone lies screen-up."
+  },
+  {
+   "rule": "Metal in a case must be almost non-magnetic: relative permeability 1.05 at most (ASTM A342/A342M-14)",
+   "applies": "everywhere",
+   "means": "Fasteners are nylon or brass."
+  },
+  {
+   "rule": "Do not touch the glass",
+   "applies": "cover glass",
+   "means": "Our pads and sensors do touch the rear glass. The rule is written for cases, and the note points at the front."
+  },
+  {
+   "rule": "No magnets on the rear except MagSafe's",
+   "applies": "rear",
+   "means": "The rig has none near the phone."
+  },
+  {
+   "rule": "A case back may be 2.1 mm thick at most, so that everything keeps working",
+   "applies": "rear, and the three patches again",
+   "means": "Apple gives no detail. Our reading: it protects wireless charging, NFC and radio through the back. The rig needs none of them while recording."
+  },
+  {
+   "rule": "Even thickness of non-conductive material",
+   "applies": "side-wall window and the three patches",
+   "means": "No pad, bumper or wall notch lies over them."
+  }
+ ]
+}

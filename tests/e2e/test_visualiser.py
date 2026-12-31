@@ -43,7 +43,7 @@ from amh5.config import (
     SensorModel,
 )
 from amh5.geometry import on_phone, to_scene
-from amh5.schematics import schematic_files
+from amh5.schematics import PHONE_DATA_PATH, schematic_files
 
 pytestmark = pytest.mark.e2e
 
@@ -158,6 +158,12 @@ def use_rig(page, rig: str) -> None:
     settle(page)
 
 
+def set_path(page, path: str, on: bool) -> None:
+    """Switch one path, as an old link does. The page has no switch for it: it offers whole builds."""
+    page.evaluate(f"window.__AMH5__.setPath('{path}', {str(on).lower()})")
+    settle(page)
+
+
 def show_path_c(page, on: bool) -> None:
     """Connect Path C, or Path B in its place."""
     page.evaluate(f"window.__AMH5__.setPath('C', {str(on).lower()})")
@@ -167,9 +173,9 @@ def show_path_c(page, on: bool) -> None:
 
 
 def use_audio(page, setup: str) -> None:
-    """Switch to another audio box."""
-    press(page, f"[data-audio={setup}]")
-    settle(page)
+    """Switch to the build with this audio box and the piezo on Path B."""
+    builds = {"two_input": "umc202hd", "small_box": "uca222-card", "one_box": "umc404hd"}
+    use_build(page, builds[setup])
 
 
 def use_build(page, name: str) -> None:
@@ -299,8 +305,11 @@ def test_cable_jackets_follow_their_wires_between_all_setups(page, rig) -> None:
     for a, b in itertools.pairwise(walk):
         changes.add((a, b))
         page.evaluate(
-            "([audio, c]) => { document.querySelector(`[data-audio=${audio}]`).click(); window.__AMH5__.setPath(c ? 'C' : 'B', true); }",
-            list(b),
+            "([build, c]) => { document.querySelector(`[data-build=${build}]`).click(); window.__AMH5__.setPath(c ? 'C' : 'B', true); }",
+            [
+                {"two_input": "umc202hd", "small_box": "uca222-card", "one_box": "umc404hd"}[b[0]],
+                b[1],
+            ],
         )
         page.wait_for_function(
             "window.__AMH5__.jackets().length === (window.__AMH5__.state.paths.C ? 1 : 2)"
@@ -598,7 +607,7 @@ def test_phone_is_held_on_every_side(page) -> None:
 
 
 def test_clearance_check_reports_a_sensor_that_is_too_low(page) -> None:
-    page.evaluate("window.__AMH5__.sensorsGroup.children[0].position.y -= 8")
+    page.evaluate("window.__AMH5__.onBoard.position.y -= 8")
     assert any("MEMS" in c for c in page.evaluate("window.__AMH5__.checkClearance()")["contacts"])
 
 
@@ -638,7 +647,7 @@ def test_view_options_visibly_change_the_scene(page) -> None:
 def test_visual_state_survives_any_toggle_order(page) -> None:
     rear = "() => window.__AMH5__.rearGlass.material.opacity"
     press(page, "[data-toggle=xrayMode]")
-    press(page, "[data-path=B]")
+    set_path(page, "B", False)
     assert page.evaluate(rear) == pytest.approx(0.3)
     page.evaluate("window.__AMH5__.select('esp32')")
     assert page.evaluate(rear) == pytest.approx(0.1)  # faded further than X-Ray fades it
@@ -662,8 +671,8 @@ SHOWN = """(ids) => ids.filter((id) => window.__AMH5__.interactables.some((o) =>
 
 def test_paths_are_separate_layers_and_b_and_c_replace_each_other(page) -> None:
     use_audio(page, "small_box")
-    press(page, "[data-path=S]")  # the buttons and the phone's sound have their own switches
-    press(page, "[data-path=P]")
+    set_path(page, "S", False)
+    set_path(page, "P", False)
     a, b = ["mems", "wire_sck"], ["soundcard", "trs_plug", "r1", "wires_b"]
     c, shared = ["pathc_circuit", "wires_c"], ["esp32", "usb_cable"]
     every = [*a, *b, *c, *shared, "piezo"]
@@ -673,14 +682,14 @@ def test_paths_are_separate_layers_and_b_and_c_replace_each_other(page) -> None:
         return set(page.evaluate(SHOWN, every))
 
     assert shown() == {*a, *b, *shared, "piezo"}
-    press(page, "[data-path=C]")
+    set_path(page, "C", True)
     assert shown() == {*a, *c, *shared, "piezo"}
-    assert page.locator("[data-path=B]").get_attribute("aria-pressed") == "false"
-    press(page, "[data-path=A]")
+    assert page.evaluate("window.__AMH5__.state.paths.B") is False
+    set_path(page, "A", False)
     assert shown() == {*c, *shared, "piezo"}  # Path C still needs the ESP32-S3
-    press(page, "[data-path=B]")
+    set_path(page, "B", True)
     assert shown() == {*b, "piezo"}
-    press(page, "[data-path=B]")
+    set_path(page, "B", False)
     assert shown() == set()
 
 
@@ -688,8 +697,8 @@ def test_shortcuts_work_after_using_the_slider(page) -> None:
     page.hover("#tool-explode")
     page.locator("#explode").fill("30")
     page.locator("#explode").focus()
-    page.keyboard.press("2")
-    assert page.locator("[data-view=phone]").get_attribute("aria-pressed") == "true"
+    page.keyboard.press("3")
+    assert page.locator("[data-view=sensors]").get_attribute("aria-pressed") == "true"
 
 
 def test_space_presses_a_focused_button_and_otherwise_fires_a_click(page) -> None:
@@ -1034,9 +1043,9 @@ LABELS = """() => [...document.querySelectorAll('.label:not([hidden])')].map((el
 
 @pytest.mark.still
 def test_labels_never_overlap_and_at_most_five_show(page) -> None:
-    assert page.evaluate(LABELS) == []  # nothing hovered or selected
-    page.keyboard.press("l")
-    assert page.evaluate("window.__AMH5__.state.labels") == "main"
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.labels") == "main"  # from the start
+    assert len(page.evaluate(LABELS)) >= 3
     for rig in ("cradle", "foam", "desk"):
         use_rig(page, rig)
         for view in "123456":
@@ -1063,14 +1072,14 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
     press(page, "[data-toggle=showKeepOuts]")
     use_rig(page, "desk")
     clashes = """() => {
-      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #pan-pad, #dock, #hint, #build-tag, #desk-warning, #keepout-legend, #rail')].filter((e) => e.getClientRects().length);
+      const shown = [...document.querySelectorAll('#top-bar, .menu, .fly, .panel, .side, #camera-tools, #tools-toggle, #tool-strip, #pan-box, #dock, #hint, #build-tag, #view-bar, #tool-hide, #desk-warning, #keepout-legend, #rail')].filter((e) => e.getClientRects().length);
       const rects = shown.map((e) => [e.id, e.getBoundingClientRect()]);
       const least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30;   // fingers need more room than a mouse
       const out = rects.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5).map(([id]) => id + ' off screen');
       rects.forEach(([a, r], i) => rects.slice(i + 1).forEach(([b, q]) => {
         const pair = [a, b].join();
         // A menu may cover the panel or the dock while it is open; nothing else may overlap.
-        if (/menu/.test(pair) && !/top-bar|camera-tools|pan-pad|tool-strip/.test(pair)) return;
+        if (/menu/.test(pair) && !/top-bar|camera-tools|pan-box|tool-strip/.test(pair)) return;
         if (r.left < q.right && q.left < r.right && r.top < q.bottom - 0.5 && q.top < r.bottom - 0.5) out.push(pair);
       }));
       document.querySelectorAll('button, summary, input[type=range]').forEach((b) => {
@@ -1138,7 +1147,6 @@ def test_panels_never_overlap_and_controls_are_big_enough(page, width) -> None:
 
 @pytest.mark.still
 def test_all_labels_name_every_visible_part_without_overlap(page) -> None:
-    page.keyboard.press("l")
     page.keyboard.press("l")
     page.keyboard.press("4")
     settle(page)
@@ -1293,15 +1301,22 @@ def test_only_build_two_is_marked_not_recommended(page) -> None:
 
 
 @pytest.mark.still
-def test_a_changed_build_is_custom_and_reset_returns_to_the_first(page) -> None:
-    for change in ("[data-hub=soldered]", "[data-path=S]", "[data-path=C]"):
+def test_only_a_mix_of_paths_is_custom_and_a_build_or_reset_ends_it(page) -> None:
+    press(page, "[data-hub=soldered]")  # the hub's board and the ESP32 board belong to every build
+    press(page, "[data-esp=devkitc]")
+    settle(page)
+    assert page.evaluate(STATE_OF_BUILD)["pressed"] == ["umc202hd"]
+    use_build(page, "uca222-card")
+    assert page.evaluate(STATE_OF_BUILD)["hubBuild"] == "soldered"  # and stay as they were chosen
+    for path, on in (("S", False), ("C", True)):
         press(page, "#reset")
         settle(page)
-        assert page.locator("#build-tag").inner_text() == "Build: UMC202HD"
-        press(page, change)
-        settle(page)
+        assert page.evaluate(STATE_OF_BUILD)["hubBuild"] == "breadboard"
+        set_path(page, path, on)
         found = page.evaluate(STATE_OF_BUILD)
-        assert found["pressed"] == [] and found["tag"] == "Build: Custom", change
+        assert found["pressed"] == [] and found["tag"] == "Build: Custom", path
+        use_build(page, "umc202hd")  # the same build again: whole
+        assert page.evaluate(STATE_OF_BUILD)["tag"] == "Build: UMC202HD"
     use_build(page, "umc404hd")
     press(page, "#reset")
     settle(page)
@@ -1319,10 +1334,10 @@ def test_every_build_and_a_custom_mix_survive_a_reload(page) -> None:
         reload(page)
         assert page.evaluate(STATE_OF_BUILD) == before, key
         assert ("build=" in page.url) == (key != BUILD_KEYS[0])
-    press(page, "[data-audio=two_input]")
+    use_build(page, "umc202hd")
     show_path_c(page, True)
     press(page, "[data-hub=soldered]")
-    press(page, "[data-path=P]")
+    set_path(page, "P", False)
     before = page.evaluate(STATE_OF_BUILD)
     assert before["tag"] == "Build: Custom"
     reload(page)
@@ -1676,7 +1691,7 @@ def test_audio_switch_swaps_the_boxes(page) -> None:
     for setup, parts in (("small_box", small), ("two_input", two), ("one_box", one)):
         use_audio(page, setup)
         assert page.evaluate(SHOWN, every) == parts, setup
-    assert page.evaluate("window.__AMH5__.state.view") == "audio"
+    assert page.evaluate("window.__AMH5__.state.view") == "overview"
     use_audio(page, "small_box")
     page.evaluate("window.__AMH5__.select('umc404hd')")  # choosing a part brings its setup back
     settle(page)
@@ -1786,9 +1801,9 @@ def test_dragging_stops_a_camera_move_and_clears_the_view(page) -> None:
 
 def test_address_restores_the_view(page) -> None:
     use_rig(page, "foam")
-    press(page, "[data-path=C]")
-    press(page, "[data-path=S]")
-    press(page, "[data-audio=one_box]")
+    use_audio(page, "one_box")
+    set_path(page, "C", True)
+    set_path(page, "S", False)
     press(page, "[data-labels=all]")
     press(page, "[data-toggle=showKeepOuts]")
     set_explode(page, 40)
@@ -2177,9 +2192,9 @@ def test_events_light_only_the_wires_that_carry_them(page) -> None:
         assert ("PHONE_MIX_TWO" in active) == (setup == "two_input")
         assert BOX_USB[setup] in active
         assert not active & {"BTN_MARK", "AUDIO_OUT", "LED"}
-    press(page, "[data-path=P]")
     for setup in BOX_USB:
         use_audio(page, setup)
+        set_path(page, "P", False)
         seen = page.evaluate(FIRE, "music")
         assert not [f for f in phone_sound(seen) if f["active"] and f["net"] != BOX_USB[setup]]
         # Input 1 of the UMC202HD still hears the sync lead, but no music.
@@ -2217,8 +2232,7 @@ def test_phone_audio_has_its_own_trace(page) -> None:
     assert result["haptic"] == pytest.approx(SIMULATION.click_hz, rel=0.1)
     assert result["phone"] > 3 * result["haptic"]
     assert 0.2 < result["level"] < 0.5 and result["quiet"] == [0, 0, 0]
-    press(page, "[data-path=P]")
-    settle(page)
+    set_path(page, "P", False)
     assert page.locator("#phone-note").inner_text() == "Not connected"
 
 
@@ -2342,7 +2356,7 @@ def test_closing_a_panel_returns_the_camera(page) -> None:
     settle(page)
     assert page.evaluate(POSE) == pytest.approx(sensors, abs=1e-3)
     assert page.locator("[data-view=sensors]").get_attribute("aria-pressed") == "true"
-    assert page.evaluate("window.__AMH5__.state.spotlight") == ["mems", "piezo"]
+    assert page.evaluate("window.__AMH5__.state.phoneOnly") is True
 
 
 def test_tapping_the_desk_opens_nothing(page) -> None:
@@ -2369,7 +2383,19 @@ def test_tapping_the_desk_opens_nothing(page) -> None:
 
 def test_a_menu_stays_open_while_its_switches_are_used(page) -> None:
     page.click("[aria-controls=menu-wiring]")
-    page.click("#menu-wiring [data-path=S]")
+    page.click("#menu-wiring [data-hub=soldered]")
+    assert page.locator("#menu-wiring .switch, [data-path], [data-audio]").count() == 0
+    # Each build names its paths, in the colours of the signals that run along them.
+    paths = page.locator("#menu-wiring .paths")
+    assert paths.all_inner_texts() == [
+        f"Path A motion + Path {b.piezo_path} piezo" for b in BUILDS.values()
+    ]
+    colours = page.evaluate(
+        """async () => { const { signalColours } = await import('./js/flow.js'), { THREE } = window.__AMH5__;
+          return [...document.querySelectorAll('.paths b')].map((b) => [getComputedStyle(b).color, new THREE.Color(signalColours[b.textContent.at(-1)]).getStyle()]); }"""
+    )
+    assert len(colours) == 8
+    assert all(a.replace(" ", "") == b.replace(" ", "") for a, b in colours)
     assert page.locator("#menu-wiring").is_visible()
     page.keyboard.press("Escape")
     assert page.locator("#menu-wiring").is_hidden()
@@ -2379,7 +2405,7 @@ def test_piezo_card_names_the_path_in_use(page) -> None:
     facts = page.locator("#card-facts")
     page.evaluate("window.__AMH5__.select('piezo')")
     assert "Path B" in facts.inner_text()
-    press(page, "[data-path=C]")  # while the card is open
+    show_path_c(page, True)  # while the card is open
     assert "Path C" in facts.inner_text() and "Path B" not in facts.inner_text()
     page.click("#open-details")
     assert "GPIO 4" in page.locator("#details-role").text_content()
@@ -2622,7 +2648,7 @@ def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
         "cut": "mems",
     }
     names = page.evaluate("async () => (await import('./js/views.js')).VIEW_NAMES")
-    assert len(names) == 19  # fifteen in the list, and four with a number key or an old link only
+    assert len(names) == 19  # twelve in the list, and seven with a number key or an old link only
     for name in names:
         page.evaluate("async (name) => (await import('./js/ui.js')).showView(name)", name)
         settle(page)
@@ -2643,7 +2669,7 @@ def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
 def test_wiring_view_keeps_wires_solid_and_fades_parts(page) -> None:
     press(page, "[data-view=wiring]")
     settle(page)
-    assert page.evaluate(OPACITY, "esp32") < 0.2
+    assert page.evaluate(OPACITY, "esp32") == pytest.approx(0.3)  # pale, but still to be told
     solid = page.evaluate(
         "window.__AMH5__.wires.filter((w) => w.mesh.visible).every((w) => w.mesh.material.opacity > 0.5)"
     )
@@ -2673,6 +2699,18 @@ def test_zoom_and_fit(page) -> None:
 
 # --- The Phone panel ---
 
+STOPS = """async () => { const { STOPS } = await import('./js/phone-tour.js'); return Object.keys(STOPS); }"""
+IN_SIGHT = """() => { const A = window.__AMH5__, shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  return [...new Set(A.interactables.filter((o) => shown(o) && [o.material].flat()[0].visible).map((o) => o.userData.compId))]; }"""
+SENSORS = {"mems", "piezo", "mount_tape"}
+
+
+def phone_mode(page) -> list[str]:
+    """Which of In rig, Alone and Lifted is lit."""
+    return page.evaluate(
+        "[...document.querySelectorAll('[data-phone-mode][aria-pressed=true]')].map((b) => b.dataset.phoneMode)"
+    )
+
 
 @pytest.mark.still
 def test_phone_panel_holds_everything_about_the_phone(page) -> None:
@@ -2680,14 +2718,13 @@ def test_phone_panel_holds_everything_about_the_phone(page) -> None:
     page.click("#tool-phone")
     names = page.locator("#panel-phone .switch").all_inner_texts()
     assert [n.split("\n")[0] for n in names] == [
+        "Sensors",
+        "Sensor arrows",
         "X-Ray",
         "Taptic Engine",
         "MagSafe ring",
         "Keep-outs",
-        "Sensor arrows",
         "Dimensions",
-        "Phone only",
-        "Lift out",
     ]
     assert page.locator("#tool-strip [data-toggle]").count() == 0
     # You can go on working in the scene, and see each switch at once.
@@ -2697,88 +2734,167 @@ def test_phone_panel_holds_everything_about_the_phone(page) -> None:
     page.mouse.up()
     settle(page)
     assert page.locator("#panel-phone").is_visible()
-    for option in (
-        "showTaptic",
-        "showMagsafe",
-        "showKeepOuts",
-        "showSizes",
-        "phoneOnly",
-        "phoneOut",
-    ):
-        shown = "() => { const A = window.__AMH5__; return [A.lraMesh, A.magsafe, A.keepOutGroup, A.sizeLines].map((o) => o.visible).concat(A.phoneAssembly.position.y); }"
+    shown = "() => { const A = window.__AMH5__; return [A.lraMesh, A.magsafe, A.keepOutGroup, A.sizeLines].map((o) => o.visible); }"
+    for option in ("showTaptic", "showMagsafe", "showKeepOuts", "showSizes"):
         before = page.evaluate(shown)
         page.click(f"[data-toggle={option}]")
         settle(page)
         assert page.locator("#tool-phone").get_attribute("aria-pressed") == "true"
-        if option != "phoneOnly":
-            assert page.evaluate(shown) != before, option
+        assert page.evaluate(shown) != before, option
         page.click(f"[data-toggle={option}]")
         settle(page)
-        assert page.evaluate(shown) == pytest.approx(before), option
+        assert page.evaluate(shown) == before, option
     page.click("#panel-phone [data-close-panel]")
     assert page.locator("#panel-phone").is_hidden()
     assert page.locator("#tool-phone").get_attribute("aria-pressed") == "false"
 
 
 @pytest.mark.still
-def test_phone_only_hides_the_rest_until_another_part_is_wanted(page) -> None:
-    seen = """() => { const A = window.__AMH5__, shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
-      return [...new Set(A.interactables.filter((o) => shown(o) && [o.material].flat()[0].visible).map((o) => o.userData.compId))]; }"""
-    press(page, "[data-toggle=phoneOnly]")
-    settle(page)
-    left = set(page.evaluate(seen))
-    assert {"phone", "mems", "piezo", "phone_cameras"} <= left
-    assert not {"desk", "cradle_shell", "esp32", "laptop", "lightning_adapter"} & left
-    page.evaluate("window.__AMH5__.select('mems')")
-    assert page.evaluate("window.__AMH5__.state.phoneOnly") is True
-    page.evaluate("window.__AMH5__.select('esp32')")
-    assert "esp32" in page.evaluate(seen)
-    page.keyboard.press("Escape")
-    press(page, "[data-toggle=phoneOnly]")
-    page.keyboard.press("v")  # a view of the rig needs the rig
-    assert page.evaluate("window.__AMH5__.state.phoneOnly") is False
-
-
-@pytest.mark.still
 @pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
-def test_phone_faces_are_shown_straight_and_upright(page, rig) -> None:
+def test_the_phone_alone_is_bare_at_every_stop(page, rig) -> None:
     use_rig(page, rig)
+    before = page.evaluate(POSE)
     page.click("#tool-phone")
-    look = """(own) => { const A = window.__AMH5__, V = A.THREE.Vector3, q = A.phone.getWorldQuaternion(new A.THREE.Quaternion());
-      A.camera.updateMatrixWorld();
-      const from = A.camera.position.clone().sub(A.controls.target).normalize(), up = new V().setFromMatrixColumn(A.camera.matrixWorld, 1);
-      return [from.dot(new V(...own).applyQuaternion(q)), up.dot(new V(0, 0, -1).applyQuaternion(q))]; }"""
-    for face, own in (("screen", [0, 1, 0]), ("rear", [0, -1, 0])):
-        page.click(f"[data-phone-face={face}]")
-        settle(page)
-        straight, upright = page.evaluate(look, own)
-        assert straight == pytest.approx(1, abs=1e-3), face
-        assert upright == pytest.approx(1, abs=1e-2), face
-    page.click("[data-phone-face=ports]")
     settle(page)
-    assert page.evaluate(look, [0, 0, 1])[0] > 0.9
+    assert phone_mode(page) == ["rig"]
+    stops = page.evaluate(STOPS)
+    assert len(stops) == 13
+    look = """() => { const A = window.__AMH5__, V = A.THREE.Vector3, q = A.phone.getWorldQuaternion(new A.THREE.Quaternion());
+      A.camera.updateMatrixWorld();
+      return { up: new V().setFromMatrixColumn(A.camera.matrixWorld, 1).dot(new V(0, 0, -1).applyQuaternion(q)), stop: A.state.stop,
+        name: document.getElementById('view-name').textContent, count: document.getElementById('view-count').textContent }; }"""
+    for i, name in enumerate(stops, start=1):
+        page.click("#stop-next")  # the first press shows the place that the panel names
+        settle(page)
+        seen = page.evaluate(look)
+        assert (seen["stop"], seen["count"]) == (name, f"{i}/13")
+        assert seen["name"] == page.locator("#stop-name").inner_text()
+        assert phone_mode(page) == ["alone"]
+        left = set(page.evaluate(IN_SIGHT))
+        assert "phone" in left and not left & SENSORS, name
+        assert not left & {"desk", "cradle_shell", "foam", "esp32", "laptop", "lightning_adapter"}
+        if name not in ("volume", "power", "ports"):  # an edge lies on its side
+            assert seen["up"] > 0.3, name  # the top edge is up
+    # The switch puts them back on, at any stop.
+    page.click("[data-toggle=showSensors]")
+    settle(page)
+    assert set(page.evaluate(IN_SIGHT)) >= SENSORS
+    page.click("[data-toggle=showSensors]")
+    # Closing the panel brings back the rig, and the camera to where it was.
+    page.click("#tool-phone")
+    settle(page)
+    assert {"phone", "mems", "esp32"} <= set(page.evaluate(IN_SIGHT))
+    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
 
 
 @pytest.mark.still
-def test_phone_lifts_out_with_its_sensors_and_comes_back(page) -> None:
-    height = "window.__AMH5__.phoneAssembly.position.y"
-    before = page.evaluate(height)
-    press(page, "[data-toggle=phoneOut]")
+def test_the_tour_shows_every_row_of_the_reference_tables(page) -> None:
+    tables = json.loads(PHONE_DATA_PATH.read_text(encoding="utf-8"))
+    page.click("#tool-phone")
+    seen = ""
+    for _ in range(13):
+        page.click("#stop-next")
+        seen += page.locator("#stop-rows").inner_text() + "\n"
+        assert page.locator("#stop-line").inner_text()
+        page.click("#stop-drawing")
+        assert page.evaluate("document.getElementById('diagram-image').src").endswith(".svg")
+        page.keyboard.press("Escape")
+    for section, rows in tables["sections"].items():
+        for row in rows:
+            assert row["what"] in seen and row["value"] in seen, (section, row["what"])
+            assert row["tolerance"].replace("—", "") in seen, (section, row["what"])
+    for rule in tables["rules"]:
+        assert rule["rule"] in seen and rule["means"] in seen, rule["rule"]
+    for size, tolerance in tables["general"]:
+        assert f"General tolerance, {size}\n{tolerance}" in seen
+    for a, b in tables["corner"]:
+        assert f"from the side {a:.2f}, from the end {b:.2f}" in seen
+    for a, b in tables["wall"]:
+        assert f"from mid-depth {a:.2f}, in {b:.2f}" in seen
+
+
+@pytest.mark.still
+def test_the_drawn_sizes_belong_to_their_stop_and_stay_in_sight(page) -> None:
+    for name in page.evaluate(STOPS):
+        page.evaluate("async (name) => (await import('./js/ui.js')).showStop(name)", name)
+        settle(page)
+        seen = page.evaluate(
+            """() => { const A = window.__AMH5__, f = A.freeArea(), v = new A.THREE.Vector3();
+              A.camera.updateMatrixWorld();
+              const groups = A.phone.children.find((o) => o.userData.compId === 'phone_sizes').children.filter((o) => o.visible);
+              const at = groups.flatMap((g) => g.children).filter((o) => o.isSprite).map((o) => { o.getWorldPosition(v).project(A.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; });
+              return { groups: groups.length, at, out: at.filter(([x, y]) => x < f.x || x > f.x + f.w || y < f.y || y > f.y + f.h).length }; }"""
+        )
+        assert seen["groups"] == 1 and seen["out"] == 0, name
+        assert len(seen["at"]) >= 3 or name in ("whole", "corner"), name
+
+
+@pytest.mark.still
+def test_a_stop_survives_a_reload_and_any_part_can_still_be_chosen(page) -> None:
+    page.evaluate("import('./js/ui.js').then((ui) => ui.showStop('cameras'))")
     settle(page)
-    assert page.evaluate(height) - before == pytest.approx(60, abs=0.01)
-    assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
-    bottom = page.evaluate(
-        "() => { const A = window.__AMH5__; return new A.THREE.Box3().setFromObject(A.memsGroup).min.y / A.MM; }"
-    )
-    assert bottom > CRADLE.height_mm + 10  # clear of the walls
+    pose = page.evaluate(POSE)
     reload(page)
-    assert page.evaluate(height) - before == pytest.approx(60, abs=0.01)
+    assert "stop=cameras" in page.url and "phone=1" not in page.url
+    assert page.evaluate("window.__AMH5__.state.stop") == "cameras"
+    assert page.evaluate(POSE) == pytest.approx(pose, abs=1e-2)
+    pose = page.evaluate(POSE)
+    page.evaluate("window.__AMH5__.select('esp32')")
+    assert "esp32" in page.evaluate(IN_SIGHT)
+    page.keyboard.press("Escape")
+    settle(page)
+    assert not set(page.evaluate(IN_SIGHT)) & {"esp32", "mems"}
+    assert page.evaluate(POSE) == pytest.approx(pose, abs=1e-3)
+    page.evaluate("window.__AMH5__.select('mems')")  # chosen by name, a sensor does show
+    assert "mems" in page.evaluate(IN_SIGHT)
+    page.keyboard.press("Escape")
+    page.keyboard.press("v")  # a view of the rig needs the rig
+    assert page.evaluate("[window.__AMH5__.state.phoneOnly, window.__AMH5__.state.stop]") == [
+        False,
+        None,
+    ]
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+def test_phone_lifts_out_bare_and_comes_back(page, rig) -> None:
+    use_rig(page, rig)
+    where = """() => { const A = window.__AMH5__, y = (o) => new A.THREE.Box3().setFromObject(o).min.y / A.MM;
+      return { phone: A.phoneAssembly.position.y, mems: y(A.memsGroup), piezo: y(A.piezoGroup), seen: A.memsGroup.visible,
+        wires: A.wires.filter((w) => w.mesh.visible && /^(mems|piezo)/.test(w.from + w.to)).length }; }"""
+    before = page.evaluate(where)
+    page.click("#tool-phone")
+    page.click("[data-phone-mode=lifted]")
+    settle(page)
+    lift = 60 if rig == "cradle" else 25
+    after = page.evaluate(where)
+    assert phone_mode(page) == ["lifted"]
+    assert after["phone"] - before["phone"] == pytest.approx(lift, abs=0.01)
+    if rig == "cradle":  # the sensors and their wires stay where they were
+        assert after == before | {
+            "phone": after["phone"],
+            "mems": after["mems"],
+            "piezo": after["piezo"],
+        }
+        assert [after["mems"], after["piezo"]] == pytest.approx(
+            [before["mems"], before["piezo"]], abs=0.01
+        )
+        assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
+    else:  # there they lie on top of it, so they are away
+        assert not after["seen"] and after["wires"] == 0
+    page.click("[data-toggle=showSensors]")  # with the switch they go along
+    settle(page)
+    along = page.evaluate(where)
+    assert along["seen"] and along["mems"] - before["mems"] == pytest.approx(lift, abs=0.01)
+    reload(page)
+    assert "out=1" in page.url and "sensors=1" in page.url
+    assert page.evaluate(where)["phone"] == pytest.approx(after["phone"], abs=0.01)
     press(page, "#open-guide")  # the guide starts with the rig as it is
     settle(page)
-    assert page.evaluate(height) == pytest.approx(before, abs=0.01)
-    press(page, "[data-toggle=showArrows]")
-    reload(page)
-    assert page.evaluate("window.__AMH5__.state.showArrows") is False
+    if rig == "cradle":
+        assert page.evaluate("window.__AMH5__.phoneAssembly.position.y") == pytest.approx(
+            before["phone"], abs=0.01
+        )
 
 
 # --- The Prints panel ---
@@ -2787,7 +2903,8 @@ VIEWER = """() => {
   const A = window.__AMH5__, V = A.THREE.Vector3, t = A.turning(), box = new A.THREE.Box3().setFromObject(t.group), f = A.freeArea();
   A.camera.updateMatrixWorld();
   const mid = box.getCenter(new V()).project(A.camera), size = box.getSize(new V()).divideScalar(A.MM).toArray();
-  return { key: A.state.viewing, onBed: A.state.onBed, world: A.world.visible, copies: t.copies, size, low: box.min.y / A.MM,
+  return { key: A.state.viewing, onBed: A.state.onBed, world: A.world.visible, copies: t.copies, size, low: box.min.y / A.MM, focus: A.state.printFocus,
+    modes: [...document.querySelectorAll('[data-print-mode][aria-pressed=true]')].map((b) => b.dataset.printMode),
     off: [(mid.x * 0.5 + 0.5) * innerWidth - (f.x + f.w / 2), (-mid.y * 0.5 + 0.5) * innerHeight - (f.y + f.h / 2)],
     q: t.quaternion.toArray(), name: document.getElementById('print-name').textContent, count: document.getElementById('print-count').textContent, facts: document.getElementById('print-facts').textContent };
 }"""
@@ -2795,20 +2912,24 @@ VIEWER = """() => {
 
 @pytest.mark.still
 @pytest.mark.parametrize("build", ["umc202hd", "uca222-esp32"])
-def test_viewer_shows_every_print_of_a_build_alone_in_the_middle(page, build) -> None:
+def test_viewer_shows_every_print_alone_in_the_middle(page, build) -> None:
     use_build(page, build)
-    page.click("#tool-prints")  # the rig is fitted beside the panel
-    settle(page)
     before = page.evaluate(POSE)
+    page.click("#tool-prints")
+    page.click("[data-print-mode=alone]")
+    settle(page)
+    # Those of this build first, then the others.
     wanted = list(BUILDS[build].prints)
+    wanted += [key for key in PRINTS if key not in wanted]
+    places = set()
     for i, key in enumerate(wanted, start=1):
-        page.click("#print-next")
-        settle(page)
         seen = page.evaluate(VIEWER)
-        assert (seen["key"], seen["count"]) == (key, f"{i}/{len(wanted)}")
-        assert seen["name"] == PRINTS[key].name
+        assert (seen["key"], seen["count"]) == (key, f"{i}/12")
+        assert seen["name"] == PRINTS[key].name and seen["modes"] == ["alone"]
         assert seen["world"] is False and seen["copies"] > 0  # nothing else is drawn
         assert max(map(abs, seen["off"])) < 45, key  # in the middle of the free part of the screen
+        other = key not in BUILDS[build].prints
+        assert ("Not in this build" in page.locator("#print-line").inner_text()) == other, key
         long, wide = CRADLE.modules_mm[key]
         rail = CRADLE.wire_rail_mm[1] if key == "phone_cradle" else 0
         assert seen["size"][0] == pytest.approx(wide + rail, abs=0.6), key
@@ -2817,54 +2938,105 @@ def test_viewer_shows_every_print_of_a_build_alone_in_the_middle(page, build) ->
             f"{int(wide + 0.5)} × {int(long + 0.5)} ×" in seen["facts"]
             and PRINTS[key].on_bed in seen["facts"]
         )
-    # The buttons stay where they are, however long the text above them is.
-    places = set()
-    for _ in wanted:
+        places.add(page.locator("[data-toggle=printColours]").bounding_box()["y"])
         page.click("#print-next")
-        places.add(page.locator("#print-alone").bounding_box()["y"])
-    assert len(places) == 1
-    page.click("#print-next")  # round to the first
-    assert page.evaluate(VIEWER)["key"] == wanted[0]
+        settle(page)
+    assert len(places) == 1  # the buttons stay where they are, however long the text above is
+    assert page.evaluate(VIEWER)["key"] == wanted[0]  # round to the first
     page.keyboard.press("ArrowLeft")
     assert page.evaluate(VIEWER)["key"] == wanted[-1]
-    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")  # one press: the whole rig again, and the camera where it was
     settle(page)
     after = page.evaluate(VIEWER)
     assert after["key"] is None and after["world"] is True and after["copies"] == 0
-    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
-    assert page.locator("#panel-prints").is_visible()  # a second Escape closes the panel
-    page.keyboard.press("Escape")
     assert page.locator("#panel-prints").is_hidden()
+    assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
+
+
+@pytest.mark.still
+def test_in_the_rig_the_print_stands_out_and_the_arrows_keep_the_mode(page) -> None:
+    page.click("#tool-prints")
+    solid = """() => { const A = window.__AMH5__, out = new Set();
+      A.printOf.forEach((id, group) => group.traverse((o) => { if (o.userData.solid && o.material.opacity > 0.9 && group.visible) out.add(o.userData.compId); })); return [...out]; }"""
+    names = list(BUILDS["umc202hd"].prints)
+    for key in names:
+        settle(page)
+        seen = page.evaluate(VIEWER)
+        part = PRINTS[key].part
+        assert (seen["modes"], seen["focus"], seen["world"]) == (["rig"], part, True), key
+        if key != "hatch_button":  # the buttons are no solid block of their own
+            assert part in page.evaluate(solid), key
+        assert not {"hub_tray", "mixer_tray", "button_pod"} - {part} & set(page.evaluate(solid))
+        assert page.evaluate(SPREAD, [part])["inside"], key
+        page.click("#print-next")
+    assert page.evaluate(VIEWER)["focus"] == PRINTS[names[0]].part
+    page.click("[data-print-mode=bed]")
+    page.click("#print-next")
+    page.click("#rail [data-print=hub_tray]")  # nor does the list change it
+    assert page.evaluate(VIEWER)["modes"] == ["bed"]
+    page.click("[data-print-mode=rig]")
+    assert page.evaluate(VIEWER)["focus"] == "hub_tray"
+    page.click("#rail [data-print=card_tray]")  # it is not in this rig, so it is shown alone
+    assert page.evaluate(VIEWER)["modes"] == ["alone"]
+    in_rig = page.locator("[data-print-mode=rig]")
+    assert in_rig.get_attribute("aria-disabled") == "true"
+    assert in_rig.get_attribute("data-tip") == "Not in this build"
 
 
 @pytest.mark.still
 def test_viewer_turns_a_print_and_lays_it_on_the_printer(page) -> None:
     page.click("#tool-prints")
-    page.click("[data-print-set=all]")
-    assert page.locator("[data-print-set=all]").inner_text() == "All 12"
-    page.click("#print-alone")
+    page.click("[data-print-mode=alone]")
     settle(page)
     start = page.evaluate(VIEWER)["q"]
     drag_by(page, middle_of_view(page), (70, 30))
     assert page.evaluate(VIEWER)["q"] != pytest.approx(start, abs=0.05)
-    page.click("#print-bed")
-    for key, spec in PRINTS.items():
+    page.click("[data-print-mode=bed]")
+    order = [*BUILDS["umc202hd"].prints]
+    for key in [*order, *(k for k in PRINTS if k not in order)]:
         settle(page)
         seen = page.evaluate(VIEWER)
         assert seen["key"] == key and seen["onBed"]
         assert seen["low"] == pytest.approx(0, abs=0.1), key  # it lies on the bed
         assert max(seen["size"][0], seen["size"][2]) <= PRINT_BED_MM
         upside_down = abs(seen["q"][0]) > 0.99
-        assert upside_down == spec.flipped, key
+        assert upside_down == PRINTS[key].flipped, key
         # There it lies still: a drag takes the camera round the bed.
         drag_by(page, middle_of_view(page), (20, 5))
         assert page.evaluate(VIEWER)["q"] == pytest.approx(seen["q"], abs=1e-9)
         page.click("#print-next")
-    page.click("#print-bed")  # back to the piece alone, and then to the rig
+    page.click("[data-print-mode=alone]")
     assert page.evaluate(VIEWER)["key"] and not page.evaluate(VIEWER)["onBed"]
-    page.click("#print-alone")
+    page.click("[data-print-mode=rig]")
     settle(page)
     assert page.evaluate(VIEWER)["world"] is True
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("mode", ["rig", "alone", "bed"])
+def test_every_way_out_of_the_prints_brings_back_the_rig_and_the_camera(page, mode) -> None:
+    ways = {
+        "cross": lambda: page.click("#panel-prints [data-close-panel]"),
+        "its button": lambda: page.click("#tool-prints"),
+        "Escape": lambda: page.keyboard.press("Escape"),
+        "Show rig": lambda: page.click("#show-rig"),
+    }
+    drag(page)  # a place of one's own
+    before = page.evaluate(POSE)
+    for name, leave in ways.items():
+        page.click("#tool-prints")
+        page.click(f"[data-print-mode={mode}]")
+        page.click("#print-next")
+        settle(page)
+        assert page.evaluate(VIEWER)["modes"] == [mode]
+        leave()
+        settle(page)
+        seen = page.evaluate(VIEWER)
+        assert seen["key"] is None and seen["focus"] is None and seen["world"] is True, name
+        assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3), name
+        assert page.locator("#panel-prints").is_hidden() and page.locator("#show-rig").is_hidden()
+        faded = "window.__AMH5__.interactables.filter((o) => [o.material].flat()[0].opacity < [o.material].flat()[0].userData.baseOpacity).length"
+        assert page.evaluate(faded) == 0, name
 
 
 @pytest.mark.still
@@ -2880,9 +3052,8 @@ def test_viewer_ends_when_something_else_is_wanted(page) -> None:
     }
     for name, leave in ways.items():
         press(page, "#reset")
-        if page.locator("#panel-prints").is_hidden():
-            page.click("#tool-prints")
-        page.click("#print-next")
+        page.click("#tool-prints")
+        page.click("[data-print-mode=alone]")
         assert page.evaluate(VIEWER)["world"] is False
         leave()
         settle(page)
@@ -2902,22 +3073,21 @@ def test_print_colours_and_links(page) -> None:
     assert all(len(seen) == 1 for seen in after.values())
     assert len({seen[0] for seen in after.values()}) == len(after)  # no two prints alike
     page.click("#print-next")
-    page.click("#print-next")
-    page.click("#print-bed")
+    page.click("[data-print-mode=bed]")
     settle(page)
     reload(page)
     assert "print=cradle_arm" in page.url and "bed=1" in page.url
     seen = page.evaluate(VIEWER)
     assert (seen["key"], seen["onBed"], seen["world"]) == ("cradle_arm", True, False)
-    page.keyboard.press("Escape")
     page.click("[data-toggle=printColours]")
+    page.keyboard.press("Escape")
     assert page.evaluate(colours) == before
 
 
 @pytest.mark.still
 def test_labels_have_a_button_of_their_own(page) -> None:
     labels = "window.__AMH5__.state.labels"
-    for wanted in ("main", "all", "off"):
+    for wanted in ("all", "off", "main"):
         page.keyboard.press("l")
         assert page.evaluate(labels) == wanted
     page.hover("#tool-labels")
@@ -2930,31 +3100,10 @@ def test_labels_have_a_button_of_their_own(page) -> None:
 
 
 @pytest.mark.still
-def test_left_side_explains_the_colours_and_switches_the_wiring(page) -> None:
-    names = page.locator("#rail-signals button").all_inner_texts()
-    assert names == ["Motion", "Piezo", "Path C", "Buttons", "Phone audio"]
-    # The colours are those of the dots that run along the wires.
-    colours = page.evaluate(
-        """async () => { const { signalColours } = await import('./js/flow.js'), { THREE } = window.__AMH5__;
-          return [...document.querySelectorAll('#rail-signals [data-signal]')].map((b) => [getComputedStyle(b.querySelector('i')).borderTopColor, new THREE.Color(signalColours[b.dataset.signal]).getStyle()]); }"""
-    )
-    assert all(a.replace(" ", "") == b.replace(" ", "") for a, b in colours)
-    drawn = "[...new Set(window.__AMH5__.wires.filter((w) => w.mesh.visible && w.net.path === 'audio').map((w) => w.net.name))].sort()"
-    assert {"AUDIO_OUT", "PHONE_L", "PHONE_R", "PHONE_GND"} <= set(page.evaluate(drawn))
-    page.click("#rail [data-signal=P]")
-    settle(page)
-    # The sync pulse still needs the mixer and its lead to the box.
-    assert page.evaluate(drawn) == ["MIX_GND_TWO", "PHONE_MIX_TWO", "USB_UMC202"]
-    assert page.locator("#menu-wiring [data-path=P]").get_attribute("aria-pressed") == "false"
-    page.click("#rail [data-signal=C]")
-    assert page.locator("#rail [data-signal=B]").get_attribute("aria-pressed") == "false"
-
-
-@pytest.mark.still
 def test_build_steps_on_the_left_jump_and_remember_ticks(page) -> None:
     press(page, "#open-guide")
     steps = page.locator("#rail-steps button")
-    assert steps.count() == 14 and page.locator("#rail-signals").is_hidden()
+    assert steps.count() == 14
     steps.nth(8).click()
     assert page.locator("#guide-count").inner_text() == "9/14"
     title = page.locator("#guide-title").inner_text()
@@ -2970,7 +3119,7 @@ def test_build_steps_on_the_left_jump_and_remember_ticks(page) -> None:
     done = "[...document.querySelectorAll('#rail-steps button')].map((b) => b.classList.contains('done'))"
     assert page.evaluate(done) == [i == 8 for i in range(14)]
     page.keyboard.press("Escape")
-    assert page.locator("#rail-signals").is_visible()
+    assert page.locator("#rail").is_hidden()  # nothing to list
 
 
 @pytest.mark.still
@@ -2982,15 +3131,15 @@ def test_print_checklist_follows_the_build_and_shows_a_print(page) -> None:
         keys = page.evaluate(
             "[...document.querySelectorAll('#rail-prints [data-print]')].map((b) => b.dataset.print)"
         )
-        assert tuple(keys) == build.prints, key
+        assert tuple(keys[: len(build.prints)]) == build.prints, key  # the others follow
     use_build(page, BUILD_KEYS[0])
-    assert page.locator("#rail-prints .caption").inner_text() == "Printed 0/10"
+    assert page.locator("#rail-prints .caption").first.inner_text() == "Printed 0/10"
     assert "Hatch button ×2" in rows.all_inner_texts()[3]
     page.locator("[data-printed=hub_tray]").check()
-    assert page.locator("#rail-prints .caption").inner_text() == "Printed 1/10"
+    assert page.locator("#rail-prints .caption").first.inner_text() == "Printed 1/10"
     page.click("#rail [data-print=hub_tray]")
     settle(page)
-    assert page.evaluate(VIEWER)["key"] == "hub_tray"
+    assert page.evaluate(VIEWER)["focus"] == "hub_tray"
     assert page.evaluate("document.activeElement.dataset.print") == "hub_tray"
     assert page.locator("#rail [data-print=hub_tray]").get_attribute("aria-current") == "true"
     reload(page)
@@ -3005,12 +3154,13 @@ def test_print_checklist_follows_the_build_and_shows_a_print(page) -> None:
 @pytest.mark.still
 def test_left_side_shrinks_and_hides(page) -> None:
     rail = page.locator("#rail")
+    assert rail.is_hidden()
+    page.click("#tool-prints")
     wide = rail.bounding_box()["width"]
     page.set_viewport_size({"width": 1000, "height": 700})
-    assert rail.bounding_box()["width"] < 60 < wide
+    assert rail.bounding_box()["width"] < 70 < wide
     assert (
-        page.locator("#rail [data-signal=A]").get_attribute("data-tip")
-        == "Motion: From the accelerometer"
+        page.locator("#rail [data-print=hub_tray]").get_attribute("data-tip") == "Show the hub tray"
     )
     page.set_viewport_size({"width": 800, "height": 700})
     assert rail.is_hidden()
@@ -3050,17 +3200,19 @@ def test_copied_link_opens_what_is_on_the_screen(browser, page_url) -> None:
 @pytest.mark.still
 def test_hidden_panels_leave_the_scene_and_a_way_back(page) -> None:
     showing = "() => [...document.querySelectorAll('#top-bar, #notes, #tools, #dock, .side, .panel')].filter((e) => e.getClientRects().length).map((e) => e.id)"
-    before = page.evaluate(POSE)
+    before, corner = page.evaluate(POSE), page.locator("#tool-hide").bounding_box()
     page.click("#tool-hide")
     settle(page)
     assert page.evaluate(showing) == []
-    assert page.locator("#show-panels").is_visible()
+    eye = page.locator("#tool-hide")
+    assert eye.is_visible() and eye.bounding_box() == corner  # it stays where it is
+    assert corner["x"] < 20 and corner["y"] > 700  # bottom left
     assert page.evaluate("window.__AMH5__.freeArea()") == {"x": 0, "y": 0, "w": 1366, "h": 768}
     page.keyboard.press("v")  # views and the other keys still work
     settle(page)
-    assert page.evaluate("window.__AMH5__.state.view") == "plan"
+    assert page.evaluate("window.__AMH5__.state.view") == "exploded"
     page.keyboard.press("1")
-    page.click("#show-panels")
+    page.click("#tool-hide")
     settle(page)
     assert {"top-bar", "notes", "tools", "dock"} <= set(page.evaluate(showing))
     assert page.evaluate(POSE) == pytest.approx(before, abs=1e-3)
@@ -3073,42 +3225,33 @@ def test_hidden_panels_leave_the_scene_and_a_way_back(page) -> None:
 
 
 @pytest.mark.still
-def test_full_screen_button(page) -> None:
-    button = page.locator("#tool-full")
-    button.click()
-    page.wait_for_function("document.fullscreenElement !== null")
-    assert button.get_attribute("aria-pressed") == "true"
-    button.click()
-    page.wait_for_function("document.fullscreenElement === null")
-    assert button.get_attribute("aria-pressed") == "false"
-
-
-@pytest.mark.still
 def test_every_shortcut_in_the_list_does_something(page) -> None:
     listed = page.evaluate(
         "[...document.querySelectorAll('#shortcuts dt')].map((e) => e.textContent.trim())"
     )
     assert len(listed) == len(set(listed))
-    handled = set("gtbmefpndoixslcrzvh?") | {"Space", "Esc", "1–9", "⇧ V", "← →", "+ −"}
+    handled = set("gtbmefpndoixslrzvh?") | {"Space", "Esc", "1–9", "⇧ V", "← →", "+ −"}
     assert {k if len(k) > 1 else k.lower() for k in listed} == handled
 
 
 # --- The views ---
 
-VIEW_ORDER = "overview plan exploded wiring underside phone sensors taptic cut adapter wires hub esp32 buttons audio".split()
+VIEW_ORDER = (
+    "overview exploded wiring underside sensors taptic cut adapter hub esp32 buttons audio".split()
+)
 OPTIONS = """() => { const s = window.__AMH5__.state;
   return { flat: s.flat, xray: s.xrayMode, shell: s.shellOpacity, explode: s.explodeTarget, cut: s.sectionCut, at: s.cutAt, axis: s.cutAxis }; }"""
 
 
 @pytest.mark.still
-def test_v_goes_through_fifteen_views_and_back(page) -> None:
+def test_v_goes_through_twelve_views_and_back(page) -> None:
     view = "window.__AMH5__.state.view"
     poses = [page.evaluate(POSE)]
     for i, name in enumerate(VIEW_ORDER[1:], start=2):
         page.keyboard.press("v")
         settle(page)
         assert page.evaluate(view) == name
-        assert page.locator("#hint").inner_text().endswith(f"{i}/15")
+        assert page.locator("#view-count").inner_text() == f"{i}/12"
         assert page.locator(f"[data-view={name}]").get_attribute("aria-pressed") == "true"
         poses.append(page.evaluate(POSE))
     # No two of them look alike.
@@ -3146,7 +3289,7 @@ def test_views_list_opens_on_hover_and_skips_what_a_rig_lacks(page) -> None:
     use_rig(page, "foam")
     assert page.locator("[data-view=underside]").get_attribute("aria-disabled") == "true"
     seen = set()
-    for _ in range(14):
+    for _ in range(11):
         page.keyboard.press("v")
         seen.add(page.evaluate("window.__AMH5__.state.view"))
     assert seen == set(VIEW_ORDER) - {"underside"}
@@ -3159,7 +3302,7 @@ def test_a_view_brings_its_settings_and_gives_yours_back(page) -> None:
     mine = page.evaluate(OPTIONS)
     assert mine["flat"] and mine["shell"] == 0.3
     brings = {
-        "taptic": {"xray": True, "shell": 0},
+        "taptic": {"xray": True},
         "exploded": {"explode": 1},
         "cut": {"cut": True},
     }
@@ -3200,7 +3343,7 @@ def test_links_to_a_view_carry_the_view_and_not_its_settings(page) -> None:
     settle(page)
     drag(page)
     page.wait_for_function("location.search.includes('explode=100')")
-    for old in ("top", "front", "side", "electronics"):
+    for old in ("plan", "phone", "wires", "top", "front", "side", "electronics"):
         page.goto(f"{page.url.split('?')[0]}?debug=1&view={old}")
         page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
         assert page.evaluate("window.__AMH5__.state.view") == old
@@ -3429,7 +3572,7 @@ def test_previous_view_goes_back_step_by_step(page) -> None:
     settle(page)
     assert page.evaluate(POSE) == pytest.approx(sensors, abs=1e-3)
     assert page.evaluate("window.__AMH5__.state.view") == "sensors"
-    assert page.evaluate("window.__AMH5__.state.spotlight") == ["mems", "piezo"]
+    assert page.evaluate("window.__AMH5__.state.phoneOnly") is True
     page.keyboard.press("z")
     settle(page)
     assert page.evaluate(POSE) == pytest.approx(first, abs=1e-3)
@@ -3521,7 +3664,7 @@ def test_small_screen_menu_reaches_everything(page) -> None:
         "#tools-toggle"
     )
     page.hover("#tool-views")
-    page.click("[data-view=phone]")  # the tools make way for the view
+    page.click("[data-view=sensors]")  # the tools make way for the view
     assert page.locator("#tool-strip").is_hidden()
     assert page.evaluate("document.activeElement.id") == "tools-toggle"
     for name, panel in (("guide", "#guide"), ("parts", "#parts"), ("diagrams", "#diagrams")):
@@ -3701,7 +3844,7 @@ def test_turning_ends_when_the_part_the_rig_or_the_build_changes(page) -> None:
         "part": lambda: page.evaluate("window.__AMH5__.select('button_pod')"),
         "rig": lambda: press(page, "[data-rig=foam]"),
         "build": lambda: press(page, "[data-build=umc404hd]"),
-        "path": lambda: press(page, "[data-path=C]"),
+        "path": lambda: show_path_c(page, True),
         "explode": lambda: page.keyboard.press("e"),
         "reset": lambda: press(page, "#reset"),
     }
@@ -4027,34 +4170,13 @@ def test_a_build_is_shown_whole_and_as_large_as_it_fits(page, rig, width) -> Non
 
 
 @pytest.mark.still
-def test_sensor_board_and_paths_come_into_sight(page) -> None:
+def test_sensor_board_comes_into_sight(page) -> None:
     for board in ("soldered", "breadboard"):
         press(page, "[data-view=overview]")
         press(page, f"[data-hub={board}]")
         settle(page)
         assert page.evaluate("window.__AMH5__.state.view") == "hub"
-        assert page.evaluate(SPREAD, ["sensor_hub"])["fills"] > 0.15
-    ends = {
-        "A": ["mems", "esp32"],
-        "B": ["piezo", "umc202hd"],
-        "C": ["pathc_circuit"],
-        "S": ["pod_board"],
-        "P": ["mixer_board", "umc202hd"],
-    }
-    for path, parts in ends.items():
-        press(page, "#reset")
-        if path != "C":
-            press(page, f"[data-path={path}]")
-        before = page.evaluate(POSE)
-        press(page, f"[data-path={path}]")
-        settle(page)
-        assert page.evaluate(POSE) != pytest.approx(before, abs=0.01), path
-        assert page.evaluate(SPREAD, parts)["inside"], path
-        # Switching it off leaves the camera alone.
-        now = page.evaluate(POSE)
-        press(page, f"[data-path={path}]")
-        settle(page)
-        assert page.evaluate(POSE) == pytest.approx(now, abs=1e-6), path
+        assert page.evaluate(SPREAD, ["sensor_hub", "hub_breadboard"])["fills"] > 0.4
 
 
 @pytest.mark.still
@@ -4065,7 +4187,6 @@ def test_switching_something_on_shows_it_but_never_takes_a_held_camera(page) -> 
         "showMagsafe",
         "showKeepOuts",
         "showSizes",
-        "phoneOut",
         "printColours",
     )
     for key in keys:
@@ -4096,20 +4217,19 @@ def test_switching_something_on_shows_it_but_never_takes_a_held_camera(page) -> 
 
 
 @pytest.mark.still
-def test_the_printed_list_follows_all_twelve(page) -> None:
+def test_the_printed_list_holds_all_twelve_with_the_needless_ones_apart(page) -> None:
     page.click("#tool-prints")
     listed = (
         "[...document.querySelectorAll('#rail-prints [data-print]')].map((b) => b.dataset.print)"
     )
-    assert len(page.evaluate(listed)) == 10
-    page.click("[data-print-set=all]")
-    assert page.evaluate(listed) == list(PRINTS)
-    assert page.locator("#rail-prints .caption").inner_text() == "Printed 0/12"
-    page.click("#rail [data-print=card_tray]")  # not in this build
-    assert page.evaluate(VIEWER)["key"] == "card_tray"
-    page.click("[data-print-set=build]")
-    assert len(page.evaluate(listed)) == 10
-    assert page.evaluate(VIEWER)["key"] in page.evaluate(listed)
+    for key, build in BUILDS.items():
+        use_build(page, key.value)
+        others = [p for p in PRINTS if p not in build.prints]
+        assert page.evaluate(listed) == [*build.prints, *others]
+        apart = "[...document.querySelectorAll('#rail-prints .other [data-print]')].map((b) => b.dataset.print)"
+        assert page.evaluate(apart) == others
+        captions = page.locator("#rail-prints .caption").all_inner_texts()
+        assert captions == [f"Printed 0/{len(build.prints)}", "Not in this build"]
 
 
 @pytest.mark.still
@@ -4117,7 +4237,9 @@ def test_the_printed_list_follows_all_twelve(page) -> None:
 def test_colours_and_shell_work_on_a_print_alone(page, rig) -> None:
     use_rig(page, rig)
     page.click("#tool-prints")
-    page.click("#print-alone")
+    if rig == "foam":  # the prints belong to the cradle rig, so there one is shown alone at once
+        assert page.evaluate(VIEWER)["modes"] == ["alone"]
+    page.click("[data-print-mode=alone]")
     look = """() => { const m = []; window.__AMH5__.turning().group.traverse((o) => { if (o.isMesh && o.userData.solid) m.push(o.material); });
       return { colours: [...new Set(m.map((x) => x.color.getHexString()))], opacity: Math.min(...m.map((x) => x.opacity)) }; }"""
     plain = page.evaluate(look)
@@ -4129,13 +4251,297 @@ def test_colours_and_shell_work_on_a_print_alone(page, rig) -> None:
     seen = page.evaluate(look)
     assert seen["opacity"] == pytest.approx(0.3) and seen["colours"] == ["4fc3d9"]
     off = page.locator("[data-shell='0']")
-    assert off.get_attribute("aria-disabled") == "true"
-    assert off.get_attribute("data-tip") == "Not for one print alone"
+    assert off.is_hidden()  # it would leave nothing to look at
     page.click("[data-shell='1']")
     page.click("[data-toggle=printColours]")
     assert page.evaluate(look)["opacity"] == 1
     page.keyboard.press("Escape")
-    assert (off.get_attribute("aria-disabled") == "true") == (rig == "foam")
+    page.evaluate("document.getElementById('panel-prints').hidden = false")
+    assert off.is_visible() and (off.get_attribute("aria-disabled") == "true") == (rig == "foam")
+
+
+# --- The bar, the way back, and the scenes ---
+
+SCENES = """async () => { const { SCENES } = await import('./js/scenes.js'), { VIEW_LABELS } = await import('./js/views.js');
+  return [Object.keys(SCENES), Object.keys(VIEW_LABELS), Object.values(SCENES).map((s) => s.seconds)]; }"""
+CLOCK = "() => window.__AMH5__.idle"
+
+
+def with_scenes(page, extra: str = "") -> None:
+    """Load the page again with its animations, which most checks leave out."""
+    page.goto(f"{page.url.split('?')[0]}?debug=1&scenes=1{extra}")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+
+
+def test_every_view_has_a_scene_of_five_to_nine_seconds(page) -> None:
+    scenes, views, seconds = page.evaluate(SCENES)
+    assert scenes == views and all(5 <= s <= 9 for s in seconds)
+
+
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+@pytest.mark.parametrize("part_of", range(3))
+def test_a_scene_moves_and_ends_exactly_on_the_still_view(page, rig, part_of) -> None:
+    """In thirds, so that they can run side by side."""
+    state = """() => { const { explodeCurrent, below, focus, ...s } = window.__AMH5__.state; return JSON.stringify(s); }"""
+    places = """() => { const A = window.__AMH5__; A.scene.updateMatrixWorld(true); return A.interactables.flatMap((o) => o.matrixWorld.elements.slice(12, 15)); }"""
+    use_rig(page, rig)
+    names = [n for n in VIEW_ORDER if rig == "cradle" or n != "underside"][part_of::3]
+    still = {}
+    for name in names:
+        press(page, f"[data-view={name}]")
+        settle(page)
+        still[name] = [page.evaluate(what) for what in (POSE, state, places)]
+    with_scenes(page, f"&rig={rig}")
+    for name in names:
+        press(page, f"[data-view={name}]")
+        page.wait_for_timeout(1500)
+        first = page.evaluate(POSE)
+        page.wait_for_timeout(700)
+        second = page.evaluate(POSE)
+        assert math.dist(first, second) > 0.05, name  # on its way
+        assert page.locator("#view-play").get_attribute("aria-label") == "Stop"
+        assert f"view={name}" in page.url or name == "overview"  # nothing half-finished in the link
+        assert "explode=" not in page.url and "section=" not in page.url
+        page.wait_for_function(
+            "document.getElementById('view-play').getAttribute('aria-label') === 'Play'"
+        )
+        settle(page)  # and the page stops drawing
+        pose, settings, where = still[name]
+        assert page.evaluate(POSE) == pytest.approx(pose, abs=1e-3), name
+        assert json.loads(page.evaluate(state)) == json.loads(settings), name
+        assert page.evaluate(places) == pytest.approx(where, abs=1e-3), name
+
+
+def test_a_touch_stops_the_scene_and_the_parts_find_their_places(page) -> None:
+    with_scenes(page)
+    explode = "window.__AMH5__.state.explodeCurrent"
+    press(page, "[data-view=exploded]")
+    page.wait_for_timeout(2500)
+    page.mouse.move(400, 450)
+    page.mouse.down()
+    page.wait_for_timeout(60)
+    held = page.evaluate(POSE)
+    page.wait_for_timeout(700)
+    assert page.evaluate(POSE) == pytest.approx(held, abs=1e-3)  # the camera is the visitor's
+    page.mouse.up()
+    settle(page)
+    assert page.evaluate(explode) == 1 and page.evaluate("window.__AMH5__.state.fx") == {}
+    assert page.evaluate("window.__AMH5__.state.view") is None
+    # Its own button stops it too, and goes on to the still view.
+    press(page, "[data-view=buttons]")
+    page.wait_for_timeout(1200)
+    page.click("#view-play")
+    settle(page)
+    stopped = page.evaluate(POSE)
+    page.goto(f"{page.url.split('?')[0]}?debug=1&view=buttons")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    assert page.evaluate(POSE) == pytest.approx(stopped, abs=1e-3)
+
+
+def test_anything_else_ends_a_scene_and_a_link_starts_none(page) -> None:
+    with_scenes(page, "&view=exploded")
+    playing = "document.getElementById('view-play').getAttribute('aria-label') === 'Stop'"
+    assert page.evaluate(playing) is False
+    ways = {
+        "part": lambda: page.evaluate("window.__AMH5__.select('esp32')"),
+        "build": lambda: press(page, "[data-build=umc404hd]"),
+        "rig": lambda: press(page, "[data-rig=foam]"),
+        "guide": lambda: press(page, "#open-guide"),
+        "print": lambda: press(page, "#tool-prints"),
+        "reset": lambda: press(page, "#reset"),
+        "zoom": lambda: page.keyboard.press("+"),
+        "another view, then back": lambda: (page.keyboard.press("1"), page.keyboard.press("z")),
+    }
+    for name, leave in ways.items():
+        press(page, "#reset")
+        press(page, "[data-view=esp32]")
+        page.wait_for_timeout(600)
+        assert page.evaluate(playing), name
+        leave()
+        page.wait_for_timeout(600)
+        assert page.evaluate(playing) is False, name
+        assert page.evaluate("window.__AMH5__.state.fx") == {}, name
+
+
+def test_the_tour_goes_on_by_itself_until_it_is_stopped(page) -> None:
+    with_scenes(page)
+    tour = page.locator("#view-tour")
+    tour.click()
+    assert tour.get_attribute("aria-pressed") == "true"
+    page.wait_for_function("window.__AMH5__.state.view === 'exploded'", timeout=20000)
+    tour.click()
+    settle(page)
+    page.wait_for_timeout(1500)
+    assert page.evaluate("window.__AMH5__.state.view") == "exploded"
+    assert tour.get_attribute("aria-pressed") == "false"
+    # On the phone it goes round the phone.
+    page.click("#tool-phone")
+    page.click("[data-phone-mode=alone]")
+    page.click("#view-tour")
+    page.wait_for_function("window.__AMH5__.state.stop === 'screen'", timeout=20000)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(1500)
+    assert page.evaluate("window.__AMH5__.state.stop") is None
+
+
+@pytest.mark.still
+def test_with_reduced_motion_the_views_are_still_and_the_bar_says_why(page) -> None:
+    with_scenes(page)
+    press(page, "[data-view=exploded]")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.explode") == 1
+    for button in ("#view-play", "#view-tour"):
+        assert page.locator(button).get_attribute("aria-disabled") == "true"
+        assert (
+            page.locator(button).get_attribute("data-tip") == "Your computer asks for less motion"
+        )
+    page.click("#view-next")
+    assert page.evaluate("window.__AMH5__.state.view") == "wiring"
+    page.click("#view-back")
+    assert page.locator("#view-name").inner_text() == "Exploded"
+
+
+@pytest.mark.still
+def test_show_rig_brings_everything_back(page) -> None:
+    whole = page.evaluate(IN_SIGHT)
+    back = page.locator("#show-rig")
+    assert back.is_hidden()
+    hide = {
+        "sensors view": lambda: press(page, "[data-view=sensors]"),
+        "cut": lambda: page.keyboard.press("s"),
+        "phone alone": lambda: press(page, "[data-phone-mode=alone]"),
+        "phone lifted": lambda: press(page, "[data-phone-mode=lifted]"),
+        "print": lambda: page.evaluate(
+            "import('./js/ui.js').then((ui) => ui.viewPrint('hub_tray', true))"
+        ),
+        "show only": lambda: (
+            page.evaluate("window.__AMH5__.select('esp32')"),
+            page.keyboard.press("i"),
+        ),
+        "rotate": lambda: (
+            page.evaluate("window.__AMH5__.select('hub_tray')"),
+            page.keyboard.press("o"),
+        ),
+        "no prints": lambda: press(page, "[data-shell='0']"),
+    }
+    for name, away in hide.items():
+        away()
+        settle(page)
+        assert back.is_visible(), name
+        back.click()
+        settle(page)
+        assert back.is_hidden(), name
+        assert set(page.evaluate(IN_SIGHT)) == set(whole), name
+        now = page.evaluate(
+            "(({ sectionCut, turning, viewing, selected }) => [sectionCut, turning, viewing, selected])(window.__AMH5__.state)"
+        )
+        assert now == [False, None, None, None], name
+
+
+SUBJECT = {
+    "overview": None, "exploded": None, "wiring": None, "underside": ["cradle_shell", "cradle_hatch"],
+    "sensors": ["mems", "piezo"], "taptic": ["taptic"], "cut": ["mems", "piezo"], "adapter": ["lightning_adapter"],
+    "hub": ["sensor_hub", "hub_breadboard"], "esp32": ["esp32"], "buttons": ["button_pod", "pod_board"],
+    "audio": ["umc202hd", "umc404hd", "uca222"],
+}  # fmt: skip
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam", "desk"])
+@pytest.mark.parametrize("build", ["umc202hd", "uca222-card"])
+def test_every_view_is_filled_by_its_subject(page, rig, build) -> None:
+    use_rig(page, rig)
+    use_build(page, build)
+    for name in VIEW_ORDER:
+        if rig != "cradle" and name == "underside":
+            continue
+        press(page, f"[data-view={name}]")
+        settle(page)
+        seen = page.evaluate(SPREAD, SUBJECT[name])
+        least = {"taptic": 0.2, "adapter": 0.25, "cut": 0.25}.get(name, 0.4)
+        if rig != "cradle" and name == "exploded":
+            continue  # only the phone and its foam come apart there, and they are framed
+        assert seen["fills"] > least, (name, seen)
+        assert seen["inside"] or name == "adapter", (name, seen)
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("board", list(ESP32_BOARDS))
+def test_nothing_covers_the_sync_board_when_exploded(page, board) -> None:
+    use_board(page, board)
+    for view in ("exploded", "plan"):
+        page.evaluate("async (name) => (await import('./js/ui.js')).showView(name)", view)
+        set_explode(page, 100)
+        settle(page)
+        covered = page.evaluate(
+            """() => { const A = window.__AMH5__, V = A.THREE.Vector3, ray = new A.THREE.Raycaster(), box = new A.THREE.Box3(), board = A.interactables.filter((o) => o.userData.compId === 'control_board');
+              A.scene.updateMatrixWorld(true); A.camera.updateMatrixWorld();
+              const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+              board.forEach((o) => box.expandByObject(o));
+              const others = A.interactables.filter((o) => shown(o) && /^(esp32|esp32_tray|board_hooks|electronics_base|hub_tray|esp32_usb|esp32_uart)$/.test(o.userData.compId));
+              let hit = 0, all = 0;
+              for (let i = 1; i < 8; i++) for (let k = 1; k < 20; k++) {
+                const at = new V(box.min.x + (box.max.x - box.min.x) * i / 8, box.max.y, box.min.z + (box.max.z - box.min.z) * k / 20), from = A.camera.position;
+                ray.set(from, at.clone().sub(from).normalize()); ray.far = from.distanceTo(at) - 0.05; all++;
+                if (ray.intersectObjects(others, false).length) hit++;
+              }
+              return hit / all; }"""
+        )
+        assert covered == 0, view
+
+
+@pytest.mark.still
+def test_a_ticked_hold_makes_a_drag_slide_the_scene(page) -> None:
+    where = "() => { const A = window.__AMH5__; return [...A.controls.target.toArray(), ...A.camera.position.toArray()]; }"
+    hold = page.locator("#pan-hold")
+    settle(page)
+    start = page.evaluate(where)
+    hold.check()
+    drag(page)
+    moved = [b - a for a, b in zip(start, page.evaluate(where), strict=True)]
+    assert moved[:3] == pytest.approx(moved[3:], abs=1e-6) and math.dist(moved[:3], [0] * 3) > 0.3
+    page.keyboard.press("1")
+    settle(page)
+    at = page.evaluate(
+        "() => { const A = window.__AMH5__, v = new A.THREE.Box3().setFromObject(A.boxes.umc202hd).getCenter(new A.THREE.Vector3()).project(A.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; }"
+    )
+    page.mouse.click(*at)  # a click still chooses a part
+    assert page.evaluate("window.__AMH5__.state.selected") == "umc202hd"
+    page.keyboard.press("Escape")
+    settle(page)
+    hold.uncheck()
+    start = page.evaluate(where)
+    drag(page)
+    assert page.evaluate(where)[:3] == pytest.approx(start[:3], abs=1e-3)  # it turns again
+    hold.check()
+    press(page, "#reset")
+    assert hold.is_checked() is False
+
+
+def test_a_ticked_hold_slides_with_one_finger(touch_page) -> None:
+    page = touch_page
+    settle(page)
+    page.locator("#pan-hold").check()
+    one = "(({ controls }) => [controls.touches.ONE, controls.mouseButtons.LEFT])(window.__AMH5__)"
+    assert page.evaluate(one) == page.evaluate(
+        "[window.__AMH5__.THREE.TOUCH.PAN, window.__AMH5__.THREE.MOUSE.PAN]"
+    )
+    target = "() => window.__AMH5__.controls.target.toArray()"
+    start = page.evaluate(target)
+    client = page.context.new_cdp_session(page)
+
+    def touch(kind: str, *at: tuple[int, int]) -> None:
+        points = [{"x": x, "y": y} for x, y in at]
+        client.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    touch("touchStart", (400, 400))
+    for step in range(1, 7):
+        touch("touchMove", (400 + 15 * step, 400 + 5 * step))
+    touch("touchEnd")
+    settle(page)
+    assert math.dist(page.evaluate(target), start) > 0.3
 
 
 # --- Every menu closes the same way ---
@@ -4192,6 +4598,7 @@ def test_a_pinned_list_stays_and_a_setting_left_on_shows_a_dot(page) -> None:
     assert page.evaluate(dot) == "6px"
     page.keyboard.press("l")
     assert page.evaluate(dot) != "6px"
+    page.wait_for_function("location.search.includes('labels=off')")  # for "Main" is the usual one
 
 
 # --- The link ---
@@ -4308,7 +4715,7 @@ def test_a_tooltip_shows_on_hover_and_focus_inside_the_window(page) -> None:
         "#tool-measure",
         "#pan-pad",
         "[data-trigger=music]",
-        "#rail [data-signal=A]",
+        "#view-next",
     ):
         page.mouse.move(500, 400)
         assert tip.is_hidden() if tip.count() else True
@@ -4697,7 +5104,7 @@ def test_viewer_section_and_rotate_follow_the_board(page) -> None:
     page.evaluate("import('./js/ui.js').then((ui) => ui.viewPrint('esp32_tray', false))")
     for name, board in ESP32_BOARDS.items():
         use_board(page, name)
-        for button in ("#print-bed", "#print-alone"):
+        for button in ("[data-print-mode=bed]", "[data-print-mode=alone]"):
             page.click(button)
             settle(page)
             seen = page.evaluate(VIEWER)

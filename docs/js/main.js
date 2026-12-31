@@ -3,7 +3,7 @@ import { phoneLoop } from './outline.js';
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM, toScene, world } from './units.js';
-import { reducedMotion, state } from './state.js';
+import { partShown, reducedMotion, state } from './state.js';
 import { camera, controls, framePending, invalidate, renderer, scene, setFrame } from './stage.js';
 import { interactables } from './registry.js';
 import { pins, pinPosition } from './parts.js';
@@ -25,10 +25,12 @@ import { drawMeasure, measured } from './measure.js';
 import { stepTurn, turning } from './turn.js';
 import * as section from './cut.js';
 import { drawPicture } from './picture.js';
+import { stepScene } from './scenes.js';
+import { fadeStopSizes } from './phone-tour.js';
 import { readUrl, writeUrl } from './url.js';
 import './tips.js';
 import './pan.js';
-import { checkClearance, hint, refresh, select, setPath, setRig, showClearance, showView, viewPrint } from './ui.js';
+import { checkClearance, hint, pointOut, refresh, select, setPath, setRig, showClearance, showStop, showView, viewPrint } from './ui.js';
 
 let last = 0, frames = 0;
 let running = false;   // the last frame asked for this one, so the time between them counts
@@ -41,7 +43,7 @@ function frame(now) {
   const dt = running ? THREE.MathUtils.clamp((now - last) / 1000, 0.001, 0.25) : 1 / 60;
   last = now; frames++;
 
-  const cameraMoving = stepCamera(dt);
+  const acting = stepScene(dt), cameraMoving = stepCamera(dt);
   controls.update();   // asks for another frame itself while it is still gliding
   if (state.below !== camera.position.y < 0) { state.below = !state.below; applyVisualState(); }
 
@@ -59,18 +61,19 @@ function frame(now) {
   }
   const playing = isActive() || isLit();
   placeMovingParts(stepSimulation(dt));
+  if (acting) { section.placeCut(); fadeStopSizes(); }
   const wiresMoved = updateWiring();
-  if (redrawCut || wiresMoved || exploding || lowering || lifting || playing) { redrawCut = false; section.drawCut(); }
+  if (redrawCut || wiresMoved || exploding || lowering || lifting || playing || acting) { redrawCut = false; section.drawCut(); }
   if (wiresMoved) restless = true;
-  else if (restless && !playing && !exploding && !lowering && !lifting) { restless = false; showClearance(); }
-  showSignals(dt, signalsNow());
+  else if (restless && !playing && !exploding && !lowering && !lifting && !acting) { restless = false; showClearance(); }
+  showSignals(dt, state.fx.signals ?? signalsNow());
   const gliding = stepTurn(dt);
   drawScopes();
   drawMeasure(freeArea());
   renderer.render(scene, camera);
   drawOrb();
   updateLabels();
-  if (playing || exploding || lowering || lifting || restless || gliding) invalidate(); else if (cameraMoving) invalidate(false);
+  if (playing || exploding || lowering || lifting || restless || gliding || acting) invalidate(); else if (cameraMoving) invalidate(false);
   running = framePending();
   if (!running) writeUrl();   // at rest: the address follows the camera
 }
@@ -92,14 +95,15 @@ try {
   setFrame(frame);
   resizeCamera();
   refresh();
-  const print = state.viewing, onBed = state.onBed;
-  state.viewing = null;
+  const { viewing: print, onBed, stop, printFocus } = state;
+  Object.assign(state, { viewing: null, stop: null, printFocus: null });
   if (state.selected) { goToView('overview', 0); stepCamera(0); select(state.selected); }
-  else if (restored || query.get('debug') === '1') showView(state.view, 0);
+  else if (stop) { goToView('overview', 0); stepCamera(0); showStop(stop, { play: false, seconds: 0 }); }
+  else if (restored || query.get('debug') === '1') showView(state.view, { play: false, seconds: 0, keep: true });
   else { introMove(); hint('Tap a part', 8); }
   if (query.get('cam')) goToWords(query.get('cam'));
   startHistory();
-  if (print) viewPrint(print, onBed);
+  if (print && printFocus && state.rig === 'cradle' && partShown(printFocus)) pointOut(print); else if (print) viewPrint(print, onBed);
   document.getElementById('boot').style.display = 'none';
   window.dispatchEvent(new Event('amh5:ready'));   // boot is over: stop treating errors as fatal
 } catch (err) {

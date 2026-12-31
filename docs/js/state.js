@@ -7,7 +7,7 @@ const CUT_AT = Math.round((rig.placement.mems.y_min_mm + rig.placement.mems.y_ma
 export const DEFAULTS = {
   rig: 'cradle',            // 'cradle', 'foam' or 'desk'
   view: 'overview',         // a camera view, or null once the visitor has moved the camera
-  labels: 'off',            // 'off', 'main' or 'all'
+  labels: 'main',           // 'off', 'main' or 'all'
   audio: first.audio,   // a key of rig.audio_setups: how sound reaches the laptop
   hubBuild: first.hub_board, // 'breadboard' for the trial, 'soldered' for the finished hub
   espBoard: rig.default_esp32_board,   // a key of rig.esp32_boards. No build depends on it
@@ -21,8 +21,10 @@ export const DEFAULTS = {
   showTaptic: false,        // the Taptic Engine, seen through everything
   showArrows: true,         // the accelerometer's axes
   showSizes: false,         // the phone's length, width and thickness
-  phoneOnly: false,         // true: hide everything but the phone and its sensors
+  phoneOnly: false,         // true: hide everything but the phone
   phoneOut: false,          // true: the phone is lifted out of its cradle, or off the foam
+  showSensors: false,       // true: the sensors stay on the phone while it is shown alone or lifted out
+  noLaptop: false,          // true: the laptop is left out, for a view that looks past it
   shellOpacity: 1,          // cradle shell: 1, 0.3 or 0
   explodeTarget: 0,         // 0 to 1
   printColours: false,      // true: every print has a colour of its own
@@ -40,7 +42,10 @@ export const state = {
   selected: null,           // a part ID, or 'net:SCK' for one wire
   focus: null,              // { parts: Set, nets: Set } that stay solid while the rest fades
   lent: {},                 // the visitor's own settings that a view has replaced for now
-  spotlight: null,          // part IDs that the Sensors view keeps solid, or 'wires'
+  spotlight: null,          // part IDs that a view keeps solid, or 'wires'
+  stop: null,               // the stop of the phone tour that is shown, see phone-tour.js
+  printFocus: null,         // the print that the Prints panel points out in the rig, as a part ID
+  fx: {},                   // what a scene animation moves for as long as it plays, see scenes.js. Never a setting
   isolate: false,           // true: hide everything but the selected part
   measuring: false,         // true: taps set measuring points
   turning: null,            // the part that is being turned on its own, see turn.js
@@ -61,17 +66,18 @@ export function lend(settings = {}) {
 // A setting that the visitor changes during such a view is theirs from then on.
 export function takeOver(...keys) { keys.forEach((key) => { delete state.lent[key]; }); }
 // What belongs in a link: with a named view the visitor's own settings, for the view brings its own.
-export const linked = (key) => (state.view && Object.hasOwn(state.lent, key) ? state.lent[key] : state[key]);
-export const resetState = () => Object.assign(state, DEFAULTS, { lent: {}, isolate: false, measuring: false, aside: false, paths: defaultPaths() });
+export const linked = (key) => ((state.view || state.stop) && Object.hasOwn(state.lent, key) ? state.lent[key] : state[key]);
+export const resetState = () => Object.assign(state, DEFAULTS, { lent: {}, stop: null, printFocus: null, isolate: false, measuring: false, aside: false, paths: defaultPaths() });
 
-// A build sets the audio box, the paths and the hub's board together. The key of the build that matches them now, or null.
+// A build sets the audio box and the paths together. The key of the build that matches them now, or null. The hub's board and
+// the ESP32 board are chosen apart from it.
 export const buildNow = () => Object.keys(rig.builds).find((name) => {
   const b = rig.builds[name];
-  return b.audio === state.audio && b.hub_board === state.hubBuild && [...'ABCPS'].every((path) => state.paths[path] === b.paths.includes(path));
+  return b.audio === state.audio && [...'ABCPS'].every((path) => state.paths[path] === b.paths.includes(path));
 }) ?? null;
 export function applyBuild(name) {
   const b = rig.builds[name];
-  Object.assign(state, { audio: b.audio, hubBuild: b.hub_board, paths: pathsFor(b.paths) });
+  Object.assign(state, { audio: b.audio, paths: pathsFor(b.paths) });
 }
 // Path B and Path C share one piezo, so switching one on switches the other off.
 export function setPathState(path, on) {
@@ -131,7 +137,7 @@ export const RIG_OF = {
 export const pathsOf = (id) => (SHARED.includes(id) && audioSetup().sync_on_phone_input && 'PS') || (PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : ''));
 const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.rig !== 'cradle');
 // The jig is a tool, not a part of the finished rig: it shows while the guide sets the sensors, when chosen, and when exploded.
-const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.explodeTarget > 0;
+const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.printFocus === 'sensor_jig' || state.explodeTarget > 0;
 // Mechanical parts belong to no path and are always shown, unless the build guide has yet to fit them.
 export function partShown(id) {
   if (state.missing?.has(id) || !inRig(RIG_OF[id]) || (id === 'sensor_jig' && !jigOut())) return false;
@@ -142,8 +148,12 @@ export function partShown(id) {
   return paths === '' || [...paths].some((p) => state.paths[p]);
 }
 export const phoneAside = () => state.aside && state.rig === 'cradle';
+// The bare phone: alone it has no sensors on it, unless they are asked for. Lifted out of the cradle it leaves them there. On the
+// foam and the desk they lie on top of it, so there they go while it is lifted.
+export const SENSOR_PARTS = ['mems', 'piezo', 'mount_tape'];
+export const sensorsHidden = () => !state.showSensors && (state.phoneOnly || (state.phoneOut && state.rig !== 'cradle'));
 // While the guide has no sensors in the cradle, their plugs and wires are away too.
-export const sensorsAway = () => state.rig === 'cradle' && (phoneAside() || Boolean(state.missing?.has('mems')));
+export const sensorsAway = () => (state.rig === 'cradle' && (phoneAside() || Boolean(state.missing?.has('mems')))) || sensorsHidden();
 export const pathKey = (net) => ({ audio: 'P', sync: 'S' })[net.path] ?? net.path;
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -1,5 +1,17 @@
-// The pan pad under the orbit ball: hold and drag on it to slide the scene, as Shift and a drag in the scene do.
+// The pan pad under the orbit ball: hold and drag on it to slide the scene, as Shift and a drag in the scene do. Its tick holds it
+// for you: then a drag in the scene itself, or one finger, slides it as well.
+import * as THREE from 'three';
 import { panBy } from './camera.js';
+import { controls } from './stage.js';
+
+const hold = document.getElementById('pan-hold');
+export function holdPan(on) {
+  hold.checked = on;
+  controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  controls.touches.ONE = on ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  document.body.classList.toggle('panning', on);
+}
+hold.addEventListener('change', () => holdPan(hold.checked));
 
 const pad = document.getElementById('pan-pad'), STEP = 40;   // pixels for one press of an arrow key
 let drag = null;

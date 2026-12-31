@@ -80,7 +80,15 @@ export function stepSimulation(dt) {
   lraMat.emissiveIntensity = engine ? 0.3 + 0.9 * level : 0.3;
   memsBoard.material.emissiveIntensity = partShown('mems') ? 0.9 * level : 0;
   brassDisc.material.emissiveIntensity = 0.6 * level;
-  const swing = reducedMotion() ? 0 : 0.7 * level * Math.sin(t * 90);
+  let swing = reducedMotion() ? 0 : 0.7 * level * Math.sin(t * 90);
+  if (state.fx.engine) {   // an animation runs the motor slowly enough to follow, and shows that both sensors feel it
+    const { level: k, turn } = state.fx.engine, felt = k * (0.55 + 0.45 * Math.sin(turn));
+    swing = 0.7 * k * Math.sin(turn);
+    lraMat.emissiveIntensity = 0.3 + 0.9 * k;
+    memsBoard.material.emissiveIntensity = 0.9 * felt; brassDisc.material.emissiveIntensity = 0.6 * felt;
+    lraMesh.position.x = lraRest - 2.5 * swing;
+    return { x: swing, y: 0, z: 0 };
+  }
   lraMesh.position.x = lraRest - (engine ? 2.5 * swing : 0);   // the mass moves against the phone
   if (!event?.type) return still;
   return { x: event.type === 'sync' ? 0 : swing, y: event.type === 'click' || event.type === 'music' ? 0 : swing * 0.5, z: 0 };

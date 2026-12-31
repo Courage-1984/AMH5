@@ -34,11 +34,13 @@ the parts list and the circuit drawings. It opens on the printed cradle with bui
 **Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
 current one.
 
-At the right, **Views** lists fifteen views (`V` goes through them), and the square pad under the orbit ball slides the
-scene when you hold and drag on it. Hover over any button to see what it does. **Phone** and **Prints** open
-panels: X-Ray, keep-outs and dimensions for the phone, and each print alone in the middle of the screen or on the
-printer's bed. **Section** cuts the rig anywhere and fills the cut faces. At the left are the signal colours, the
-steps of the build guide, or a list of prints to tick off. **Copy link** shares exactly what is on the screen, and
+At the right, **Views** lists twelve views, each with a short animation that plays when you choose it. The bar at the
+top left names what you see: its arrows (or `V`) go to the next one, ▶ plays the animation, **Tour** runs through
+them all, and **Show rig** brings back whatever is hidden. The square pad under the orbit ball slides the scene;
+tick **Hold** to slide by dragging in the scene itself. **Phone** goes round the bare phone in thirteen stops, with
+every size, tolerance and keep-out zone in our tables. **Prints** shows each print in the rig, alone, or on the
+printer's bed, with a list to tick off. **Section** cuts the rig anywhere and fills the cut faces. Hover over any
+button to see what it does. The eye at the bottom left hides every panel. **Copy link** shares exactly what is on the screen, and
 the `⋯` menu lists the keyboard shortcuts.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run

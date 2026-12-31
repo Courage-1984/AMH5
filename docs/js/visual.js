@@ -1,7 +1,7 @@
 // The only place that sets visibility and opacity: derives them from every view option together.
 import * as THREE from 'three';
 import { netlist, rig } from './data.js';
-import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, state } from './state.js';
+import { OVERLAYS, childrenOf, familyOf, inShell, partShown, sensorsAway, sensorsHidden, state } from './state.js';
 import { underLight } from './stage.js';
 import { interactables } from './registry.js';
 import { cutToo, placeCut, planesFor } from './cut.js';
@@ -12,8 +12,9 @@ import { printOf } from './prints.js';
 import { breadboardBuild, connector, hub, piezoJumpers, plugs, sockets, soldered } from './hub.js';
 import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup, sizeLines } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
+import { showStopSizes } from './phone-tour.js';
 
-const FADED = 0.1;
+const FADED = 0.1, PALE = 0.3;   // PALE: where the wires are the subject, the parts they join can still be told
 // X-Ray fades the phone, and the sensors that would otherwise hide the Taptic Engine.
 const XRAY_MESHES = new Map([[frame, 0.3], [rearGlass, 0.3], [frontScreen, 0.15], [display, 0.12], [camBump, 0.4]]);
 sensorsGroup.traverse((o) => { if (o.isMesh && o.userData.compId) XRAY_MESHES.set(o, 0.25); });
@@ -71,6 +72,8 @@ export function applyVisualState() {
     [breadboard, 'breadboard'], [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
     .concat([[breadboardBuild, 'hub_breadboard']])
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
+  if (sensorsHidden()) memsGroup.visible = piezoGroup.visible = false;
+  if (state.noLaptop) laptop.visible = false;
   soldered.visible = !breadboardBuild.visible;
   // The piezo's one plug is in the hub or on the Path C board. A hub built for Path C has no socket for it.
   sockets.B.visible = piezoJumpers.visible = !state.paths.C;
@@ -90,13 +93,14 @@ export function applyVisualState() {
   placeCut();
   printed.forEach(([mesh, key, own]) => { if (state.printColours) mesh.material.color.set(PRINT_COLOURS[key]); else mesh.material.color.copy(own); });
   sizeLines.visible = state.showSizes;
+  showStopSizes();
   sensorAxes.visible = state.showArrows && (!state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' })));
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData, printed = inShell(compId);
     // The sound card's own USB plug goes with the card, also while another audio box has that cable.
     if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId) && (mesh.parent !== soundcard || partShown('soundcard'));
-    const factor = Math.min(inFocus(mesh.userData) ? 1 : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
-      printed ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below ? 0.25 : 1);
+    const factor = Math.min(inFocus(mesh.userData) ? 1 : state.focus?.plain ? PALE : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
+      printed ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below && state.printFocus !== compId ? 0.25 : 1);   // from below, the sensors show through it
     const planes = planesFor(compId), cut = planes !== null;
     const glow = Boolean(net && state.focus?.nets.has(net) && !state.focus.plain), visible = isolated(mesh.userData);
     [mesh.material].flat().forEach((m) => {

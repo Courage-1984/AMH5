@@ -6,10 +6,10 @@ import { camera, controls, invalidate, scene } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
 import { VIEWS } from './views.js';
 import { DESK_THINGS } from './state.js';
+import { atRest } from './rig.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-// A view as [target, from, radius]. One that names parts is measured now, because each build puts them elsewhere.
-const box = new THREE.Box3(), one = new THREE.Box3();
+const one = new THREE.Box3();
 // The corners of every part that *wanted* accepts, in scene units: what a camera has to keep in sight. Wires follow their parts.
 export function cornersOf(wanted) {
   const points = [];
@@ -24,20 +24,23 @@ export function cornersOf(wanted) {
 }
 // The rig itself: the desk, the laptop and the cables that run to it would make it tiny.
 export const ofTheRig = (id) => !DESK_THINGS.test(id);
+// A view as [target, from, radius], or as [,from,, points]. One that names parts is measured now, because each build puts them
+// elsewhere, and with every part where it will come to rest.
 function placeOf(name) {
   const view = VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'][name];
-  if (view.fit) {
-    const points = cornersOf(ofTheRig);
-    return points.length ? [V(0, 0, 0), view.from, 200, points] : [V(0, 20, 0), view.from, 100];
+  if (Array.isArray(view)) return view;
+  const find = (wanted) => atRest(() => cornersOf(wanted));
+  let points = find(view.fit ? ofTheRig : (id) => view.parts.includes(id));
+  if (!points.length) points = find(ofTheRig);   // all of it is switched off
+  if (!points.length) return [V(0, 20, 0), view.from, 100];
+  if (view.room) {
+    const middle = new THREE.Box3().setFromPoints(points).getCenter(V(0, 0, 0));
+    points.forEach((p) => p.sub(middle).multiplyScalar(view.room).add(middle));
   }
-  if (!view.parts) return view;
-  box.makeEmpty();
-  scene.updateMatrixWorld(true);
-  interactables.forEach((o) => { if (view.parts.includes(o.userData.compId) && objectVisible(o)) box.union(one.setFromObject(o)); });
-  if (box.isEmpty()) return VIEWS[state.rig === 'cradle' ? 'cradle' : 'bench'].overview;   // all of it is switched off
-  const sphere = box.getBoundingSphere(new THREE.Sphere());
-  return [sphere.center.divideScalar(MM), view.from, sphere.radius / MM * view.room];
+  return [V(0, 0, 0), view.from, 200, points];
 }
+// The same framing without the view's name, for a control that brings its own subject into sight.
+export function lookAtView(name, seconds = 0.6) { note(); state.view = null; framing = placeOf(name); flyTo(seconds); }
 
 // Where the camera stood before each move, for 'Previous view'. A run of small steps counts as one.
 const history = [], KEPT = 40, ONE_RUN = 700;   // milliseconds
@@ -45,9 +48,9 @@ let noted = -Infinity, quiet = true;   // quiet at first: the page's own opening
 export const onHistory = { callback: () => {} };
 const poseNow = () => {
   const arm = camera.position.clone().sub(controls.target);
-  return tween ? tween.end : { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };
+  return tween && !tween.path ? tween.end : { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() };
 };
-const standing = () => ({ rig: state.rig, view: state.view, framing, pose: poseNow(), moves: history.length });
+const standing = () => ({ rig: state.rig, view: state.view, stop: state.stop, framing, pose: poseNow(), moves: history.length });
 function note(place = standing(), step = false) {
   if (quiet) return;
   const now = performance.now(), sameRun = step && now - noted < ONE_RUN;
@@ -65,7 +68,7 @@ export function goBack(show) {
   onHistory.callback(history.length > 0);
   if (!back) return false;
   quiet = true; noted = -Infinity;
-  if (back.view) show(back.view);
+  if (back.view || back.stop) show(back.view, back.stop);
   else { state.view = null; framing = back.framing; flyTo(0.6, framing ? undefined : back.pose); }
   quiet = false;
   return true;
@@ -140,10 +143,12 @@ function stopGlide() {
   controls.enableDamping = false; controls.update(); controls.enableDamping = true;
   camera.position.copy(at); controls.target.copy(target);
 }
-function flyTo(seconds, end = framedPose()) {
+// *path* turns the flight into a scene: it gives the camera's place at each moment, measured from where it will come to rest, as
+// { turn, tilt } in degrees, { zoom } as a factor and { shift } in millimetres. See scenes.js.
+function flyTo(seconds, end = framedPose(), path = null) {
   stopGlide();
   const arm = camera.position.clone().sub(controls.target);
-  tween = { t: 0, seconds: reducedMotion() ? 0 : seconds, end,
+  tween = { t: 0, seconds: reducedMotion() ? 0 : seconds, end, path: reducedMotion() ? null : path,
     start: { target: controls.target.clone(), distance: arm.length(), from: arm.normalize() } };
   controls.maxPolarAngle = Math.PI;   // free to pass under the desk while moving
   invalidate(false);
@@ -236,9 +241,12 @@ export function lookAtPlace(target, from, radius, seconds = 0.6) {
   flyTo(seconds);
 }
 // Keeps all of these parts in sight, from one side.
-export function lookAtParts(wanted, from, seconds = 0.6) {
-  const points = cornersOf(wanted);
+// *room* above 1 leaves that much around them, and *least* is the smallest radius in millimetres that a tiny part is shown in.
+export function lookAtParts(wanted, from, { seconds = 0.6, room = 1, least = 0 } = {}) {
+  const points = atRest(() => cornersOf(wanted));
   if (!points.length) return;
+  const around = new THREE.Box3().setFromPoints(points), middle = around.getCenter(V(0, 0, 0)), grow = Math.max(room, least * MM * 2 / around.getSize(V(0, 0, 0)).length());
+  points.forEach((p) => p.sub(middle).multiplyScalar(grow).add(middle));
   note();
   state.view = null;
   framing = [V(0, 0, 0), from, 200, points];
@@ -270,12 +278,22 @@ export function flyBack(place) {
   state.view = place.view; framing = place.framing;
   flyTo(0.6, framing ? undefined : place.pose);
 }
-export function goToView(name, seconds = 0.7) {
+export function goToView(name, seconds = 0.7, path = null) {
   if (state.view !== name || !framing) note();
   state.view = name;
   framing = placeOf(name);
-  flyTo(seconds);
+  flyTo(seconds, undefined, path);
 }
+// Looks at these points of the scene, in scene units, from one side: a stop of the phone tour.
+export function lookAtPoints(points, from, seconds = 0.7, path = null) {
+  note();
+  state.view = null;
+  framing = [V(0, 0, 0), from, 200, points];
+  flyTo(seconds, undefined, path);
+}
+// A scene was stopped by its own button: the camera goes on to where it would have ended.
+export function endScene() { if (framing && tween?.path) flyTo(0.6); }
+
 // Frame a box given in millimetres from the side the camera is already on.
 export function frameBox(box, seconds = 0.6, keepDirection = false) {
   note();
@@ -314,16 +332,42 @@ export function introMove() {
   flyTo(2.4);
 }
 
+// One moment of a scene. In its first second it takes over smoothly from wherever the camera was. Turn and tilt are blended as
+// angles, so that the picture never rolls over on its way past the top.
+const LEAD = 1.2, ball = new THREE.Spherical(), begun = new THREE.Spherical(), mid = V(0, 0, 0);
+function alongPath(flight) {
+  const { start, end, path, t, seconds } = flight;
+  if (t >= 1) {   // exactly the still view
+    controls.target.copy(end.target);
+    camera.position.copy(end.target).addScaledVector(end.from, end.distance);
+    return;
+  }
+  const { turn = 0, tilt = 0, zoom = 1, shift = [0, 0, 0] } = path(t * seconds), k = THREE.MathUtils.smootherstep(t * seconds, 0, LEAD);
+  ball.setFromVector3(end.from); begun.setFromVector3(start.from);
+  ball.theta += THREE.MathUtils.degToRad(turn);
+  ball.phi = THREE.MathUtils.clamp(ball.phi + THREE.MathUtils.degToRad(tilt), 0.03, Math.PI - 0.03);
+  const round = Math.PI * 2, way = ball.theta - begun.theta;
+  flight.wind ??= ((way % round) + round * 1.5) % round - Math.PI - way;   // the short way round, chosen once
+  ball.theta = begun.theta + (way + flight.wind) * k; ball.phi = THREE.MathUtils.lerp(begun.phi, ball.phi, k); ball.radius = 1;
+  mid.set(...shift).multiplyScalar(MM).add(end.target);
+  controls.target.lerpVectors(start.target, mid, k);
+  const distance = THREE.MathUtils.clamp(THREE.MathUtils.lerp(start.distance, end.distance * zoom, k), controls.minDistance, controls.maxDistance);
+  camera.position.copy(controls.target).addScaledVector(V(0, 0, 0).setFromSpherical(ball), distance);
+}
+
 // Advance the move and the panel offset. Returns true while either is still going.
 export function stepCamera(dt) {
   if (tween) {
     const { start, end } = tween;
     tween.t = tween.seconds > 0 ? Math.min(1, tween.t + dt / tween.seconds) : 1;
     const ease = 1 - (1 - tween.t) ** 3;
-    const from = start.from.clone().lerp(end.from, ease);
-    if (from.lengthSq() < 1e-4) from.set(0.01, 0, 1);   // exactly opposite directions
-    controls.target.lerpVectors(start.target, end.target, ease);
-    camera.position.copy(controls.target).addScaledVector(from.normalize(), THREE.MathUtils.lerp(start.distance, end.distance, ease));
+    if (tween.path) alongPath(tween);
+    else {
+      const from = start.from.clone().lerp(end.from, ease);
+      if (from.lengthSq() < 1e-4) from.set(0.01, 0, 1);   // exactly opposite directions
+      controls.target.lerpVectors(start.target, end.target, ease);
+      camera.position.copy(controls.target).addScaledVector(from.normalize(), THREE.MathUtils.lerp(start.distance, end.distance, ease));
+    }
     if (tween.t >= 1) {
       tween = null;
       controls.maxPolarAngle = tiltLimit();
@@ -350,7 +394,9 @@ export const onUserMove = { callback: () => {} };
 controls.addEventListener('start', () => {
   held = true;
   stoodAt = standing();   // noted only once the camera really moves
+  const scene = tween?.path;
   if (tween) { tween = null; controls.maxPolarAngle = tiltLimit(); }
+  if (scene) { framing = null; state.view = null; onUserMove.callback(); }   // a touch ends a scene where it is
 });
 controls.addEventListener('end', () => { held = false; });
 // OrbitControls can round its target differently on every update and report that as a change,

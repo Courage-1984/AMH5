@@ -137,7 +137,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 - **Four builds** (`BUILDS` in `config.py`) combine an audio setup, a piezo path and the hub's board. In
   order: UMC202HD with paths A + B (default), UCA222 with A + C, UCA222 with A + B (USB sound card),
   UMC404HD with A + B. Each starts on the breadboard. `Build` also gives the prints, drawings and nets.
-  The page sets all three together (`applyBuild()` in `state.js`) and says "Custom" when they match no build.
+  A build sets the audio box and the paths (`applyBuild()` in `state.js`); the hub's board and the ESP32 board are chosen
+  apart from it. The page offers whole builds only and names their paths, so "Custom" comes from an old link alone.
   Links carry `build=`; a custom mix is written out in full.
 - **Phone sound** leaves through the Lightning-to-3.5 mm adapter (`~1 V`), so it needs a
   *line* input. Three supported setups (`AUDIO_SETUPS`). `Net.setups` holds the set of setups that
@@ -236,22 +237,35 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   (`js/orb.js`) and the ruler's (`js/measure.js`) are the phone's, with Y towards the bottom edge and Z out of the rear glass:
   the other way round from `sensor_to_phone`.
   Zoom, Fit all, Flat view and Previous view sit under the orbit ball (`#camera-tools`), and the pan pad (`js/pan.js`) under those.
+  Its tick (`#pan-hold`) makes a drag in the scene slide it.
   All other tools live in the
-  tool strip (`#tool-strip`). A tool opens one of three things: a menu that closes when you click elsewhere (`.menu`:
+  tool strip (`#tool-strip`), but for the eye (`#tool-hide`) at the bottom left. A tool opens one of three things: a menu that closes when you click elsewhere (`.menu`:
   Wiring), a flyout to its left (`.fly`, `js/flyout.js`: Views, Labels, Explode; hover or focus shows it, a press keeps it open), or a
   panel that stays open while you work in the scene (`.panel`, one at a time, `PANELS` in `ui.js`: Phone, Prints, Section).
   All of them have a cross, and a second press on their button closes them. A tool whose setting is still on shows a dot.
-  A button that switches something on brings it into sight (`SHOWS`, `togglePath()`, `setBuild()`, `setHub()` in `ui.js`), unless
+  A button that switches something on brings it into sight (`SHOWS`, `setBuild()`, `setHub()` in `ui.js`), unless
   `cameraFree()` says that something else holds the camera; switching off never moves it. `fit: true` in a view, and
   `lookAtParts()`, frame parts by their corners (`fitPoints()`), clear of an open Wiring menu.
   Tooltips (`js/tips.js`) come from `data-tip`, with the key in `data-key`; never use `title`. Every button needs one unless its
   own text explains it; a browser test checks. A control that does not apply gets its reason through `setOff()`.
   The address follows the camera (`cam=`, only away from the named views). Copy link falls back to a box with the link.
+  **The bar** (`#view-bar`, `onStage()` in `ui.js`) names what is shown: a view, a stop of the phone tour, a print or a part. It has the
+  arrows, the animation and the tour. "Show rig" appears whenever anything is hidden (`somethingHidden()`) and must always bring all of it
+  back (`showRig()`); a new way to hide things belongs in both.
+  **Scenes** (`js/scenes.js`): each view in the list has an animation of 5 to 9 seconds. It writes only to `state.fx`, which
+  `placeMovingParts()`, `placeCut()`, `stepSimulation()` and `showSignals()` read, never to a setting, and ends exactly on the still view.
+  The camera follows `pathOf()` as a flight of `flyTo()`. A touch, another view or any other control ends it; a link, Previous view and a
+  change of rig or build start none. Reduced motion shows the still view. With `?debug=1` scenes are off unless `&scenes=1`.
+  Cameras are fitted with every part where it will come to rest (`atRest()` in `rig.js`).
+  **The Phone panel** shows the phone in the rig, alone or lifted out. Alone it goes through the stops of `js/phone-tour.js`, which list every row of
+  `docs/data/phone.json`; that file and `IPHONE_14_PLUS.md` come from the same tables in `schematics.py`. The sensors show on it only with
+  `state.showSensors`; lifted out of the cradle, the bare phone leaves them there (`sensorsHidden()`).
+  **The Prints panel** shows a print in the rig (`state.printFocus`), alone or on the printer. The arrows and the list never change that.
   The views are data in `js/views.js`. A view may bring settings (`VIEW_SETS`): `lend()` keeps the visitor's own and
   `giveBack()` returns them with the next view, so change a setting through `setOption()` or call `takeOver()` first.
   The section (`js/cut.js`) cuts everything but the desk and the laptop, and works out the filled faces from the meshes.
   The print viewer (`showPrint()` in `js/turn.js`) hides the whole `world` and shows copies of one print.
-  The left side (`js/rail.js`) shows signal colours, guide steps or the print checklist; its ticks are kept in
+  The left side (`js/rail.js`) shows guide steps or the print checklist, or nothing; its ticks are kept in
   `localStorage`. Whatever covers the scene must be left out by `freeArea()` (`js/camera.js`).
   the top bar holds only the rig, guide, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.

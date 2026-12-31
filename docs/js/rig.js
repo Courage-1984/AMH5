@@ -7,13 +7,13 @@ import { PD, PL, PW, world } from './units.js';
 import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
-import { adapterSocket, breadboard, esp, pathCBoard, boardPlace, seatEspBoard, setAudioPortSide, soundcard } from './bench.js';
+import { adapterSocket, breadboard, esp, pathCBoard, boardPlace, pullUsb, seatEspBoard, setAudioPortSide, soundcard } from './bench.js';
 import { cradle, cradlePhoneY, hatch, padGroup, pads, turnButtons } from './cradle.js';
 import { POD_FLOOR, arm, base, cardSeat, boardSeat, cardTray, chooseTray, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
-import { controlBoard, podBoard } from './controls.js';
-import { keyPoint, phoneAssembly, sensorsGroup } from './phone.js';
+import { controlBoard, podBoard, pressCap, setLight } from './controls.js';
+import { keyPoint, memsGroup, phoneAssembly, piezoGroup, sensorAxes, sensorsGroup } from './phone.js';
 
 const CLOTH = 0.8;
 const foamGroup = group(world);
@@ -62,7 +62,7 @@ const LAYOUTS = {
 // Face-down beside the cradle, while the guide fixes the sensors to it.
 const ASIDE = { phoneX: 135, phoneY: PD / 2 + 0.15, phoneLift: 25 };
 export const layoutNow = () => (phoneAside() ? { ...LAYOUTS.cradle, ...ASIDE } : LAYOUTS[state.rig]);
-const SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
+const HATCH_DROP = 26, SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
 
 export function applyLayout() {
   const L = LAYOUTS[state.rig], cradled = state.rig === 'cradle';
@@ -92,31 +92,47 @@ export function applyLayout() {
   placeMovingParts({ x: 0, y: 0, z: 0 });
 }
 
-// Exploded view of the cradle rig: how far each print moves, with whatever stands on it.
+// Exploded view of the cradle rig: how far each print moves, with whatever stands on it. It goes in four stages, which the
+// animation plays one after the other: the cradle, the electronics base, what stands on the base, and what stands apart. A tray
+// goes along with its base first. The sync board goes out past the ESP32 tray, so that neither hides the other.
 const V = (...at) => new THREE.Vector3(...at);
 export const CRADLE_LIFT = 26;
+const WITH_BASE = [1, V(-45, 0, 0)];
 const SPREAD = new Map([
-  [hatch, V(0, 14 - CRADLE_LIFT, 0)], [arm, V(0, CRADLE_LIFT, 46)], [base, V(-45, 0, 0)], [controlBoard, V(-45, 14, 0)],
-  ...[hubTray, hub].map((o) => [o, V(-45, 34, 0)]), ...[espTray, esp].map((o) => [o, V(-75, 34, 0)]), ...[pathCTray, pathCBoard].map((o) => [o, V(-45, 34, -14)]),
-  [pod, V(20, 0, 0)], [podBoard, V(20, 26, 0)], [cardTray, V(-85, 0, 0)], [soundcard, V(-85, 24, 0)], [mixerTray, V(-115, 0, 0)], [mixer, V(-115, 24, 0)],
-  [uca, V(-120, 0, 0)], [umc, V(-85, 0, 0)], [umc202, V(-115, 0, 0)]
+  [hatch, [[0, V(0, 14 - CRADLE_LIFT, 0)]]], [arm, [[0, V(0, CRADLE_LIFT, 46)]]], [base, [WITH_BASE]], [controlBoard, [WITH_BASE, [2, V(-40, 14, 0)]]],
+  ...[hubTray, hub].map((o) => [o, [WITH_BASE, [2, V(0, 34, 0)]]]), ...[espTray, esp].map((o) => [o, [WITH_BASE, [2, V(-15, 34, 0)]]]),
+  ...[pathCTray, pathCBoard].map((o) => [o, [WITH_BASE, [2, V(0, 34, -14)]]]),
+  ...[[pod, V(20, 0, 0)], [podBoard, V(20, 26, 0)], [cardTray, V(-85, 0, 0)], [soundcard, V(-85, 24, 0)], [mixerTray, V(-115, 0, 0)], [mixer, V(-115, 24, 0)],
+    [uca, V(-120, 0, 0)], [umc, V(-85, 0, 0)], [umc202, V(-115, 0, 0)]].map(([o, away]) => [o, [[3, away]]])
 ]);
+const memsRest = memsGroup.position.y, piezoRest = piezoGroup.position.y;
 let rest = new Map();
 const padRest = pads.map((pad) => pad.position.clone());
 
-// Exploded view and vibration.
+// Exploded view, vibration, and whatever an animation moves.
 export function placeMovingParts(shake) {
-  const L = layoutNow(), e = state.explodeCurrent, cradled = state.rig === 'cradle', lift = cradled ? e * CRADLE_LIFT : 0;
-  SPREAD.forEach((away, o) => { if (cradled) o.position.copy(rest.get(o)).addScaledVector(away, e); });
+  const { fx } = state, L = layoutNow(), stage = (i) => fx.explode?.[i] ?? state.explodeCurrent;
+  const e = stage(0), cradled = state.rig === 'cradle', lift = cradled ? e * CRADLE_LIFT : 0;
+  SPREAD.forEach((moves, o) => { if (cradled) { o.position.copy(rest.get(o)); moves.forEach(([i, away]) => o.position.addScaledVector(away, stage(i))); } });
   cradle.position.y = lift;
-  turnButtons(state.missing?.has('cradle_hatch') ? 1 : e);   // open while the hatch is out
+  const opened = fx.hatch ?? 0;   // first the buttons turn, then the hatch drops
+  hatch.position.y -= Math.max(0, opened * 2 - 1) * HATCH_DROP;
+  turnButtons(state.missing?.has('cradle_hatch') ? 1 : Math.max(e, Math.min(1, opened * 2)));   // open while the hatch is out
+  if (!cradled) esp.position.copy(rest.get(esp));
+  esp.position.y += fx.espLift ?? 0;
+  pullUsb(state.espBoard, fx.usbOut ?? 0);
+  ['sw1', 'sw2'].forEach((name) => pressCap(name, fx.press?.[name] ?? 0));
+  setLight(fx.light ?? 1);
   // The jig lies on the phone while the guide sets the sensors, and beside the cradle otherwise.
   if (phoneAside()) { jig.position.set(L.phoneX, L.phoneY, 0); jig.rotation.z = Math.PI; } else { jig.position.set(jigRest.x + 40 * e, jigRest.y, jigRest.z); jig.rotation.z = 0; }
   const gently = (t) => t ** 2 * (3 - 2 * t);   // starts and lands softly
-  const raised = lift + Math.max(e, gently(state.lowering), gently(state.outCurrent)) * L.phoneLift;
+  const out = gently(state.outCurrent), others = Math.max(e, gently(state.lowering), gently(fx.out ?? 0));
+  const raised = lift + Math.max(others, out) * L.phoneLift, left = cradled && !state.showSensors ? Math.max(0, out - others) * L.phoneLift : 0;
   phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + raised + shake.y, shake.z);
   adapterSocket.position.y = L.socket[1] + raised;   // the adapter stays in the phone when that is lifted out
-  sensorsGroup.position.y = -e * SENSOR_DROP;   // away from the rear glass, whichever way up it is
+  sensorsGroup.position.y = -e * SENSOR_DROP - left;   // away from the rear glass, whichever way up it is; and left behind when the phone is lifted out bare
+  memsGroup.position.y = memsRest - (fx.sensorDrop?.mems ?? 0); piezoGroup.position.y = piezoRest - (fx.sensorDrop?.piezo ?? 0);
+  sensorAxes.scale.setScalar(Math.max(1e-3, fx.arrows ?? 1));
   padGroup.position.y = e * PAD_LIFT;
   // The pads give a little: their tops follow the phone, their undersides stay put.
   pads.forEach((pad, i) => {
@@ -125,4 +141,14 @@ export function placeMovingParts(shake) {
     pad.position.set(rest.x + shake.x / 2, rest.y + shake.y / 2, rest.z);
   });
   cloth.position.y = FOAM_MM + CLOTH / 2 + e * CLOTH_LIFT;
+}
+// Runs *look* with every part where it will come to rest, so that a camera can be fitted to that. Nothing is drawn meanwhile.
+export function atRest(look) {
+  const { explodeCurrent, outCurrent, lowering, fx } = state, still = { x: 0, y: 0, z: 0 };
+  Object.assign(state, { explodeCurrent: state.explodeTarget, outCurrent: Number(state.phoneOut), lowering: 0, fx: {} });
+  placeMovingParts(still);
+  const seen = look();
+  Object.assign(state, { explodeCurrent, outCurrent, lowering, fx });
+  placeMovingParts(still);
+  return seen;
 }

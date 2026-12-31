@@ -3,10 +3,11 @@ import { DEFAULTS, applyBuild, buildNow, linked, setPathState, state } from './s
 import { COMPONENT_DB } from './components.js';
 import { netlist, rig } from './data.js';
 import { VIEW_NAMES } from './views.js';
+import { STOP_NAMES } from './phone-tour.js';
 import { poseInWords } from './camera.js';
 
-const FLAGS = { colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'cam', ...Object.keys(FLAGS)];
+const FLAGS = { colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', sensors: 'showSensors', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
+const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'inrig', 'cam', 'stop', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
 const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
 const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links
@@ -25,7 +26,7 @@ export function readUrl() {
   if (Object.hasOwn(AUDIO, q.get('audio') ?? '')) state.audio = AUDIO[q.get('audio')];
   if (['breadboard', 'soldered'].includes(q.get('hub'))) state.hubBuild = q.get('hub');
   if (Object.hasOwn(rig.esp32_boards, q.get('board') ?? '')) state.espBoard = q.get('board');
-  if (['main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
+  if (['off', 'main', 'all'].includes(q.get('labels'))) state.labels = q.get('labels');
   if (q.get('labels') === '1') state.labels = 'main';   // links from before 'All' existed
   const part = q.get('part') ?? '', known = Object.hasOwn(RENAMED, part) ? RENAMED[part] : part;
   if (validPart(known)) state.selected = known;
@@ -33,7 +34,9 @@ export function readUrl() {
   const explode = Number(q.get('explode'));
   if (explode > 0 && explode <= 100) state.explodeTarget = state.explodeCurrent = explode / 100;
   Object.entries(FLAGS).forEach(([name, key]) => { if (q.get(name) === '1') state[key] = true; });
-  if (Object.hasOwn(rig.prints, q.get('print') ?? '')) Object.assign(state, { viewing: q.get('print'), onBed: q.get('bed') === '1' });   // main.js opens it
+  if (state.phoneOnly) state.phoneOut = false;
+  if (STOP_NAMES.includes(q.get('stop'))) state.stop = q.get('stop');   // main.js goes there
+  if (Object.hasOwn(rig.prints, q.get('print') ?? '')) Object.assign(state, { viewing: q.get('print'), onBed: q.get('bed') === '1', printFocus: q.get('inrig') === '1' ? rig.prints[q.get('print')].part : null });   // main.js opens it
   if (q.get('arrows') === '0') state.showArrows = false;
   // The section, as in y44.5 or x-12f: the axis, the place on it, and f when it is flipped. Older links only say 1.
   const cut = (q.get('section') ?? '').match(/^(?:1|([xyz])(-?\d{1,3}(?:\.\d)?)(f?))$/);
@@ -59,16 +62,18 @@ export function writeNow() {
     const hidden = ['P', 'S'].filter((p) => !state.paths[p]).join('');
     if (hidden) q.set('hide', hidden.toLowerCase());
     q.set('audio', Object.keys(AUDIO).find((name) => AUDIO[name] === state.audio));
-    q.set('hub', state.hubBuild);
   }
+  if (state.hubBuild !== DEFAULTS.hubBuild) q.set('hub', state.hubBuild);
   if (state.espBoard !== DEFAULTS.espBoard) q.set('board', state.espBoard);
-  if (state.labels !== 'off') q.set('labels', state.labels);
+  if (state.labels !== DEFAULTS.labels) q.set('labels', state.labels);
   if (state.selected) q.set('part', state.selected);
   if (linked('shellOpacity') !== 1) q.set('shell', String(linked('shellOpacity') * 100));
   if (linked('explodeTarget') > 0) q.set('explode', String(Math.round(linked('explodeTarget') * 100)));
   Object.entries(FLAGS).forEach(([name, key]) => { if (linked(key)) q.set(name, '1'); });
+  if (state.stop) q.set('stop', state.stop);
   if (state.viewing) q.set('print', state.viewing);
   if (state.viewing && state.onBed) q.set('bed', '1');
+  if (state.printFocus) { q.set('print', Object.keys(rig.prints).find((key) => rig.prints[key].part === state.printFocus)); q.set('inrig', '1'); }
   if (!state.showArrows) q.set('arrows', '0');
   if (linked('sectionCut')) q.set('section', `${linked('cutAxis')}${linked('cutAt')}${linked('cutFlip') ? 'f' : ''}`);
   const cam = poseInWords();   // only once the camera has left the named views

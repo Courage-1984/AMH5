@@ -10,7 +10,7 @@ import { partShown, reducedMotion, state } from './state.js';
 import { world } from './units.js';
 import { Path, jackets, wires } from './wiring.js';
 
-export const signalColours = { A: 0x5aa2ff, B: 0xff9a4d, C: 0xb77dff, P: 0x4fe06a, S: 0xffd84a };   // app.css has them too, for the left side
+export const signalColours = { A: 0x5aa2ff, B: 0xff9a4d, C: 0xb77dff, P: 0x4fe06a, S: 0xffd84a };   // app.css has A, B and C too, for the builds' text
 const COLOURS = Object.fromEntries(Object.entries(signalColours).map(([k, hex]) => [k, new THREE.Color(hex)]));
 const SPEED = 160, SPACING = 26, MOST = 1200;   // millimetres per second, millimetres, dots
 const CLEAR = 1.4;                              // how far a dot stands out of its cable

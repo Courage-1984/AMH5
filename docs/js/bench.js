@@ -92,11 +92,17 @@ function buildBoard(b) {
   });
   // The body of the cable's plug.
   const [plugWide, plugLong, plugHigh] = rig.esp32_tray.plug_mm, usb = b.sockets.find((s) => s.native);
-  registerComp(rounded(on, plugWide, plugHigh, plugLong, 1.4, mat(0x313244, 0.6), usb.x_mm, top + socketHigh / 2, mouth + plugLong / 2), 'usb_cable');
+  const plug = rounded(on, plugWide, plugHigh, plugLong, 1.4, mat(0x313244, 0.6), usb.x_mm, top + socketHigh / 2, mouth + plugLong / 2);
+  registerComp(plug, 'usb_cable');
   registerComp(on, 'esp32');
-  return { on, pcb, usbAt: [usb.x_mm, top + socketHigh / 2, mouth + plugLong] };
+  return { on, pcb, plug, plugIn: mouth + plugLong / 2, usbAt: [usb.x_mm, top + socketHigh / 2, mouth + plugLong] };
 }
 const models = Object.fromEntries(Object.entries(rig.esp32_boards).map(([name, b]) => [name, buildBoard(b)]));
+// For the animation: the cable's plug, pulled out by so many millimetres.
+export function pullUsb(name, out) {
+  const { plug, plugIn, usbAt } = models[name];
+  plug.position.z = plugIn + out; usbAnchor.position.z = usbAt[2] + out;
+}
 // Wire anchors for the header pins that the netlist uses.
 const usedHeaderPins = [...new Set(netlist.nets.flatMap((n) => n.ends).filter((e) => /^esp32\.J/.test(e)))];
 const headerAnchors = usedHeaderPins.map((end) => [end.split('.')[1].split('-'), pin(end, esp, 0, 0, 0)]);
