@@ -40,7 +40,11 @@ document.addEventListener('pointerover', (e) => {
   if (el !== over) { over = el; soon(el, WAIT); }
 });
 document.documentElement.addEventListener('pointerleave', () => { over = null; hideTip(); });
-document.addEventListener('focusin', (e) => { if (e.target.matches('[data-tip]:focus-visible')) soon(e.target, WAIT); });
+// A window that opens by itself puts the focus on its cross: nobody asked for a hint there. Only the keyboard asks.
+let byKey = false;
+document.addEventListener('keydown', () => { byKey = true; }, { capture: true, passive: true });
+document.addEventListener('pointerdown', () => { byKey = false; }, { capture: true, passive: true });
+document.addEventListener('focusin', (e) => { if (byKey && e.target.matches('[data-tip]:focus-visible')) soon(e.target, WAIT); });
 document.addEventListener('focusout', hideTip);
 ['pointerdown', 'keydown', 'wheel'].forEach((type) => document.addEventListener(type, hideTip, { capture: true, passive: true }));
 window.addEventListener('resize', hideTip);

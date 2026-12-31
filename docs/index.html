@@ -106,6 +106,7 @@
   <div id="menu-more" class="menu surface" role="group" aria-label="More" hidden>
     <header><h2>More</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
     <button id="open-start" data-tip="What this is, and where to begin">About AMH5</button>
+    <button id="open-ar" data-tip="At true size, through an iPhone">On your desk</button>
     <button id="open-shortcuts" data-tip="Every key" data-key="?">Shortcuts</button>
     <button class="switch" data-toggle="softShade" data-tip="Corners a little darker, as in a room">Soft shading</button>
     <button id="reset" data-tip="Back to the first rig, build and view" data-key="R">Reset</button>
@@ -350,6 +351,15 @@
     <h2 id="mine-asks-title">Ticks from another device</h2>
     <p id="mine-brought"></p>
     <form method="dialog" class="actions"><button>Keep mine</button><button id="mine-take" type="button" class="primary">Replace</button></form>
+  </dialog>
+
+  <dialog id="ar" class="surface" aria-labelledby="ar-title">
+    <form method="dialog"><h2 id="ar-title">On your desk</h2><button aria-label="Close" data-tip="Close" data-key="Esc">✕</button></form>
+    <p id="ar-text"></p>
+    <a id="ar-open" rel="ar" hidden><img id="ar-picture" alt="Show the rig on a table" /></a>
+    <img id="ar-code" alt="QR code of this page, for an iPhone or iPad" />
+    <p id="ar-room"></p>
+    <p id="ar-check"></p>
   </dialog>
 
   <dialog id="link-box" class="surface" aria-labelledby="link-title">

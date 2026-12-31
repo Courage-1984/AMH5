@@ -334,6 +334,15 @@ body:not(.bare) #tool-hide .off { display: none; }
 #mine-asks .actions { justify-content: flex-end; gap: 6px; }
 #guide-mine { margin-top: 5px; background: var(--surface0); }
 
+/* On your desk */
+#ar { width: min(380px, calc(100vw - 24px)); padding: 8px 14px 14px; text-align: center; }
+#ar form { display: flex; align-items: center; justify-content: space-between; margin-right: -6px; text-align: left; }
+#ar p { margin: 6px 0; }
+#ar img { display: block; width: 100%; border-radius: 8px; }
+#ar #ar-code { width: 220px; margin: 10px auto; }
+#ar-room { color: var(--subtext); }
+#ar-check { color: var(--yellow); font-size: 12px; }
+
 /* Shortcuts */
 dialog { margin: auto; padding: 16px 18px; color: var(--text); }
 dialog::backdrop { background: rgba(17, 17, 27, 0.7); }

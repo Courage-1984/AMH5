@@ -285,6 +285,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   **My build** (`js/my-build.js`) shows `shopping.json` with ticks and typed sizes. They are kept in `localStorage` (`amh5.mine`), and travel in a link after the
   `#`, so no server sees them; `takeFromLink()` checks everything that comes in and asks first. The page never changes a print: a size counts once it is in
   `config.py` with `measured=True`. It never claims the owner's approval either. The tour's first two steps open it (`mine`).
+  **On your desk** (`js/ar.js`) hands `docs/ar/<build>.usdz` to Apple's own viewer, or shows a QR code. `scripts/export_ar.py` makes these files from the page, with
+  fewer corners (at most 100,000 triangles each), in metres, without the laptop and its cables; run it after any change of a shape or a place, or a browser test
+  fails. It stays marked **Trial** until the owner has measured the button pod (68 × 46 mm) on a real desk.
   **The Diagrams window** (`js/diagrams.js`) lists `drawings.json` in groups, the chosen build first, with search and zoom. `drawingFor(id)` is the sized
   drawing of a part and `circuitFor(id)` its circuit; every part but the desk, the cloth and the laptop has one.
   **The Phone panel** shows the phone in the rig, alone or lifted out. Alone it goes through the stops of `js/phone-tour.js`, which list every row of
@@ -326,6 +329,7 @@ uv sync --extra dev                 # install the tools
 uv run pytest                       # run the test suite
 uv run python scripts/export_shapes.py     # after changing config.py, a print, a route or a place (needs e2e)
 uv run python scripts/export_site_data.py  # then this, which draws everything
+uv run --extra e2e --extra ar python scripts/export_ar.py  # and this, for "On your desk"
 uv run python -m http.server -d docs       # view at http://localhost:8000
 uv sync --extra dev --extra e2e     # add the browser checks, then once:
 uv run playwright install chromium

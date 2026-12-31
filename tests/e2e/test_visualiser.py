@@ -1013,7 +1013,7 @@ def test_copy_stays_within_the_limits(page) -> None:
         page.evaluate("[...document.querySelectorAll('[data-part]')].map((b) => b.textContent)")
     )
     long = [b for b in buttons if b not in parts and len(b.split()) > 2]
-    assert long == ["See it work"]  # on the start card
+    assert sorted(long) == ["On your desk", "See it work"]
 
 
 def test_selecting_a_part_frames_it_and_fades_the_rest(page) -> None:
@@ -6065,3 +6065,68 @@ def test_my_build_fits_the_screen(page, size) -> None:
             }"""
         )
         assert bad == [], (size, tab)
+
+
+# --- On your desk ---
+
+
+@pytest.mark.still
+def test_a_computer_shows_a_code_and_an_iphone_the_rig(page) -> None:
+    use_build(page, "umc404hd")
+    page.click("#menu-more-button")
+    page.click("#open-ar")
+    assert page.locator("#ar-code").is_visible() and page.locator("#ar-open").is_hidden()
+    assert page.locator("#ar-code").get_attribute("src") == "ar/umc404hd.svg"
+    page.wait_for_function("document.getElementById('ar-room').textContent.includes('60 × 50 cm')")
+    assert "68 × 46 mm" in page.locator("#ar-check").inner_text()
+    page.keyboard.press("Escape")
+    # An iPhone's Safari says that it can show such files. The link with ar=1 is the one in the code.
+    page.add_init_script(
+        "const own = DOMTokenList.prototype.supports; DOMTokenList.prototype.supports = function (t) { return t === 'ar' || own.call(this, t); };"
+    )
+    page.goto(f"{page.url.split('?')[0]}?build=uca222-card&ar=1&debug=1")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    link = page.locator("#ar-open")
+    assert link.is_visible() and link.get_attribute("rel") == "ar"
+    assert link.get_attribute("href") == "ar/uca222-card.usdz#allowsContentScaling=0"
+    assert link.evaluate("a => a.children.length === 1 && a.firstElementChild.tagName") == "IMG"
+    settle(page)
+    page.wait_for_function("!location.search.includes('ar=1')")
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("build", BUILD_KEYS)
+def test_the_files_for_the_iphone_match_the_page(page, build) -> None:
+    """If this fails after a change of a shape or a place: run scripts/export_ar.py."""
+    folder = PROJECT_ROOT / "docs" / "ar"
+    made = json.loads((folder / "index.json").read_text(encoding="utf-8"))[build]
+    assert made["triangles"] <= 100_000
+    assert (folder / f"{build}.usdz").stat().st_size < 6_000_000
+    page.goto(f"{page.url.split('?')[0]}?debug=1&labels=off&arrows=0&hub=soldered&build={build}")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    seen = page.evaluate(
+        """() => {
+          const A = window.__AMH5__, out = {}, back = A.world.matrixWorld.clone().invert(), box = new A.THREE.Box3(), at = new A.THREE.Matrix4();
+          const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+          A.interactables.forEach((o) => {
+            if (!shown(o) || o.userData.net || o.isInstancedMesh || o.geometry.type === 'TubeGeometry') return;
+            o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(at.multiplyMatrices(back, o.matrixWorld));
+            (out[o.userData.compId] ??= new A.THREE.Box3()).union(box);
+          });
+          return Object.fromEntries(Object.entries(out).map(([k, b]) => [k, [...b.min.toArray(), ...b.max.toArray()]]));
+        }"""
+    )
+    checked = 0
+    for part, box in made["parts"].items():
+        if part in seen and part in {p.part for p in PRINTS.values()} | {
+            "phone",
+            "umc202hd",
+            "umc404hd",
+            "uca222",
+            "esp32",
+            "pod_board",
+        }:
+            assert box == pytest.approx(seen[part], abs=0.7), part
+            checked += 1
+    assert checked >= 10

@@ -19,7 +19,7 @@ ALLOWED = {
     "schematics.py",
     "shopping.py",
 }
-SCRIPTS = ["export_shapes.py", "export_site_data.py"]
+SCRIPTS = ["export_ar.py", "export_shapes.py", "export_site_data.py"]
 
 
 def test_no_capture_firmware_or_model_code_yet() -> None:

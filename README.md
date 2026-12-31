@@ -47,6 +47,9 @@ the rest as a film. Your ticks and your place are kept in the browser, for each 
 once whether the part fits its print. It also shows how far you are, and what comes next. Ticks and sizes stay in your browser;
 **Other device** puts them into a link. The list is also in [`SHOPPING_LIST.md`](hardware/bom/SHOPPING_LIST.md).
 
+**On your desk**, in the `⋯` menu, puts the chosen build on your own table at true size, through the camera of an iPhone or
+iPad. A computer shows a QR code for it. It is a trial until somebody has laid a ruler beside it.
+
 **Diagrams** holds 80 drawings, those of the chosen build first, with a search box and zoom: every print, board, lead and
 bought part to scale, how each build is laid out and connected, the circuits, and A4 templates to print at true size.
 They match the 3D page. Whether they match your own parts, only callipers can tell, so sizes that still have to be
@@ -64,7 +67,8 @@ button to see what it does. The eye at the bottom left hides every panel. **Copy
 the `⋯` menu lists the keyboard shortcuts.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run
-`uv run python scripts/export_shapes.py` and then `uv run python scripts/export_site_data.py`.
+`uv run python scripts/export_shapes.py` and then `uv run python scripts/export_site_data.py`. After changing a shape or a place,
+also run `uv run --extra e2e --extra ar python scripts/export_ar.py`, which makes the files for the iPhone.
 
 ## Repository map
 
@@ -83,7 +87,7 @@ src/amh5/                 What generates the page's data and the drawings
   drawings.py             Drawings to scale, from the shapes of the 3D page
   isolation.py            How the phone moves on its foam, and how its motor moves it
   shopping.py             The shopping list, and the limits for each measured size
-scripts/                  export_shapes.py (reads the 3D page), export_site_data.py
+scripts/                  export_shapes.py (reads the 3D page), export_site_data.py, export_ar.py (files for the iPhone)
 tests/                    Unit tests, and browser checks in e2e/
 ```
 
