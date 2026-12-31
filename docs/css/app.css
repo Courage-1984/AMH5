@@ -87,6 +87,11 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #rail [aria-current] { background: var(--surface0); color: var(--blue); }
 #rail .done .number { color: var(--green); }
 #rail .done .name::after { content: ' ✓'; color: var(--green); }
+#rail .chapter .name { flex: 1; text-align: left; font-weight: 650; }
+#rail .chapter small { color: var(--subtext); font: 12px var(--mono); }
+#rail .chapter.done .name::after { content: none; }
+#rail .chapter.done small { color: var(--green); }
+#rail .step { padding-left: 20px; }
 #rail .print { display: flex; align-items: center; }
 #rail .print input { flex: none; width: 18px; height: 18px; margin: 0 2px 0 8px; accent-color: var(--green); }
 #desk-warning, #keepout-legend { padding: 6px 10px; font-size: 12px; }
@@ -210,6 +215,10 @@ body:not(.bare) #tool-hide .off { display: none; }
 #guide #guide-next { width: 54px; }
 #guide header [data-close] { margin-left: 8px; }
 #guide-count { flex: 1 0 40px; color: var(--subtext); font: 12px var(--mono); }
+#guide-bar { display: flex; align-items: center; gap: 2px; margin: 2px -6px 0 0; }
+#guide-chapter { flex: 1; min-width: 0; overflow: hidden; color: var(--subtext); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+#guide-bar button { flex: none; padding: 0 8px; font-size: 12px; }
+#guide-tool { min-height: 18px; color: var(--subtext); font: 12px/1.5 var(--mono); }
 #guide h2 { margin-top: 2px; }
 #guide label { display: flex; align-items: center; gap: 8px; min-height: var(--tap); margin-top: 4px; cursor: pointer; }
 #guide input { width: 18px; height: 18px; accent-color: var(--green); flex: none; }

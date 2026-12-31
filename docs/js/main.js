@@ -30,7 +30,7 @@ import { fadeStopSizes } from './phone-tour.js';
 import { readUrl, writeUrl } from './url.js';
 import './tips.js';
 import './pan.js';
-import { checkClearance, hint, pointOut, refresh, select, setPath, setRig, showClearance, showStop, showView, viewPrint } from './ui.js';
+import { checkClearance, hint, openTour, pointOut, refresh, select, setPath, setRig, showClearance, showStop, showView, viewPrint } from './ui.js';
 
 let last = 0, frames = 0;
 let running = false;   // the last frame asked for this one, so the time between them counts
@@ -95,9 +95,10 @@ try {
   setFrame(frame);
   resizeCamera();
   refresh();
-  const { viewing: print, onBed, stop, printFocus } = state;
-  Object.assign(state, { viewing: null, stop: null, printFocus: null });
+  const { viewing: print, onBed, stop, step, printFocus } = state;
+  Object.assign(state, { viewing: null, stop: null, step: null, printFocus: null });
   if (state.selected) { goToView('overview', 0); stepCamera(0); select(state.selected); }
+  else if (step) { goToView('overview', 0); stepCamera(0); openTour(step, { play: false, seconds: 0 }); }
   else if (stop) { goToView('overview', 0); stepCamera(0); showStop(stop, { play: false, seconds: 0 }); }
   else if (restored || query.get('debug') === '1') showView(state.view, { play: false, seconds: 0, keep: true });
   else { introMove(); hint('Tap a part', 8); }

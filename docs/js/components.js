@@ -290,7 +290,7 @@ const ON_HUB = /^(hub|hub_[ab]|f1|r1|r1[0-3]|c[1-3]|d[34])\./;
 const phonesOwn = (net) => net.path === 'audio' && !/^(PHONE_MIX_TWO|MIX_GND_TWO|USB_)/.test(net.name);
 export const wireShown = ({ net, from, to }) => inSetup(net.setups) && !(phonesOwn(net) && !state.paths.P)
   && partShown(partOfNet(net)) && partShown(partOfEnd(from)) && partShown(partOfEnd(to))
-  && !(state.hubBuild === 'breadboard' && ON_HUB.test(from) && ON_HUB.test(to))
+  && !state.missing?.has(`wire:${from}>${to}`) && !(state.hubBuild === 'breadboard' && ON_HUB.test(from) && ON_HUB.test(to))
   && !(sensorsAway() && [from, to].some((end) => /^(mems|piezo)\./.test(end)));
 export const netAvailable = (net) => net.ends.slice(1).some((to, i) => wireShown({ net, from: net.ends[net.star ? 0 : i], to }));
 

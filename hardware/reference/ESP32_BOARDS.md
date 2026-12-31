@@ -35,7 +35,7 @@ Sizes are in millimetres, with the antenna at the top. A plain figure is printed
 | USB-to-UART chip | CH343P | CP2102N | CH343P, behind a CH334F hub |
 | 5V pin | Takes 5 V in only. Bridging the IN-OUT pads on the board lets 5 V out as well. | Joined to the board's 5 V rail, so it feeds 5 V out whenever USB is plugged in. | Joined to the board's 5 V rail, so it feeds 5 V out whenever USB is plugged in. |
 | Free breadboard hole | beside J1 only | beside every pin | beside every pin |
-| Its tray, long × wide | 86.15 × 34 | 91.74 × 34 | 92.30 × 34 |
+| Its tray, long × wide | 93.95 × 34 | 99.54 × 34 | 100.10 × 34 |
 
 ## Pins
 

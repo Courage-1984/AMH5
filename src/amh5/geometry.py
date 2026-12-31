@@ -434,6 +434,30 @@ def _check_bodies(key: str, build: config.Build, *, breadboard: bool = False) ->
                 raise ValueError(f"{key}: {name} stands in the way of {other}")
 
 
+BAND_NAMES = "black brown red orange yellow green blue violet grey white".split()
+
+
+def resistor_bands(ohms: float, percent: int = 1) -> tuple[str, ...]:
+    """The colour bands of a resistor: five on a 1 % one, four on a 5 % one."""
+    places = 2 if percent == 1 else 1
+    digits, exponent = f"{ohms:.{places}e}".split("e")
+    figures = [int(d) for d in digits.replace(".", "")]
+    tail = "brown" if percent == 1 else "gold"
+    return (*(BAND_NAMES[f] for f in (*figures, int(exponent) - places)), tail)
+
+
+def resistors_data() -> dict[str, dict]:
+    """Every value on the boards, with its colours."""
+    unit = {"Ω": 1, "kΩ": 1e3, "MΩ": 1e6}
+    found = {}
+    for board in config.BOARD_LAYOUTS.values():
+        for text in (part.value for part in board.parts if part.part == "resistor"):
+            number, name = text.split()
+            ohms = float(number) * unit[name]
+            found[text] = {"bands": resistor_bands(ohms), "bands_5": resistor_bands(ohms, 5)}
+    return found
+
+
 def board_way(
     key: str, start: str, end: str, *, breadboard: bool = False
 ) -> list[tuple[Point, int]]:
@@ -441,12 +465,18 @@ def board_way(
 
     Each step is a corner in millimetres and the side of the board on which the wire leaves it.
     """
-    board, here = config.BOARD_LAYOUTS[key], board_pins(config.BOARD_LAYOUTS[key])
+    here = board_pins(config.BOARD_LAYOUTS[key])
+    return _way(key, here[start], here[end], breadboard=breadboard)
+
+
+def _way(key: str, start: str, end: str, *, breadboard: bool = False) -> list[tuple[Point, int]]:
+    """The same between two holes."""
+    board = config.BOARD_LAYOUTS[key]
     near: dict[Grid, list[tuple[Grid, int]]] = {}
     for a, b, side in _edges(board, breadboard=breadboard):
         near.setdefault(a, []).append((b, side))
         near.setdefault(b, []).append((a, side))
-    first, last = _grid(board, here[start]), _grid(board, here[end])
+    first, last = _grid(board, start), _grid(board, end)
     came: dict[Grid, tuple[Grid, int] | None] = {first: None}
     todo = deque([first])
     while todo and last not in came:
@@ -497,7 +527,14 @@ def boards_data() -> dict[str, dict]:
             "legs": {end: board.hole_mm(hole) for end, hole in board_legs(board).items()},
             "pins": {end: board.hole_mm(hole) for end, hole in here.items()},
             "wire_holes": {end: board.hole_mm(h) for end, h in board.wire_holes.items()},
-            "holes": {**board_legs(board), **board.wire_holes, **{e: here[e] for e in here}},
+            "holes": {**board_legs(board), **here},
+            "wires_in": board.wire_holes,
+            # The bare wires from a leg to the hole where a wire from elsewhere comes in.
+            "stubs": [
+                [point for point, _ in _way(key, board_legs(board)[end], hole)]
+                for end, hole in board.wire_holes.items()
+                if end in board_legs(board)
+            ],
             "parts": {
                 part.name: {
                     "part": part.part,
@@ -554,6 +591,7 @@ def rig_data() -> dict:
         "mini_socket": asdict(config.MINI_SOCKET),
         "switch": asdict(config.SWITCH),
         "led": asdict(config.LED),
+        "resistors": resistors_data(),
         "boards": boards_data(),
         "panel_out_mm": config.PANEL_OUT_MM,
         "adapter": asdict(config.ADAPTER) | {"overall_mm": config.ADAPTER.overall_mm},

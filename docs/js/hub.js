@@ -29,7 +29,8 @@ box(breadboardBuild, 3, 0.2, long - 4, mat(0xccd0da), 0, BOARD_TOP + 0.02, 0);
 const jumpers = group(breadboardBuild, 0, BOARD_TOP, 0);
 export const piezoJumpers = group(jumpers);   // not needed when the piezo goes to the Path C board
 boardSpec('hub').breadboard_jumpers.forEach(([a, b], i) => {
-  const jumper = i < 2 ? jumpers : piezoJumpers, ink = mat(i === 2 ? 0xe64553 : 0x181825, 0.5);
+  const jumper = group(i < 2 ? jumpers : piezoJumpers), ink = mat(i === 2 ? 0xe64553 : 0x181825, 0.5);
+  jumper.name = String(i);
   const high = i === 1 ? OVER : 1.2;   // the long one passes over the back of the 6-way socket
   box(jumper, Math.abs(a[0] - b[0]) + 0.7, 0.7, Math.abs(a[1] - b[1]) + 0.7, ink, (a[0] + b[0]) / 2, high, (a[1] + b[1]) / 2);
   [a, b].forEach(([x, z]) => box(jumper, 0.6, high, 0.6, ink, x, high / 2, z));

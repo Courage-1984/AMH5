@@ -34,7 +34,7 @@ export const SCENES = {
     fx: (t) => ({ out: 0.42 * pulse(t, 0, 1, 1.4, 3.4) }), events: [[4.3, 'music']] },
   hub: { seconds: 7, path: [[0, { turn: 42, tilt: 8, zoom: 0.95, shift: [68, 0, 0] }], [3.2, { turn: 20, zoom: 0.62, shift: [26, 0, 0] }]], fx: (t) => ({ signals: during(t, [[0.8, 6, 'ABC']]) }) },
   esp32: { seconds: 7.5, path: [[0, { turn: 150, tilt: 6, zoom: 1.5 }], [3.4, { turn: 48, tilt: 10, zoom: 0.95 }]],
-    fx: (t) => ({ espLift: 26 * pulse(t, 0, 0.9, 1.4, 2.7), usbOut: 20 * pulse(t, 0, 0.9, 2.8, 3.9), signals: during(t, [[4.2, 6.8, 'A']]) }), says: [[1.2, 'Onto its rests'], [2.8, 'The socket marked USB']] },
+    fx: (t) => ({ espLift: 26 * pulse(t, 0, 0.9, 1.4, 2.7), usbOut: 7 * pulse(t, 0, 0.9, 2.8, 3.9), signals: during(t, [[4.2, 6.8, 'A']]) }), says: [[1.2, 'Onto its rests'], [2.8, 'The socket marked USB']] },
   buttons: { seconds: 6.8, path: [[0, { turn: 70, tilt: 12, zoom: 1.6 }], [3, { turn: 22, tilt: 2, zoom: 0.95 }]],
     fx: (t) => {
       const press = { sw1: pulse(t, 1.6, 1.8, 2.6, 2.8), sw2: pulse(t, 3.7, 3.9, 4.6, 4.8) };
@@ -48,7 +48,7 @@ export const stopScene = (lean = 1, fx = null) => ({
 });
 
 const FIELDS = { turn: 0, tilt: 0, zoom: 1, shift: [0, 0, 0] };
-const mix = (a, b, k) => (Array.isArray(b) ? b.map((v, i) => mix(a[i], v, k)) : typeof b === 'object' ? Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], k)])) : lerp(a, b, k));
+const mix = (a, b, k) => (typeof b === 'string' || typeof b === 'function' ? b : Array.isArray(b) ? b.map((v, i) => mix(a[i], v, k)) : typeof b === 'object' ? Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], k)])) : lerp(a, b, k));
 const slope = (a, b, dt) => (Array.isArray(a) ? a.map((v, i) => (b[i] - v) / dt) : (b - a) / dt);
 // A smooth curve through the keys: at rest at both ends, and at each key in between as fast as its neighbours ask for.
 export function pathOf({ seconds, path }) {

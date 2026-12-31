@@ -14,8 +14,8 @@
 <circle cx="440" cy="150" r="5" fill="#fff" stroke="#1b2028"/>
 <circle cx="440" cy="220" r="5" fill="#fff" stroke="#1b2028"/>
 <circle cx="440" cy="290" r="5" fill="#fff" stroke="#1b2028"/>
-<g><path d="M500 150h80" stroke="#1b2028" stroke-width="2"/><rect x="515" y="142" width="50" height="16" rx="3" fill="#ead9b5" stroke="#1b2028"/><rect x="522" y="142" width="5" height="16" fill="#7a4420"/><rect x="531" y="142" width="5" height="16" fill="#111"/><rect x="540" y="142" width="5" height="16" fill="#d32f2f"/><rect x="553" y="142" width="5" height="16" fill="#c9a227"/></g>
-<g><path d="M500 220h80" stroke="#1b2028" stroke-width="2"/><rect x="515" y="212" width="50" height="16" rx="3" fill="#ead9b5" stroke="#1b2028"/><rect x="522" y="212" width="5" height="16" fill="#7a4420"/><rect x="531" y="212" width="5" height="16" fill="#111"/><rect x="540" y="212" width="5" height="16" fill="#d32f2f"/><rect x="553" y="212" width="5" height="16" fill="#c9a227"/></g>
+<g><path d="M500 150h80" stroke="#1b2028" stroke-width="2"/><rect x="515" y="142" width="50" height="16" rx="3" fill="#c3ddf0" stroke="#1b2028"/><rect x="519" y="142" width="4.5" height="16" fill="#7a4420"/><rect x="527" y="142" width="4.5" height="16" fill="#111"/><rect x="535" y="142" width="4.5" height="16" fill="#111"/><rect x="543" y="142" width="4.5" height="16" fill="#7a4420"/><rect x="556" y="142" width="4.5" height="16" fill="#7a4420"/></g>
+<g><path d="M500 220h80" stroke="#1b2028" stroke-width="2"/><rect x="515" y="212" width="50" height="16" rx="3" fill="#c3ddf0" stroke="#1b2028"/><rect x="519" y="212" width="4.5" height="16" fill="#7a4420"/><rect x="527" y="212" width="4.5" height="16" fill="#111"/><rect x="535" y="212" width="4.5" height="16" fill="#111"/><rect x="543" y="212" width="4.5" height="16" fill="#7a4420"/><rect x="556" y="212" width="4.5" height="16" fill="#7a4420"/></g>
 <rect x="40" y="350" width="190" height="120" rx="6" fill="#f3f5f8" stroke="#1b2028" stroke-width="1.5"/>
 <circle cx="230" cy="410" r="5" fill="#fff" stroke="#1b2028"/>
 <circle cx="230" cy="445" r="5" fill="#fff" stroke="#1b2028"/>

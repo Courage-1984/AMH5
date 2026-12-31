@@ -25,7 +25,7 @@ function stops(parent, { x, z, halfX, halfZ, from, to, inset = 2, skip = [] }) {
     if (!skip.includes(name('z', side, end))) add(x + across0, x + across1, from, to, z + far0, z + far1);
   }));
 }
-const foam = (parent, w, d, x, y, z) => registerComp(box(parent, w, tape, d, tapeMat, x, y + tape / 2, z), 'module_foam');
+const foam = (parent, name, w, d, x, y, z) => { const strip = box(parent, w, tape, d, tapeMat, x, y + tape / 2, z); strip.name = name; registerComp(strip, 'module_foam'); };
 
 // --- Electronics base. From the phone outwards: the hub's tray, the ESP32-S3's tray, the sync board. ---
 export const base = group(world), hubTray = group(world), espTray = group(world), pathCTray = group(world);
@@ -73,7 +73,7 @@ onBase(farX, strip.x - 8, floorTop, rimTop, z1 - wall, z1);
 onBase(strip.x - 8, strip.x + 8, floorTop, low, z1 - wall, z1);                              // the pod's lead leaves here
 const syncOut = strip.z + mouthOf('sync', 'sync').at[2];   // the sync plug's middle, which leaves over a low piece of the wall
 [[z0 + wall, syncOut - 7, rimTop], [syncOut - 7, syncOut + 7, low + 1], [syncOut + 7, z1 - wall, rimTop]].forEach(([from, to, top]) => onBase(farX, farX + wall, floorTop, top, from, to));
-foam(base, 12, 70, strip.x, floorTop, strip.z);
+foam(base, 'sync', 12, 70, strip.x, floorTop, strip.z);
 // The sync board lies on foam tape between the outer wall and these stops.
 const boardThick = 4.6;   // from the feet of a perfboard to its top
 stops(base, { x: strip.x, z: strip.z, halfX: syncX, halfZ: syncZ, from: floorTop, to: strip.y + boardThick - 0.1, inset: 0, skip: ['x--', 'x-+', 'z--', 'z-+'] });
@@ -207,7 +207,7 @@ onMix(...mX, floorTop, low, mZ[0], mZ[0] + 2);
 [[mX[0], mX[0] + 2], [mX[1] - 2, mX[1]]].forEach((side) => [[mZ[0] + 2, mixerSeat.z - 8, rimTop], [mixerSeat.z - 8, mixerSeat.z + 8, low], [mixerSeat.z + 8, mZ[1] - 2, rimTop]]
   .forEach(([from, to, top]) => onMix(...side, floorTop, top, from, to)));
 cableRest(mixerTray, shellMat, mixHold, floorTop, 'print');
-foam(mixerTray, 12, 28, mixerSeat.x, floorTop, mixerSeat.z);
+foam(mixerTray, 'mixer', 12, 28, mixerSeat.x, floorTop, mixerSeat.z);
 // The board lies crosswise. Pulling either plug pushes it against the stops on the other side.
 const [mixX, mixZ] = half('mixer');   // it is turned by a quarter in here
 stops(mixerTray, { x: mixerSeat.x, z: mixerSeat.z, halfX: mixZ, halfZ: mixX, from: floorTop, to: mixerSeat.y + boardThick - 0.1, inset: 3, skip: ['z-+'] });

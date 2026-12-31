@@ -28,7 +28,7 @@ pad.addEventListener('pointermove', (e) => {
   drag = { x: e.clientX, y: e.clientY, moved: true };
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) => pad.addEventListener(type, () => { drag = null; }));
-// The scene moves the way the arrow points. Stopped here, or the guide and the print viewer would take a step as well.
+// The scene moves the way the arrow points. Stopped here, or the tour and the print viewer would take a step as well.
 const WAYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 pad.addEventListener('keydown', (e) => {
   const way = WAYS[e.key];

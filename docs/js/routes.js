@@ -107,8 +107,9 @@ function toHub(name, a, b, cradled) {
   const y = a.y + ({ GND: 9.2, '3V3': 3.4 }[name] ?? 6.2), up = V(a.x, y, a.z), down = V(b.x, y, b.z);
   if (name === '3V3' && !cradled) return [[a, up, V(b.x - 8.4, y, b.z), down, b], 5];   // round the piezo's way out
   if (!cradled || !(name in HUB_LANE)) return [[a, up, down, b], 5];
-  const x = lanes.x + (hub.position.x - hubSeat.x) - HUB_LANE[name] * lanes.pitch;
-  return [[a, up, V(x, y, a.z + 11), V(x, y, b.z - (name === 'GND' ? 11 : 0)), down, b], 5];
+  // The boards are not equally long, so the slanting stretches take their share of what lies between the two ends.
+  const x = lanes.x + (hub.position.x - hubSeat.x) - HUB_LANE[name] * lanes.pitch, slant = Math.min(11, 0.38 * (b.z - a.z));
+  return [[a, up, V(x, y, a.z + slant), V(x, y, b.z - (name === 'GND' ? slant : 0)), down, b], 5];
 }
 
 // From the ESP32-S3 over its board to the sync board. Each wire has its own height, so none touch.

@@ -19,6 +19,7 @@ from pathlib import Path
 from . import config
 from .config import KEEP_OUTS, PHONE, PROJECT_ROOT, AudioSetupName, Circle, Material, Net, Rect
 from .geometry import (
+    BAND_NAMES,
     BODY,
     GLASS_IN,
     PLATEAU,
@@ -27,6 +28,7 @@ from .geometry import (
     clearance_mm,
     inset,
     on_phone,
+    resistor_bands,
     smooth,
 )
 
@@ -66,7 +68,6 @@ WIRE_INK = {
     "white": "#9aa3af",
     "cable": "#5b6472",
 }
-BAND_NAMES = "black brown red orange yellow green blue violet grey white".split()
 BAND_INK = dict(
     zip(
         [*BAND_NAMES, "gold"],
@@ -74,14 +75,6 @@ BAND_INK = dict(
         strict=True,
     )
 )
-
-
-def resistor_bands(ohms: float) -> tuple[str, ...]:
-    """Colour bands of a four-band, 5 % resistor."""
-    digits, exponent = f"{ohms:.1e}".split("e")
-    first, second = digits.split(".")
-    bands = (int(first), int(second), int(exponent) - 1)
-    return (*(BAND_NAMES[b] for b in bands), "gold")
 
 
 def ohm_text(ohms: float) -> str:
@@ -151,14 +144,14 @@ class Sheet:
         x, y = centre
         turn = f' transform="rotate(90 {x:g} {y:g})"' if vertical else ""
         bands = "".join(
-            f'<rect x="{x - 18 + i * 9 + (4 if i == 3 else 0):g}" y="{y - 8:g}" width="5" '
+            f'<rect x="{x - 21 + i * 8 + (5 if i == 4 else 0):g}" y="{y - 8:g}" width="4.5" '
             f'height="16" fill="{BAND_INK[b]}"/>'
             for i, b in enumerate(resistor_bands(ohms))
         )
         self.shapes.append(
             f'<g{turn}><path d="M{x - 40:g} {y:g}h80" stroke="{INK}" stroke-width="2"/>'
             f'<rect x="{x - 25:g}" y="{y - 8:g}" width="50" height="16" rx="3" '
-            f'fill="#ead9b5" stroke="{INK}"/>{bands}</g>'
+            f'fill="#c3ddf0" stroke="{INK}"/>{bands}</g>'
         )
         self.pins[f"{name}.1"] = (x, y - 40) if vertical else (x - 40, y)
         self.pins[f"{name}.2"] = (x, y + 40) if vertical else (x + 40, y)

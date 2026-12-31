@@ -25,7 +25,7 @@ Builds: **1** UMC202HD, **2** UCA222 + ESP32, **3** UCA222 + card, **4** UMC404H
 - **Behringer UMC202HD** (1): 170 × 125 × 46.45, 0.5 kg. 2 inputs. Line +20 dBu, INST 1 MΩ and −3 dBu. 24-bit, 192 kHz. USB 2.0 type B, 2.5 W.
 - **Behringer UMC404HD** (4): 292 × 130 × 45.81, 1.2 kg. 4 inputs with the same limits. USB 2.0 type B, plus a mains adapter.
 - **Behringer UCA222** (2, 3): 88 × 60 × 22, 0.10 kg. RCA line in, 27 kΩ, 2 dBV at most. 16-bit, 48 kHz. Fixed USB cable, 0.1 A.
-- **USB sound card** (3): model not chosen. Best documented: StarTech ICUSBAUDIOB, 62 × 27 × 12, 14 g, CM108B chip, 48 kHz.
+- **USB sound card** (3): StarTech ICUSBAUDIOB, chosen on 31/12/2026 because it is the best documented: 62 × 27 × 12, 14 g, CM108B chip, 48 kHz.
 - **Apple Lightning to 3.5 mm adapter** (all): about 1 V RMS, about 1 Ω, 48 kHz at most, 79 to 82 long. No official size.
 
 ### Boards and sensors
@@ -284,7 +284,7 @@ back. X runs from the left edge.
 | Top: power light | X 25, about 36 mm forward of the back edge |
 | RCA sockets | 8.2 mm across |
 
-### USB sound card (model not chosen)
+### USB sound card (StarTech ICUSBAUDIOB)
 
 **What the usual chips do**
 

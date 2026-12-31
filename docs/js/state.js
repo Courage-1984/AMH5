@@ -51,9 +51,11 @@ export const state = {
   turning: null,            // the part that is being turned on its own, see turn.js
   viewing: null,            // the print that is shown alone, a key of rig.prints
   onBed: false,             // true: it lies on the printer's bed
-  missing: null,            // part IDs that the build guide has not fitted yet
-  aside: false,             // true: the guide has the phone face-down beside the cradle
-  lowering: 0,              // 1 to 0 while the guide lowers the phone into the cradle
+  missing: null,            // part IDs that the build tour has not fitted yet
+  aside: false,             // true: the tour has the phone face-down beside the cradle
+  step: null,               // the step of the build tour that is shown, see build-tour.js
+  stepParts: null,          // the parts it is about, named in the scene
+  lowering: 0,              // 1 to 0 while the tour lowers the phone into the cradle
   below: false              // true while the camera is under the desk
 };
 // A view may switch settings on. The visitor's own ones are kept, and come back with the next view.
@@ -136,9 +138,9 @@ export const RIG_OF = {
 };
 export const pathsOf = (id) => (SHARED.includes(id) && audioSetup().sync_on_phone_input && 'PS') || (PATHS_OF[id] ?? (id.startsWith('wire_') ? 'A' : ''));
 const inRig = (rig) => !rig || rig === state.rig || (rig === 'bench' && state.rig !== 'cradle');
-// The jig is a tool, not a part of the finished rig: it shows while the guide sets the sensors, when chosen, and when exploded.
+// The jig is a tool, not a part of the finished rig: it shows while the tour sets the sensors, when chosen, and when exploded.
 const jigOut = () => phoneAside() || state.selected === 'sensor_jig' || state.printFocus === 'sensor_jig' || state.explodeTarget > 0;
-// Mechanical parts belong to no path and are always shown, unless the build guide has yet to fit them.
+// Mechanical parts belong to no path and are always shown, unless the build tour has yet to fit them.
 export function partShown(id) {
   if (state.missing?.has(id) || !inRig(RIG_OF[id]) || (id === 'sensor_jig' && !jigOut())) return false;
   if (BUILD_OF[id] && BUILD_OF[id] !== state.hubBuild) return false;
@@ -152,7 +154,7 @@ export const phoneAside = () => state.aside && state.rig === 'cradle';
 // foam and the desk they lie on top of it, so there they go while it is lifted.
 export const SENSOR_PARTS = ['mems', 'piezo', 'mount_tape'];
 export const sensorsHidden = () => !state.showSensors && (state.phoneOnly || (state.phoneOut && state.rig !== 'cradle'));
-// While the guide has no sensors in the cradle, their plugs and wires are away too.
+// While the tour has no sensors in the cradle, their plugs and wires are away too.
 export const sensorsAway = () => (state.rig === 'cradle' && (phoneAside() || Boolean(state.missing?.has('mems')))) || sensorsHidden();
 export const pathKey = (net) => ({ audio: 'P', sync: 'S' })[net.path] ?? net.path;
 

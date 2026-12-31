@@ -218,6 +218,7 @@ export function plug35(parent, name, part, ends) {
   fused(parent, pieces(MINI, [INK.steel, INK.steel, INK.steel, 0x181825]), 0.5, 0.2);
   fused(parent, [[rod(finger.across_mm[0] / 2, finger.long_mm, 0, 0, -finger.long_mm, { segments: 16 }), INK.steel]], 0.3, 0.7);
   ends.forEach(([end, x, y]) => pin(`${name}.${end}`, parent, x, y, MINI.outside_mm));
+  parent.name = name;
   registerComp(parent, part);
 }
 export const phonePlug = group(adapterSocket, 0, 0, rig.adapter.body_mm / 2);

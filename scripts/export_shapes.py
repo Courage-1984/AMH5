@@ -17,6 +17,7 @@ from playwright.sync_api import sync_playwright
 
 from amh5.config import PROJECT_ROOT
 from amh5.drawings import SHAPES_PATH
+from amh5.geometry import write_site_data
 
 #: Runs in the page. Millimetres, rounded to a hundredth.
 READ = """async () => {
@@ -140,6 +141,7 @@ def as_text(found: dict) -> str:
 
 
 def main() -> None:
+    write_site_data()  # the page builds everything from this
     handler = functools.partial(_Quiet, directory=PROJECT_ROOT / "docs")
     server = _Server(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -128,6 +128,16 @@ export const hatchButtons = buttonAt.map(({ x, z }) => {
   return turn;
 });
 // *open* runs from 0, across the hatch, to 1, turned outwards and clear of it.
+// The hatch's way out: [how far, degrees, along, down], worked out on its section so that it touches the floor nowhere. The end away from
+// the vents swings down first, then the hook slides out of its slot. On the way in it is the other way round.
+const HATCH_WAY = [[0, 0, 0, 0], [0.04, 1, 0.12, -0.2], [0.2, 5, 0.7, -0.6], [0.44, 11, 1.5, -1.4], [0.47, 11, 1.7, -1.8], [0.55, 11, 2.2, -3.6], [1, 11, 3, -26]];
+export function openHatch(open) {
+  const n = Math.max(1, HATCH_WAY.findIndex(([at]) => at >= open)), [a, b] = [HATCH_WAY[n - 1], HATCH_WAY[n]], k = (open - a[0]) / (b[0] - a[0]);
+  const [, degrees, along, down] = a.map((v, i) => v + (b[i] - v) * k), turn = degrees * Math.PI / 180, [y, z] = [floorTop, hz0 - slope + PLAY];   // the hook's tip
+  hatch.rotation.x = turn;
+  hatch.position.y += y + down - (y * Math.cos(turn) - z * Math.sin(turn));
+  hatch.position.z += z + along - (y * Math.sin(turn) + z * Math.cos(turn));
+}
 export const turnButtons = (open) => hatchButtons.forEach((turn) => { turn.rotation.y = -Math.sign(turn.position.x) * open * Math.PI / 2; });
 // Vents: real slots, left open between ribs.
 const vented = group(shell);

@@ -14,11 +14,15 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 - [`cad/`](cad/) — print files for the cradle. Empty until gates 1 and 2 pass.
 - [`reference/PART_SPECS.md`](reference/PART_SPECS.md) — every part's specification, with sources, gaps and
   differences from `config.py`.
+- [`reference/DRAWINGS.md`](reference/DRAWINGS.md) — all 80 drawings in one list.
 - [`reference/`](reference/) — also the phone's sizes and two illustrations (see below).
 
 ## Diagrams
 
-Wire from these. They are generated from `config.py`, and a test fails if they drift.
+Wire from these. They are generated from `config.py`, and a test fails if they drift. The page's **Build tour** opens the
+right one at each step.
+
+- [Every drawing](reference/DRAWINGS.md): prints, boards hole by hole, leads, bought parts, layouts and A4 templates
 
 - [Path A: ESP32-S3 to MEMS](schematics/path-a-mems-spi.svg)
 - [Path B: piezo to sound card](schematics/path-b-piezo-audio.svg) (build 3)

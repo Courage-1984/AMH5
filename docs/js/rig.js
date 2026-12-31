@@ -8,11 +8,12 @@ import { add, box, group, mat, rounded } from './parts.js';
 import { createFoamTexture } from './textures.js';
 import { addAnchor, registerComp } from './registry.js';
 import { adapterSocket, breadboard, esp, pathCBoard, boardPlace, pullUsb, seatEspBoard, setAudioPortSide, soundcard } from './bench.js';
-import { cradle, cradlePhoneY, hatch, padGroup, pads, turnButtons } from './cradle.js';
+import { cradle, cradlePhoneY, hatch, padGroup, pads, openHatch, turnButtons } from './cradle.js';
 import { POD_FLOOR, arm, base, cardSeat, boardSeat, cardTray, chooseTray, espTray, hubSeat, hubTray, jig, jigRest, mixerSeat, mixerTray, pathCSeat, pathCTray, pod, strip, trayTop } from './prints.js';
 import { BREADBOARD_LIFT, hub } from './hub.js';
 import { mixer, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard, pressCap, setLight } from './controls.js';
+import { placeArrivals, restArrivals } from './arrive.js';
 import { keyPoint, memsGroup, phoneAssembly, piezoGroup, sensorAxes, sensorsGroup } from './phone.js';
 
 const CLOTH = 0.8;
@@ -59,12 +60,13 @@ const LAYOUTS = {
   foam: { ...bench, socket: [0, FOAM_MM + SOCKET_R, -SOCKET_OUT], phoneY: FOAM_MM + CLOTH + PD / 2, flip: Math.PI, phoneLift: 25 },
   desk: { ...bench, socket: [0, SOCKET_R, -SOCKET_OUT], phoneY: PD / 2 + 0.15, flip: Math.PI, phoneLift: 25 }
 };
-// Face-down beside the cradle, while the guide fixes the sensors to it.
+// Face-down beside the cradle, while the tour fixes the sensors to it.
 const ASIDE = { phoneX: 135, phoneY: PD / 2 + 0.15, phoneLift: 25 };
 export const layoutNow = () => (phoneAside() ? { ...LAYOUTS.cradle, ...ASIDE } : LAYOUTS[state.rig]);
-const HATCH_DROP = 26, SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
+const SENSOR_DROP = 22, PAD_LIFT = 14, CLOTH_LIFT = 12;
 
 export function applyLayout() {
+  restArrivals();
   const L = LAYOUTS[state.rig], cradled = state.rig === 'cradle';
   cradle.visible = cradled;
   breadboard.position.set(...BREADBOARD);
@@ -111,19 +113,21 @@ const padRest = pads.map((pad) => pad.position.clone());
 
 // Exploded view, vibration, and whatever an animation moves.
 export function placeMovingParts(shake) {
+  restArrivals();
   const { fx } = state, L = layoutNow(), stage = (i) => fx.explode?.[i] ?? state.explodeCurrent;
   const e = stage(0), cradled = state.rig === 'cradle', lift = cradled ? e * CRADLE_LIFT : 0;
   SPREAD.forEach((moves, o) => { if (cradled) { o.position.copy(rest.get(o)); moves.forEach(([i, away]) => o.position.addScaledVector(away, stage(i))); } });
   cradle.position.y = lift;
-  const opened = fx.hatch ?? 0;   // first the buttons turn, then the hatch drops
-  hatch.position.y -= Math.max(0, opened * 2 - 1) * HATCH_DROP;
+  const opened = fx.hatch ?? 0;   // first the buttons turn, then the hatch swings out
+  if (!cradled) hatch.position.set(0, 0, 0);
+  openHatch(Math.max(0, opened * 2 - 1));
   turnButtons(state.missing?.has('cradle_hatch') ? 1 : Math.max(e, Math.min(1, opened * 2)));   // open while the hatch is out
   if (!cradled) esp.position.copy(rest.get(esp));
   esp.position.y += fx.espLift ?? 0;
   pullUsb(state.espBoard, fx.usbOut ?? 0);
   ['sw1', 'sw2'].forEach((name) => pressCap(name, fx.press?.[name] ?? 0));
   setLight(fx.light ?? 1);
-  // The jig lies on the phone while the guide sets the sensors, and beside the cradle otherwise.
+  // The jig lies on the phone while the tour sets the sensors, and beside the cradle otherwise.
   if (phoneAside()) { jig.position.set(L.phoneX, L.phoneY, 0); jig.rotation.z = Math.PI; } else { jig.position.set(jigRest.x + 40 * e, jigRest.y, jigRest.z); jig.rotation.z = 0; }
   const gently = (t) => t ** 2 * (3 - 2 * t);   // starts and lands softly
   const out = gently(state.outCurrent), others = Math.max(e, gently(state.lowering), gently(fx.out ?? 0));
@@ -141,6 +145,7 @@ export function placeMovingParts(shake) {
     pad.position.set(rest.x + shake.x / 2, rest.y + shake.y / 2, rest.z);
   });
   cloth.position.y = FOAM_MM + CLOTH / 2 + e * CLOTH_LIFT;
+  placeArrivals();   // what a step of the build tour brings in
 }
 // Runs *look* with every part where it will come to rest, so that a camera can be fitted to that. Nothing is drawn meanwhile.
 export function atRest(look) {

@@ -22,12 +22,13 @@ import { SCENES, dropScene, haltScene, onScene, pathOf, playing, startScene, sto
 import { STOPS, STOP_NAMES, placeOfStop } from './phone-tour.js';
 import { holdPan } from './pan.js';
 import { onAxis } from './orb.js';
-import { drawRail, onRail, stepsDone } from './rail.js';
+import { drawRail, onRail, stepsDone, tourPlace } from './rail.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { circuitFor, drawingFor, openDiagram } from './diagrams.js';
 import { applyLens, endScene, flyBack, frameBox, goBack, goToView, here, lookAtParts, lookAtPlace, lookAtPoints, lookAtView, ofTheRig, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
-import { STEPS, chosen as textFor, missingAt, printKeys } from './guide.js';
+import { CHAPTERS, hubAt, missingAt, printKeys, stepsOf, textOf } from './build-tour.js';
+import { isPiece, sceneOfStep, thingsOf } from './arrive.js';
 import { writeNow, writeUrl } from './url.js';
 
 const $ = (id) => document.getElementById(id);
@@ -134,7 +135,8 @@ export function refresh() {
   document.body.classList.toggle('turning', Boolean(state.turning));
   setOff($('tool-measure'), state.turning ? 'Finish rotating first' : '');
   $('turn-open').hidden = !turnsWith(state.selected);
-  drawRail(STEPS, guideStep, $('panel-prints').hidden ? null : { ...printsHere(), at: printAt });
+  all('[data-hub]').forEach((b) => setOff(b, guideStep >= 0 ? 'The tour sets the board' : ''));
+  drawRail(guideStep >= 0 ? { steps, at: guideStep, build: tourKey() } : null, $('panel-prints').hidden ? null : { ...printsHere(), at: printAt });
   applyLens();
   applyVisualState();
   repaint();
@@ -148,12 +150,13 @@ function changeRig(name) {
   applyLayout();
 }
 export function setRig(name) {
-  if (guideStep >= 0) guideRig = before.rig = name;
+  if (guideStep >= 0 && name !== 'cradle') leavePart();   // the tour builds the cradle rig
   changeRig(name);
   if (state.selected && !partAvailable(state.selected)) closeCard();
   refocus();
   refresh();
-  if (state.selected || guideStep >= 0) { frameFocus(); return; }
+  if (state.selected) { frameFocus(); return; }
+  if (guideStep >= 0) { showStep(guideStep, { play: false }); return; }
   enterView(viewsHere().includes(state.view) || !VIEW_LABELS[state.view] ? state.view ?? 'overview' : 'overview');
   refresh();
 }
@@ -164,12 +167,11 @@ export function setPath(path, on) {
   refocus();
   refresh();
 }
-// Switch the audio box, the paths and the hub's board together. The build guide goes on with the new build.
+// Switch the audio box, the paths and the hub's board together. The build tour goes on with the new build.
 export function setBuild(name) {
   applyBuild(name);
   applyLayout();
-  if (guideStep >= 0) before.paths = { ...state.paths };
-  if (guideStep >= 0 && !state.selected) { showStep(guideStep); return; }
+  if (guideStep >= 0) { goOnWithBuild(); return; }
   if (state.selected && !partAvailable(state.selected)) closeCard();
   if (state.selected) fillCard();
   refocus();
@@ -192,7 +194,7 @@ export function setEspBoard(name) {
   if (state.selected && !partAvailable(state.selected)) closeCard();
   applyLayout();
   if (state.viewing) { viewPrint(printAt); return; }
-  if (guideStep >= 0 && !state.selected) { showStep(guideStep); return; }
+  if (guideStep >= 0 && !state.selected) { showStep(guideStep, { play: false }); return; }
   if (state.selected) fillCard();
   refocus();
   if (free) enterView('esp32');
@@ -202,10 +204,12 @@ export function setEspBoard(name) {
 export function setOption(key, value) { takeOver(key); state[key] = value; refresh(); }
 const cycleRig = () => { const names = ['cradle', 'foam', 'desk']; setRig(names[(names.indexOf(state.rig) + 1) % 3]); };
 
-// --- Side panel: the part card, the build guide or the parts list, one at a time ---
-let guideStep = -1;   // the open step, or -1 when the guide is closed
-let guideRig = null;  // the rig the visitor chose during the guide
-let before = null;    // the rig and paths from before the guide
+// --- Side panel: the part card, the build tour or the parts list, one at a time ---
+let touring = null, tourTimer = 0;   // 'view', 'stop' or 'step' while one of the tours runs by itself
+let guideStep = -1;   // the open step of the build tour, or -1 when it is closed
+let steps = [];       // the steps of the chosen build
+let before = null;    // the rig, paths and board from before the tour
+let leaving = false;  // true while a step still shows what it takes away
 let opener = null;    // where keyboard focus returns when a panel closes
 const sideOpen = () => ['card', 'guide', 'parts', 'turn'].some((id) => !$(id).hidden);
 function toggleTools(open) {
@@ -213,7 +217,7 @@ function toggleTools(open) {
   $('tools-toggle').setAttribute('aria-expanded', String(open));
 }
 function showSide(name) {
-  if (name) hidePanels(false);   // a card or the guide is asked for
+  if (name) hidePanels(false);   // a card or the tour is asked for
   if (name) closeFlyout();   // the tools move aside for a side panel
   ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
@@ -249,16 +253,17 @@ function bringIn(id) {
 }
 function refocus() {
   const inPrints = state.printFocus && !state.printColours && state.shellOpacity > 0;   // with a colour each they are told apart anyway
-  const ids = state.selected ? [state.selected] : guideStep >= 0 ? STEPS[guideStep].ids : inPrints ? [state.printFocus] : state.spotlight;
+  const ids = state.selected ? [state.selected] : guideStep >= 0 ? netsOfStep(steps[guideStep]) : inPrints ? [state.printFocus] : state.spotlight;
   state.focus = ids && (ids === 'wires' ? focusOnWires() : focusOn(ids));
-  // The guide fades nothing: only the parts fitted so far are in the scene.
+  // The tour fades nothing: only the parts fitted so far are in the scene. The wires of the step glow.
   if (guideStep >= 0 && !state.selected) Object.keys(COMPONENT_DB).filter((id) => !OVERLAYS.includes(id)).forEach((id) => state.focus.parts.add(id));
 }
 
 const focusBox = new THREE.Box3(), meshBox = new THREE.Box3();
 function frameFocus() {
+  if (!state.selected) { frameStep(); return; }
   updateWiring();
-  const ids = (state.selected ? [state.selected] : STEPS[guideStep].ids).flatMap(familyOf);
+  const ids = familyOf(state.selected);
   focusBox.makeEmpty();
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData;
@@ -356,7 +361,7 @@ onTurn.callback = () => Object.entries(angles()).forEach(([axis, degrees]) => {
   if (Number(slider.value) !== degrees) slider.value = degrees;
   slider.nextElementSibling.textContent = `${degrees}°`;
 });
-// Leaves the part, back to the guide if one is running.
+// Leaves the part, back to the tour if one is running.
 function closeCard() {
   stopTurning();
   state.selected = null;
@@ -370,55 +375,106 @@ function setAside(aside) {
   state.aside = aside;
   applyLayout();
 }
-function showStep(index) {
+// --- The build tour: one action at a time, on the cradle, for the chosen build ---
+const tourKey = () => buildNow() ?? 'custom';
+const WHOLE_RIG = [0.22, 0.85, 0.8];
+// The wires that a step brings in, as net IDs: they glow for as long as it is shown.
+const netsOfStep = (step) => (step.nets ?? [...new Set(step.adds.flat().filter((key) => key.startsWith('wire:')).map((key) => wires.find((w) => key === `wire:${w.from}>${w.to}`)?.net.name))]).filter(Boolean).map((name) => `net:${name}`);
+function frameStep(seconds = 0.7) {
+  updateWiring();   // a wire that has just come in has no shape until then
+  const { parts, from = WHOLE_RIG, wires: withWires } = steps[guideStep].look ?? {}, tubes = withWires ? steps[guideStep].adds.flat().flatMap((key) => thingsOf(key).tubes) : [];
+  lookAtParts(parts ? (id) => parts.includes(id) : ofTheRig, point3(...from), { seconds, room: 1.1, least: 20, tubes });
+}
+// What a step takes away goes when its scene is over.
+function finishStep() {
+  if (!leaving) return;
+  leaving = false;
+  setScene(guideStep);
+  applyVisualState();
+}
+function setScene(index, beforeIt = false) {
+  const board = hubAt(steps, beforeIt ? Math.max(0, index - 1) : index), aside = Boolean(steps[index].aside);
+  state.missing = missingAt(steps, index, beforeIt);
+  if (board === state.hubBuild && aside === state.aside) return;
+  Object.assign(state, { hubBuild: board, aside });
+  applyLayout();
+}
+export function showStep(index, { play = true, seconds } = {}) {
+  finishStep(); clearTimeout(tourTimer);
   endViewing(false);
   if (!sideOpen()) rememberPose();
-  if (guideStep < 0) { endTour(); leavePhone(false); giveBack(); Object.assign(state, { phoneOnly: false, phoneOut: false, printFocus: null }); before = { rig: state.rig, paths: { ...state.paths } }; guideRig = null; }
-  guideStep = index;
-  const step = STEPS[index], stepRig = guideRig ?? 'cradle', chosen = (value) => textFor(value, state);
-  state.selected = null;
-  state.missing = missingAt(index);
-  setAside(Boolean(step.aside));
-  if (state.rig !== stepRig) changeRig(stepRig);
-  state.lowering = step.lower && state.rig === 'cradle' && !reducedMotion() ? 1 : 0;
-  // The guide builds the whole rig, so nothing stays switched off.
+  if (guideStep < 0) {
+    endTour(); leavePhone(false); giveBack();
+    Object.assign(state, { phoneOnly: false, phoneOut: false, printFocus: null });
+    before = { rig: state.rig, paths: { ...state.paths }, hubBuild: state.hubBuild, printColours: state.printColours };
+  }
+  steps = stepsOf(state); guideStep = THREE.MathUtils.clamp(index, 0, steps.length - 1);
+  const step = steps[guideStep], say = (value) => textOf(value, state), scene = play && canPlay() ? sceneOfStep(step) : null;
+  dropScene();
+  if (state.rig !== 'cradle') changeRig('cradle');
+  leaving = Boolean(step.takes.length && !step.adds.length);   // what goes is framed as well
+  setScene(guideStep, leaving);
+  Object.assign(state, { selected: null, isolate: false, step: step.id, stepParts: namesOfStep(step), printColours: Boolean(step.colours), explodeTarget: 0, lowering: step.lower && !reducedMotion() ? 1 : 0 });
+  // The tour builds the whole rig, so nothing stays switched off.
   ['A', 'P', 'S', state.paths.C ? 'C' : 'B'].forEach((path) => setPathState(path, true));
-  $('guide-count').textContent = `${index + 1}/${STEPS.length}`;
-  $('guide-count').setAttribute('aria-label', `Step ${index + 1} of ${STEPS.length}`);
+  tourPlace.put(tourKey(), step.id);
+  $('guide-count').textContent = `${guideStep + 1}/${steps.length}`;
+  $('guide-count').setAttribute('aria-label', `Step ${guideStep + 1} of ${steps.length}`);
+  $('guide-chapter').textContent = CHAPTERS[step.chapter];
   $('guide-title').textContent = step.title;
-  $('guide-text').textContent = chosen(step.text);
-  $('guide-check').textContent = chosen(step.check);
+  $('guide-text').textContent = say(step.text);
+  $('guide-tool').textContent = step.tool ? `Tool: ${step.tool}` : '';
+  $('guide-check').textContent = say(step.check) ?? 'It is in, and it matches the drawing';
   $('guide-drawing').disabled = !step.drawing;   // it keeps its place, so that nothing beside it moves
-  $('guide-drawing').dataset.tip = step.drawing ? 'Circuit drawing for this step' : 'This step has no drawing';
-  $('guide-drawing').dataset.drawing = chosen(step.drawing) ?? '';
-  $('guide-done').checked = stepsDone.has(step.title);
-  $('guide-back').disabled = index === 0;
-  $('guide-next').textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
+  $('guide-drawing').dataset.tip = step.drawing ? 'The drawing for this step' : 'This step has no drawing';
+  $('guide-drawing').dataset.drawing = step.drawing ?? '';
+  $('guide-done').checked = stepsDone.has(`${tourKey()}/${step.id}`);
+  $('guide-back').disabled = guideStep === 0;
+  $('guide-next').textContent = guideStep === steps.length - 1 ? 'Finish' : 'Next';
   refocus();
   showSide('guide');
+  applyVisualState();
+  frameStep(seconds);
+  if (scene) startScene(`step:${step.id}`, scene); else { finishStep(); if (step.demo) triggerPulse(step.demo); }
   refresh();
-  frameFocus();
-  if (step.demo) triggerPulse(step.demo);
 }
-// Brings back every part, and the rig and paths from before the guide.
+// The parts that a step is about, for their names in the scene.
+function namesOfStep({ adds, moves, takes }) {
+  const keys = [...adds.flat(), ...(moves ?? []), ...takes], ids = keys.filter((key) => !key.includes(':')), pieces = keys.filter(isPiece).map((key) => key.split(':')[0]);
+  const named = [...new Set([...ids, ...pieces])].filter((id) => COMPONENT_DB[id] && !['laptop', 'module_foam'].includes(id));
+  return named.length > 5 ? named.slice(0, 5) : named;
+}
+// Another build has steps of its own: the tour goes on at the same step, or at the start of its chapter.
+function goOnWithBuild() {
+  const { id, chapter } = steps[guideStep];
+  before.paths = { ...state.paths };
+  steps = stepsOf(state);
+  const same = steps.findIndex((step) => step.id === id), first = steps.findIndex((step) => step.chapter === chapter);
+  showStep(same >= 0 ? same : first, { play: false });
+}
+// Opens the tour where it was left, or at the step that a link names.
+export function openTour(id = tourPlace.get(tourKey()), options) {
+  const at = stepsOf(state).findIndex((step) => step.id === id);
+  showStep(Math.max(0, at), options);
+}
+// Brings back every part, and the rig, paths and board from before the tour.
 function endGuide() {
   if (guideStep < 0) return;
-  guideStep = -1;
-  state.missing = null;
-  state.lowering = 0;
-  setAside(false);
-  state.paths = before.paths;
-  if (state.rig !== before.rig) changeRig(before.rig);
+  if (touring === 'step') endTour();
+  dropScene();
+  guideStep = -1; leaving = false;
+  Object.assign(state, { missing: null, lowering: 0, step: null, stepParts: null, aside: false, paths: before.paths, hubBuild: before.hubBuild, printColours: before.printColours });
+  if (state.rig !== before.rig) changeRig(before.rig); else applyLayout();
 }
-$('guide-done').addEventListener('change', (e) => { stepsDone.put(STEPS[guideStep].title, e.target.checked); refresh(); });
-onRail.step = (index) => showStep(index);
-$('guide-back').addEventListener('click', () => showStep(guideStep - 1));
-$('guide-next').addEventListener('click', () => { if (guideStep < STEPS.length - 1) showStep(guideStep + 1); else closeSide(); });
+$('guide-done').addEventListener('change', (e) => { stepsDone.put(`${tourKey()}/${steps[guideStep].id}`, e.target.checked); refresh(); });
+onRail.step = (index) => { endTour(); showStep(index); };
+$('guide-back').addEventListener('click', () => { endTour(); showStep(guideStep - 1); });
+$('guide-next').addEventListener('click', () => { endTour(); if (guideStep < steps.length - 1) showStep(guideStep + 1); else closeSide(); });
 
 function closeSide() {
   if (state.selected) closeCard();
   else { endGuide(); refocus(); showSide(null); }
-  if (guideStep >= 0) frameFocus();
+  if (guideStep >= 0) frameStep();
   else {
     returnToPose();
     state.spotlight = SPOTLIGHTS[state.view] ?? null; refocus();
@@ -541,7 +597,7 @@ canvas.addEventListener('pointerup', (e) => {
   select(hit.id);
 });
 // The visitor takes the camera: a scene stops there, and the parts go to their places.
-onUserMove.callback = () => { haltScene(); endTour(); all('[data-view]').forEach((b) => press(b, false)); drawBar(); writeUrl(); };
+onUserMove.callback = () => { haltScene(); endTour(); finishStep(); all('[data-view]').forEach((b) => press(b, false)); drawBar(); writeUrl(); };
 
 // --- Menus: one open at a time; bottom sheets on small screens ---
 const menuButtons = all('[aria-controls^="menu-"]');
@@ -592,7 +648,7 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu, 
 const onPress = (selector, action) => all(selector).forEach((b) => b.addEventListener('click', () => {
   if (b.getAttribute('aria-disabled') === 'true') hint(b.dataset.tip); else action(b);
 }));
-// Closes the card, the guide or the list, without moving the camera.
+// Closes the card, the tour or the list, without moving the camera.
 const closeAll = () => { leavePart(); refresh(); };
 const leavePart = () => { state.selected = null; state.isolate = false; state.spotlight = null; endGuide(); refocus(); showSide(null); };
 // Goes to a view with the settings that belong to it. Those of the view before it are given back.
@@ -622,9 +678,9 @@ function cycleView(step) {
 // --- The bar at the top left: what the scene shows, the ones beside it, its animation, and the way back to the whole rig ---
 const debugging = new URLSearchParams(window.location.search);
 const canPlay = () => !reducedMotion() && (debugging.get('debug') !== '1' || debugging.get('scenes') === '1');   // most checks look at where things end up
-const stageKey = () => (state.viewing || state.turning || state.selected || guideStep >= 0 ? null : state.stop ? `stop:${state.stop}` : state.view ? `view:${state.view}` : null);
+const stageKey = () => (state.viewing || state.turning || state.selected ? null : guideStep >= 0 ? `step:${steps[guideStep].id}` : state.stop ? `stop:${state.stop}` : state.view ? `view:${state.view}` : null);
+// A step of the tour hides whatever comes later, and closing it brings everything back, so that is not counted here.
 const somethingHidden = () => Boolean(state.viewing || state.turning || state.phoneOnly || state.phoneOut || state.isolate || state.sectionCut || state.printFocus || state.shellOpacity === 0);
-let touring = null, tourTimer = 0;   // 'view' or 'stop' while the tour runs
 function endTour() { clearTimeout(tourTimer); touring = null; }
 function onStage() {
   if (!$('panel-prints').hidden || state.viewing) {
@@ -635,7 +691,7 @@ function onStage() {
   if (state.stop) return { name: STOPS[state.stop].name, count: `${STOP_NAMES.indexOf(state.stop) + 1}/${STOP_NAMES.length}`, step: stepStop, scene: true };
   const names = viewsHere(), at = names.indexOf(state.view);
   if (state.selected) return { name: cardFor(state.selected).name, count: state.isolate ? 'Alone' : 'Part', step: cycleView };
-  if (guideStep >= 0) return { name: 'Build guide', count: `Step ${guideStep + 1}`, step: cycleView };
+  if (guideStep >= 0) return { name: 'Build tour', count: `${guideStep + 1}/${steps.length}`, step: (by) => { if (steps[guideStep + by]) showStep(guideStep + by); }, scene: true };
   if (at >= 0) return { name: VIEW_LABELS[state.view], count: `${at + 1}/${names.length}`, step: cycleView, scene: true };
   if (state.view) return { name: OTHER_LABELS[state.view], count: 'Fixed view', step: cycleView };
   return { name: state.phoneOnly ? 'Phone alone' : state.phoneOut ? 'Phone lifted' : 'Own view', count: state.phoneOnly || state.phoneOut ? 'Phone tool' : 'Not a named view', step: cycleView };
@@ -647,28 +703,29 @@ function drawBar() {
   $('view-play').classList.toggle('on', Boolean(playing()));
   $('view-play').setAttribute('aria-label', playing() ? 'Stop' : 'Play');
   setOff($('view-play'), scene ? still : 'Choose a view first'); setOff($('view-tour'), still);
-  press($('view-tour'), Boolean(touring));
+  press($('view-tour'), Boolean(touring)); press($('guide-play'), touring === 'step');
+  ['guide-replay', 'guide-play'].forEach((id) => setOff($(id), still));
   $('show-rig').hidden = !somethingHidden();
 }
 onScene.say = (text) => hint(text, 2.2);
 onScene.end = (key) => {
-  drawBar();
+  finishStep(); drawBar();
   if (!touring) return;
   tourTimer = setTimeout(() => {   // a moment to look at each, then on to the next. After the last one it rests
-    const names = touring === 'stop' ? STOP_NAMES : viewsHere(), next = names[names.indexOf(key.split(':')[1]) + 1];
-    if (stageKey() !== key || !next) { endTour(); drawBar(); return; }
-    if (touring === 'stop') showStop(next); else showView(next);
-  }, 1100);
+    const names = touring === 'stop' ? STOP_NAMES : touring === 'step' ? steps.map((step) => step.id) : viewsHere(), at = names.indexOf(key.split(':')[1]) + 1;
+    if (stageKey() !== key || !names[at]) { endTour(); drawBar(); return; }
+    if (touring === 'stop') showStop(names[at]); else if (touring === 'step') { showStep(at); touring = 'step'; drawBar(); } else showView(names[at]);
+  }, touring === 'step' ? 1600 : 1100);
 };
 onPress('#view-back', () => { endTour(); onStage().step(-1); });
 onPress('#view-next', () => { endTour(); onStage().step(1); });
 onPress('#view-play', () => {
-  if (playing()) { endTour(); haltScene(); endScene(); drawBar(); } else if (state.stop) showStop(state.stop); else showView(state.view);
+  if (playing()) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); } else if (guideStep >= 0) showStep(guideStep); else if (state.stop) showStop(state.stop); else showView(state.view);
 });
 onPress('#view-tour', () => {
-  if (touring) { endTour(); haltScene(); endScene(); drawBar(); return; }
-  const kind = state.stop ? 'stop' : 'view';
-  if (kind === 'stop') showStop(STOP_NAMES[0]); else showView(viewsHere()[0]);
+  if (touring) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); return; }
+  const kind = guideStep >= 0 ? 'step' : state.stop ? 'stop' : 'view';
+  if (kind === 'step') showStep(guideStep); else if (kind === 'stop') showStop(STOP_NAMES[0]); else showView(viewsHere()[0]);
   touring = kind; drawBar();
 });
 // Back to a place from before, with what belongs to its view.
@@ -1073,11 +1130,13 @@ onAxis.callback = (text) => { hint(text, 2.5); refresh(); };
 const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
 onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
 onPress('#guide-drawing', (b) => openDiagram(b.dataset.drawing));
+onPress('#guide-replay', () => { endTour(); showStep(guideStep); });
+onPress('#guide-play', () => $('view-tour').click());
 onPress('#details-drawing, #details-circuit', (b) => { $('details').close(); openDiagram(b.dataset.drawing); });
 onPress('[data-open=guide]', (b) => {
   opener = openerFor(b); closeMenus();
   if (guideStep >= 0) { if (state.selected) closeCard(); closeSide(); return; }   // pressed again: it closes
-  showStep(0); $('guide-next').focus();
+  openTour(); $('guide-next').focus();
 });
 onPress('[data-open=parts]', (b) => {
   opener = openerFor(b); closeMenus();
@@ -1141,8 +1200,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (guideStep >= 0 && !$('guide').hidden && /^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input[type=range]')) {
     e.preventDefault();
-    const to = guideStep + (e.key === 'ArrowRight' ? 1 : -1);   // it stops at both ends: only Finish closes the guide
-    if (to >= 0 && to < STEPS.length) showStep(to);
+    const to = guideStep + (e.key === 'ArrowRight' ? 1 : -1);   // it stops at both ends: only Finish closes the tour
+    if (to >= 0 && to < steps.length) { endTour(); showStep(to); }
     return;
   }
   if (e.code === 'Space') {   // let Space press the focused control

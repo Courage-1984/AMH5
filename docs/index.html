@@ -28,7 +28,7 @@
       <button data-rig="desk" data-tip="Comparison only: the desk distorts readings" data-key="M" aria-label="Desk, comparison only">Desk<span class="warn-icon" aria-hidden="true">⚠</span></button>
     </div>
     <span class="spacer"></span>
-    <button id="open-guide" data-open="guide" data-tip="Build the rig step by step">Build guide</button>
+    <button id="open-guide" data-open="guide" data-tip="Build the rig, one action at a time">Build tour</button>
     <button id="open-parts" data-open="parts" data-tip="Every part and wire, by group">Parts</button>
     <button id="open-diagrams" data-open="diagrams" data-tip="Every drawing, most to scale" data-key="D">Diagrams</button>
     <button id="menu-more-button" data-tip="Shortcuts, reset and GitHub" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
@@ -83,7 +83,7 @@
 
   <div id="menu-main" class="menu surface" role="group" aria-label="Menu" hidden>
     <header><h2>Menu</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
-    <button data-open="guide">Build guide</button>
+    <button data-open="guide">Build tour</button>
     <button data-open="parts">Parts</button>
     <button data-open="diagrams">Diagrams</button>
     <button data-menu="menu-more">More</button>
@@ -208,9 +208,10 @@
     <div class="actions"><button id="turn-reset" data-tip="Back to how it stood">Reset</button><button id="turn-done" data-tip="Put the part back" data-key="Esc" class="primary">Done</button></div>
   </section>
 
-  <section id="guide" class="side surface" aria-label="Build guide" hidden>
-    <header><span id="guide-count"></span><button id="guide-drawing" data-tip="Circuit drawing for this step">Drawing</button><button id="guide-back" data-tip="Step before" data-key="←">Back</button><button id="guide-next" data-tip="Next step" data-key="→" class="primary">Next</button><button data-close aria-label="Close guide" data-tip="Close" data-key="Esc">✕</button></header>
-    <div aria-live="polite"><h2 id="guide-title"></h2><p id="guide-text"></p></div>
+  <section id="guide" class="side surface" aria-label="Build tour" hidden>
+    <header><span id="guide-count"></span><button id="guide-drawing" data-tip="The drawing for this step">Drawing</button><button id="guide-back" data-tip="Step before" data-key="←">Back</button><button id="guide-next" data-tip="Next step" data-key="→" class="primary">Next</button><button data-close aria-label="Close the tour" data-tip="Close" data-key="Esc">✕</button></header>
+    <div id="guide-bar"><span id="guide-chapter"></span><button id="guide-replay" data-tip="Play this step again">Replay</button><button id="guide-play" data-tip="Every step from here, as a film">Play all</button></div>
+    <div aria-live="polite"><h2 id="guide-title"></h2><p id="guide-text"></p><p id="guide-tool"></p></div>
     <label><input type="checkbox" id="guide-done" /><span id="guide-check"></span></label>
   </section>
 

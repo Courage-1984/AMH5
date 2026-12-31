@@ -7,10 +7,10 @@ Until then use a multimeter, callipers and free recording software such as Audac
 
 | Gate | Needs code | Pass condition | Passed on |
 | --- | --- | --- | --- |
-| 1. Parts locked | no | Every part below is bought, measured and entered in `config.py` | |
+| 1. Parts locked | no | Every part below is bought, measured and entered in `config.py`, so that no print says “Measure first” | |
 | 2. Circuits checked | no | Every no-code check below passes | |
 | 3. Fit coupons | no | Small prints fit: see [the coupons](#gate-3-fit-coupons) | |
-| 4. Rig built | no | All steps of the build guide are done, and only soft parts touch the phone | |
+| 4. Rig built | no | Every step of the page's **Build tour** is ticked off, and only soft parts touch the phone | |
 | **Owner's approval** | | **The rig is built and confirmed. Coding may start.** Signed: ____ | |
 | 5. Circuits proven | yes | Every chosen path records a clean take | |
 | 6. Placement proven | yes | Placement A repeats after removing and refitting the sensors three times | |
@@ -42,7 +42,8 @@ Repeat step 3 once with the mixer and the audio box in place of the headphones, 
 
 ## Gate 1: measure the parts
 
-Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now.
+Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now: the maker's
+figure for the model that we chose. Your own part may differ.
 
 | Part | Assumed (L × W × H) | Measured | Exact model bought |
 | --- | --- | --- | --- |
@@ -54,19 +55,19 @@ Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now
 | USB plug's body at the board | 12.0 × 18.0 × 6.4 | | |
 | ADXL345 breakout | 25.40 × 17.78 × 4.53, two rows of holes 12.70 apart | | |
 | Piezo disc, across × thick | 27.0 × 0.54 | | |
-| Sound card | not set | | |
+| Sound card (StarTech ICUSBAUDIOB) | 62.0 × 27.0 × 12.0, its USB plug included | | |
 | Behringer UCA222 | 88.0 × 60.0 × 22.0, with its sockets | | |
 | Behringer UMC202HD | 170.0 × 125.0 × 46.45 | | |
-| Mixer socket | not set | | |
 | Rubber feet, height | 3.0 | | |
 | Foam tape, thickness once pressed | 1.5 | | |
-| 3.5 mm screw terminal | not set | | |
+| 3.5 mm screw plug (Adafruit 2790) | 42.4 × 19.0 × 12.8 | | |
 | JST XH 6-way pair, joined | 17.4 × 14.3 × 6.1 | | |
 | JST XH 2-way pair, joined | 7.4 × 14.3 × 6.1 | | |
 | Mini breadboard | 47.0 × 35.0 × 8.5 | | |
 | Mounting tape, thickness | 0.15 | | |
 | Tactile switch, without cap | 12.0 × 12.0 × 7.3 | | |
-| SYNC socket | not set | | |
+| 3.5 mm sockets: SYNC OUT and the mixer's (Same Sky SJ1-3523N) | 14.3 × 12.0 × 5.0, with the round nose | | |
+| 3.5 mm plugs of the leads (REAN NYS231) | 41.8 long, 9.2 across | | |
 
 ### The Lightning adapter, piece by piece
 
@@ -87,7 +88,13 @@ it in `AdapterSpec` in `config.py`.
 
 The arm's saddle takes any adapter from 78 to 86 mm. Outside that range, change `arm_saddle_mm` first.
 
-After entering new sizes, run `uv run python scripts/export_site_data.py`.
+After entering a size, set `measured=True` on the same part in `config.py`. Its prints then lose their “Measure
+first” mark. Then run these two, which draw everything again:
+
+```powershell
+uv run python scripts/export_shapes.py      # needs the e2e extra
+uv run python scripts/export_site_data.py
+```
 
 ## Gate 2: check the circuits, no code
 
@@ -183,9 +190,8 @@ with the pod's lead plugged in, and again while you bend the lead at both ends.
 5. **Haptics with the real mixer.** Repeat the [first test](#before-buying-an-audio-box-does-the-phone-still-vibrate)
    with the mixer and the audio box connected in place of the headphones. The phone may treat this
    load differently. Still vibrates: ____ (yes / no). Date: ____
-6. **Can the sync pulse be seen? UMC202HD only.** No program is needed. Do it while the circuit is
-   on the breadboard. The pulse is small, because it shares input 1 with the phone:
-   - Pull the GPIO 15 wire (J1-8) out of the ESP32-S3's side, so that it goes to R6 only.
+6. **Can the sync pulse be seen? UMC202HD only.** No program is needed. The pulse is small, because it shares input 1 with the phone:
+   - Take the GPIO 15 wire (J1-8) off at the ESP32-S3's end, so that it goes to R6 only: unsolder it there.
    - Connect the phone and pause it. Plug in USB, and record input 1 in Audacity, with GAIN set for a
      loud song.
    - Touch the loose end to a 3V3 pin for a moment, ten times. R6 keeps this safe.
@@ -320,7 +326,7 @@ Small test prints, in the final material. Each one replaces a guess before a big
 | One end of the hatch in its sloped seat, with one turn-button on its boss | The hatch swings in, lies flush and stays shut when shaken. The button turns with one finger, twenty times, without the screw working loose, and stays on when open | |
 | The same coupon, stood on its rubber feet | A sheet of thin card, about 0.5 mm, slides freely between the button and the desk | |
 | One ESP32-S3 hook on a piece of tray | The board clicks in and out ten times without a crack, and the lip touches no soldered wire | |
-| The ESP32 tray, whole | Plug the USB cable in and pull it out ten times: the board stays where it is, the plug does not touch the stop beside it, and nothing touches the antenna | |
+| The ESP32 tray, whole | Plug the USB cable in and pull it out ten times: the board stays where it is, the plug comes all the way out without touching the stop beside it or the tie behind it, and nothing touches the antenna | |
 | One cable block with its two slots | A 4 mm strip of hook-and-loop goes through both slots and holds the cable | |
 | One tray corner with its peg | The tray drops on by hand and does not rattle | |
 | The sensor jig, whole | It slides on and off without scratching. Each sensor sits against its outer finger and the bar below it, and the stub does not bend | |

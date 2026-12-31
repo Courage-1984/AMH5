@@ -59,9 +59,23 @@ def test_phone_tables_for_the_page_are_up_to_date() -> None:
 
 
 def test_resistor_colour_bands() -> None:
-    assert resistor_bands(PIEZO_ADC.bias_resistor_ohms) == ("brown", "black", "green", "gold")
-    assert resistor_bands(PIEZO_ADC.series_resistor_ohms) == ("brown", "black", "orange", "gold")
-    assert resistor_bands(4700) == ("yellow", "violet", "red", "gold")
+    assert resistor_bands(PIEZO_ADC.bias_resistor_ohms) == (
+        "brown",
+        "black",
+        "black",
+        "yellow",
+        "brown",
+    )
+    assert resistor_bands(PIEZO_ADC.series_resistor_ohms) == (
+        "brown",
+        "black",
+        "black",
+        "red",
+        "brown",
+    )
+    assert resistor_bands(4700) == ("yellow", "violet", "black", "brown", "brown")
+    assert resistor_bands(4700, 5) == ("yellow", "violet", "red", "gold")
+    assert resistor_bands(220, 5) == ("red", "red", "brown", "gold")
 
 
 NETS = [Net("SIG", "B", ("a.1", "b.1"), "red"), Net("GND", "B", ("a.2", "b.2"), "black")]

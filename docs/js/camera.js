@@ -10,12 +10,13 @@ import { atRest } from './rig.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const one = new THREE.Box3();
-// The corners of every part that *wanted* accepts, in scene units: what a camera has to keep in sight. Wires follow their parts.
-export function cornersOf(wanted) {
+// The corners of every part that *wanted* accepts, in scene units: what a camera has to keep in sight. Wires follow their parts, but for
+// those in *tubes*.
+export function cornersOf(wanted, tubes = []) {
   const points = [];
   scene.updateMatrixWorld(true);   // parts may have been moved since the last frame
   interactables.forEach((o) => {
-    if (o.userData.net || !wanted(o.userData.compId) || !objectVisible(o)) return;
+    if ((o.userData.net ? !tubes.includes(o) : !wanted(o.userData.compId)) || !objectVisible(o)) return;
     one.setFromObject(o);
     if (one.isEmpty()) return;
     for (let i = 0; i < 8; i++) points.push(V(i & 1 ? one.max.x : one.min.x, i & 2 ? one.max.y : one.min.y, i & 4 ? one.max.z : one.min.z));
@@ -242,8 +243,8 @@ export function lookAtPlace(target, from, radius, seconds = 0.6) {
 }
 // Keeps all of these parts in sight, from one side.
 // *room* above 1 leaves that much around them, and *least* is the smallest radius in millimetres that a tiny part is shown in.
-export function lookAtParts(wanted, from, { seconds = 0.6, room = 1, least = 0 } = {}) {
-  const points = atRest(() => cornersOf(wanted));
+export function lookAtParts(wanted, from, { seconds = 0.6, room = 1, least = 0, tubes } = {}) {
+  const points = atRest(() => cornersOf(wanted, tubes));
   if (!points.length) return;
   const around = new THREE.Box3().setFromPoints(points), middle = around.getCenter(V(0, 0, 0)), grow = Math.max(room, least * MM * 2 / around.getSize(V(0, 0, 0)).length());
   points.forEach((p) => p.sub(middle).multiplyScalar(grow).add(middle));
@@ -260,6 +261,7 @@ export function poseInWords() {
   const round = (v, k = 10) => String(Math.round(v * k) / k || 0);
   return [...target.toArray().map((v) => round(v / MM)), round(THREE.MathUtils.radToDeg(s.theta)), round(THREE.MathUtils.radToDeg(s.phi)), round(distance / MM / (state.flat ? REACH : 1))].join('_');
 }
+export const framed = () => framing !== null;   // the camera still holds what it was sent to
 export function goToWords(words) {
   if (!/^(-?\d{1,4}(\.\d)?(_|$)){6}$/.test(words)) return false;
   const [x, y, z, turn, tilt, distance] = words.split('_').map(Number);

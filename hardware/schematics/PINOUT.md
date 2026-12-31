@@ -59,7 +59,9 @@ Ready-made XH leads use their own colour order. Follow the pin numbers, not the 
 - These parts limit damage. They do not make it impossible, so do the checks before first
   power every time the wiring changes.
 
-Layout, on 17 rows of five holes either side of the middle gap. Columns a–e face the phone:
+Every hole is on [the breadboard](board-hub-breadboard.svg) and [the soldered board](board-hub-soldered.svg), which show
+the same parts in the same holes. The layout has 17 rows of five holes either side of the middle gap. Columns a–e face the
+phone, and the six wires from the ESP32-S3 go into column i, rows 1 to 6:
 
 | Rows | Use |
 | --- | --- |
@@ -89,6 +91,8 @@ e1 and b1 to b7 (GND), d9 to f9 (piezo signal), d10 to d14 and e14 to f14 (piezo
 - A press will be stored in the ESP32-S3's stream and sent as a 0.3 V pulse to the audio
   recording: 10 ms for SYNC, 2 ms for MARK.
 - Physical Start and End taps stay required until the pulse passes its bench check.
+
+- Boards, hole by hole: [sync board](board-sync.svg) and [button pod](board-pod.svg).
 
 ## Audio setups
 
@@ -143,6 +147,8 @@ the box. The board sits in its own tray.
 With the UMC202HD the phone's sound also reaches GPIO 15 backwards, through R6. That is under 0.1 mA even
 at full volume, which is harmless.
 
+Hole by hole: [for the UMC202HD](board-mixer-umc202hd.svg) and [for the UCA222](board-mixer-uca222.svg).
+
 The two sockets are on opposite sides of the board, and each is labelled. Calculated in
 `MixerSpec` in `config.py`, before the input loads the mix:
 
@@ -194,6 +200,7 @@ Piezo(+) ─┼───[ R4 10 kΩ ]─────┼────────�
 Piezo(−) ─┴────────────────────┴────────── GND
 ```
 
+- Hole by hole: [the Path C board](board-path-c.svg).
 - R2/R3 form a **1.65 V** midpoint bias (~16–19 Hz high-pass cutoff — **not** the
   100 kΩ variant, which raises the cutoff and loses low-frequency haptics).
 - There is deliberately no R1. A further 1 MΩ across the piezo sits in parallel

@@ -6,7 +6,7 @@
 <path d="M90 170V310" stroke="#1b2028" stroke-width="2"/><circle cx="90" cy="240" r="34" fill="#d9b44a" stroke="#1b2028"/><circle cx="90" cy="240" r="23" fill="#f4f1e8" stroke="#1b2028"/>
 <rect x="171" y="161" width="18" height="18" rx="3" fill="#fff" stroke="#1b2028" stroke-width="1.5"/>
 <rect x="171" y="301" width="18" height="18" rx="3" fill="#fff" stroke="#1b2028" stroke-width="1.5"/>
-<g transform="rotate(90 240 240)"><path d="M200 240h80" stroke="#1b2028" stroke-width="2"/><rect x="215" y="232" width="50" height="16" rx="3" fill="#ead9b5" stroke="#1b2028"/><rect x="222" y="232" width="5" height="16" fill="#7a4420"/><rect x="231" y="232" width="5" height="16" fill="#111"/><rect x="240" y="232" width="5" height="16" fill="#2e8b3d"/><rect x="253" y="232" width="5" height="16" fill="#c9a227"/></g>
+<g transform="rotate(90 240 240)"><path d="M200 240h80" stroke="#1b2028" stroke-width="2"/><rect x="215" y="232" width="50" height="16" rx="3" fill="#c3ddf0" stroke="#1b2028"/><rect x="219" y="232" width="4.5" height="16" fill="#7a4420"/><rect x="227" y="232" width="4.5" height="16" fill="#111"/><rect x="235" y="232" width="4.5" height="16" fill="#111"/><rect x="243" y="232" width="4.5" height="16" fill="#f2d100"/><rect x="256" y="232" width="4.5" height="16" fill="#7a4420"/></g>
 <path d="M330 200v80" stroke="#1b2028" stroke-width="2"/><g transform="rotate(180 330 240)"><path d="M318 251h24l-12 -22z" fill="#1b2028"/><path d="M317 229h26" stroke="#1b2028" stroke-width="4"/></g>
 <path d="M420 200v80" stroke="#1b2028" stroke-width="2"/><g><path d="M408 251h24l-12 -22z" fill="#1b2028"/><path d="M407 229h26" stroke="#1b2028" stroke-width="4"/></g>
 <g><path d="M510 170h34M556 170h34" stroke="#1b2028" stroke-width="2"/><path d="M544 152v36M556 152v36" stroke="#1b2028" stroke-width="4"/></g>
@@ -56,7 +56,7 @@
 <text x="1055" y="219" font-size="12" fill="#5b6472" text-anchor="middle">USB port 2</text>
 <text x="135" y="162" font-size="12" fill="#1b2028" text-anchor="middle">red</text>
 <text x="135" y="328" font-size="12" fill="#1b2028" text-anchor="middle">black</text>
-<text x="30" y="392" font-size="13" fill="#1b2028" text-anchor="start">R1 goes across the piezo, never in series. Bands: brown-black-green-gold.</text>
+<text x="30" y="392" font-size="13" fill="#1b2028" text-anchor="start">R1 goes across the piezo, never in series. Bands: brown-black-black-yellow-brown.</text>
 <text x="30" y="413" font-size="13" fill="#1b2028" text-anchor="start">D3 and D4 face opposite ways. A knock can make 20–50 V; they hold it to about 1 V.</text>
 <text x="30" y="434" font-size="13" fill="#1b2028" text-anchor="start">C1 is non-polarised. It keeps the sound card&#x27;s 2.5–4.5 V microphone supply off the piezo.</text>
 <text x="30" y="455" font-size="13" fill="#1b2028" text-anchor="start">The 2.2 kΩ input removes most content below about 3.7 kHz (−28 dB at 150 Hz).</text>

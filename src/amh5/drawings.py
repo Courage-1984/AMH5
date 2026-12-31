@@ -37,6 +37,10 @@ SHAPES_PATH = config.PROJECT_ROOT / "hardware" / "reference" / "shapes.json"
 Point = tuple[float, float]
 Array = np.ndarray
 
+#: The five bands of a 1 % resistor along its body, from its middle, and the body of a metal-film one.
+BAND_AT = (-2.1, -1.25, -0.4, 0.45, 1.9)
+RESISTOR_BLUE = "#c3ddf0"
+
 
 @lru_cache
 def shapes() -> dict:
@@ -1437,7 +1441,7 @@ class BoardView:
             self.lead(first, second)
             along = abs(first[0] - second[0]) > abs(first[1] - second[1])
             fill = {
-                "resistor": "#ecd9b4",
+                "resistor": RESISTOR_BLUE,
                 "signal_diode": "#d98a72",
                 "schottky": "#3a3d48",
                 "c1": "#d9695c",
@@ -1452,9 +1456,7 @@ class BoardView:
             if part.part == "resistor":
                 bands = [
                     (at, 0.5, BAND_INK[name])
-                    for at, name in zip(
-                        (-1.9, -0.8, 0.3, 1.9), resistor_bands(_ohms(part.value)), strict=True
-                    )
+                    for at, name in zip(BAND_AT, resistor_bands(_ohms(part.value)), strict=True)
                 ]
             elif part.part in ("signal_diode", "schottky"):  # the band is at the cathode
                 near = 1 if list(part.legs)[1] == "cathode" else -1
@@ -2280,11 +2282,10 @@ def small_parts_sheet() -> str:
 
     y = 160.0
     ohms = 10_000.0
-    bands = [
-        (at, 0.5, BAND_INK[b])
-        for at, b in zip((-1.9, -0.8, 0.3, 1.9), resistor_bands(ohms), strict=True)
-    ]
-    lying(80, y, "resistor", "#ecd9b4", bands, "Resistor, 1/4 W", "Yageo MFR-25. Either way round")
+    bands = [(at, 0.5, BAND_INK[b]) for at, b in zip(BAND_AT, resistor_bands(ohms), strict=True)]
+    lying(
+        80, y, "resistor", RESISTOR_BLUE, bands, "Resistor, 1/4 W", "Yageo MFR-25. Either way round"
+    )
     lying(
         420,
         y,
@@ -2309,8 +2310,8 @@ def small_parts_sheet() -> str:
         cy = y + 28 + i * 30
         v = Placed(s, 130, cy, 9.0)
         v.path([(-5.08, 0), (5.08, 0)], "#7d8696", 4)
-        v.box(-3.15, -1.2, 3.15, 1.2, "#ecd9b4", r=0.7)
-        for at, b in zip((-1.9, -0.8, 0.3, 1.9), resistor_bands(value), strict=True):
+        v.box(-3.15, -1.2, 3.15, 1.2, RESISTOR_BLUE, r=0.7)
+        for at, b in zip(BAND_AT, resistor_bands(value), strict=True):
             v.box(at - 0.27, -1.2, at + 0.27, 1.2, BAND_INK[b], "none", 0)
         text = (
             f"{value / 1e6:g} MΩ"
@@ -2321,7 +2322,7 @@ def small_parts_sheet() -> str:
         )
         s.put(200, cy + 5, text, size=14, anchor="start", bold=True)
         s.put(270, cy + 5, ", ".join(resistor_bands(value)), size=12, anchor="start")
-        s.put(470, cy + 5, ", ".join(names), size=12, anchor="start", ink=MUTED)
+        s.put(500, cy + 5, ", ".join(names), size=12, anchor="start", ink=MUTED)
     y = 510.0
     x = 80.0
     for key, title, detail, fill, pitch, sunk in (
@@ -3293,7 +3294,7 @@ def leads_of(build: config.BuildName) -> list[Lead]:
                           cable_mm(key, "r9.2", out), "Make it from shielded cable. Tie it down on the mixer tray before it is soldered in."))  # fmt: skip
         if big:
             found.append(Lead("Sync lead", ("mini1", "SYNC OUT on the sync board"), (("mini1", "SYNC on the mixer"),), (("tip", "purple", "tip", 0), ("sleeve", "black", "sleeve", 0)),
-                              cable_mm(key, "sync_plug.tip", "mixer_sync_plug.tip"), "Buy or make it, up to 2 m. Both plugs must be mono."))  # fmt: skip
+                              cable_mm(key, "sync_plug.tip", "mixer_sync_plug.tip"), "Buy or make it, up to 2 m. Mono or stereo: the rings stay free."))  # fmt: skip
         else:
             found.append(Lead("Sync lead", ("mini1", "SYNC OUT on the sync board"), (("rca", "the red input, right"),), (("tip", "purple", "pin", 0), ("sleeve", "black", "ring", 0)),
                               cable_mm(key, "sync_plug.tip", "uca.right"), "Buy or make it, up to 2 m. The 3.5 mm plug must be mono."))  # fmt: skip

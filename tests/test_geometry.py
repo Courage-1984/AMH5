@@ -555,10 +555,11 @@ def test_esp32_boards_add_up_and_fit_their_tray(board) -> None:
     assert wide / 2 + ESP32_TRAY.play_mm + ESP32_TRAY.post_mm <= tray_wide / 2
     far = ESP32_TRAY.usb_end_mm + long
     assert ESP32_TRAY.pegs_mm[1][1] + 1.9 + 1.2 < far - ESP32_TRAY.rests_mm[1][1]
-    # Room for the plug's body before the tie, and stops beside it that never stand behind it.
+    # The plug can be pulled out while the board is clipped in: the tie stands further behind the plug's
+    # body than the plug goes into the socket. The stops beside it never stand behind it.
     tie = ESP32_TRAY.tie_mm + CRADLE.tie_slot_mm[0] / 2
     mouth = ESP32_TRAY.usb_end_mm - board.socket_lip_mm
-    assert mouth - ESP32_TRAY.plug_mm[1] > tie - 0.1
+    assert mouth - ESP32_TRAY.plug_mm[1] - tie > ESP32_TRAY.plug_shell_mm + 0.5
     stops, half = ESP32_TRAY.stops_mm(board), ESP32_TRAY.plug_mm[0] / 2
     assert sum(b - a for a, b in stops) >= 11
     for a, b in stops:

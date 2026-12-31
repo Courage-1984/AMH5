@@ -59,13 +59,9 @@ export function axial(parent, x1, x2, z, bodyLength, radius, bodyColour, bands, 
   bands.forEach(([offset, colour]) => { cylinder(part, radius * 1.05, 0.5, mat(colour), mid + offset, y, z, 16).rotation.z = Math.PI / 2; });
   return part;
 }
-// Resistors read their colour bands off their value, such as '220 Ω' or '10 kΩ'.
-const BAND = [0x11111b, 0x8b4513, 0xd32f2f, 0xfab387, 0xf9e2af, 0x22c55e];
-function bandsOf(value) {
-  const [number, unit] = value.split(' '), ohms = Number(number) * { Ω: 1, 'kΩ': 1e3, 'MΩ': 1e6 }[unit];
-  const zeros = Math.floor(Math.log10(ohms) + 1e-9) - 1, digits = String(Math.round(ohms / 10 ** zeros));
-  return [[-1.6, BAND[digits[0]]], [-0.6, BAND[digits[1]]], [0.4, BAND[zeros]], [1.9, 0xd4af37]];
-}
+// The five colour bands of a 1 % resistor, by its value, such as '220 Ω' or '10 kΩ'.
+const BAND = { black: 0x11111b, brown: 0x7a4420, red: 0xd32f2f, orange: 0xf08000, yellow: 0xf2d100, green: 0x2e8b3d, blue: 0x1f6fd6, violet: 0x8a4fc7, grey: 0x888888, white: 0xffffff };
+const bandsOf = (value) => rig.resistors[value].bands.map((name, i) => [[-2.1, -1.25, -0.4, 0.45, 1.9][i], BAND[name]]);
 // A JST XH pair, from its maker's drawing. The pins stand at x = 0 and the wires leave towards +X. The side-entry header
 // reaches 2.3 behind its pins, where it is low, and 9.2 in front of them. The plug, 7.75 long, goes into its front.
 export const XH = { behind: 2.3, front: 9.2, low: 2.4, plug: 7.75 };
@@ -87,20 +83,19 @@ export function perfboard(parent, key) {
   const { size_mm: [width, length], foot_mm: [foot, inset], columns, rows } = boardSpec(key);
   box(parent, width, 1.6, length, mat(0x6b4f2a, 0.7), 0, BOARD_TOP - 0.8, 0).userData.plate = true;
   [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cylinder(parent, foot, 3, mat(0xe6e9ef), sx * (width / 2 - inset), 1.5, sz * (length / 2 - inset), 12)));
-  // Every hole, with its ring of copper.
+  // Every hole, with its ring of copper on both sides.
   const along = (count, side) => { const more = Math.floor((side / 2 - (count - 1) / 2 * PITCH - 0.6) / PITCH), n = count + 2 * more; return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * PITCH); };
-  const places = along(rows, length).flatMap((z) => along(columns.length, width).map((x) => new THREE.Matrix4().makeTranslation(x, BOARD_TOP, z)));
+  const places = along(rows, length).flatMap((z) => along(columns.length, width).map((x) => [BOARD_TOP, BOARD_TOP - 1.6].map((y) => new THREE.Matrix4().makeTranslation(x, y, z))).flat());
   [[0.85, 0.06, mat(0xc58b4e, 0.45, 0.4)], [0.5, 0.07, mat(0x2b2016, 0.9)]].forEach(([r, high, material]) => {
     const dots = new THREE.InstancedMesh(new THREE.CylinderGeometry(r, r, high, 10), material, places.length);
     places.forEach((at, i) => dots.setMatrixAt(i, at));
     parent.add(dots);
   });
   // On the solder side a short bare wire joins each leg to the hole beside it, where a wire from elsewhere comes in.
-  const { legs, wire_holes: holes } = boardSpec(key);
-  Object.entries(holes).filter(([end]) => legs[end]).forEach(([end, [x, z]]) => {
-    const [lx, lz] = legs[end], y = BOARD_TOP - 1.6 - UNDER;
-    box(parent, Math.abs(x - lx) + 0.6, 0.6, Math.abs(z - lz) + 0.6, metal(0xc0c5ce), (x + lx) / 2, y, (z + lz) / 2).userData.link = true;
-  });
+  boardSpec(key).stubs.forEach((way) => way.slice(1).forEach(([x, z], i) => {
+    const [lx, lz] = way[i];
+    box(parent, Math.abs(x - lx) + 0.6, 0.6, Math.abs(z - lz) + 0.6, mat(0xc0c5ce, 0.6), (x + lx) / 2, BOARD_TOP - 1.6 - UNDER, (z + lz) / 2).userData.link = true;
+  }));
 }
 // The points that wires start and end on: every leg, and every hole where a wire from elsewhere is soldered in ('@' and its end).
 export function boardPins(parent, key) {
@@ -119,7 +114,7 @@ function between(parent, key, name, first, second) {
 const sizeOf = (part) => rig.parts[part].size_mm;
 export function layResistor(parent, key, name) {
   const { turned, half, shift } = between(parent, key, name, 1, 2), [long, wide] = sizeOf('resistor');
-  axial(turned, -half, half, 0, long, wide / 2, 0xd9b98b, bandsOf(boardSpec(key).parts[name].value), shift);
+  axial(turned, -half, half, 0, long, wide / 2, 0x9cc4e0, bandsOf(boardSpec(key).parts[name].value), shift);
   return turned;
 }
 // The band marks the cathode.

@@ -13,6 +13,7 @@ from amh5.config import (
     ADAPTER,
     AUDIO_BOXES,
     AUDIO_PLUGS,
+    BOARD_LAYOUTS,
     BREAKOUT,
     BUILDS,
     CONE_CUT_MM,
@@ -359,14 +360,9 @@ def test_jig_shows_only_when_it_is_needed(page) -> None:
     assert shown()
     set_explode(page, 0)
     assert not shown()
-    press(page, "#open-guide")
-    for step in range(1, 15):
-        assert page.locator("#guide-count").inner_text().startswith(f"{step}/")
-        assert shown() == (page.locator("#guide-title").inner_text() in JIG_STEPS), step
-        press(page, "#guide-next")
-
-
-JIG_STEPS = {"Set the jig", "Fix the sensors"}
+    for step in ("phone-down", "jig", "mems", "piezo", "jig-off", "hatch"):
+        open_step(page, step)
+        assert shown() == (step in ("jig", "mems", "piezo")), step
 
 
 @pytest.mark.still
@@ -1835,165 +1831,343 @@ def test_bad_address_values_are_ignored(page) -> None:
     assert (state["rig"], state["selected"], state["shellOpacity"]) == ("cradle", None, 1)
 
 
-def test_build_guide_walks_through_every_step(page) -> None:
-    # The first step counts the prints, also for a mix that is no build.
-    counted = page.evaluate(
-        """async () => { const { printsNow } = await import('./js/guide.js'), { rig } = window.__AMH5__;
-          const of = (audio, C) => printsNow({ audio, paths: { C } });
-          return { builds: Object.values(rig.builds).map((b) => [of(b.audio, b.piezo_path === 'C'), b.prints.length]), mix: of('two_input', true) }; }"""
-    )
-    assert all(shown == real for shown, real in counted["builds"]) and counted["mix"] == 11
-    page.click("#open-guide")
-    titles = []
-    for step in range(1, 15):
-        assert page.locator("#guide-count").inner_text() == f"{step}/14"
-        titles.append(page.locator("#guide-title").inner_text())
-        assert page.locator("#guide-check").inner_text()
-        assert page.evaluate("window.__AMH5__.state.focus.parts.size") > 0
-        page.locator("#guide-done").check()
-        page.click("#guide-next")
-    assert len(set(titles)) == 14
-    assert page.locator("#guide").is_hidden()
-    assert page.evaluate("window.__AMH5__.state.focus") is None
-    # A part opened during the guide gives way to the guide again.
-    press(page, "#open-guide")
-    assert page.locator("#guide-done").is_checked()
-    page.evaluate("window.__AMH5__.select('piezo')")
-    assert page.locator("#guide").is_hidden()
-    page.keyboard.press("Escape")
-    assert page.locator("#guide").is_visible() and page.locator("#card").is_hidden()
-
+# --- The build tour ---
 
 # The parts that are drawn, and whether the phone is turned over.
 IN_SCENE = """() => {
   const A = window.__AMH5__, shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
   A.scene.updateMatrixWorld(true);
   const parts = new Set(A.interactables.filter(shown).map((o) => o.userData.compId));
+  const wires = A.wires.filter((w) => shown(w.mesh)).map((w) => `${w.from}>${w.to}`);
   const up = new A.THREE.Vector3(0, 1, 0).transformDirection(A.phone.matrixWorld).y;
-  return { parts: [...parts], rig: A.state.rig, faceDown: up < 0 };
+  return { parts: [...parts], wires, rig: A.state.rig, faceDown: up < 0 };
 }"""
 
+# The steps of the chosen build, as data.
+STEPS = """async () => { const { stepsOf, textOf } = await import('./js/build-tour.js'), S = window.__AMH5__.state;
+  return stepsOf(S).map((s) => ({ ...s, adds: s.adds.flat(), alone: s.alone ?? null, look: null, text: textOf(s.text, S), check: textOf(s.check, S) ?? null })); }"""
 
-# What each step of the guide adds, from step 2 on. Step 1 shows the finished rig.
-GUIDE_ADDS = [
-    {
-        "cradle_shell",
-        "cradle_arm",
-        "adapter_saddle",
-        "arm_foot",
-        "cradle_feet",
-        "electronics_base",
-        "hub_tray",
-        "esp32_tray",
-        "module_foam",
-    },
-    {"cradle_pads", "cradle_bumpers"},
-    {"esp32", "control_board", "sync_socket"},
-    {"wires_sync"},
-    {"button_pod", "pod_board", "button_sync", "pod_lead"},
-    {"sensor_hub", "sensor_connector", "f1", "r10", "c2", "wire_3v3", "wire_sck"},
-    {"r1", "d3", "d4", "wires_b"},
-    {"usb_cable", "laptop"},
-    {"phone"},
-    {"mems", "piezo", "mount_tape"},
-    {"cradle_hatch"},
-    {"phone_lead", "lightning_adapter", "sync_lead", "usb_audio", "wires_audio"},
-    set(),
-]
-GUIDE_AUDIO = {
-    "two_input": {
-        "umc202hd",
-        "jack_plugs",
-        "piezo_lead",
-        "mixer_board",
-        "mixer_jack",
-        "mixer_sync_jack",
-    },
-    "one_box": {"umc404hd", "jack_plugs"},
-    "small_box": {"uca222", "rca_plugs", "mixer_board", "mixer_jack"},
-}
+# Prints that a part goes through on its way in, looked up in thirty moments of the step's animation. What touches
+# at the end as well, such as a peg in its hole, does not count.
+ARRIVALS = """async () => {
+  const A = window.__AMH5__, V = A.THREE.Vector3, S = A.state, bad = {};
+  const { sceneOfStep, thingsOf } = await import('./js/arrive.js'), { placeMovingParts } = await import('./js/rig.js'), { stepsOf } = await import('./js/build-tour.js');
+  const step = stepsOf(S).find((s) => s.id === S.step), scene = sceneOfStep(step), last = scene.fx(scene.seconds), leaving = step.takes.length && !step.adds.length;
+  if ((last.arrive ?? []).some(([, left]) => left !== (leaving ? 1 : 0)) || (step.swing && last[step.swing] !== 0)) bad['does not end on the still'] = 1;
+  if (leaving) return bad;
+  const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  const frame = (fx) => { S.fx = fx; placeMovingParts({ x: 0, y: 0, z: 0 }); A.scene.updateMatrixWorld(true); };
+  const inside = (s, { x, y, z }) => {
+    const e = 0.06, t = (y - s.y0) / (s.y1 - s.y0), m = e / (s.y1 - s.y0);
+    if (t <= m || t >= 1 - m) return false;
+    if (s.round) return Math.hypot(x - s.round.x, z - s.round.z) < s.round.radius - e;
+    const [x0, x1, z0, z1] = s.bottom.map((v, i) => v + (s.top[i] - v) * t);
+    return x > x0 + e && x < x1 - e && z > z0 + e && z < z1 - e && !s.holes.some((h) => (h.r ? Math.hypot(x - h.x, z - h.z) < h.r + e : Math.abs(x - h.x) < h.w / 2 + e && Math.abs(z - h.z) < h.d / 2 + e));
+  };
+  const roots = new Set([...step.adds.flat(), ...(step.moves ?? [])].flatMap((key) => thingsOf(key).solids));
+  const moves = (o) => { for (let p = o; p; p = p.parent) if (roots.has(p)) return true; return false; };
+  frame({});
+  const solids = [], pieces = [];
+  A.printOf.forEach((id, group) => group.traverse((o) => { if (o.userData.solid && shown(o)) solids.push({ id, s: o.userData.solid, group: o.parent, moving: moves(o) }); }));
+  A.interactables.forEach((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !shown(o) || /Plane|Tube/.test(o.geometry.type) || o.userData.nameOf || o.userData.link) return;
+    const moving = moves(o), at = o.geometry.attributes.position, index = o.geometry.index, points = [];
+    if (!moving && !o.userData.solid) return;
+    for (let i = 0; i < at.count; i += Math.max(1, Math.floor(at.count / 260))) points.push(new V().fromBufferAttribute(at, i));
+    if (index) for (let i = 0; i < index.count; i += 3 * Math.max(1, Math.floor(index.count / 900))) {
+      const [a, b, c] = [0, 1, 2].map((k) => new V().fromBufferAttribute(at, index.getX(i + k)));
+      points.push(a.clone().add(b).multiplyScalar(0.5), b.clone().add(c).multiplyScalar(0.5), a.clone().add(b).add(c).divideScalar(3));
+    }
+    pieces.push({ o, points, moving, own: o.userData.compId });
+  });
+  const look = () => {
+    const seen = new Set(), v = new V(), b = new A.THREE.Box3(), c = new A.THREE.Box3();
+    pieces.forEach(({ o, points, moving, own }) => {
+      b.setFromObject(o);
+      solids.forEach(({ id, s, group, moving: other }) => {
+        if (moving === other || own === id) return;
+        c.min.set(Math.min(s.bottom[0], s.top[0]), s.y0, Math.min(s.bottom[2], s.top[2])); c.max.set(Math.max(s.bottom[1], s.top[1]), s.y1, Math.max(s.bottom[3], s.top[3]));
+        if (!c.applyMatrix4(group.matrixWorld).intersectsBox(b)) return;
+        const into = group.matrixWorld.clone().invert().multiply(o.matrixWorld);
+        if (points.some((p) => inside(s, v.copy(p).applyMatrix4(into)))) seen.add(`${own} in ${id}`);
+      });
+    });
+    return seen;
+  };
+  const rest = look();
+  for (let i = 0; i <= 30; i++) { frame(scene.fx(scene.seconds * i / 30)); look().forEach((what) => { if (!rest.has(what)) (bad[what] ??= []).push(+(scene.seconds * i / 30).toFixed(2)); }); }
+  frame({});
+  return bad;
+}"""
+
+# How much of what a step adds lies outside the free part of the window, and how large it is there, in pixels.
+FRAMED = """async () => {
+  const A = window.__AMH5__, V = A.THREE.Vector3, S = A.state, { thingsOf } = await import('./js/arrive.js'), { stepsOf } = await import('./js/build-tour.js');
+  const step = stepsOf(S).find((s) => s.id === S.step), f = A.freeArea(), out = {}, v = new V(), px = [Infinity, Infinity, -Infinity, -Infinity];
+  const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  A.camera.updateMatrixWorld();
+  [...step.adds.flat(), ...(step.moves ?? [])].filter((key) => !/laptop/.test(key)).forEach((key) => {   // the laptop's cables lead out of the picture
+    const { solids, tubes } = thingsOf(key);
+    [...solids, ...tubes].forEach((root) => root.traverse((o) => {
+      if (!o.isMesh || !shown(o)) return;
+      const at = o.geometry.attributes.position; let far = 0, all = 0;
+      for (let i = 0; i < at.count; i += Math.max(1, Math.floor(at.count / 60))) {
+        o.localToWorld(v.fromBufferAttribute(at, i)).project(A.camera);
+        const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight;
+        all++; if (x < f.x - 3 || x > f.x + f.w + 3 || y < f.y - 3 || y > f.y + f.h + 3) far++;
+        px[0] = Math.min(px[0], x); px[1] = Math.min(px[1], y); px[2] = Math.max(px[2], x); px[3] = Math.max(px[3], y);
+      }
+      if (far / all > 0.02) out[key] = +(far / all).toFixed(2);
+    }));
+  });
+  return { out, size: px[2] > px[0] ? Math.max(px[2] - px[0], px[3] - px[1]) : null };
+}"""
+
+# Parts that come in more than once: the hub is built on the breadboard and then soldered, and the USB cable goes in for each test.
+AGAIN = {"usb_cable", "esp32.USB>laptop.USB_1", "sensor_hub", "sensor_connector", "r1", "d3", "d4"}
+AGAIN |= {"cap_1uf", "f1", "c2", "c3", "r10", "r11", "r12", "r13"}
+
+
+def open_step(page, step: str) -> None:
+    """Open the tour at this step, as a link to it does."""
+    page.evaluate("(id) => import('./js/ui.js').then((ui) => ui.openTour(id))", step)
+    settle(page)
+
+
+def go_to(page, index: int) -> None:
+    """The step with this number, counted from 0."""
+    page.evaluate("(i) => import('./js/ui.js').then((ui) => ui.showStep(i))", index)
+    settle(page)
 
 
 @pytest.mark.still
 @pytest.mark.parametrize("build", BUILD_KEYS)
-def test_build_guide_shows_only_what_is_fitted_so_far(page, build) -> None:
+def test_the_tour_brings_in_everything_and_ends_on_the_whole_rig(page, build) -> None:
     use_build(page, build)
-    setup, path_c = page.evaluate("[window.__AMH5__.state.audio, window.__AMH5__.state.paths.C]")
-    adds = [set(parts) for parts in GUIDE_ADDS]
-    adds[11] |= GUIDE_AUDIO[setup]
-    if setup != "one_box":
-        adds[0] |= {"mixer_tray"}
-    if path_c:
-        adds[0] |= {"path_c_tray"}
-        adds[6] = {"pathc_circuit", "pathc_plug", "r2", "r4", "d1", "wires_c"}
-    elif setup == "small_box":  # the piezo's own sound card
-        adds[0] |= {"card_tray"}
-        adds[6] |= {"soundcard", "trs_plug", "cap_1uf", "card_holder", "piezo_lead"}
-    else:  # inside a breadboard nothing shows until the piezo and its box are plugged in
-        adds[6].remove("wires_b")
-        adds[10] |= {"wires_b"}
-    everything = set().union(*adds)
-    press(page, "#open-guide")
-    settle(page)
-    assert everything <= set(page.evaluate(IN_SCENE)["parts"])
-    fitted = set()
-    for step, parts in enumerate(adds, start=2):
-        press(page, "#guide-next")
-        settle(page)
-        fitted |= parts
+    build_hub(page, "soldered")
+    whole = page.evaluate(IN_SCENE)
+    steps = page.evaluate(STEPS)
+    # In the data: every part, piece and wire once, but for those that are taken away and come back.
+    added = [key for step in steps for key in step["adds"]]
+    twice = {key.removeprefix("wire:") for key in added if added.count(key) > 1}
+    hub_wires = {key for key in twice if key.startswith("esp32.") or ">esp32." in key}
+    assert twice - hub_wires <= AGAIN, twice
+    there: set[str] = set()
+    for step in steps:
+        assert not there & set(step["adds"]), step["id"]  # nothing comes in that is there already
+        assert set(step["takes"]) <= there, step["id"]
+        there = (there - set(step["takes"])) | set(step["adds"])
+    # In the scene: nothing before its time, and the whole rig at the end.
+    seen: set[str] = set()
+    for i, step in enumerate(steps):
+        go_to(page, i)
         scene = page.evaluate(IN_SCENE)
-        assert fitted <= set(scene["parts"]), step
-        assert not (everything - fitted) & set(scene["parts"]), step
-        assert scene["rig"] == "cradle", step
-        assert scene["faceDown"] == (step in (10, 11)), step
-        faded = page.evaluate(
-            "window.__AMH5__.interactables.filter((o) => o.material.opacity < 0.5 && !o.material.userData.baseTransparent && !['taptic', 'magsafe', 'keep_outs'].includes(o.userData.compId)).length"
-        )
-        assert faded == 0, step
-        clashes = page.evaluate(WIRE_COLLISIONS)
-        assert clashes["bad"] == [], step
+        assert scene["rig"] == "cradle"
+        assert scene["faceDown"] == bool(step.get("aside")), step["id"]
+        now = set(scene["parts"]) | set(scene["wires"])
+        if step.get("finished") or step["alone"] is not None:
+            continue
+        gone = seen - now - {"desk"}
+        left = {key.removeprefix("wire:") for key in step["takes"]}
+        assert not gone or left, (step["id"], gone)
+        seen = now
+    assert set(scene["parts"]) == set(whole["parts"]) and set(scene["wires"]) == set(whole["wires"])
+    # Every print of the build is among the parts that were added.
+    prints = next(b.prints for name, b in BUILDS.items() if name.value == build)
+    needed = {PRINTS[key].part for key in prints}
+    assert needed <= set(added)
 
 
 @pytest.mark.still
-def test_sensor_wires_come_with_the_sensors(page) -> None:
+@pytest.mark.parametrize("half", range(2))
+@pytest.mark.parametrize("build", BUILD_KEYS)
+def test_every_step_is_clean_and_in_sight(page, build, half) -> None:
+    """In halves, so that they can run side by side. The two halves also use the two other boards."""
+    use_build(page, build)
+    use_board(page, list(ESP32_BOARDS)[half + 1])
+    steps = page.evaluate(STEPS)
+    middle = len(steps) // 2
+    for i in range(middle) if half == 0 else range(middle, len(steps)):
+        go_to(page, i)
+        name = steps[i]["id"]
+        through = page.evaluate(ARRIVALS)
+        if name == "esp32":  # it clicks past the two hooks that hold it
+            assert set(through) <= {"esp32 in esp32_tray"} and len(sum(through.values(), [])) <= 2
+        else:
+            assert through == {}, name
+        framed = page.evaluate(FRAMED)
+        assert framed["out"] == {}, name
+        assert framed["size"] is None or framed["size"] > 40, name
+        assert page.evaluate(WIRE_COLLISIONS)["bad"] == [], name
+        assert page.evaluate(WIRE_GAPS)["worst"] is None or page.evaluate(WIRE_GAPS)["worst"] < 0.1
+        clear = page.evaluate("window.__AMH5__.checkClearance()")
+        assert clear is None or clear["contacts"] == [], name
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("build", BUILD_KEYS)
+def test_every_step_says_one_thing_and_opens_a_drawing(page, build) -> None:
+    use_build(page, build)
+    steps = page.evaluate(STEPS)
+    assert 60 <= len(steps) <= 90
+    assert len({step["id"] for step in steps}) == len(steps)
+    files = {name.removesuffix(".svg") for name in schematic_files()}
+    for step in steps:
+        assert len(step["title"]) <= 26, step["title"]
+        assert len(step["text"].split()) <= 45, step["id"]
+        assert step["check"] is None or len(step["check"].split()) <= 18, step["id"]
+        assert step["drawing"] in files, (step["id"], step["drawing"])
+        assert not [word for word in ("undefined", "NaN", "null") if word in step["text"]], step[
+            "id"
+        ]
+    # The holes and pins that it names are those of the layouts and the netlist.
+    by_id = {step["id"]: step["text"] for step in steps}
+    layout = BOARD_LAYOUTS["hub"]
+    for part in layout.parts:
+        if part.name in by_id and part.part == "resistor":
+            assert " and ".join(part.legs.values()) in by_id[part.name]
+    assert "orange wire to GPIO 12 (J1-18)" in by_id["wire-sck"]
+    assert "hole i3" in by_id["wire-sck"]
+    # Build 2 opens with a word of warning.
+    assert ("not recommended" in by_id["meet"]) == (build == "uca222-esp32")
+
+
+def places(page) -> list[float]:
+    """Where every part is."""
+    return page.evaluate(
+        "() => { const A = window.__AMH5__; A.scene.updateMatrixWorld(true); return A.interactables.flatMap((o) => [...o.matrixWorld.elements.slice(12, 15), o.geometry?.drawRange.count === Infinity ? 1 : 0]); }"
+    )
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("feet", "trays", "r12", "jumpers-a", "sync-in"),
+        ("wire-sck", "power", "unplug", "solder-parts", "jig-off"),
+        ("hatch", "lower", "plugs", "phone-lead", "usb"),
+    ],
+)
+def test_a_step_plays_and_ends_exactly_on_its_still(page, names) -> None:
+    still = {}
+    page.emulate_media(reduced_motion="reduce")
+    for name in names:
+        open_step(page, name)
+        still[name] = [places(page), page.evaluate(POSE), page.evaluate(IN_SCENE)]
+    page.emulate_media(reduced_motion="no-preference")
+    with_scenes(page)
+    for name in names:
+        page.evaluate("(id) => import('./js/ui.js').then((ui) => { ui.openTour(id); })", name)
+        page.wait_for_timeout(1300)
+        assert page.locator("#view-play").get_attribute("aria-label") == "Stop", name
+        first = places(page)
+        page.wait_for_timeout(300)
+        assert places(page) != first, name  # something moves
+        page.wait_for_function(
+            "document.getElementById('view-play').getAttribute('aria-label') === 'Play'"
+        )
+        settle(page)
+        where, pose, scene = still[name]
+        assert places(page) == pytest.approx(where, abs=1e-3), name
+        assert page.evaluate(POSE) == pytest.approx(pose, abs=1e-2), name
+        assert page.evaluate(IN_SCENE) == scene, name
+
+
+def test_play_all_runs_the_tour_and_a_touch_stops_it(page) -> None:
+    with_scenes(page)
+    page.evaluate("import('./js/ui.js').then((ui) => { ui.openTour('r12'); })")
+    page.wait_for_function("window.__AMH5__.state.step === 'r12'")
+    page.click("#guide-play")
+    assert page.locator("#guide-play").get_attribute("aria-pressed") == "true"
+    page.wait_for_function("window.__AMH5__.state.step === 'r11'", timeout=30000)
+    assert page.locator("#guide-title").inner_text().startswith("R11")
+    page.click("#guide-play")
+    settle(page)
+    page.wait_for_timeout(2500)
+    assert page.evaluate("window.__AMH5__.state.step") == "r11"
+    assert page.locator("#guide-play").get_attribute("aria-pressed") == "false"
+    # A step that is left halfway is complete at once, and so is one whose scene is stopped.
+    page.evaluate("import('./js/ui.js').then((ui) => { ui.openTour('unplug'); })")
+    page.wait_for_timeout(900)
+    assert "hub_breadboard" in page.evaluate(IN_SCENE)["parts"]
+    page.click("#view-play")
+    settle(page)
+    assert "hub_breadboard" not in page.evaluate(IN_SCENE)["parts"]
+    assert page.evaluate("window.__AMH5__.state.fx") == {}
+    page.evaluate("import('./js/ui.js').then((ui) => { ui.openTour('unplug'); })")
+    page.wait_for_timeout(900)
+    page.click("#guide-next")
+    settle(page)
+    parts = page.evaluate(IN_SCENE)["parts"]
+    assert "sensor_hub" in parts and "hub_breadboard" not in parts
+
+
+@pytest.mark.still
+def test_the_tour_is_still_for_those_who_ask_for_it(page) -> None:
+    with_scenes(page)
+    press(page, "#open-guide")
+    for button in ("#guide-replay", "#guide-play"):
+        assert page.locator(button).get_attribute("aria-disabled") == "true"
+    page.click("#guide-next")
+    assert page.evaluate("window.__AMH5__.state.fx") == {}
+
+
+@pytest.mark.still
+def test_the_tour_counts_the_prints_and_gives_way_to_a_card(page) -> None:
+    # The first step counts the prints, also for a mix that is no build.
+    counted = page.evaluate(
+        """async () => { const { printsNow } = await import('./js/build-tour.js'), { rig } = window.__AMH5__;
+          const of = (audio, C) => printsNow({ audio, paths: { C } });
+          return { builds: Object.values(rig.builds).map((b) => [of(b.audio, b.piezo_path === 'C'), b.prints.length]), mix: of('two_input', true) }; }"""
+    )
+    assert all(shown == real for shown, real in counted["builds"]) and counted["mix"] == 11
+    press(page, "#open-guide")
+    assert "10 different prints" in page.locator("#guide-text").inner_text()
+    page.locator("#guide-done").check()
+    page.click("#guide-next")
+    assert not page.locator("#guide-done").is_checked()
+    page.click("#guide-back")
+    assert page.locator("#guide-done").is_checked()
+    # A part opened during the tour gives way to the tour again.
+    page.evaluate("window.__AMH5__.select('piezo')")
+    assert page.locator("#guide").is_hidden()
+    page.keyboard.press("Escape")
+    assert page.locator("#guide").is_visible() and page.locator("#card").is_hidden()
+    # The last step finishes it, and everything is back.
+    open_step(page, "sign")
+    assert page.locator("#guide-next").inner_text() == "Finish"
+    page.click("#guide-next")
+    assert page.locator("#guide").is_hidden()
+    assert page.evaluate("window.__AMH5__.state.focus") is None
+
+
+@pytest.mark.still
+def test_sensor_wires_come_with_their_plugs(page) -> None:
     drawn = """() => window.__AMH5__.wires.filter((w) => w.mesh.visible
       && /^(mems|piezo)/.test(/^(mems|piezo)/.test(w.from) ? w.from : w.to)).length"""
-    press(page, "#open-guide")
-    for _ in range(7):
-        press(page, "#guide-next")
-    settle(page)  # step 8: the hub is wired, its sockets are still empty
-    assert page.evaluate(drawn) == 0
-    for _ in range(3):
-        press(page, "#guide-next")
-    settle(page)  # step 11: the sensors are on the phone, beside the cradle
-    assert page.evaluate(drawn) == 0
-    press(page, "#guide-next")
-    settle(page)  # step 12: six for the accelerometer, two for the piezo
-    assert page.evaluate(drawn) == 8
+    for step, count in (("solder-wires", 0), ("jig-off", 0), ("lower", 0), ("plugs", 8)):
+        open_step(page, step)
+        assert page.evaluate(drawn) == count, step
     assert page.evaluate(WIRE_GAPS)["worst"] < 0.1
 
 
-def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
+@pytest.mark.still
+def test_the_tour_follows_the_build_and_opens_its_drawing(page) -> None:
     use_audio(page, "one_box")
-    press(page, "#open-guide")
-    assert page.locator("#guide-drawing").is_disabled()
-    for _ in range(12):
-        press(page, "#guide-next")
+    open_step(page, "piezo-lead")
     assert "input 3" in page.locator("#guide-text").inner_text()
     page.click("#guide-drawing")
-    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "UMC404HD"
+    assert page.locator("#diagram-name").inner_text() == "Leads, build 4"
     page.keyboard.press("Escape")
     assert page.locator("#guide").is_visible()
-    use_audio(page, "small_box")
-    assert page.locator("#guide-title").inner_text() == "Connect the audio"
+    use_audio(page, "small_box")  # the same step, in the other build's words
+    assert page.locator("#guide-title").inner_text() == "The piezo's lead"
     assert "sound card" in page.locator("#guide-text").inner_text()
-    page.click("#guide-drawing")
-    assert page.locator("#diagram-tabs [aria-pressed=true]").inner_text() == "UCA222"
-    page.keyboard.press("Escape")
-    # Closing the guide in the sensor step puts the phone back in the cradle.
-    for _ in range(2):
-        press(page, "#guide-back")
-    settle(page)
+    use_build(
+        page, "uca222-esp32"
+    )  # it has no such step: the tour goes to the start of its chapter
+    assert page.evaluate("window.__AMH5__.state.step") == "unplug"
+    # Closing the tour while the phone lies on its face puts it back in the cradle.
+    open_step(page, "jig")
     assert page.evaluate(IN_SCENE)["faceDown"] is True
     press(page, "#guide [data-close]")
     settle(page)
@@ -2003,32 +2177,37 @@ def test_guide_text_follows_the_audio_setup_and_opens_its_drawing(page) -> None:
 
 @pytest.mark.still
 @pytest.mark.parametrize("size", [(1366, 768), (1366, 560), (820, 1100), (390, 800)])
-def test_guide_buttons_never_move(page, size) -> None:
+def test_tour_buttons_never_move(page, size) -> None:
     """Fast clicking must hit the same button on every step."""
     page.set_viewport_size({"width": size[0], "height": size[1]})
     press(page, "#open-guide")
-    places = """() => ['guide-drawing', 'guide-back', 'guide-next'].concat('close').map((id) => {
+    places = """() => ['guide-drawing', 'guide-back', 'guide-next', 'guide-replay', 'guide-play'].concat('close').map((id) => {
       const el = id === 'close' ? document.querySelector('#guide [data-close]') : document.getElementById(id), r = el.getBoundingClientRect();
       return [r.x, r.y, r.width, r.height].map(Math.round);
     })"""
     first = page.evaluate(places)
-    drawing, back, next_, close = first
+    drawing, back, next_, replay, play, close = first
     assert drawing[0] + drawing[2] <= back[0] and back[0] + back[2] <= next_[0]
+    assert replay[0] + replay[2] <= play[0]
     assert close[0] - (next_[0] + next_[2]) >= 6  # room for a hasty click
-    assert len({box[1] for box in first}) == 1  # one row
+    assert len({box[1] for box in (drawing, back, next_, close)}) == 1  # one row
     header = page.locator("#guide header")
     assert header.evaluate("e => e.scrollWidth <= e.clientWidth")
-    for step in range(2, 15):
+    count = int(page.locator("#guide-count").inner_text().split("/")[1])
+    fits = """() => { const g = document.getElementById('guide'), r = g.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && g.scrollWidth <= g.clientWidth; }"""
+    for step in range(2, count + 1):
         page.mouse.click(next_[0] + next_[2] / 2, next_[1] + next_[3] / 2)
-        assert page.locator("#guide-count").inner_text() == f"{step}/14"
+        assert page.locator("#guide-count").inner_text() == f"{step}/{count}"
         assert page.evaluate(places) == first, step
+        assert page.evaluate(fits), step
     assert page.locator("#guide-next").inner_text() == "Finish"
     # Scrolling a long step leaves the buttons where they are.
     page.locator("#guide").evaluate("e => { e.scrollTop = 1000; }")
-    assert page.evaluate(places) == first
+    assert page.evaluate(places)[:3] == first[:3]
 
 
-def test_guide_header_fits_a_touch_laptop(touch_page) -> None:
+def test_tour_header_fits_a_touch_laptop(touch_page) -> None:
     """Fingers get larger buttons there, but the panel is still at the side."""
     press(touch_page, "#open-guide")
     header = touch_page.locator("#guide header")
@@ -2040,31 +2219,30 @@ def test_guide_header_fits_a_touch_laptop(touch_page) -> None:
 
 
 @pytest.mark.still
-def test_arrow_keys_step_through_the_guide(page) -> None:
+def test_arrow_keys_step_through_the_tour(page) -> None:
     press(page, "#open-guide")
     count = page.locator("#guide-count")
     page.keyboard.press("ArrowLeft")
-    assert count.inner_text() == "1/14"
-    for step in range(2, 15):
+    assert count.inner_text() == "1/83"
+    for step in range(2, 8):
         page.keyboard.press("ArrowRight")
-        assert count.inner_text() == f"{step}/14"
-    page.keyboard.press("ArrowRight")  # the end: the guide stays open
-    assert count.inner_text() == "14/14" and page.locator("#guide").is_visible()
+        assert count.inner_text() == f"{step}/83"
+    open_step(page, "sign")
+    page.keyboard.press("ArrowRight")  # the end: the tour stays open
+    assert count.inner_text() == "83/83" and page.locator("#guide").is_visible()
     page.keyboard.press("ArrowLeft")
-    assert count.inner_text() == "13/14"
-    page.evaluate("window.__AMH5__.select('esp32')")  # a card is open on top of the guide
+    assert count.inner_text() == "82/83"
+    page.evaluate("window.__AMH5__.select('esp32')")  # a card is open on top of the tour
     page.keyboard.press("ArrowLeft")
     page.keyboard.press("Escape")
-    assert count.inner_text() == "13/14"
+    assert count.inner_text() == "82/83"
 
 
-def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
+def test_the_tour_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     use_rig(page, "desk")
     page.evaluate("window.__AMH5__.setPath('C', true)")
-    press(page, "#open-guide")
-    for _ in range(10):
-        press(page, "#guide-next")
-    settle(page)
+    open_step(page, "hatch")
+    assert page.evaluate("window.__AMH5__.state.rig") == "cradle"
     heights = page.evaluate(
         """async () => {
           const A = window.__AMH5__, seen = [];
@@ -2079,22 +2257,42 @@ def test_guide_lowers_the_phone_and_gives_back_the_rig(page) -> None:
     assert heights[0] - heights[-1] > 40  # it starts well above the pads
     assert all(b <= a + 1e-6 for a, b in zip(heights, heights[1:], strict=False))
     assert page.evaluate("window.__AMH5__.checkClearance().contacts") == []
-    # A rig chosen during the guide is kept for the following steps.
-    press(page, "[data-rig=foam]")
-    press(page, "#guide-next")
-    assert page.evaluate("window.__AMH5__.state.rig") == "foam"
-    press(page, "#open-guide")
-    use_rig(page, "desk")
     press(page, "#guide [data-close]")
     settle(page)
     state = page.evaluate("window.__AMH5__.state")
-    assert state["rig"] == "desk" and state["paths"] == {
-        "A": True,
-        "B": False,
-        "C": True,
-        "P": True,
-        "S": True,
-    }
+    assert (state["rig"], state["hubBuild"], state["step"]) == ("desk", "breadboard", None)
+    assert state["paths"] == {"A": True, "B": False, "C": True, "P": True, "S": True}
+    # The tour builds the cradle rig, so choosing another one closes it.
+    press(page, "[data-rig=cradle]")
+    open_step(page, "solder-wires")
+    assert page.evaluate("window.__AMH5__.state.hubBuild") == "soldered"
+    assert page.locator("[data-hub=breadboard]").get_attribute("aria-disabled") == "true"
+    press(page, "[data-rig=foam]")
+    settle(page)
+    state = page.evaluate("window.__AMH5__.state")
+    assert (state["rig"], state["step"], state["missing"]) == ("foam", None, None)
+    assert page.locator("#guide").is_hidden() and page.locator("#rail").is_hidden()
+
+
+@pytest.mark.still
+def test_a_link_opens_one_step_and_the_tour_reopens_where_it_was(page) -> None:
+    open_step(page, "wire-btn-sync")
+    before = [page.evaluate(what) for what in (POSE, IN_SCENE)]
+    reload(page)
+    assert "step=wire-btn-sync" in page.url and "cam=" not in page.url
+    assert page.locator("#guide-title").inner_text() == "Yellow: GPIO 5"
+    assert page.evaluate(POSE) == pytest.approx(before[0], abs=1e-3)
+    assert page.evaluate(IN_SCENE) == before[1]
+    page.keyboard.press("Escape")
+    settle(page)
+    assert "step=" not in page.url
+    press(page, "#open-guide")
+    assert page.evaluate("window.__AMH5__.state.step") == "wire-btn-sync"
+    # Another build has a place of its own, and a step that nobody knows is the first.
+    use_build(page, "umc404hd")
+    press(page, "#guide [data-close]")
+    open_step(page, "nonsense")
+    assert page.locator("#guide-count").inner_text() == "1/79"
 
 
 def test_breadboard_has_830_holes(page) -> None:
@@ -2417,10 +2615,8 @@ def test_piezo_card_names_the_path_in_use(page) -> None:
     assert "GPIO 4" in page.locator("#details-role").text_content()
 
 
-def test_last_guide_step_shows_a_whole_take(page) -> None:
-    press(page, "#open-guide")
-    for _ in range(13):
-        press(page, "#guide-next")
+def test_last_step_of_the_tour_shows_a_whole_take(page) -> None:
+    page.evaluate("import('./js/ui.js').then((ui) => ui.openTour('sign'))")
     assert page.locator("#event-name").text_content() == "Sync, music, sync"
     settle(page)
     seen = page.evaluate(
@@ -3106,24 +3302,25 @@ def test_labels_have_a_button_of_their_own(page) -> None:
 
 
 @pytest.mark.still
-def test_build_steps_on_the_left_jump_and_remember_ticks(page) -> None:
+def test_chapters_on_the_left_jump_and_remember_ticks(page) -> None:
     press(page, "#open-guide")
-    steps = page.locator("#rail-steps button")
-    assert steps.count() == 14
-    steps.nth(8).click()
-    assert page.locator("#guide-count").inner_text() == "9/14"
-    title = page.locator("#guide-title").inner_text()
-    assert title in steps.nth(8).inner_text()
+    chapters, steps = page.locator("#rail-steps .chapter"), page.locator("#rail-steps .step")
+    assert chapters.count() == 12 and steps.count() == 5  # only the open chapter shows its steps
+    page.click("[data-chapter=wires]")
+    assert page.evaluate("window.__AMH5__.state.step") == "esp32"
+    assert steps.count() == 15 and "0/15" in page.locator("[data-chapter=wires]").inner_text()
+    steps.nth(3).click()
+    assert page.locator("#guide-title").inner_text() == "Black: GND"
     assert page.locator("#rail [aria-current=step]").count() == 1
     page.locator("#guide-done").check()
-    assert "done" in steps.nth(8).get_attribute("class")
-    page.click("#guide-next")
-    assert page.locator("#guide-done").is_checked() is False
-    page.reload()  # the ticks are still there on the next visit
-    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
-    press(page, "#open-guide")
-    done = "[...document.querySelectorAll('#rail-steps button')].map((b) => b.classList.contains('done'))"
-    assert page.evaluate(done) == [i == 8 for i in range(14)]
+    assert "done" in steps.nth(3).get_attribute("class")
+    assert "1/15" in page.locator("[data-chapter=wires]").inner_text()
+    reload(page)  # the ticks are still there on the next visit
+    done = "[...document.querySelectorAll('#rail-steps .step')].map((b) => b.classList.contains('done'))"
+    assert page.evaluate(done) == [i == 3 for i in range(15)]
+    # Each build has ticks of its own.
+    use_build(page, "umc404hd")
+    assert True not in page.evaluate(done)
     page.keyboard.press("Escape")
     assert page.locator("#rail").is_hidden()  # nothing to list
 
@@ -4469,7 +4666,6 @@ def test_anything_else_ends_a_scene_and_a_link_starts_none(page) -> None:
         "part": lambda: page.evaluate("window.__AMH5__.select('esp32')"),
         "build": lambda: press(page, "[data-build=umc404hd]"),
         "rig": lambda: press(page, "[data-rig=foam]"),
-        "guide": lambda: press(page, "#open-guide"),
         "print": lambda: press(page, "#tool-prints"),
         "reset": lambda: press(page, "#reset"),
         "zoom": lambda: page.keyboard.press("+"),
@@ -4484,6 +4680,11 @@ def test_anything_else_ends_a_scene_and_a_link_starts_none(page) -> None:
         page.wait_for_timeout(600)
         assert page.evaluate(playing) is False, name
         assert page.evaluate("window.__AMH5__.state.fx") == {}, name
+    # The build tour ends it too, and plays its own step.
+    press(page, "[data-view=esp32]")
+    press(page, "#open-guide")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.step") == "meet"
 
 
 def test_the_tour_goes_on_by_itself_until_it_is_stopped(page) -> None:
@@ -5258,15 +5459,14 @@ def test_viewer_section_and_rotate_follow_the_board(page) -> None:
 
 @pytest.mark.still
 @pytest.mark.parametrize("name", OTHER_BOARDS)
-def test_the_guide_goes_on_with_another_board(page, name) -> None:
-    press(page, "#open-guide")
-    for _ in range(3):
-        page.click("#guide-next")
+def test_the_tour_goes_on_with_another_board(page, name) -> None:
+    open_step(page, "esp32")
     use_board(page, name)
-    assert page.locator("#guide-title").inner_text() == "Seat the electronics"
+    assert page.evaluate("window.__AMH5__.state.step") == "esp32"
     assert page.evaluate("window.__AMH5__.state.espBoard") == name
-    for _ in range(5):
-        page.click("#guide-next")
-    settle(page)
+    page.click("#guide-drawing")
+    page.keyboard.press("Escape")
+    assert page.locator("#guide-drawing").get_attribute("data-drawing") == f"esp32-tray-{name}"
+    open_step(page, "power")
     marked = "marked USB" in page.locator("#guide-text").inner_text()
     assert marked == (len(ESP32_BOARDS[name].sockets) > 1)

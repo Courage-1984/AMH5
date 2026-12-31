@@ -29,10 +29,20 @@ be opened as a file; to view it locally, run
 `uv run python -m http.server -d docs` and open <http://localhost:8000>.
 
 Tap a part to see what it does and follow its wires. **Rotate** on its card turns the phone, a print, a board
-or a box on its own, to look at it from every side. The top bar holds the build guide,
-the parts list and the circuit drawings. It opens on the printed cradle with build 1 (UMC202HD);
+or a box on its own, to look at it from every side. The top bar holds the build tour,
+the parts list and the drawings. It opens on the printed cradle with build 1 (UMC202HD);
 **Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
 current one.
+
+**Build tour** shows how to put the chosen build together, from measuring the parts to signing it off: about 80 steps in
+twelve chapters. In each one the camera goes to the spot and the part moves in from the side that it really comes from.
+Then it waits for you. A step names the tool, the holes or pins, one check to tick, and its own drawing. **Play all** runs
+the rest as a film. Your ticks and your place are kept in the browser, for each build apart.
+
+**Diagrams** holds 80 drawings, those of the chosen build first, with a search box and zoom: every print, board, lead and
+bought part to scale, how each build is laid out and connected, the circuits, and A4 templates to print at true size.
+They match the 3D page. Whether they match your own parts, only callipers can tell, so sizes that still have to be
+measured are marked. The list is also in [`DRAWINGS.md`](hardware/reference/DRAWINGS.md).
 
 At the right, **Views** lists twelve views, each with a short animation that plays when you choose it. The bar at the
 top left names what you see: its arrows (or `V`) go to the next one, ▶ plays the animation, **Tour** runs through
@@ -44,7 +54,7 @@ button to see what it does. The eye at the bottom left hides every panel. **Copy
 the `⋯` menu lists the keyboard shortcuts.
 
 Its hardware numbers come from `src/amh5/config.py`. After changing one, run
-`uv run python scripts/export_site_data.py`.
+`uv run python scripts/export_shapes.py` and then `uv run python scripts/export_site_data.py`.
 
 ## Repository map
 
@@ -57,10 +67,11 @@ docs/                     The 3D page (GitHub Pages root)
 hardware/                 Parts list, bench checks, circuit drawings, reference images
 src/amh5/                 What generates the page's data and the drawings
   config.py               Every hardware constant (source of truth)
-  geometry.py             Positions, clearances, data for the page
+  geometry.py             Positions, clearances, the small boards, data for the page
   schematics.py           Circuit drawings from the netlist
+  drawings.py             Drawings to scale, from the shapes of the 3D page
   isolation.py            Foam pad calculation
-scripts/                  export_site_data.py
+scripts/                  export_shapes.py (reads the 3D page), export_site_data.py
 tests/                    Unit tests, and browser checks in e2e/
 ```
 

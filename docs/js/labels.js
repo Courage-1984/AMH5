@@ -60,7 +60,8 @@ function wanted() {
     if (state.selected === 'esp32') ids.push('esp32_5v');
     const ends = state.selected.startsWith('net:') ? netlist.nets.find((n) => `net:${n.name}` === state.selected).ends : [];
     if (!state.isolate) ids.push(...ends.map(partOfEnd));
-  } else if (state.stop || state.printFocus || playing()) return ids;   // the tour draws its own names, one print is the subject, and in a scene everything moves
+  } else if (state.stepParts) return playing() ? ids : [...new Set([...ids, ...state.stepParts])];   // a step of the build tour names its own parts
+  else if (state.stop || state.printFocus || playing()) return ids;   // the tour draws its own names, one print is the subject, and in a scene everything moves
   else if (state.labels === 'main') ids.push(...(state.showTaptic ? ['taptic'] : []), ...MAIN_PARTS);
   else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id) && (!(id in PARENT) || closeUp())));
   return [...new Set(ids)];

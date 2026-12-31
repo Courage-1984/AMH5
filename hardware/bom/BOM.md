@@ -58,10 +58,10 @@ say so themselves. A dash means: do not buy it.
 | C1 and the 3.5 mm TRS plug | see Path B | — | — | 1 | — |
 | Path C parts | see Path C | — | 1 set | — | — |
 | R1, D3 and D4 | 1 MΩ, 2 × 1N4148. See Path B and the hub | 1 set | — | 1 set | 1 set |
-| Resistors R8 and R9 | 1 kΩ | 2 | 2 | 2 | — |
-| Perfboard for the mixer | 2.54 mm pitch, 32 × 28 mm | 1 | 1 | 1 | — |
-| Socket, 3.5 mm stereo, for perfboard | on the mixer: PHONE, and with the UMC202HD also SYNC | 2 | 1 | 1 | — |
-| Lead, 3.5 mm **stereo** plug to plug | shielded, 0.5–1 m: adapter to mixer | 1 | 1 | 1 | — |
+| Resistors R8 and R9 | 1 kΩ, metal film, 1 % | 2 | 2 | 2 | — |
+| Perfboard for the mixer | 2.54 mm pitch, 33 × 27.4 mm: 13 × 11 holes | 1 | 1 | 1 | — |
+| Socket, 3.5 mm stereo, for perfboard: Same Sky SJ1-3523N | on the mixer: PHONE, and with the UMC202HD also SYNC | 2 | 1 | 1 | — |
+| Lead, 3.5 mm **stereo** plug to plug | shielded, 0.75–1 m: adapter to mixer. It runs about 63 cm on the drawing | 1 | 1 | 1 | — |
 | Y-lead, 3.5 mm stereo to 2 × 6.35 mm mono | shielded, 1–2 m: adapter to inputs 1 and 2 | — | — | — | 1 |
 | Lead, 6.35 mm **mono** plug to plug | shielded, about 1.5 m. Cut it in two: a short end from the mixer to input 1, the rest from the hub to input 2 | 1 | — | — | — |
 | Lead, 6.35 mm mono plug to bare ends | shielded, under 1 m: hub to input 3 | — | — | — | 1 |
@@ -73,6 +73,10 @@ say so themselves. A dash means: do not buy it.
 | Powered USB hub | 3 or more ports, only if the laptop lacks them | 2 ports | 2 ports | 3 ports | 2 ports |
 
 The UMC202HD needs two alike 3.5 mm leads. Label both ends of each: PHONE and SYNC.
+
+The page and the drawings show plugs that you can solder yourself: REAN NYS231 (3.5 mm), REAN NYS352 (RCA) and
+Neutrik NP2X (6.35 mm). Ready-made leads work as well. One sheet per build shows every lead with its length and
+which wire goes to which contact: see [the drawings](../reference/DRAWINGS.md).
 
 You already have Apple's Lightning-to-3.5 mm adapter, which every build uses. Apple's own **appears
 discontinued** ([MacRumors, November 2024](https://www.macrumors.com/2024/11/17/lightning-to-headphone-jack-adapter-sold-out/)),
@@ -99,18 +103,33 @@ the search result was seen, because the shop blocks automatic reading. Check bot
 No South African price was found for the short 6.35 mm mono lead, the RCA lead or the Y-lead. Any music
 shop sells them.
 
+## Small parts
+
+The page, the drawings and the build tour all use these exact models. Another one works too if it has the same
+value and its legs fit the same holes.
+
+| Part | Model | Know it by |
+| --- | --- | --- |
+| All resistors | Yageo MFR-25, 1/4 W, metal film, **1 %** | Five colour bands. A 5 % one has four, and other colours: see its card on the page |
+| C1, 1 µF film | WIMA MKS 2, 63 V, legs 5 mm apart | A box, usually red |
+| C2, 10 µF ceramic | KEMET C324C106K3R5TA | 106 |
+| C3, 100 nF ceramic | Vishay K104K15X7RF5TL2 | 104 |
+| LED, 3 mm green | Kingbright WP710A10GD | The long leg is + |
+| Links under the boards | Bare tinned copper wire, 0.5 to 0.6 mm, about 1 m | |
+| Feet under the boards | Nylon, 3 mm high, four for each board | |
+
 ## Buttons and sync pulse
 
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
 | Resistor | 1 kΩ | 2 | R14 and R15, one in series with each button. They stay on the sync board, next to the pins they protect. |
-| Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | 2 | SYNC and MARK. A clicking type would be recorded. |
+| Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | 2 | SYNC and MARK. A clicking type would be recorded. No silent one has a full drawing, so the holes are those of the Omron B3F-4050, which clicks: pins 12.5 × 5.0 mm apart. Check yours against that. |
 | LED | 3 mm, green | 1 | Lit while samples flow. |
 | Resistor | 1 kΩ | 2 | R5 for the LED, R7 for the pulse. |
 | Resistor | 10 kΩ | 1 | R6. |
-| Panel socket | 3.5 mm mono or stereo | 1 | SYNC socket on the sync board. |
-| Perfboard | 2.54 mm pitch, 77 × 18 mm | 1 | The sync board: the resistors, the socket and the pod's plug. |
-| Perfboard | 2.54 mm pitch, 54 × 36 mm | 1 | The pod board: both buttons and the LED. |
+| Socket for perfboard | 3.5 mm: Same Sky SJ1-3523N | 1 | SYNC OUT on the sync board. |
+| Perfboard | 2.54 mm pitch, 76.2 × 17.2 mm: 30 × 7 holes | 1 | The sync board: the resistors, the socket and the pod's plug. |
+| Perfboard | 2.54 mm pitch, 53.3 × 35.6 mm: 21 × 14 holes | 1 | The pod board: both buttons and the LED. |
 | Plug and socket, 4-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | The pod's lead to the sync board. It fits neither of the hub's sockets. Buy a spare set. |
 | Lead for the button pod | 4 wires, 26–28 AWG, soft: silicone wires in a sleeve, or flexible 4-core cable | 0.5 m | 300–500 mm long, so a press does not travel back to the rig. |
 
@@ -123,10 +142,10 @@ hole, onto perfboard. A breadboard's grip can loosen with vibration, so it is no
 | Item | Spec | Qty | Notes |
 | --- | --- | --- | --- |
 | Mini breadboard | 170 points, 47 × 35 mm | 1 | For the trial. |
-| Perfboard | 2.54 mm pitch, 47 × 35 mm | 1 | For the final board. |
+| Perfboard | 2.54 mm pitch, 47 × 35 mm: 17 rows of holes, used like the breadboard's | 1 | For the final board. |
 | Fuse F1 | Resettable, 50 mA hold, 60 V, wire legs: Bourns MF-R005 | 2 | One spare. 8.0 × 8.3 × 3.1 mm. Slow: a dead short takes about 2 to 8 s. A 100 mA part (MF-R010, about R6 each at DigiKey) also works, but trips at 200 mA and is 12.7 mm tall. |
 | Resistors R10–R13 | 220 Ω, 1/4 W | 4 | One in each signal wire. |
-| Capacitor C2 | 10 µF ceramic, 10 V or more | 1 | |
+| Capacitor C2 | 10 µF ceramic, 10 V or more | 1 | At most 4.1 mm thick: C3 stands right beside it. |
 | Capacitor C3 | 100 nF ceramic | 1 | |
 | Diodes D3 and D4 | 1N4148 | 2 | Hold piezo spikes to about 1 V. |
 | Plug and socket, 6-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Accelerometer. |
@@ -156,8 +175,8 @@ The piezo disc itself is needed for every build. C1, the TRS plug and the sound 
 | Piezo disc | 27 mm brass/ceramic, passive: Murata 7BB-27-4, or PUI Audio AB2746B | 1 | Murata has withdrawn its disc, so buy it while shops have stock. The PUI one fits the same place, at 16 nF instead of 20 nF. A 35 mm disc does not fit beside the MEMS board. Tape on its flat brass side; never an active buzzer. |
 | Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
 | DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
-| 3.5 mm TRS plug | Screw-terminal breakout (e.g. VELD023) | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
-| USB sound card | ~2.2 kΩ mic input, 48 kHz | 1 | Pink mic jack. With C1 and the TRS plug. Not with the UMC202HD or UMC404HD. |
+| 3.5 mm TRS plug | With screw terminals: Adafruit 2790 | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
+| USB sound card | ~2.2 kΩ mic input, 48 kHz: StarTech ICUSBAUDIOB, 62 × 27 × 12 mm | 1 | Pink mic jack. Measure it before you print the card tray. With C1 and the TRS plug. Not with the UMC202HD or UMC404HD. |
 | Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Sound card only: required for any 80–300 Hz use. A 1 MΩ instrument input does not need it. Not a classic TL072. |
 
 ## Path C — piezo → ESP32-S3 ADC (build 2)
@@ -173,7 +192,7 @@ these parts unless you settle them first.
 | Series resistor | 10 kΩ | 1 | ADC pin protection. |
 | Clamping diodes | BAT54S, two Schottky in one SOT-23 | 1 | Dual clamp to 3V3 / GND, on an SOT-23 adapter board. Not final. Not a 1N5819: it leaks too much here. |
 | Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; same adapter board. |
-| Perfboard | 2.54 mm pitch, 42 × 28 mm | 1 | Try the circuit on a breadboard first. It feeds ADC1 on GPIO 4. |
+| Perfboard | 2.54 mm pitch, 40.6 × 27.9 mm: 16 × 11 holes | 1 | Try the circuit on a breadboard first. It feeds ADC1 on GPIO 4. |
 | Socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Takes the piezo's own plug, which then does not go into the hub. |
 
 ## Printed parts
@@ -191,7 +210,7 @@ parts are measured (gate 1).
 | Hatch button, print two | 8 × 16 mm | all | Turns over the hatch to hold it shut | Plain face down, countersink up |
 | Electronics base | 115 × 118 mm | all | Its trays and the sync board | Floor down |
 | Hub tray | 51 × 61 mm | all | The breadboard, later the soldered board | Floor down |
-| ESP32 tray | 34 × 86 mm | all | The ESP32-S3 | Floor down. 34 × 92 mm for the DevKitC-1 or the Waveshare. It is marked with its board |
+| ESP32 tray | 34 × 94 mm | all | The ESP32-S3 | Floor down. 34 × 100 mm for the DevKitC-1 or the Waveshare. It is marked with its board |
 | Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna | Floor down |
 | Button pod | 68 × 46 mm | all | SYNC, MARK and the light. Stands on its own | Floor down |
 | Mixer tray | 50 × 49 mm | 1, 2, 3 | The mixer | Floor down |
@@ -286,10 +305,10 @@ Lengths are for the cradle on a desk. Cut wires long and trim them once they are
 | Hub → ESP32-S3 | 6 silicone wires, 26–28 AWG | ~8 cm | Short wires keep the fast clock clean. |
 | Hub → sound card, or the INST input | Thin **shielded** audio cable, screen to the piezo's ground | under 1 m | The weakest signal on the rig. |
 | Sync board → button pod | Soft 4-wire lead, keyed plug | 300–500 mm | A stiff or short lead would carry each press back to the rig. |
-| Phone adapter → mixer | Shielded, 3.5 mm **stereo** plug at both ends. Its plug may be 35 mm long at most | 0.5–1 m | Tied at the end of the cradle's arm, so a tug stops there. |
+| Phone adapter → mixer | Shielded, 3.5 mm **stereo** plug at both ends. Its plug may be 35 mm long at most | 0.75–1 m | Tied at the end of the cradle's arm, so a tug stops there. |
 | Mixer → audio box | Shielded lead, cut short: 6.35 mm mono (UMC202HD) or RCA (UCA222, white input) | ~15 cm | Its screen goes to the mixer's ground. |
 | Phone adapter → UMC404HD | Shielded Y-cable | 1–2 m | |
-| SYNC socket → mixer (UMC202HD), or audio box | Shielded, 3.5 mm **mono** plug | 0.5–2 m | |
+| SYNC socket → mixer (UMC202HD), or audio box | Shielded, 3.5 mm **mono** plug | 0.5–2 m | To the mixer a stereo lead works as well: the ring touches nothing. |
 | ESP32-S3 → laptop | Cable that carries **data**: USB-C at the board, or Micro-USB for the DevKitC-1. Plug body at most 12 × 18 mm | 1 m or less | A charge-only cable gives power but no COM port. A longer plug body runs into its tie. |
 | Audio box → laptop | The cable that comes with it | — | |
 

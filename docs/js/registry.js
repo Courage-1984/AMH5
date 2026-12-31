@@ -5,6 +5,7 @@ import { MM } from './units.js';
 
 export const interactables = [];
 export const anchors = new Map();
+export const roots = new Map();   // part ID: everything that was registered under it, for the build tour to move
 
 // Give every registered mesh its own material, so fading one part never fades
 // another that happened to share it, and remember its designed opacity.
@@ -23,6 +24,7 @@ export function ownMaterials(mesh) {
 
 export function registerComp(obj, compId) {
   if (!COMPONENT_DB[compId]) throw new Error(`no inspector entry for ${compId}`);
+  roots.set(compId, [...(roots.get(compId) ?? []), obj]);
   obj.traverse((child) => {
     if (child.isMesh && !child.userData.compId) {
       child.userData.compId = compId;

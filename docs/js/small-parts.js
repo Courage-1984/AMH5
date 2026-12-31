@@ -11,9 +11,9 @@ const one = setups.one_box, small = setups.small_box, two = setups.two_input;
 const plugs = rig.audio_plugs, size = (plug) => `${plug.diameter_mm} mm across, about ${plug.outside_mm} mm outside the socket`;
 const boardSize = (key) => { const [across, along] = rig.boards[key].size_mm; return `${along} × ${across} mm, holes ${rig.breadboard_pitch_mm} mm apart`; };
 const volts = (v) => `${v.toFixed(2)} V`;
-const resistor = (name, value, line, role, bands, path, safety = 'Measure it with a multimeter before soldering.') => ({
+const resistor = (name, value, line, role, path, safety = 'Measure it with a multimeter before soldering.') => ({
   card: [`Resistor ${name}`, line, [value]], path, name: `${name}: ${value} Resistor`, role,
-  spec: `Value: ${value}, 1/4 W\nColour bands: ${bands}\nBody: ${parts.resistor.size_mm[0]} mm long, ${parts.resistor.size_mm[1]} mm across (Yageo MFR-25)\nEither way round is correct`, buy: `One ${value} resistor, 1/4 W`, safety
+  spec: `Value: ${value}, 1/4 W\nColour bands: ${rig.resistors[value].bands.join(', ')}\nA 5 % one: ${rig.resistors[value].bands_5.join(', ')}\nBody: ${parts.resistor.size_mm[0]} mm long, ${parts.resistor.size_mm[1]} mm across (Yageo MFR-25)\nEither way round is correct`, buy: `One ${value} resistor, 1/4 W, metal film, 1 %`, safety
 });
 const diode = (name, line, role, safety) => ({
   card: [`Diode ${name}`, line, ['Better: BAT54S', 'Not final']], path: 'C', name: `${name}: Schottky Clamp Diode`, role,
@@ -105,7 +105,7 @@ export const SMALL_PARTS = {
     buy: 'A piece of heat-shrink or an empty jumper housing', safety: 'Fit the cap before you wire anything else.'
   },
   // Path B and C components
-  r1: resistor('R1', '1 MΩ', 'Lets charge drain away from the piezo.', 'Sits across the two piezo leads. Without it, charge builds up on the disc and the signal drifts. Push its body towards row 14: the back of the piezo\'s socket needs the room.', 'brown, black, green', 'B'),
+  r1: resistor('R1', '1 MΩ', 'Lets charge drain away from the piezo.', 'Sits across the two piezo leads. Without it, charge builds up on the disc and the signal drifts. Push its body towards row 14: the back of the piezo\'s socket needs the room.', 'B'),
   f1: {
     card: ['Fuse F1', 'Cuts the accelerometer supply if something shorts.', [`Trips at ${hub.fuse_trip_ma} mA`, 'Resets itself']], path: 'A', name: 'F1: Resettable Fuse',
     role: 'Sits in the red 3.3 V wire. A short makes it hot, and its resistance shoots up until the power is off and it has cooled. The accelerometer needs far less than 1 mA, so it never trips in normal use.',
@@ -113,14 +113,14 @@ export const SMALL_PARTS = {
     buy: `One ${hub.fuse_model}, with wire legs`, safety: 'It is slow, so it limits damage and does not replace the checks before first power.'
   },
   ...Object.fromEntries([['r10', 'SCK', 'clock'], ['r11', 'MOSI', 'command'], ['r12', 'MISO', 'data'], ['r13', 'CS', 'select']].map(([id, net, what]) => [id,
-    resistor(id.toUpperCase(), `${hub.signal_series_ohms} Ω`, `Protects the ${what} wire if it is shorted.`, `Sits in the ${net} wire. If that wire touches ground or 3.3 V, the ESP32-S3 pin carries about ${Math.round(3300 / hub.signal_series_ohms)} mA, which it can take. It also calms the sharp edges of the signal.`, 'red, red, brown', 'A')])),
+    resistor(id.toUpperCase(), `${hub.signal_series_ohms} Ω`, `Protects the ${what} wire if it is shorted.`, `Sits in the ${net} wire. If that wire touches ground or 3.3 V, the ESP32-S3 pin carries about ${Math.round(3300 / hub.signal_series_ohms)} mA, which it can take. It also calms the sharp edges of the signal.`, 'A')])),
   c2: capacitor('C2', '10 µF', 'Steadies the accelerometer supply.', 'Holds a small reserve, so slow dips in the 3.3 V do not reach the accelerometer.'),
   c3: capacitor('C3', '100 nF', 'Removes fast noise from the supply.', 'Works beside C2 and catches the fast noise that C2 is too slow for.'),
   d3: clamp('D3', 'anode towards the ceramic wire'),
   d4: clamp('D4', 'cathode towards the ceramic wire'),
-  r2: resistor('R2', '1 MΩ', 'Pulls the piezo signal up towards 3.3 V.', 'With R3 it holds the signal halfway, at 1.65 V, so the input can see both directions of movement.', 'brown, black, green', 'C'),
-  r3: resistor('R3', '1 MΩ', 'Pulls the piezo signal down towards ground.', 'With R2 it holds the signal halfway, at 1.65 V.', 'brown, black, green', 'C', 'Do not add a third 1 MΩ across the piezo: the midpoint would fall to 1.10 V.'),
-  r4: resistor('R4', '10 kΩ', 'Limits the current into the input pin.', 'Sits between the piezo and GPIO 4, so a voltage spike cannot push much current into the pin.', 'brown, black, orange', 'C'),
+  r2: resistor('R2', '1 MΩ', 'Pulls the piezo signal up towards 3.3 V.', 'With R3 it holds the signal halfway, at 1.65 V, so the input can see both directions of movement.', 'C'),
+  r3: resistor('R3', '1 MΩ', 'Pulls the piezo signal down towards ground.', 'With R2 it holds the signal halfway, at 1.65 V.', 'C', 'Do not add a third 1 MΩ across the piezo: the midpoint would fall to 1.10 V.'),
+  r4: resistor('R4', '10 kΩ', 'Limits the current into the input pin.', 'Sits between the piezo and GPIO 4, so a voltage spike cannot push much current into the pin.', 'C'),
   d1: diode('D1', 'Sends spikes above 3.3 V to the supply.', 'When a knock drives the signal above 3.3 V, this diode opens and carries the spike away from the pin.', 'The band faces 3V3.'),
   d2: diode('D2', 'Sends spikes below zero to ground.', 'When a knock drives the signal below 0 V, this diode opens and protects the pin.', 'The band faces the GPIO 4 side, not ground.'),
   // The other prints
@@ -283,19 +283,19 @@ export const SMALL_PARTS = {
     card: ['Status light', 'Lit while the accelerometer is sending data.', [`GPIO ${controls.led_gpio}`, 'Green']], path: 'S', name: 'Status Light',
     role: 'Shows at a glance that samples are flowing before you start a take.', spec: `Lens: 3 mm, legs ${rig.led.leg_pitch_mm} mm apart\nDrawn: ${rig.led.model}\nSeries resistor: R5`, buy: 'One 3 mm green LED', safety: 'The short leg goes to GND.'
   },
-  r5: resistor('R5', kilo(controls.led_resistor_ohms), 'Limits the current through the status light.', 'Keeps the light dim and the pin safe.', 'brown, black, red', 'S'),
-  r6: resistor('R6', kilo(controls.pulse_series_ohms), 'With R7, shrinks the sync pulse.', 'The pin gives 3.3 V, far too loud for an audio input. R6 and R7 divide it down to about 0.3 V.', 'brown, black, orange', 'S'),
-  r7: resistor('R7', kilo(controls.pulse_shunt_ohms), 'With R6, shrinks the sync pulse.', 'The lower half of the divider: the pulse is taken across it.', 'brown, black, red', 'S', 'Swapping R6 and R7 gives 3 V instead of 0.3 V. Check the colour bands.'),
-  r14: resistor('R14', kilo(controls.button_series_ohms), 'Keeps a SYNC press safe for the pin.', 'Sits between GPIO 5 and the button. If a program drove that pin high by mistake, a press would draw 3 mA instead of a short circuit.', 'brown, black, red', 'S'),
-  r15: resistor('R15', kilo(controls.button_series_ohms), 'Keeps a MARK press safe for the pin.', 'Does for GPIO 6 what R14 does for GPIO 5.', 'brown, black, red', 'S'),
+  r5: resistor('R5', kilo(controls.led_resistor_ohms), 'Limits the current through the status light.', 'Keeps the light dim and the pin safe.', 'S'),
+  r6: resistor('R6', kilo(controls.pulse_series_ohms), 'With R7, shrinks the sync pulse.', 'The pin gives 3.3 V, far too loud for an audio input. R6 and R7 divide it down to about 0.3 V.', 'S'),
+  r7: resistor('R7', kilo(controls.pulse_shunt_ohms), 'With R6, shrinks the sync pulse.', 'The lower half of the divider: the pulse is taken across it.', 'S', 'Swapping R6 and R7 gives 3 V instead of 0.3 V. Check the colour bands.'),
+  r14: resistor('R14', kilo(controls.button_series_ohms), 'Keeps a SYNC press safe for the pin.', 'Sits between GPIO 5 and the button. If a program drove that pin high by mistake, a press would draw 3 mA instead of a short circuit.', 'S'),
+  r15: resistor('R15', kilo(controls.button_series_ohms), 'Keeps a MARK press safe for the pin.', 'Does for GPIO 6 what R14 does for GPIO 5.', 'S'),
   sync_socket: {
     card: ['Sync socket', 'Sends the pulse to the audio box.', ['3.5 mm', 'About 0.3 V']], path: 'S', name: 'SYNC OUT Socket',
     role: 'Takes the cable that carries the sync pulse to its own channel on the audio box.', spec: `Type: 3.5 mm, for perfboard\nDrawn: ${mini.model}, ${mm(mini.body_mm)}\nTip: pulse | Sleeve: ground | Ring: free`, buy: `One 3.5 mm stereo socket for perfboard: ${mini.model}`, safety: 'Never plug headphones or the phone in here.'
   },
   sync_lead: {
     card: ['Sync cable', 'Carries the sync pulse towards the audio box.', ['3.5 mm mono']], path: 'S', name: 'Sync Cable',
-    role: 'Goes from the SYNC OUT socket to the mixer\'s SYNC socket (UMC202HD), to the red input (UCA222) or to input 4 (UMC404HD).', spec: 'Plug: 3.5 mm mono\nOther end: 3.5 mm mono (UMC202HD), RCA (UCA222) or 6.35 mm mono (UMC404HD)',
-    buy: 'One shielded cable, 1–2 m, to suit the box you choose', safety: 'Use a mono plug: a stereo one can leave the box input floating.'
+    role: 'Goes from the SYNC OUT socket to the mixer\'s SYNC socket (UMC202HD), to the red input (UCA222) or to input 4 (UMC404HD).', spec: 'Plug: 3.5 mm mono\nOther end: 3.5 mm (UMC202HD), RCA (UCA222) or 6.35 mm mono (UMC404HD)',
+    buy: 'One shielded cable, 1–2 m, to suit the box you choose', safety: 'With the UCA222 or the UMC404HD, use a mono plug: a stereo one can leave the box input floating. With the UMC202HD either works.'
   },
   wires_sync: {
     card: ['Button wires'], path: 'S', name: 'Button and Sync Wires', role: 'Join the ESP32-S3 to the sync board, and the sync board to the button pod.', spec: '28–30 AWG silicone wire', buy: 'The same wire as for the accelerometer', safety: 'Wire with USB unplugged.'
@@ -304,7 +304,7 @@ export const SMALL_PARTS = {
   phone_lead: {
     card: ['Phone audio cable', "Carries the phone's sound to the audio box.", ['3.5 mm stereo']], path: 'P', name: 'Phone Audio Cable',
     role: 'Plugs into the Lightning adapter, so the recording holds exactly what the phone played beside what it did.', spec: `Tip: left | Ring: right | Sleeve: ground\nLevel: about 1 V at full volume\nDrawn: ${plugs.mini.example}, ${size(plugs.mini)}`,
-    buy: 'UMC202HD and UCA222: 3.5 mm stereo plug to plug, shielded, 0.5–1 m\nUMC404HD: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m', safety: 'Haptics stayed active with wired headphones on the adapter. Check once more with the audio box.'
+    buy: 'UMC202HD and UCA222: 3.5 mm stereo plug to plug, shielded, 0.75–1 m\nUMC404HD: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m', safety: 'Haptics stayed active with wired headphones on the adapter. Check once more with the audio box.'
   },
   umc202hd: {
     card: ['UMC202HD', 'Records phone sound, sync and piezo on two inputs.', ['2 inputs', 'One clock'], 'Keep 48 V switched off.'], path: 'P', name: `Two Inputs: ${two.model}`,
@@ -347,8 +347,8 @@ export const SMALL_PARTS = {
     role: 'Takes the sync lead where the audio box has no input to spare. It sits on the side opposite the phone\'s socket, so the two plugs are hard to swap.', spec: `Drawn: ${mini.model}, ${mm(mini.body_mm)}\nTip: pulse | Sleeve: ground | Ring: free`, buy: `One 3.5 mm stereo socket for perfboard: ${mini.model}`,
     safety: 'Label it SYNC. The phone\'s plug here would miss R8 and lose its right channel.'
   },
-  r8: resistor('R8', kilo(mixer.channel_ohms), "Feeds the phone's left channel into the mix.", 'With R9 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
-  r9: resistor('R9', kilo(mixer.channel_ohms), "Feeds the phone's right channel into the mix.", 'With R8 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
+  r8: resistor('R8', kilo(mixer.channel_ohms), "Feeds the phone's left channel into the mix.", 'With R9 it mixes left and right without shorting them together.', 'P'),
+  r9: resistor('R9', kilo(mixer.channel_ohms), "Feeds the phone's right channel into the mix.", 'With R8 it mixes left and right without shorting them together.', 'P'),
   wires_audio: {
     card: ['Phone audio wires'], path: 'P', name: 'Phone Audio Conductors', role: 'The conductors inside the phone audio cable, drawn apart so you can follow them, and the short lead from the mixer to the audio box.', spec: 'White: left | Red: right | Black: ground\nGreen: both mixed', buy: 'Part of the phone audio cable', safety: 'Use shielded cable: plain wire picks up hum.'
   },

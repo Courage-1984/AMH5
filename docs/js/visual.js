@@ -12,6 +12,7 @@ import { printOf } from './prints.js';
 import { breadboardBuild, connector, hub, piezoJumpers, plugs, sockets, soldered } from './hub.js';
 import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup, sizeLines } from './phone.js';
 import { partOfEnd, partOfNet } from './components.js';
+import { pieceOf } from './arrive.js';
 import { showStopSizes } from './phone-tour.js';
 
 const FADED = 0.1, PALE = 0.3;   // PALE: where the wires are the subject, the parts they join can still be told
@@ -54,7 +55,11 @@ export const isFaded = (mesh) => [mesh.material].flat()[0].opacity < 0.5 || isHi
 export const isHidden = (mesh) => ![mesh.material].flat()[0].visible;
 
 // Parts that sit inside another part's group but can be absent on their own.
-const LOOSE = new Set([...childrenOf('sensor_hub').filter((id) => !id.startsWith('hub_')), 'usb_cable', 'usb_audio', 'card_holder', 'cradle_pads', 'cradle_bumpers']);
+const LOOSE = new Set([...['sensor_hub', 'control_board', 'pod_board', 'mixer_board', 'pathc_circuit', 'esp32', 'cradle_shell', 'cradle_arm', 'electronics_base'].flatMap(childrenOf).filter((id) => !id.startsWith('hub_')),
+  'usb_cable', 'usb_audio', 'card_holder', 'cradle_pads', 'cradle_bumpers']);
+// Pieces of a part that the build tour fits one by one.
+const PIECES = [...[0, 1, 2, 3, 4].map((i) => `hub_jumpers:${i}`), ...[1, 2, 3, 4].map((i) => `jack_plugs:input${i}`), 'rca_plugs:input_l', 'rca_plugs:input_r', 'module_foam:sync', 'module_foam:mixer', 'phone_lead:phone_plug', 'phone_lead:mixer_plug', 'sync_lead:sync_plug', 'sync_lead:mixer_sync_plug'];
+const alwaysOn = new Set(['hub_jumpers', 'jack_plugs', 'rca_plugs']), left = (key) => Boolean(state.missing?.has(key));
 // Every printed piece with the key of its print, and a colour for each print that is told apart from its neighbours.
 export const PRINT_COLOURS = {
   phone_cradle: 0x89b4fa, cradle_arm: 0x4fc3d9, sensor_hatch: 0xf38ba8, hatch_button: 0xf9e2af, electronics_base: 0x8fd18a, hub_tray: 0xfab387,
@@ -66,9 +71,9 @@ printOf.forEach((part, print) => print.traverse((o) => { const key = o.userData.
 export const onVisualChange = { callback: () => {} };
 export function applyVisualState() {
   onVisualChange.callback();
-  Object.entries(plugs).forEach(([path, plug]) => { plug.visible = state.paths[path] && !sensorsAway(); });
+  Object.entries(plugs).forEach(([path, plug]) => { plug.visible = state.paths[path] && !sensorsAway() && !left(`plug:${path}`); });
   [[phoneAssembly, 'phone'], [connector, 'sensor_connector'], [memsGroup, 'mems'], [piezoGroup, 'piezo'], [esp, 'esp32'], [hub, 'sensor_hub'], [pathCBoard, 'pathc_circuit'],
-    [controlBoard, 'control_board'], [podBoard, 'pod_board'], [podPlug, 'pod_board'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [umc202, 'umc202hd'], [uca, 'uca222'], [mixerSync, 'mixer_sync_jack'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
+    [controlBoard, 'control_board'], [podBoard, 'pod_board'], [podPlug, 'pod_lead'], [syncPlug, 'sync_lead'], [umc, 'umc404hd'], [umc202, 'umc202hd'], [uca, 'uca222'], [mixerSync, 'mixer_sync_jack'], [mixer, 'mixer_board'], [phonePlug, 'phone_lead'],
     [breadboard, 'breadboard'], [laptop, 'laptop'], [adapterPlug, 'lightning_adapter'], [adapterSocket, 'lightning_adapter']]
     .concat([[breadboardBuild, 'hub_breadboard']])
     .forEach(([group, partId]) => { group.visible = partShown(partId); });
@@ -77,9 +82,10 @@ export function applyVisualState() {
   soldered.visible = !breadboardBuild.visible;
   // The piezo's one plug is in the hub or on the Path C board. A hub built for Path C has no socket for it.
   sockets.B.visible = piezoJumpers.visible = !state.paths.C;
-  pathCPlug.visible = partShown('sensor_connector') && !sensorsAway();
+  pathCPlug.visible = partShown('sensor_connector') && !sensorsAway() && !left('plug:B');
   mixerSyncPlug.visible = partShown('sync_lead') && partShown('mixer_sync_jack');
-  // The screw-terminal plug belongs to the sound card's group, but the guide wires it first.
+  PIECES.forEach((key) => pieceOf(key).forEach((o) => { o.visible = (alwaysOn.has(key.split(':')[0]) || (key === 'phone_lead:mixer_plug') || o.visible) && !left(key); }));
+  // The screw-terminal plug belongs to the sound card's group, but the tour wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
   lraMesh.userData.wanted = state.xrayMode || state.showTaptic || Boolean(state.focus?.parts.has('taptic'));
   lraMesh.visible = lraMesh.userData.wanted;
@@ -98,7 +104,7 @@ export function applyVisualState() {
   interactables.forEach((mesh) => {
     const { compId, net } = mesh.userData, printed = inShell(compId);
     // The sound card's own USB plug goes with the card, also while another audio box has that cable.
-    if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId) && (mesh.parent !== soundcard || partShown('soundcard'));
+    if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId) && (mesh.parent !== soundcard || partShown('soundcard')) && !left(`${compId}:${mesh.name}`);
     const factor = Math.min(inFocus(mesh.userData) ? 1 : state.focus?.plain ? PALE : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
       printed ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below && state.printFocus !== compId ? 0.25 : 1);   // from below, the sensors show through it
     const planes = planesFor(compId), cut = planes !== null;
@@ -106,7 +112,7 @@ export function applyVisualState() {
     [mesh.material].flat().forEach((m) => {
       m.visible = visible;
       m.opacity = m.userData.baseOpacity * factor;
-      if (net) { m.emissive.copy(m.color); m.emissiveIntensity = glow ? 0.75 : 0; }
+      if (net) { m.emissive.copy(m.color); m.emissiveIntensity = glow ? (state.step ? 0.3 : 0.75) : 0; }
       const transparent = m.userData.baseTransparent || m.opacity < 1;
       if (m.transparent !== transparent || m.clippingPlanes !== planes) {
         m.transparent = transparent; m.clippingPlanes = planes; m.clipShadows = cut;

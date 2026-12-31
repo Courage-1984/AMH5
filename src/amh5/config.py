@@ -1443,7 +1443,8 @@ class Esp32TraySpec:
     """
 
     width_mm: float = 34.0
-    usb_end_mm: float = 25.2  # the board's USB end: room for a plug's body before the tie
+    #: The board's USB end: room for a plug's body before the tie, and for pulling it out of the socket.
+    usb_end_mm: float = 33.0
     past_board_mm: float = 3.8  # floor beyond the board's other end
     lift_mm: float = 10.0  # underside of the board above the floor: its pins hang down 8.5
     play_mm: float = 0.3
@@ -1474,6 +1475,7 @@ class Esp32TraySpec:
     screw_mm: tuple[float, float] = (-13.4, 10.7)
     #: The body of the cable's plug, as drawn: across, along, high. Makers' plugs differ.
     plug_mm: tuple[float, float, float] = (12.0, 18.0, 6.4)
+    plug_shell_mm: float = 6.7  # how far a USB-C plug goes into its socket: 6.65 at most
 
     def size_mm(self, board: Esp32Board) -> tuple[float, float]:
         """Outside (length, width) of the variant for *board*."""
