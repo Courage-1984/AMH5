@@ -143,6 +143,7 @@
         <div class="segments wide"><button data-labels="off" data-tip="No names">Off</button><button data-labels="main" data-tip="Names of up to five main parts">Main</button><button data-labels="all" data-tip="Every part that there is room for">All</button></div>
       </div>
       <button id="tool-phone" aria-label="Phone" data-tip="The phone: every place and size" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg><span class="name">Phone</span></button>
+      <button id="tool-vibration" aria-label="Vibration" data-tip="How the phone moves, slowed down" aria-expanded="false" aria-controls="panel-vibration"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 10h2l2-5l3 11l3-13l3 10l1.5-3h2.5"/></svg><span class="name">Vibration</span></button>
       <button id="tool-prints" aria-label="Prints" data-tip="The prints, one at a time" aria-expanded="false" aria-controls="panel-prints"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9l6-3l6 3v6l-6 3l-6-3zM4 9l6 3l6-3M10 12v6M7 2h6"/></svg><span class="name">Prints</span></button>
       <button id="tool-section" class="gap" aria-label="Section" data-tip="Cut through the rig" data-key="S" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg><span class="name">Section</span></button>
       <button id="tool-explode" aria-label="Explode" data-tip="Explode" data-key="E"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg><span class="name">Explode</span></button>
@@ -172,6 +173,19 @@
       <button class="switch" data-toggle="showKeepOuts" data-tip="Apple&#39;s zones to keep clear">Keep-outs</button>
       <button class="switch" data-toggle="showSizes" data-tip="The phone&#39;s length, width and thickness">Dimensions</button>
       </div>
+    </section>
+    <section id="panel-vibration" class="panel surface" aria-label="Vibration" hidden>
+      <header><h2>Vibration</h2><button data-close-panel aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
+      <div class="segments wide" role="group" aria-label="What to show"><button data-vib="one" data-tip="From the motor to the laptop">One phone</button><button data-vib="three" data-tip="Cradle, foam and desk, side by side">Compare rigs</button></div>
+      <div class="stepper"><button id="act-back" data-tip="The one before" aria-label="The one before">‹</button><div aria-live="polite"><strong id="act-name"></strong><span id="act-count"></span></div><button id="act-next" data-tip="The next one" aria-label="The next one">›</button></div>
+      <p id="act-line"></p>
+      <ul id="act-facts" class="facts"></ul>
+      <div id="map-legend" hidden><p class="caption">Movement. The accelerometer is 1×</p><div class="bar"></div><div class="ticks"><span>0</span><span id="map-one">1×</span><span id="map-most"></span></div></div>
+      <hr />
+      <button class="switch" data-toggle="slowMotion" data-tip="Slow and enlarged, so that you can follow it">Slow motion</button>
+      <button class="switch" data-toggle="motionMap" data-tip="Colours for how much each place moves">Colour map</button>
+      <button class="switch" data-toggle="motorOpen" data-tip="The inside of the motor, seen through the phone">Motor opened</button>
+      <p id="act-scale" class="caption"></p>
     </section>
     <section id="panel-prints" class="panel surface" aria-label="Prints" hidden>
       <header><h2>Prints</h2><button data-close-panel aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
@@ -254,7 +268,7 @@
   <section id="start" class="surface" aria-labelledby="start-title" hidden>
     <header><h2 id="start-title"><img src="brand/amh5-logo.svg" alt="" width="34" height="34" />AMH5</h2><button id="start-close" aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
     <p>A rig that records how an iPhone 14 Plus vibrates. Later, software will learn from it to make new vibrations.</p>
-    <div class="actions"><button id="start-see" data-tip="Every view, one after the other" class="primary">See it work</button><button id="start-build" data-tip="One action at a time, from the first part">Build it</button><button id="start-look" data-tip="Turn it, and tap a part">Look around</button></div>
+    <div class="actions"><button id="start-see" data-tip="From the motor to the laptop, in six steps" class="primary">See it work</button><button id="start-build" data-tip="One action at a time, from the first part">Build it</button><button id="start-look" data-tip="Turn it, and tap a part">Look around</button></div>
   </section>
 
   <div id="hint" role="status"></div>

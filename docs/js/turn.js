@@ -37,7 +37,7 @@ const situation = () => JSON.stringify([state.rig, state.audio, state.hubBuild, 
 // True once the part, the rig, the build or the layout is no longer what it was when the turning began.
 export const outdated = () => Boolean(state.turning) && situation() !== began;
 
-const plain = (material) => {
+export const plainCopy = (material) => {
   const copy = material.clone();
   Object.assign(copy, { opacity: material.userData.baseOpacity ?? material.opacity, transparent: material.userData.baseTransparent ?? material.transparent, visible: true, clippingPlanes: null });
   return finish(copy);
@@ -47,7 +47,7 @@ function copyAll(meshes, middle) {
   originals = meshes;
   copies = meshes.map((o) => {
     const copy = o.clone(false);
-    copy.material = Array.isArray(o.material) ? o.material.map(plain) : plain(o.material);
+    copy.material = Array.isArray(o.material) ? o.material.map(plainCopy) : plainCopy(o.material);
     copy.matrixAutoUpdate = false;
     copy.matrix.makeTranslation(-middle.x, -middle.y, -middle.z).multiply(o.matrixWorld);
     pivot.add(copy);

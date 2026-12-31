@@ -228,7 +228,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 
 - `src/amh5/config.py` — constants above, as typed dataclasses/enums (SoT).
 - `src/amh5/geometry.py` — frame conversion, clearances, the phone's curves, export to `docs/data/`.
-- `src/amh5/isolation.py` — how the phone swings, tilts and rocks on its foam pads.
+- `src/amh5/isolation.py` — how the phone swings, tilts and rocks on its foam pads, and how its motor moves it (`motion()`, `vibration_data()`).
 - `src/amh5/schematics.py` — draws `hardware/schematics/*.svg` from the netlist and
   refuses a drawing that joins anything the netlist does not (never edit by hand).
 - `src/amh5/drawings.py` — the drawings to scale: prints, boards, leads, bought parts, layouts, connections and A4 templates. It works out
@@ -255,7 +255,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   All other tools live in the
   tool strip (`#tool-strip`, with names from 1180 px), but for the eye (`#tool-hide`) at the bottom left. A tool opens one of three things: a menu that closes when you click elsewhere (`.menu`:
   Wiring), a flyout to its left (`.fly`, `js/flyout.js`: Views, Labels, Explode; hover or focus shows it, a press keeps it open), or a
-  panel that stays open while you work in the scene (`.panel`, one at a time, `PANELS` in `ui.js`: Phone, Prints, Section).
+  panel that stays open while you work in the scene (`.panel`, one at a time, `PANELS` in `ui.js`: Phone, Vibration, Prints, Section).
   All of them have a cross, and a second press on their button closes them. A tool whose setting is still on shows a dot.
   A button that switches something on brings it into sight (`SHOWS`, `setBuild()`, `setHub()` in `ui.js`), unless
   `cameraFree()` says that something else holds the camera; switching off never moves it. `fit: true` in a view, and
@@ -285,6 +285,11 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   **The Phone panel** shows the phone in the rig, alone or lifted out. Alone it goes through the stops of `js/phone-tour.js`, which list every row of
   `docs/data/phone.json`; that file and `IPHONE_14_PLUS.md` come from the same tables in `schematics.py`. The sensors show on it only with
   `state.showSensors`; lifted out of the cradle, the bare phone leaves them there (`sensorsHidden()`).
+  **The Vibration panel** (`js/vibration.js`) shows how the motor moves the phone, slowed down and enlarged. All its figures come from `isolation.py` through
+  `rig.vibration`: the phone is one stiff piece that swings about a still point near its top edge. No wave crosses the glass. `ACTS` are the six places of
+  "See it work" (`state.act`), and `js/compare.js` shows the cradle, the foam and the desk side by side on a stage of copies (`state.compare`). The desk cannot be
+  calculated, and the opened motor is drawn to explain: both say so. While `vibrating()` the page draws without a pause. `leaveVibration()` ends all of it.
+  Every movement of the phone goes through `swingOf()`: give `placeMovingParts()` a *sway* at the accelerometer, never a shift.
   **The Prints panel** shows a print in the rig (`state.printFocus`), alone or on the printer. The arrows and the list never change that.
   The views are data in `js/views.js`. A view may bring settings (`VIEW_SETS`): `lend()` keeps the visitor's own and
   `giveBack()` returns them with the next view, so change a setting through `setOption()` or call `takeOver()` first.

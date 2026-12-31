@@ -278,8 +278,8 @@ Known since 31/12/2026. The printer is the one that every print is designed for.
 | --- | --- | --- |
 | Printer | Bambu Lab A1, 256 × 256 mm bed | Every print fits with a margin for a brim |
 | Nozzles | 0.4 and 0.2 mm | **0.4 mm for everything.** The thinnest walls are 1.2 mm: three lines side by side. The 0.2 mm only takes longer |
-| PETG | Clear, Creality, kept with desiccant and seldom used | For the final prints. Dry it first, as its maker says: damp PETG strings and gets weak |
-| PLA | Creality and unbranded, in nearly every colour | For the test pieces of [gate 3](../BENCH_CHECKS.md#gate-3-fit-coupons) that only check a size, and for the sensor jig |
+| PETG | Clear, Creality, kept with desiccant and seldom used | For the final prints **and for their test pieces**. Dry it first, as its maker says: damp PETG strings and gets weak |
+| PLA | Creality and unbranded, in nearly every colour | For the sensor jig only, which is its own test piece. **Not for the test pieces of PETG parts:** PLA shrinks differently, so a piece that fits in PLA proves nothing about PETG |
 | Accuracy | Well under a millimetre by experience, not measured | The gate 3 test pieces give the figure. Our tightest play is 0.1 mm, at the ESP32's hooks, then 0.2 mm around the sensors |
 
 The page shows the prints in lavender so that they stand out. It is not a filament to look for.
@@ -289,7 +289,7 @@ The page shows the prints in lavender so that they stand out. It is not a filame
 | Choice | Use it for | Why |
 | --- | --- | --- |
 | **PETG**, first choice | All prints | Tough, slightly springy, so hooks and catches do not snap. Softens at about 65–75 °C. |
-| **PLA+**, second choice | Test pieces and the sensor jig, or everything if PETG gives trouble | Easiest to print, stiff and accurate. Softens at about 52–55 °C and can sag slowly under a steady load, so keep it out of the sun and a hot car. |
+| **PLA+**, second choice | The sensor jig, or everything if PETG gives trouble. Then its test pieces are PLA+ as well | Easiest to print, stiff and accurate. Softens at about 52–55 °C and can sag slowly under a steady load, so keep it out of the sun and a hot car. |
 | **TPU 95A**, small parts only | Cable grips and liners | Rubbery. **Not** for phone pads: it is much too firm. |
 
 ASA stands the most heat, but the A1 has an open frame and ASA warps without a closed one. The

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import config
 from .config import PHONE, PROJECT_ROOT, Circle, KeepOut, Material, Rect, SensorPlacement
+from .isolation import vibration_data
 
 __all__ = [
     "BODY",
@@ -606,6 +607,7 @@ def rig_data() -> dict:
         "printer_bed_mm": config.A1_BED_MM,
         "mount_layer_mm": config.MOUNT_LAYER_MM,
         "simulation": asdict(config.SIMULATION),
+        "vibration": vibration_data(),
         "sensors": {
             model.value: {
                 "odr_hz": spec.odr_hz,

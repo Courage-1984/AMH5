@@ -114,7 +114,7 @@ export const STOPS = {
       note(g, 2, rear(camera1.x_mm, camera1.y_mm, high), V(0, -7, 0), 'Ultra-wide'); note(g, 2, rear(camera2.x_mm, camera2.y_mm, high), V(0, -7, 0), 'Main');
       size(g, 2, rear(plateau.x_max_mm, plateau.y_max_mm), rear(plateau.x_max_mm, plateau.y_max_mm, high), V(-5, 0, 4), mm(high));
     } },
-  taptic: { name: 'Taptic Engine', line: 'The motor that is measured. Seen through the phone.', from: [-0.05, -1, 0.3], face: true, show: { xrayMode: true, showTaptic: true }, box: [rear(36, 108), rear(92, PL + 6)], drawing: 'sensor-placement', lean: -1,
+  taptic: { name: 'Taptic Engine', line: 'The motor that is measured. Seen through the phone.', from: [-0.05, -1, 0.3], face: true, show: { motorOpen: true }, box: [rear(36, 108), rear(92, PL + 6)], drawing: 'sensor-placement', lean: -1,
     rows: [...rows('Taptic Engine'), { what: 'Resonance', value: `~${rig.taptic.resonance_min_hz}–${rig.taptic.resonance_max_hz} Hz`, tolerance: '', sheet: 'our assumption' }, { what: 'Moves', value: 'across the phone', tolerance: '', sheet: 'our assumption, to be measured' }],
     fx: (t) => ({ engine: { level: THREE.MathUtils.smoothstep(t, 1, 1.8) * (1 - THREE.MathUtils.smoothstep(t, 2.8, 3.5)), turn: t * 11 } }),
     draw: (g) => {

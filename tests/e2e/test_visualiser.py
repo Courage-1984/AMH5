@@ -47,6 +47,7 @@ from amh5.config import (
 )
 from amh5.drawings import SHAPES_PATH
 from amh5.geometry import on_phone, to_scene
+from amh5.isolation import vibration_data
 from amh5.schematics import PHONE_DATA_PATH, schematic_files
 
 pytestmark = pytest.mark.e2e
@@ -2075,8 +2076,9 @@ def test_a_step_plays_and_ends_exactly_on_its_still(page, names) -> None:
     with_scenes(page)
     for name in names:
         page.evaluate("(id) => import('./js/ui.js').then((ui) => { ui.openTour(id); })", name)
-        page.wait_for_timeout(1300)
-        assert page.locator("#view-play").get_attribute("aria-label") == "Stop", name
+        page.wait_for_function(
+            "document.getElementById('view-play').getAttribute('aria-label') === 'Stop'"
+        )
         assert moves_on(page, places), name
         page.wait_for_function(
             "document.getElementById('view-play').getAttribute('aria-label') === 'Play'"
@@ -2329,7 +2331,7 @@ def test_engine_pads_and_sensors_respond_on_one_clock(page) -> None:
     settle(page)  # a slow first frame after loading would swallow the short click
     seen = page.evaluate(
         """async () => {
-          const A = window.__AMH5__, pad = A.cradle.pads[2], rest = pad.position.x, engine = A.lraMesh.position.x;
+          const A = window.__AMH5__, pad = A.cradle.pads[4], rest = pad.position.x, engine = A.lraMesh.position.x;
           A.triggerPulse('click');
           const most = { pad: 0, engine: 0, sensor: 0, shown: false, against: true };
           for (let i = 0; i < 30 && (i < 3 || A.recorder.event); i++) {
@@ -4649,9 +4651,10 @@ def test_a_scene_moves_and_ends_exactly_on_the_still_view(page, rig, part_of) ->
     with_scenes(page, f"&rig={rig}")
     for name in names:
         press(page, f"[data-view={name}]")
-        page.wait_for_timeout(1500)
+        page.wait_for_function(
+            "document.getElementById('view-play').getAttribute('aria-label') === 'Stop'"
+        )
         assert moves_on(page, pose_of), name
-        assert page.locator("#view-play").get_attribute("aria-label") == "Stop"
         assert f"view={name}" in page.url or name == "overview"  # nothing half-finished in the link
         assert "explode=" not in page.url and "section=" not in page.url
         page.wait_for_function(
@@ -5704,7 +5707,7 @@ def test_tools_have_names_where_there_is_room(page) -> None:
     page.set_viewport_size({"width": 1366, "height": 768})
     strip = page.locator("#tool-strip")
     assert strip.inner_text().split() == (
-        "Views Wiring Labels Phone Prints Section Explode Measure Picture Link".split()
+        "Views Wiring Labels Phone Vibration Prints Section Explode Measure Picture Link".split()
     )
     assert strip.bounding_box()["width"] == page.locator("#pan-box").bounding_box()["width"]
     page.set_viewport_size({"width": 1100, "height": 768})
@@ -5729,3 +5732,141 @@ def test_icons_and_share_images_exist_at_their_stated_size(page) -> None:
     assert len(found["out"]) == 9 and found["card"]
     for name, stated, real in found["out"]:
         assert real[0] > 0 and stated in (None, real), name
+
+
+# --- The vibration ---
+
+ACTS = "motor swing map axes piezo record".split()
+MOVED = """() => {
+  const A = window.__AMH5__, V = A.THREE.Vector3, { rig, phone } = A, half = [rig.phone.width_mm / 2, rig.phone.length_mm / 2];
+  A.scene.updateMatrixWorld(true);
+  const home = phone.parent.position.clone(), own = phone.matrixWorld.clone(), back = A.world.matrixWorld.clone().invert().multiply(own);
+  // Where places of the phone, given in Apple's frame, are now, measured from the middle of the cradle: X from the camera's side, Y towards the port.
+  const at = ([x, y]) => { const p = new V(half[0] - x, 0, y - half[1]).applyMatrix4(back); return [-p.x - (x - half[0]), p.z - (y - half[1])]; };
+  const m = rig.placement.mems, [sx, sy] = rig.vibration.still_point_mm;
+  return { mems: at([(m.x_min_mm + m.x_max_mm) / 2, (m.y_min_mm + m.y_max_mm) / 2]), still: at([sx, sy]), bottom: at([half[0], 2 * half[1]]), middle: at(half), home: home.toArray() };
+}"""
+
+
+@pytest.mark.still
+def test_the_phone_swings_as_it_was_calculated(page) -> None:
+    """Without motion the page shows the widest point of the swing, so it can be measured."""
+    still = page.evaluate(MOVED)
+    assert still["mems"] == pytest.approx([0, 0], abs=1e-6)
+    press(page, "#tool-vibration")
+    press(page, "#act-next")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.act") == "swing"
+    seen, data = page.evaluate(MOVED), vibration_data()
+    drawn = page.evaluate("window.__AMH5__.vibration.SWING")
+    assert seen["mems"][0] == pytest.approx(drawn, rel=0.01)
+    assert seen["still"] == pytest.approx([0, 0], abs=0.03)
+    for place in ("bottom", "mems"):
+        assert seen[place][0] / seen["middle"][0] == pytest.approx(
+            data["compared"][place], rel=0.02
+        )
+    # It never reaches the wall of the cradle, and its sensors stay clear.
+    assert max(abs(v) for v in seen["bottom"]) < CRADLE.wall_gap_mm
+    # What the visitor reads is what is drawn.
+    text = page.locator("#act-scale").inner_text()
+    larger = drawn / (data["mm_per_g"] * 1.5)
+    assert f"{round(larger / 10) * 10}× larger" in text and "not measured" in text
+    press(page, "#panel-vibration [data-close-panel]")
+    settle(page)
+    assert page.evaluate(MOVED)["mems"] == pytest.approx([0, 0], abs=1e-6)
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("rig", ["cradle", "foam"])
+def test_see_it_work_goes_through_six_places_and_leaves_no_trace(page, rig) -> None:
+    use_rig(page, rig)
+    before = page.evaluate("JSON.stringify({ ...window.__AMH5__.state, focus: null })")
+    pose = page.evaluate(POSE)
+    page.click("#tool-vibration")
+    settle(page)
+    for i, name in enumerate(ACTS, start=1):
+        assert page.evaluate("window.__AMH5__.state.act") == name
+        assert page.locator("#act-count").inner_text() == f"{i}/6"
+        assert page.locator("#view-name").inner_text() == page.locator("#act-name").inner_text()
+        assert len(page.locator("#act-line").inner_text().split()) <= 14
+        assert 1 <= page.locator("#act-facts li").count() <= 3
+        shown = page.evaluate(
+            "() => { const s = window.__AMH5__.state; return [s.motorOpen, s.motionMap, s.slowMotion]; }"
+        )
+        assert shown == [name == "motor", name == "map", name != "record"]
+        assert page.locator("#map-legend").is_visible() == (name == "map")
+        page.click("#act-next")
+        settle(page)
+    assert page.evaluate("window.__AMH5__.state.act") == "motor"  # round again
+    page.keyboard.press("Escape")
+    settle(page)
+    assert page.locator("#panel-vibration").is_hidden()
+    assert page.evaluate("JSON.stringify({ ...window.__AMH5__.state, focus: null })") == before
+    assert page.evaluate(POSE) == pytest.approx(pose, abs=1e-3)
+
+
+def test_slow_motion_moves_until_it_is_switched_off(page) -> None:
+    press(page, "#tool-vibration")
+    press(page, "[data-view=overview]")  # another view ends the place
+    page.wait_for_timeout(200)
+    assert page.evaluate("window.__AMH5__.state.act") is None
+    settle(page)
+    press(page, "[data-toggle=slowMotion]")
+    seen = []
+    for _ in range(14):
+        page.wait_for_timeout(120)
+        seen.append(page.evaluate(MOVED)["mems"][0])
+    assert max(seen) > 1 and min(seen) < -1  # to both sides
+    press(page, "[data-toggle=slowMotion]")
+    settle(page)
+    assert page.evaluate(MOVED)["mems"] == pytest.approx([0, 0], abs=1e-6)
+
+
+@pytest.mark.still
+def test_the_three_rigs_are_compared_on_a_stage_of_their_own(page) -> None:
+    before = page.evaluate(IN_SCENE)
+    press(page, "#tool-vibration")
+    press(page, "[data-vib=three]")
+    settle(page)
+    seen = page.evaluate("window.__AMH5__.comparing()")
+    assert [one["kind"] for one in seen] == ["cradle", "foam", "desk"]
+    assert all(one["copies"] > 40 for one in seen)
+    ways = [math.hypot(one["moved"]["x"], one["moved"]["z"]) for one in seen]
+    turns = [one["turned"] for one in seen]
+    assert ways[0] == pytest.approx(ways[1], rel=0.02)
+    assert turns[0] == pytest.approx(turns[1], rel=0.02)
+    assert turns[0] > 0.02 > turns[2]  # on the desk it only slides and rattles
+    facts = page.locator("#act-facts li").all_inner_texts()
+    assert len(facts) == 3 and "%" in facts[0] and "%" in facts[1] and "rattles" in facts[2]
+    assert not page.evaluate("window.__AMH5__.world.visible")
+    assert "compare=1" in page.url
+    reload(page)
+    assert page.evaluate("window.__AMH5__.state.compare")
+    press(page, "#show-rig")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.world.visible") and page.evaluate(IN_SCENE) == before
+
+
+@pytest.mark.still
+def test_a_link_opens_a_place_of_the_vibration(page) -> None:
+    page.goto(f"{page.url.split('?')[0]}?debug=1&act=map")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    assert page.evaluate("[window.__AMH5__.state.act, window.__AMH5__.state.motionMap]") == [
+        "map",
+        True,
+    ]
+    # The colours say what the calculation says: nothing at the still point, one at the accelerometer.
+    dark, light = page.evaluate(
+        """async () => {
+          const { motionMaps } = await import('./js/vibration.js'), { rig } = window.__AMH5__, c = motionMaps[1].mesh.material.map.image, g = c.getContext('2d');
+          const light = (x, y) => { const p = g.getImageData(x / rig.phone.width_mm * c.width, y / rig.phone.length_mm * c.height, 1, 1).data; return p[0] + p[1] + p[2]; };
+          const [x, y] = rig.vibration.still_point_mm;
+          return [light(x + 4, y + 3), light(x + 4, rig.phone.length_mm - 3)];
+        }"""
+    )
+    assert dark < 200 < 500 < light
+    press(page, "[data-build=umc404hd]")  # it goes on with another build
+    settle(page)
+    page.evaluate("window.__AMH5__.select('mems')")  # a part ends it
+    assert page.evaluate("window.__AMH5__.state.act") is None

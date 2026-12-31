@@ -27,7 +27,7 @@ export const SCENES = {
     fx: (t) => ({ sensorDrop: { mems: 26 * (1 - rise(t, 1, 2.5)), piezo: 26 * (1 - rise(t, 2, 3.5)) }, arrows: rise(t, 3.7, 4.6) }), events: [[5, 'click']],
     says: [[1, 'Accelerometer'], [2.4, 'Piezo disc'], [3.7, 'The directions it measures']] },
   taptic: { seconds: 6.5, path: [[0, { turn: -56, tilt: -18, zoom: 1.9 }], [3, { turn: -18, tilt: 6, zoom: 1.1 }]],
-    fx: (t) => ({ engine: { level: pulse(t, 1.4, 2.2, 5, 6.2), turn: t * 11 } }), says: [[1.4, 'Slowed down: the motor swings, both sensors feel it']] },
+    fx: (t) => ({ engine: { level: pulse(t, 1.4, 2.2, 5, 6.2), turn: t * 11 } }), says: [[1.4, 'Slowed down: the weight swings, both sensors feel it']] },
   cut: { seconds: 7, path: () => [[0, { turn: -48, tilt: -14, zoom: 1.7 }], [3.5, { turn: 26, tilt: -14, zoom: 1.1, shift: [0, 4, -70 * towards()] }]],
     fx: (t) => ({ cutAt: t < 3.6 ? lerp(100, -34, rise(t, 0.6, 3.6)) : lerp(-34, state.cutAt, rise(t, 3.8, 6)) }) },
   adapter: { seconds: 7, path: () => [[0, { turn: -40, zoom: 1.15, shift: [0, 14, -46 * towards()] }], [3.4, { turn: 26, zoom: 0.75, shift: [0, 4, -30 * towards()] }], [5.2, { turn: 14, zoom: 0.72, shift: [0, 0, 26 * towards()] }]],

@@ -57,7 +57,7 @@ export const viewsHere = () => Object.keys(VIEW_LABELS).filter((name) => state.r
 const cutAt = Math.round((rig.placement.mems.y_min_mm + rig.placement.mems.y_max_mm - rig.phone.length_mm) * 5) / 10;
 export const VIEW_SETS = {
   plan: { flat: true }, exploded: { explodeTarget: 1 },
-  sensors: { phoneOnly: true, showSensors: true, showArrows: true }, taptic: { phoneOnly: true, showSensors: true, showArrows: false, xrayMode: true, showTaptic: true },
+  sensors: { phoneOnly: true, showSensors: true, showArrows: true }, taptic: { phoneOnly: true, showSensors: true, showArrows: false, motorOpen: true },
   cut: { sectionCut: true, cutAxis: 'y', cutAt, cutFlip: false, noLaptop: true }
 };
 // What a view keeps solid while the rest fades: part names, or 'wires' for every wire and cable.

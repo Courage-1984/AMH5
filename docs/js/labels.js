@@ -12,6 +12,7 @@ import { isFaded, isHidden } from './visual.js';
 import { wires } from './wiring.js';
 import { visibleSpots } from './spots.js';
 import { playing } from './scenes.js';
+import { ACTS, motorOpen } from './vibration.js';
 
 export const MAX_LABELS = 5;
 const MAX_ALL = 60;
@@ -33,14 +34,14 @@ const textOf = (id) => (id.startsWith('net:') ? netCard(id.slice(4)).name : id =
 const classOf = (id) => (id === 'esp32_5v' ? 'warn'
   : `path-${(id.startsWith('net:') ? netlist.nets.find((n) => n.name === id.slice(4)).path : COMPONENT_DB[id].path).toLowerCase()}`);
 
-const box = new THREE.Box3();
+const box = new THREE.Box3(), NOWHERE = new THREE.Vector3();
 // Where a label points, in scene units, or null when the part is not shown.
 function anchorOf(id, out) {
   if (id.startsWith('net:')) {
     const wire = wires.find((w) => w.net.name === id.slice(4) && w.mesh.visible);
     return wire ? wire.curve.getPoint(0.5, out).multiplyScalar(MM) : null;
   }
-  const anchor = anchors.get(id);
+  const anchor = id === 'taptic' && state.motorOpen ? { obj: motorOpen, offset: NOWHERE } : anchors.get(id);
   if (anchor) return objectVisible(anchor.obj) ? anchor.obj.getWorldPosition(out).add(anchor.offset) : null;
   const mesh = interactables.find((o) => o.userData.compId === id && objectVisible(o));
   return mesh ? box.setFromObject(mesh).getCenter(out) : null;
@@ -61,8 +62,9 @@ function wanted() {
     const ends = state.selected.startsWith('net:') ? netlist.nets.find((n) => `net:${n.name}` === state.selected).ends : [];
     if (!state.isolate) ids.push(...ends.map(partOfEnd));
   } else if (state.stepParts) return playing() ? ids : [...new Set([...ids, ...state.stepParts])];   // a step of the build tour names its own parts
+  else if (state.act) return [...new Set([...ids, ...(playing() ? [] : ACTS[state.act].names)])];
   else if (state.stop || state.printFocus || playing()) return ids;   // the tour draws its own names, one print is the subject, and in a scene everything moves
-  else if (state.labels === 'main') ids.push(...(state.showTaptic ? ['taptic'] : []), ...MAIN_PARTS);
+  else if (state.labels === 'main') ids.push(...(state.showTaptic || state.motorOpen ? ['taptic'] : []), ...MAIN_PARTS);
   else if (state.labels === 'all') ids.push(...ALL_PARTS.filter((id) => partShown(id) && !OVERLAYS.includes(id) && (!(id in PARENT) || closeUp())));
   return [...new Set(ids)];
 }
@@ -161,7 +163,7 @@ const toolRects = () => tools.map((el) => el.getBoundingClientRect()).filter((r)
 export function updateLabels() {
   const free = freeArea(), placed = [], taken = toolRects();   // no label over the orb or the tools
   const { clientWidth: w, clientHeight: h } = renderer.domElement;
-  const ids = state.turning || (!checked && isMoving()) ? [] : wanted();   // names would point at the hidden original
+  const ids = state.turning || state.compare || (!checked && isMoving()) ? [] : wanted();   // names would point at the hidden original
   // Occlusion needs ray casts, so it waits until the camera comes to rest.
   const key = ids.join() + state.rig + state.explodeCurrent + state.shellOpacity + state.xrayMode + [state.sectionCut, state.cutAxis, state.cutAt, state.cutFlip] + camera.position.toArray().map((v) => v.toFixed(2)).join();
   const recheck = !isMoving() && key !== checked;

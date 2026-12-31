@@ -7,6 +7,7 @@ import { laptopScreenCtx, laptopScreenTex } from './textures.js';
 import { brassDisc, lraMat, lraMesh, memsBoard, showScreen } from './phone.js';
 import { fingerGroup, setFingerHeight } from './rig.js';
 import { caps } from './controls.js';
+import { SWING, feelArrows, moveWeight, stepVibration, vibrating } from './vibration.js';
 
 const sim = rig.simulation;
 export const recorder = new Recorder(sim, rig.sensors[rig.default_sensor].odr_hz, rig.piezo_audio.sample_rate_hz);
@@ -60,7 +61,8 @@ function phoneInput() {
   const shares = audioSetup().sync_on_phone_input && state.paths.S;
   return { sound: state.paths.P, pulse: !shares ? 0 : state.paths.P ? rig.mixer.sync_volts : rig.controls.pulse_volts, pulseMs: rig.controls.sync_pulse_ms };
 }
-// Advance the simulation; returns the phone's visible shake in mm. The shake is slowed
+// Advance the simulation; returns the phone's visible shake in mm: *sway* is how far the accelerometer goes to the side, and rig.js moves the
+// whole phone to match; *y* is up and down. The shake is slowed
 // down on purpose: a 150 Hz movement cannot be seen at screen refresh rates.
 export function stepSimulation(dt) {
   if (isActive()) {
@@ -69,15 +71,19 @@ export function stepSimulation(dt) {
   }
   if (lit && (lit.t += dt) > litFor(lit.type)) lit = null;
   syncCap.material.emissiveIntensity = signalsNow().includes('S') && state.paths.S ? 0.9 : 0;
-  const still = { x: 0, y: 0, z: 0 };
   const event = recorder.event && phaseAt(recorder.event.type, recorder.age);
   setFingerHeight(event?.type === 'typing' ? fingerHeight(event.t, sim) : 30);
-  fingerGroup.visible = event?.type === 'typing' && !phoneAside();
+  fingerGroup.visible = event?.type === 'typing' && !phoneAside() && !vibrating();
+  // In slow motion the phone moves as it was calculated to, whatever else goes on.
+  const swinging = stepVibration(dt);
+  feelArrows(state.slowMotion && !state.compare ? swinging : null);
+  if (vibrating()) { moveWeight(swinging); lraMesh.visible = lraMesh.userData.wanted; return { sway: SWING * swinging, y: 0, swinging }; }
   const t = event?.type ? event.t - (event.type === 'typing' ? sim.finger_contact_s : 0) : -1;
   const level = t < 0 ? 0 : event.type === 'music' ? 1 : Math.exp(-t * 14);
   // A sync tap comes from outside the phone, so the engine takes no part in it.
   const engine = event?.type && event.type !== 'sync';
-  lraMesh.visible = lraMesh.userData.wanted || Boolean(engine);
+  lraMesh.visible = lraMesh.userData.wanted || (Boolean(engine) && !state.motorOpen);
+  lraMat.opacity = lraMesh.userData.wanted ? lraMat.opacity : 0.45;   // it only hints at itself while it works, and the screen stays readable
   lraMat.emissiveIntensity = engine ? 0.3 + 0.9 * level : 0.3;
   memsBoard.material.emissiveIntensity = partShown('mems') ? 0.9 * level : 0;
   brassDisc.material.emissiveIntensity = 0.6 * level;
@@ -87,12 +93,13 @@ export function stepSimulation(dt) {
     swing = 0.7 * k * Math.sin(turn);
     lraMat.emissiveIntensity = 0.3 + 0.9 * k;
     memsBoard.material.emissiveIntensity = 0.9 * felt; brassDisc.material.emissiveIntensity = 0.6 * felt;
-    lraMesh.position.x = lraRest - 2.5 * swing;
-    return { x: swing, y: 0, z: 0 };
+    lraMesh.position.x = lraRest + 2.5 * swing; moveWeight(swing / 0.7);
+    return { sway: swing, y: 0 };
   }
-  lraMesh.position.x = lraRest - (engine ? 2.5 * swing : 0);   // the mass moves against the phone
-  if (!event?.type) return still;
-  return { x: event.type === 'sync' ? 0 : swing, y: event.type === 'click' || event.type === 'music' ? 0 : swing * 0.5, z: 0 };
+  lraMesh.position.x = lraRest + (engine ? 2.5 * swing : 0);   // the mass moves against the phone
+  moveWeight(engine ? swing / 0.7 : 0);
+  if (!event?.type) return { sway: 0, y: 0 };
+  return { sway: event.type === 'sync' ? 0 : swing, y: event.type === 'click' || event.type === 'music' ? 0 : swing * 0.5 };
 }
 
 // Match a canvas to its size on screen.

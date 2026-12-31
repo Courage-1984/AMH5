@@ -52,7 +52,9 @@ At the right, **Views** lists thirteen views, each with a short animation that p
 top left names what you see: its arrows (or `V`) go to the next one, ▶ plays the animation, **Play views** runs through
 them all, and **Show rig** brings back whatever is hidden. The square pad under the orbit ball slides the scene;
 tick **Hold** to slide by dragging in the scene itself. **Phone** goes round the bare phone in thirteen stops, with
-every size, tolerance and keep-out zone in our tables. **Prints** shows each print in the rig, alone, or on the
+every size, tolerance and keep-out zone in our tables. **Vibration** shows how the motor moves the phone, slowed down and
+enlarged: the motor opened, a colour map of how much each place moves, the way to the laptop, and the cradle, the foam and
+the desk side by side. That movement is calculated, not measured. **Prints** shows each print in the rig, alone, or on the
 printer's bed, with a list to tick off. **Section** cuts the rig anywhere and fills the cut faces. Hover over any
 button to see what it does. The eye at the bottom left hides every panel. **Copy link** shares exactly what is on the screen, and
 the `⋯` menu lists the keyboard shortcuts.
@@ -75,7 +77,7 @@ src/amh5/                 What generates the page's data and the drawings
   geometry.py             Positions, clearances, the small boards, data for the page
   schematics.py           Circuit drawings from the netlist
   drawings.py             Drawings to scale, from the shapes of the 3D page
-  isolation.py            Foam pad calculation
+  isolation.py            How the phone moves on its foam, and how its motor moves it
 scripts/                  export_shapes.py (reads the 3D page), export_site_data.py
 tests/                    Unit tests, and browser checks in e2e/
 ```

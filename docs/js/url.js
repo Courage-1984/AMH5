@@ -4,10 +4,11 @@ import { COMPONENT_DB } from './components.js';
 import { netlist, rig } from './data.js';
 import { VIEW_NAMES } from './views.js';
 import { STOP_NAMES } from './phone-tour.js';
+import { ACT_NAMES } from './vibration.js';
 import { framed, poseInWords } from './camera.js';
 
-const FLAGS = { colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', sensors: 'showSensors', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'inrig', 'cam', 'stop', 'step', ...Object.keys(FLAGS)];
+const FLAGS = { slow: 'slowMotion', map: 'motionMap', motor: 'motorOpen', colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', sensors: 'showSensors', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
+const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'inrig', 'cam', 'stop', 'act', 'compare', 'step', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
 const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
 const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links
@@ -36,6 +37,8 @@ export function readUrl() {
   Object.entries(FLAGS).forEach(([name, key]) => { if (q.get(name) === '1') state[key] = true; });
   if (state.phoneOnly) state.phoneOut = false;
   if (STOP_NAMES.includes(q.get('stop'))) state.stop = q.get('stop');   // main.js goes there
+  if (ACT_NAMES.includes(q.get('act'))) state.act = q.get('act');
+  if (q.get('compare') === '1') state.compare = true;
   if (Object.hasOwn(rig.prints, q.get('print') ?? '')) Object.assign(state, { viewing: q.get('print'), onBed: q.get('bed') === '1', printFocus: q.get('inrig') === '1' ? rig.prints[q.get('print')].part : null });   // main.js opens it
   if (/^[a-z0-9-]{1,30}$/.test(q.get('step') ?? '')) state.step = q.get('step');   // main.js opens the tour there
   if (q.get('arrows') === '0') state.showArrows = false;
@@ -73,6 +76,8 @@ export function writeNow() {
   if (linked('explodeTarget') > 0) q.set('explode', String(Math.round(linked('explodeTarget') * 100)));
   Object.entries(FLAGS).forEach(([name, key]) => { if (linked(key) && !(state.step && key === 'printColours')) q.set(name, '1'); });
   if (state.stop) q.set('stop', state.stop);
+  if (state.act) q.set('act', state.act);
+  if (state.compare) q.set('compare', '1');
   if (state.viewing) q.set('print', state.viewing);
   if (state.viewing && state.onBed) q.set('bed', '1');
   if (state.printFocus) { q.set('print', Object.keys(rig.prints).find((key) => rig.prints[key].part === state.printFocus)); q.set('inrig', '1'); }

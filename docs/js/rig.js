@@ -15,6 +15,7 @@ import { mixer, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard, pressCap, setLight } from './controls.js';
 import { placeArrivals, restArrivals } from './arrive.js';
 import { keyPoint, memsGroup, phoneAssembly, piezoGroup, sensorAxes, sensorsGroup } from './phone.js';
+import { movedAt, swingOf } from './vibration.js';
 
 const CLOTH = 0.8;
 const foamGroup = group(world);
@@ -90,8 +91,9 @@ export function applyLayout() {
   mixer.position.set(...L.mixer); mixer.rotation.y = L.mixerTurn;
   rest = new Map([...SPREAD.keys()].map((o) => [o, o.position.clone()]));
   phoneAssembly.rotation.set(L.flip, 0, phoneAside() ? Math.PI : 0);
+  lying.copy(phoneAssembly.quaternion);
   setFingerHeight(30);
-  placeMovingParts({ x: 0, y: 0, z: 0 });
+  placeMovingParts({ sway: 0, y: 0 });
 }
 
 // Exploded view of the cradle rig: how far each print moves, with whatever stands on it. It goes in four stages, which the
@@ -111,6 +113,7 @@ const memsRest = memsGroup.position.y, piezoRest = piezoGroup.position.y;
 let rest = new Map();
 const padRest = pads.map((pad) => pad.position.clone());
 
+const lying = new THREE.Quaternion(), swayed = new THREE.Vector3(), tilted = new THREE.Quaternion();   // how the phone lies, and how far its motor has moved it
 // Exploded view, vibration, and whatever an animation moves.
 export function placeMovingParts(shake) {
   restArrivals();
@@ -132,7 +135,9 @@ export function placeMovingParts(shake) {
   const gently = (t) => t ** 2 * (3 - 2 * t);   // starts and lands softly
   const out = gently(state.outCurrent), others = Math.max(e, gently(state.lowering), gently(fx.out ?? 0));
   const raised = lift + Math.max(others, out) * L.phoneLift, left = cradled && !state.showSensors ? Math.max(0, out - others) * L.phoneLift : 0;
-  phoneAssembly.position.set((L.phoneX ?? 0) + shake.x, L.phoneY + raised + shake.y, shake.z);
+  swingOf(state.rig, shake.sway, swayed, tilted);
+  phoneAssembly.quaternion.copy(lying).multiply(tilted);
+  phoneAssembly.position.set(L.phoneX ?? 0, L.phoneY + raised + shake.y, 0).add(swayed.applyQuaternion(lying));
   adapterSocket.position.y = L.socket[1] + raised;   // the adapter stays in the phone when that is lifted out
   sensorsGroup.position.y = -e * SENSOR_DROP - left;   // away from the rear glass, whichever way up it is; and left behind when the phone is lifted out bare
   memsGroup.position.y = memsRest - (fx.sensorDrop?.mems ?? 0); piezoGroup.position.y = piezoRest - (fx.sensorDrop?.piezo ?? 0);
@@ -142,14 +147,15 @@ export function placeMovingParts(shake) {
   pads.forEach((pad, i) => {
     const rest = padRest[i], height = pad.geometry.parameters.height;
     pad.scale.y = 1 + shake.y / height;
-    pad.position.set(rest.x + shake.x / 2, rest.y + shake.y / 2, rest.z);
+    movedAt(state.rig, shake.sway, rest, swayed);
+    pad.position.set(rest.x + swayed.x / 2, rest.y + shake.y / 2, rest.z + swayed.z / 2);
   });
   cloth.position.y = FOAM_MM + CLOTH / 2 + e * CLOTH_LIFT;
   placeArrivals();   // what a step of the build tour brings in
 }
 // Runs *look* with every part where it will come to rest, so that a camera can be fitted to that. Nothing is drawn meanwhile.
 export function atRest(look) {
-  const { explodeCurrent, outCurrent, lowering, fx } = state, still = { x: 0, y: 0, z: 0 };
+  const { explodeCurrent, outCurrent, lowering, fx } = state, still = { sway: 0, y: 0 };
   Object.assign(state, { explodeCurrent: state.explodeTarget, outCurrent: Number(state.phoneOut), lowering: 0, fx: {} });
   placeMovingParts(still);
   const seen = look();

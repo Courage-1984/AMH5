@@ -18,6 +18,8 @@ import { addPoint, clearMeasure } from './measure.js';
 import { angles, onTurn, outdated, overPart, repaint, resetTurn, setAngle, pieceBox, showFace, showPrint, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
 import { slow } from './shade.js';
+import { ACTS, ACT_NAMES, FACTS, MOST, actScene, legendColours, placeOfAct } from './vibration.js';
+import { APART, KINDS, closeStage, openStage } from './compare.js';
 import { CRADLE_VIEWS, NUMBER_KEYS, OTHER_LABELS, SPOTLIGHTS, VIEWS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, VIEW_TIPS, viewsHere } from './views.js';
 import { SCENES, dropScene, haltScene, onScene, pathOf, playing, startScene, stopScene } from './scenes.js';
 import { STOPS, STOP_NAMES, placeOfStop } from './phone-tour.js';
@@ -132,6 +134,8 @@ export function refresh() {
   press($('tool-labels'), state.labels !== 'off');
   if (!$('panel-prints').hidden) showPrintInfo();
   if (!$('panel-phone').hidden) showStopInfo();
+  press($('tool-vibration'), vibrationOn());
+  if (!$('panel-vibration').hidden) showActInfo();
   drawBar();
   press($('show-only'), state.isolate);
   document.body.classList.toggle('measuring', state.measuring);
@@ -154,6 +158,7 @@ function changeRig(name) {
 }
 export function setRig(name) {
   if (guideStep >= 0 && name !== 'cradle') leavePart();   // the tour builds the cradle rig
+  if (state.act || state.compare) leaveVibration(false);
   changeRig(name);
   if (state.selected && !partAvailable(state.selected)) closeCard();
   refocus();
@@ -283,6 +288,7 @@ function frameFocus() {
 export function select(id) {
   endTour(); dropScene();
   endViewing(false);
+  if (state.act || state.compare) leaveVibration(false);
   if (!sideOpen()) rememberPose();
   if (!partAvailable(id)) bringIn(id);   // chosen from the list: bring it into the scene first
   if (state.shellOpacity === 0 && inShell(id)) { takeOver('shellOpacity'); state.shellOpacity = 1; }
@@ -408,7 +414,7 @@ export function showStep(index, { play = true, seconds } = {}) {
   endViewing(false);
   if (!sideOpen()) rememberPose();
   if (guideStep < 0) {
-    endTour(); leavePhone(false); giveBack();
+    endTour(); leavePhone(false); leaveVibration(false); giveBack();
     Object.assign(state, { phoneOnly: false, phoneOut: false, printFocus: null });
     before = { rig: state.rig, paths: { ...state.paths }, hubBuild: state.hubBuild, printColours: state.printColours };
   }
@@ -571,6 +577,7 @@ export function showClearance() {
 const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 // Pick at the event's own position: touch has no earlier pointermove to rely on.
 function pick(e) {
+  if (state.compare) return null;   // copies on a stage
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(interactables, false).filter((h) => objectVisible(h.object) && !isHidden(h.object) && !cutAway(h.point));
@@ -663,7 +670,8 @@ const closeAll = () => { leavePart(); refresh(); };
 const leavePart = () => { state.selected = null; state.isolate = false; state.spotlight = null; endGuide(); refocus(); showSide(null); };
 // Goes to a view with the settings that belong to it. Those of the view before it are given back.
 function enterView(name, { seconds, play = false, keep = false } = {}) {
-  endViewing(false); dropScene(); giveBack();
+  endViewing(false); dropScene(); giveBack(); closeStage();
+  state.act = null; beforeAct = null;
   if (!keep) Object.assign(state, { phoneOnly: false, phoneOut: false });   // a link may ask for one of them
   Object.assign(state, { stop: null, printFocus: null, spotlight: SPOTLIGHTS[name] ?? null });
   beforePhone = null;
@@ -688,9 +696,9 @@ function cycleView(step) {
 // --- The bar at the top left: what the scene shows, the ones beside it, its animation, and the way back to the whole rig ---
 const debugging = new URLSearchParams(window.location.search);
 const canPlay = () => !reducedMotion() && (debugging.get('debug') !== '1' || debugging.get('scenes') === '1');   // most checks look at where things end up
-const stageKey = () => (state.viewing || state.turning || state.selected ? null : guideStep >= 0 ? `step:${steps[guideStep].id}` : state.stop ? `stop:${state.stop}` : state.view ? `view:${state.view}` : null);
+const stageKey = () => (state.viewing || state.turning || state.selected ? null : guideStep >= 0 ? `step:${steps[guideStep].id}` : state.stop ? `stop:${state.stop}` : state.act ? `act:${state.act}` : state.view ? `view:${state.view}` : null);
 // A step of the tour hides whatever comes later, and closing it brings everything back, so that is not counted here.
-const somethingHidden = () => Boolean(state.viewing || state.turning || state.phoneOnly || state.phoneOut || state.isolate || state.sectionCut || state.printFocus || state.shellOpacity === 0);
+const somethingHidden = () => Boolean(state.viewing || state.turning || state.phoneOnly || state.phoneOut || state.isolate || state.compare || state.sectionCut || state.printFocus || state.shellOpacity === 0);
 function endTour() { clearTimeout(tourTimer); touring = null; }
 function onStage() {
   if (!$('panel-prints').hidden || state.viewing) {
@@ -699,6 +707,8 @@ function onStage() {
   }
   if (state.turning) return { name: COMPONENT_DB[state.turning].label, count: 'Turning' };
   if (state.stop) return { name: STOPS[state.stop].name, count: `${STOP_NAMES.indexOf(state.stop) + 1}/${STOP_NAMES.length}`, step: stepStop, scene: true };
+  if (state.compare) return { name: 'Three rigs', count: 'Compared', step: stepAct };
+  if (state.act) return { name: ACTS[state.act].name, count: `${ACT_NAMES.indexOf(state.act) + 1}/${ACT_NAMES.length}`, step: stepAct, scene: true };
   const names = viewsHere(), at = names.indexOf(state.view);
   if (state.selected) return { name: cardFor(state.selected).name, count: state.isolate ? 'Alone' : 'Part', step: cycleView };
   if (guideStep >= 0) return { name: 'Build tour', count: `${guideStep + 1}/${steps.length}`, step: (by) => { if (steps[guideStep + by]) showStep(guideStep + by); }, scene: true };
@@ -714,7 +724,7 @@ function drawBar() {
   $('view-play').setAttribute('aria-label', playing() ? 'Stop' : 'Play');
   setOff($('view-play'), scene ? still : 'Choose a view first'); setOff($('view-tour'), still);
   press($('view-tour'), Boolean(touring)); press($('guide-play'), touring === 'step');
-  $('view-tour').innerHTML = touring ? 'Stop' : `Play<span class="views">${state.stop ? 'all' : 'views'}</span>`;
+  $('view-tour').innerHTML = touring ? 'Stop' : `Play<span class="views">${state.stop || state.act || state.compare ? 'all' : 'views'}</span>`;
   $('guide-play').textContent = touring === 'step' ? 'Stop' : 'Play all';
   ['guide-replay', 'guide-play'].forEach((id) => setOff($(id), still));
   $('show-rig').hidden = !somethingHidden();
@@ -724,21 +734,21 @@ onScene.end = (key) => {
   finishStep(); drawBar();
   if (!touring) return;
   tourTimer = setTimeout(() => {   // a moment to look at each, then on to the next. After the last one it rests
-    const names = touring === 'stop' ? STOP_NAMES : touring === 'step' ? steps.map((step) => step.id) : viewsHere(), at = names.indexOf(key.split(':')[1]) + 1;
+    const names = touring === 'stop' ? STOP_NAMES : touring === 'act' ? ACT_NAMES : touring === 'step' ? steps.map((step) => step.id) : viewsHere(), at = names.indexOf(key.split(':')[1]) + 1;
     if (stageKey() !== key || !names[at]) { endTour(); drawBar(); return; }
-    if (touring === 'stop') showStop(names[at]); else if (touring === 'step') { showStep(at); touring = 'step'; drawBar(); } else showView(names[at]);
+    if (touring === 'stop') showStop(names[at]); else if (touring === 'act') showAct(names[at]); else if (touring === 'step') { showStep(at); touring = 'step'; drawBar(); } else showView(names[at]);
   }, touring === 'step' ? 1600 : 1100);
 };
 onPress('#view-back', () => { endTour(); onStage().step(-1); });
 onPress('#view-next', () => { endTour(); onStage().step(1); });
 onPress('#view-play', () => {
-  if (playing()) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); } else if (guideStep >= 0) showStep(guideStep); else if (state.stop) showStop(state.stop); else showView(state.view);
+  if (playing()) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); } else if (guideStep >= 0) showStep(guideStep); else if (state.stop) showStop(state.stop); else if (state.act) showAct(state.act); else showView(state.view);
 });
 onPress('#view-tour', playOn);
 function playOn() {
   if (touring) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); return; }
-  const kind = guideStep >= 0 ? 'step' : state.stop ? 'stop' : 'view';
-  if (kind === 'step') showStep(guideStep); else if (kind === 'stop') showStop(STOP_NAMES[0]); else showView(viewsHere()[0]);
+  const kind = guideStep >= 0 ? 'step' : state.stop ? 'stop' : state.act || state.compare ? 'act' : 'view';
+  if (kind === 'step') showStep(guideStep); else if (kind === 'stop') showStop(STOP_NAMES[0]); else if (kind === 'act') showAct(ACT_NAMES[0]); else showView(viewsHere()[0]);
   touring = kind; drawBar();
 }
 // Back to a place from before, with what belongs to its view.
@@ -750,8 +760,8 @@ function comeBack(place) {
 }
 // Whatever is hidden, cut or turned comes back, wherever the visitor got to.
 function showRig() {
-  const place = beforePrint ?? beforePhone ?? beforeCut, sets = VIEW_SETS[place?.view] ?? {};
-  leavePart(); endTour(); dropScene(); endViewing(false); giveBack();
+  const place = beforePrint ?? beforePhone ?? beforeAct ?? beforeCut, sets = VIEW_SETS[place?.view] ?? {};
+  leavePart(); endTour(); dropScene(); endViewing(false); giveBack(); leaveVibration(false);
   Object.assign(state, { stop: null, phoneOnly: false, phoneOut: false, sectionCut: false, printFocus: null, spotlight: null });
   if (state.shellOpacity === 0) state.shellOpacity = 1;
   beforePrint = beforePhone = beforeCut = null;
@@ -784,7 +794,7 @@ const SHOWS = {
   showTaptic: () => lookAtParts((id) => id === 'taptic', PHONE_FROM(), { least: 45 }),
   // In the cradle the magnets face down into the shell, so the phone is shown on its own from behind for as long as they are on.
   showMagsafe: () => { if (state.rig === 'cradle') { lend({ phoneOnly: true }); refresh(); faceRear(); } else showPhone(); },
-  printColours: () => lookAtParts(ofTheRig, FROM_ABOVE)
+  printColours: () => lookAtParts(ofTheRig, FROM_ABOVE), slowMotion: () => showPhone(), motionMap: () => showPhone(), motorOpen: () => lookAtParts((id) => id === 'taptic', PHONE_FROM(), { least: 45 })
 };
 function toggle(key) {
   const free = cameraFree();
@@ -803,12 +813,13 @@ onPress('[data-trigger]', (b) => triggerPulse(b.dataset.trigger));
 onPress('#sound', () => { sound.on = !sound.on; refresh(); });
 onPress('#dock-toggle', () => setOption('dockOpen', !state.dockOpen));
 // --- Panels beside the toolbar: they stay open, one at a time, while you work in the scene ---
-const PANELS = { 'panel-phone': 'tool-phone', 'panel-prints': 'tool-prints', 'panel-section': 'tool-section' };
+const PANELS = { 'panel-phone': 'tool-phone', 'panel-vibration': 'tool-vibration', 'panel-prints': 'tool-prints', 'panel-section': 'tool-section' };
 const roomy = window.matchMedia('(min-width: 1180px)');   // room for a side panel as well
 const openPanel = () => Object.keys(PANELS).find((id) => !$(id).hidden) ?? null;
 function showPanel(name) {
   if (name && name !== 'panel-prints') leavePrints(false);
   if (name && name !== 'panel-phone') leavePhone(false);
+  if (name && name !== 'panel-vibration') leaveVibration(false);
   closeFlyout(); closeMenus();
   if (name && !roomy.matches && sideOpen()) closeSide();
   Object.entries(PANELS).forEach(([id, tool]) => { $(id).hidden = id !== name; $(tool).setAttribute('aria-expanded', String(id === name)); });
@@ -823,6 +834,7 @@ function closePanel() {
   showPanel(null);
   if (name === 'panel-prints') leavePrints();
   if (name === 'panel-phone') leavePhone();
+  if (name === 'panel-vibration') leaveVibration();
   refresh();
   if (inside) ($(PANELS[name]).offsetParent ? $(PANELS[name]) : $('tools-toggle')).focus({ preventScroll: true });
 }
@@ -842,7 +854,7 @@ export function showStop(name, { play = true, seconds } = {}) {
   if (!ownPhoneMode()) beforePhone = here();
   if (state.selected || guideStep >= 0 || state.spotlight) leavePart();
   if (state.measuring) setMeasuring(false);
-  leavePrints(false); dropScene(); giveBack();
+  leavePrints(false); leaveVibration(false); dropScene(); giveBack();
   Object.assign(state, { phoneOnly: false, phoneOut: false });
   lend({ phoneOnly: true, ...STOPS[name].show });
   Object.assign(state, { stop: name, view: null });
@@ -857,7 +869,7 @@ const stepStop = (step) => showStop(STOP_NAMES[(STOP_NAMES.indexOf(stopAt) + ste
 function liftPhone() {
   if (phoneMode() === 'rig') beforePhone = here();
   if (state.selected || guideStep >= 0 || state.spotlight) leavePart();
-  dropScene(); giveBack();
+  leaveVibration(false); dropScene(); giveBack();
   Object.assign(state, { stop: null, phoneOnly: false, phoneOut: true });
   applyVisualState();
   lookAtParts((id) => ['phone', 'cradle_shell', 'foam', 'mems', 'piezo'].includes(id), new THREE.Vector3(0.55, 0.5, 0.75), { room: 1.05 });
@@ -899,6 +911,64 @@ function showStopInfo() {
   $('stop-rows').scrollTop = 0;
 }
 
+// --- The vibration: "See it work", and the three rigs compared ---
+let actAt = ACT_NAMES[0], beforeAct = null;   // the place that the panel is about, and where the camera was before
+const OF_VIBRATION = ['slowMotion', 'motionMap', 'motorOpen'];
+const vibrationOn = () => Boolean(state.act || state.compare || OF_VIBRATION.some((key) => state[key] && !Object.hasOwn(state.lent, key)));
+// Everything else makes way for it.
+function clearStage() {
+  if (!state.act && !state.compare) beforeAct = here();
+  if (state.selected || guideStep >= 0 || state.spotlight) leavePart();
+  if (state.measuring) setMeasuring(false);
+  leavePrints(false); if (ownPhoneMode()) leavePhone(false);
+  closeStage(); dropScene(); giveBack();
+  if (state.rig === 'desk') changeRig('cradle');   // on the bare desk nothing can be calculated
+  Object.assign(state, { act: null, stop: null, view: null, phoneOnly: false, phoneOut: false, printFocus: null });
+}
+export function showAct(name, { play = true, seconds } = {}) {
+  clearStage();
+  const { show, view } = ACTS[name], scene = play && canPlay() ? actScene(name) : null, takes = scene?.seconds ?? seconds ?? 0.7, way = scene && pathOf(scene);
+  lend(show);
+  state.act = actAt = name;
+  applyVisualState();
+  if (view) { goToView(view, takes, way); state.view = null; } else { const { points, from } = atRest(() => placeOfAct(name)); lookAtPoints(points, from, takes, way); }
+  if (scene) startScene(`act:${name}`, scene);
+  refresh();
+}
+const stepAct = (by) => showAct(ACT_NAMES[state.compare ? (by > 0 ? 0 : ACT_NAMES.length - 1) : (ACT_NAMES.indexOf(actAt) + by + ACT_NAMES.length) % ACT_NAMES.length]);
+export function showCompare(seconds = 0.7) {
+  endTour(); clearStage();
+  openStage();
+  const wide = APART + rig.cradle.bay_outside_mm[1] / 2 + 12, points = [-wide, wide].flatMap((x) => [[0, -122], [0, 156], [30, 0]].map(([y, z]) => point3(x, y, z).multiplyScalar(MM)));
+  lookAtPoints(points, point3(0, 1, 0.62), seconds);
+  refresh();
+}
+function leaveVibration(returns = true) {
+  const place = beforeAct, held = state.act || state.compare;
+  closeStage(); beforeAct = null;
+  if (state.act) { endTour(); dropScene(); giveBack(); state.act = null; }
+  OF_VIBRATION.forEach((key) => { if (!Object.hasOwn(state.lent, key)) state[key] = false; });
+  if (returns && held) comeBack(place);
+}
+function showActInfo() {
+  const { name, line, facts } = ACTS[actAt], three = state.compare;
+  press(document.querySelector('[data-vib=one]'), Boolean(state.act)); press(document.querySelector('[data-vib=three]'), three);
+  $('act-name').textContent = three ? 'Three rigs' : name;
+  $('act-count').textContent = three ? 'The same push' : `${ACT_NAMES.indexOf(actAt) + 1}/${ACT_NAMES.length}`;
+  $('act-line').textContent = three ? 'The cradle and the foam let the phone move alike. The desk does not.' : line;
+  const list = three ? Object.values(KINDS).map((kind) => `${kind.name}: ${kind.line.replace('of the push ', '').toLowerCase()}`) : facts();
+  $('act-facts').replaceChildren(...list.map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
+  $('map-legend').hidden = !state.motionMap;
+  OF_VIBRATION.forEach((key) => setOff(document.querySelector(`[data-toggle=${key}]`), three ? 'One phone only' : ''));
+}
+$('map-legend').querySelector('.bar').style.background = legendColours;
+$('map-one').style.left = `${100 / MOST}%`; $('map-most').textContent = `${MOST.toFixed(1)}×`;
+$('act-scale').textContent = `Shown about ${FACTS.larger}× larger and ${FACTS.slower}× slower. Calculated, not measured.`;
+onPress('#tool-vibration', () => { if ($('panel-vibration').hidden) { showPanel('panel-vibration'); showAct(actAt); } else closePanel(); });
+onPress('[data-vib]', (b) => { if (b.dataset.vib === 'three') showCompare(); else showAct(actAt); });
+onPress('#act-back', () => { endTour(); stepAct(-1); });
+onPress('#act-next', () => { endTour(); stepAct(1); });
+
 // --- The prints, one at a time ---
 // The same print can be pointed out in the rig, shown alone, or laid on the printer. Always one of the three.
 let printAt = 'phone_cradle', beforePrint = null;   // the print that the panel is about, and where the camera was before
@@ -925,6 +995,7 @@ function openPrints() {
   if ($('panel-prints').hidden) showPanel('panel-prints');
   if (state.selected || guideStep >= 0) leavePart();
   if (state.measuring) setMeasuring(false);
+  leaveVibration(false);
   beforePrint ??= place;
 }
 // Shows one print in the middle of the screen, with nothing around it.
@@ -1059,6 +1130,8 @@ $('cut-at').addEventListener('input', (e) => cutAt(Number(e.target.value)));
 function fit() {
   if (state.viewing) { viewPrint(printAt); return; }
   if (state.stop) { showStop(state.stop, { play: false }); return; }
+  if (state.act) { showAct(state.act, { play: false }); return; }
+  if (state.compare) { showCompare(); return; }
   if (state.selected || guideStep >= 0) { frameFocus(); return; }
   lookAtParts(ofTheRig, camera.position.clone().sub(controls.target).normalize());
   refresh();
@@ -1170,7 +1243,7 @@ export function showStart(asked = false) {
 const endStart = () => { if ($('start').hidden) return false; $('start').hidden = true; seen.put(); return true; };
 onPress('#open-start', () => { closeMenus(); closeAll(); showStart(true); });
 onPress('#start-close, #start-look', () => { endStart(); hint('Tap a part', 6); });
-onPress('#start-see', () => { endStart(); if (canPlay()) { showView(viewsHere()[0]); touring = 'view'; drawBar(); } else showView('wiring'); });
+onPress('#start-see', () => { endStart(); showPanel('panel-vibration'); showAct(ACT_NAMES[0]); if (canPlay()) { touring = 'act'; drawBar(); } });
 onPress('#start-build', () => { endStart(); openTour(); });
 onPress('#open-shortcuts', () => { closeMenus(); $('shortcuts').showModal(); });
 onPress('#reset', () => { closeMenus(true); reset(); });
@@ -1180,7 +1253,7 @@ function reset() {
   clearMeasure();
   endTour(); dropScene(); holdPan(false);
   if (openPanel()) showPanel(null);
-  leavePrints(false); leavePhone(false); beforeCut = null;
+  leavePrints(false); leavePhone(false); leaveVibration(false); beforeCut = null;
   resetState();
   sound.on = false;
   setRig(DEFAULTS.rig);

@@ -19,6 +19,9 @@ export const DEFAULTS = {
   showKeepOuts: false,
   showMagsafe: false,
   showTaptic: false,        // the Taptic Engine, seen through everything
+  motorOpen: false,         // the same, opened, seen through the phone
+  slowMotion: false,        // the phone moves as its motor makes it, slowly and enlarged, see vibration.js
+  motionMap: false,         // how much each place of the phone moves, in colours on both its faces
   showArrows: true,         // the accelerometer's axes
   showSizes: false,         // the phone's length, width and thickness
   phoneOnly: false,         // true: hide everything but the phone
@@ -45,6 +48,8 @@ export const state = {
   lent: {},                 // the visitor's own settings that a view has replaced for now
   spotlight: null,          // part IDs that a view keeps solid, or 'wires'
   stop: null,               // the stop of the phone tour that is shown, see phone-tour.js
+  act: null,                // the place of "See it work" that is shown, see vibration.js
+  compare: false,           // true: the same phone in all three rigs, on a stage of its own, see compare.js
   printFocus: null,         // the print that the Prints panel points out in the rig, as a part ID
   fx: {},                   // what a scene animation moves for as long as it plays, see scenes.js. Never a setting
   isolate: false,           // true: hide everything but the selected part
@@ -69,8 +74,8 @@ export function lend(settings = {}) {
 // A setting that the visitor changes during such a view is theirs from then on.
 export function takeOver(...keys) { keys.forEach((key) => { delete state.lent[key]; }); }
 // What belongs in a link: with a named view the visitor's own settings, for the view brings its own.
-export const linked = (key) => ((state.view || state.stop) && Object.hasOwn(state.lent, key) ? state.lent[key] : state[key]);
-export const resetState = () => Object.assign(state, DEFAULTS, { lent: {}, stop: null, printFocus: null, isolate: false, measuring: false, aside: false, paths: defaultPaths() });
+export const linked = (key) => ((state.view || state.stop || state.act) && Object.hasOwn(state.lent, key) ? state.lent[key] : state[key]);
+export const resetState = () => Object.assign(state, DEFAULTS, { lent: {}, stop: null, act: null, printFocus: null, isolate: false, measuring: false, aside: false, paths: defaultPaths() });
 
 // A build sets the audio box and the paths together. The key of the build that matches them now, or null. The hub's board and
 // the ESP32 board are chosen apart from it.

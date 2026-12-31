@@ -15,11 +15,16 @@ import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMes
 import { partOfEnd, partOfNet } from './components.js';
 import { pieceOf } from './arrive.js';
 import { showStopSizes } from './phone-tour.js';
+import { motorOpen, showMap } from './vibration.js';
 
 const FADED = 0.1, PALE = 0.3;   // PALE: where the wires are the subject, the parts they join can still be told
 // X-Ray fades the phone, and the sensors that would otherwise hide the Taptic Engine.
 const XRAY_MESHES = new Map([[frame, 0.3], [rearGlass, 0.3], [frontScreen, 0.15], [display, 0.12], [camBump, 0.4]]);
 sensorsGroup.traverse((o) => { if (o.isMesh && o.userData.compId) XRAY_MESHES.set(o, 0.25); });
+
+// For a look at the opened motor the glass is hardly there.
+const THROUGH = new Map([[frame, 0.3], [rearGlass, 0.07], [frontScreen, 0.1], [display, 0.015], [camBump, 0.4]]);
+sensorsGroup.traverse((o) => { if (o.isMesh && o.userData.compId) THROUGH.set(o, 0.25); });
 
 // The arrows on the accelerometer end at the section too.
 sensorAxes.traverse((o) => { if (o.material) cutToo(o.material); });
@@ -88,7 +93,9 @@ export function applyVisualState() {
   PIECES.forEach((key) => pieceOf(key).forEach((o) => { o.visible = (alwaysOn.has(key.split(':')[0]) || (key === 'phone_lead:mixer_plug') || o.visible) && !left(key); }));
   // The screw-terminal plug belongs to the sound card's group, but the tour wires it first.
   soundcard.children.forEach((child) => { child.visible = partShown(child === trsPlug ? 'trs_plug' : 'soundcard'); });
-  lraMesh.userData.wanted = state.xrayMode || state.showTaptic || Boolean(state.focus?.parts.has('taptic'));
+  lraMesh.userData.wanted = !state.motorOpen && (state.xrayMode || state.showTaptic || Boolean(state.focus?.parts.has('taptic')));
+  motorOpen.visible = state.motorOpen;
+  showMap(state.motionMap);
   lraMesh.visible = lraMesh.userData.wanted;
   const chosen = (id) => Boolean(state.focus?.parts.has(id));
   keepOutGroup.visible = state.showKeepOuts || chosen('keep_outs');
@@ -106,7 +113,7 @@ export function applyVisualState() {
     const { compId, net } = mesh.userData, printed = inShell(compId);
     // The sound card's own USB plug goes with the card, also while another audio box has that cable.
     if (LOOSE.has(compId) && !net) mesh.visible = partShown(compId) && (mesh.parent !== soundcard || partShown('soundcard')) && !left(`${compId}:${mesh.name}`);
-    const factor = Math.min(inFocus(mesh.userData) ? 1 : state.focus?.plain ? PALE : FADED, (state.xrayMode && XRAY_MESHES.get(mesh)) || 1,
+    const factor = Math.min(inFocus(mesh.userData) ? 1 : state.focus?.plain ? PALE : FADED, ((state.motorOpen && THROUGH.get(mesh)) || (state.xrayMode && XRAY_MESHES.get(mesh))) || 1,
       printed ? state.shellOpacity : 1, compId === 'cradle_hatch' && state.below && state.printFocus !== compId ? 0.25 : 1);   // from below, the sensors show through it
     const planes = planesFor(compId), cut = planes !== null;
     const glow = Boolean(net && state.focus?.nets.has(net) && !state.focus.plain), visible = isolated(mesh.userData);

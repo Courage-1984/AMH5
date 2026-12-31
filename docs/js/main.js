@@ -29,10 +29,13 @@ import { drawScene, joined } from './skins.js';
 import { slow, watchPace } from './shade.js';
 import { stepScene } from './scenes.js';
 import { fadeStopSizes } from './phone-tour.js';
+import * as vibration from './vibration.js';
+import { vibrating } from './vibration.js';
+import { comparing, moveStage } from './compare.js';
 import { readUrl, writeUrl } from './url.js';
 import './tips.js';
 import './pan.js';
-import { checkClearance, hint, openTour, pointOut, refresh, select, setPath, setRig, showClearance, showStart, showStop, showView, viewPrint } from './ui.js';
+import { checkClearance, hint, openTour, showAct, showCompare, pointOut, refresh, select, setPath, setRig, showClearance, showStart, showStop, showView, viewPrint } from './ui.js';
 
 let last = 0, frames = 0;
 let running = false;   // the last frame asked for this one, so the time between them counts
@@ -62,8 +65,9 @@ function frame(now) {
     const step = reducedMotion() ? 1 : dt / 0.8;
     state.outCurrent = state.phoneOut ? Math.min(1, state.outCurrent + step) : Math.max(0, state.outCurrent - step);
   }
-  const playing = isActive() || isLit();
-  placeMovingParts(stepSimulation(dt));
+  const playing = isActive() || isLit() || (vibrating() && !reducedMotion()), shake = stepSimulation(dt);
+  placeMovingParts(shake);
+  moveStage(shake.swinging ?? 0);
   if (acting) { section.placeCut(); fadeStopSizes(); }
   const wiresMoved = updateWiring();
   if (redrawCut || wiresMoved || exploding || lowering || lifting || playing || acting) { redrawCut = false; section.drawCut(); }
@@ -86,7 +90,7 @@ const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
   if (query.get('shade') !== '1') DEFAULTS.softShade = state.softShade = false;   // the checks of places and sizes run faster without it
   window.__AMH5__ = {
-    THREE, MM, toScene, cableLength, jackets, joined, drawScene, slow, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
+    THREE, MM, toScene, cableLength, jackets, vibration, comparing, joined, drawScene, slow, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
     adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, boxes: { umc202hd: umc202, umc404hd: umc, uca222: uca }, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, section, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
@@ -99,10 +103,11 @@ try {
   setFrame(frame);
   resizeCamera();
   refresh();
-  const { viewing: print, onBed, stop, step, printFocus } = state;
-  Object.assign(state, { viewing: null, stop: null, step: null, printFocus: null });
+  const { viewing: print, onBed, stop, act, compare, step, printFocus } = state;
+  Object.assign(state, { viewing: null, stop: null, act: null, compare: false, step: null, printFocus: null });
   if (state.selected) { goToView('overview', 0); stepCamera(0); select(state.selected); }
   else if (step) { goToView('overview', 0); stepCamera(0); openTour(step, { play: false, seconds: 0 }); }
+  else if (act || compare) { goToView('overview', 0); stepCamera(0); if (act) showAct(act, { play: false, seconds: 0 }); else showCompare(0); }
   else if (stop) { goToView('overview', 0); stepCamera(0); showStop(stop, { play: false, seconds: 0 }); }
   else if (restored || query.get('debug') === '1') showView(state.view, { play: false, seconds: 0, keep: true });
   else { introMove(); if (!showStart()) hint('Tap a part', 8); }
