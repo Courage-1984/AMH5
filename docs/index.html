@@ -57,6 +57,7 @@
     </div>
     <span class="spacer"></span>
     <button id="open-guide" data-open="guide" data-tip="Build the rig, one action at a time">Build tour</button>
+    <button id="open-mine" data-open="mine" data-tip="What to buy, and how far you are">My build</button>
     <button id="open-parts" data-open="parts" data-tip="Every part and wire, by group">Parts</button>
     <button id="open-diagrams" data-open="diagrams" data-tip="Every drawing, most to scale" data-key="D">Diagrams</button>
     <button id="menu-more-button" data-tip="Shortcuts, reset and GitHub" aria-expanded="false" aria-controls="menu-more" aria-label="More">⋯</button>
@@ -114,6 +115,7 @@
   <div id="menu-main" class="menu surface" role="group" aria-label="Menu" hidden>
     <header><h2>Menu</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
     <button data-open="guide">Build tour</button>
+    <button data-open="mine">My build</button>
     <button data-open="parts">Parts</button>
     <button data-open="diagrams">Diagrams</button>
     <button data-menu="menu-more">More</button>
@@ -256,6 +258,7 @@
     <header><span id="guide-count"></span><button id="guide-drawing" data-tip="The drawing for this step">Drawing</button><button id="guide-back" data-tip="Step before" data-key="←">Back</button><button id="guide-next" data-tip="Next step" data-key="→" class="primary">Next</button><button data-close aria-label="Close the tour" data-tip="Close" data-key="Esc">✕</button></header>
     <div id="guide-bar"><span id="guide-chapter"></span><button id="guide-replay" data-tip="Play this step again">Replay</button><button id="guide-play" data-tip="Every step from here, as a film">Play all</button></div>
     <div aria-live="polite"><h2 id="guide-title"></h2><p id="guide-text"></p><p id="guide-tool"></p></div>
+    <button id="guide-mine" data-tip="In My build" hidden>Shopping list</button>
     <label><input type="checkbox" id="guide-done" /><span id="guide-check"></span></label>
   </section>
 
@@ -324,6 +327,29 @@
         <div id="diagram-frame" tabindex="0" aria-label="The drawing. Drag to move, scroll to zoom"><img id="diagram-image" alt="" draggable="false" /></div>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="mine" class="surface" aria-labelledby="mine-title">
+    <form method="dialog"><h2 id="mine-title">My build</h2><button aria-label="Close my build" data-tip="Close" data-key="Esc">✕</button></form>
+    <div id="mine-top" role="group" aria-label="How far you are">
+      <button data-mine="buy" data-tip="The shopping list">Buy<span></span><em><i></i></em></button>
+      <button data-mine="measure" data-tip="Do your parts fit the prints?">Measure<span></span><em><i></i></em></button>
+      <button data-mine="print" data-tip="Go to the prints">Print<span></span><em><i></i></em></button>
+      <button data-mine="build" data-tip="Go to the build tour">Build<span></span><em><i></i></em></button>
+    </div>
+    <div id="mine-bar">
+      <button id="mine-next" class="primary" type="button">Next</button>
+      <button id="mine-open" type="button" data-tip="Hide what you have">To buy</button>
+      <button id="mine-copy" type="button" data-tip="As text, for config.py">Copy sizes</button>
+      <button id="mine-send" type="button" data-tip="A link with your ticks and sizes">Other device</button>
+      <span id="mine-say" role="status"></span>
+    </div>
+    <div id="mine-body" tabindex="0" aria-label="The list"></div>
+  </dialog>
+  <dialog id="mine-asks" class="surface" aria-labelledby="mine-asks-title">
+    <h2 id="mine-asks-title">Ticks from another device</h2>
+    <p id="mine-brought"></p>
+    <form method="dialog" class="actions"><button>Keep mine</button><button id="mine-take" type="button" class="primary">Replace</button></form>
   </dialog>
 
   <dialog id="link-box" class="surface" aria-labelledby="link-title">

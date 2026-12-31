@@ -6,4 +6,4 @@ async function load(name) {
   return response.json();
 }
 
-export const [rig, netlist, phoneTables, drawings] = await Promise.all([load('rig'), load('netlist'), load('phone'), load('drawings')]);
+export const [rig, netlist, phoneTables, drawings, shopping] = await Promise.all(['rig', 'netlist', 'phone', 'drawings', 'shopping'].map(load));

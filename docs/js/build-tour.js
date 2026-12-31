@@ -83,10 +83,10 @@ const FOAM = ['cradle_pads', 'cradle_bumpers', 'adapter_saddle', 'arm_foot'];
 // Every step of every build. *when* leaves out what a build does not need.
 const ALL = [
   // --- Get ready: the finished rig, as a goal ---
-  { id: 'meet', chapter: 'ready', title: 'What you will build', finished: true, look: 'rig', drawing: (s) => `connect-${builtFor(s)}`, demo: 'take',
-    text: (s) => `This is the finished rig. It needs ${printsNow(s)} different prints and the parts on the list.${pathC(s) ? ' This build is not recommended: read Path C in the bench checks first.' : ''}`, check: 'Every part on the list is here' },
-  { id: 'measure', chapter: 'ready', title: 'Measure your parts', finished: true, look: 'arm', tool: 'Callipers', drawing: 'part-adapter',
-    text: 'Measure every part in gate 1 of the bench checks, piece by piece for the Lightning adapter. Enter the sizes in config.py.', check: 'No print says “Measure first” any more' },
+  { id: 'meet', chapter: 'ready', title: 'What you will build', mine: 'buy', finished: true, look: 'rig', drawing: (s) => `connect-${builtFor(s)}`, demo: 'take',
+    text: (s) => `This is the finished rig. It needs ${printsNow(s)} different prints and the parts in My build.${pathC(s) ? ' This build is not recommended: read Path C in the bench checks first.' : ''}`, check: 'Every part on the list is here' },
+  { id: 'measure', chapter: 'ready', title: 'Measure your parts', mine: 'measure', finished: true, look: 'arm', tool: 'Callipers', drawing: 'part-adapter',
+    text: 'Type the size of each part into My build. It says at once whether the part fits its print. Then enter the sizes in config.py.', check: 'No print says “Measure first” any more' },
   { id: 'foam-test', chapter: 'ready', title: 'Test the foam', finished: true, alone: ['cradle_shell', 'cradle_hatch', 'hatch_buttons', 'cradle_arm', ...FOAM], look: { parts: ['cradle_shell', 'cradle_pads', 'cradle_bumpers'], from: [0.3, 0.9, 0.6] }, tool: 'Kitchen scale', drawing: 'part-foam',
     text: 'Cut a block of 50 × 50 mm, 15 mm tall, and rest 370 g on it. Then push the adapter\'s cable 5 mm on the scale.', check: 'The foam sinks 0.7 to 1.4 mm, and the scale reads 50 g or less' },
   { id: 'print', chapter: 'ready', title: 'Print the pieces', finished: true, alone: (s) => printKeys(s).map((key) => rig.prints[key].part), look: 'rig', colours: true, tool: 'Bambu Lab A1', drawing: 'print-phone-cradle',

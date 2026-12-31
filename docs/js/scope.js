@@ -53,6 +53,7 @@ export const sound = {
 };
 
 const lraRest = lraMesh.position.x;
+let hinted = false;
 const syncCap = caps.sw1;
 [[memsBoard, 0x89b4fa], [brassDisc, 0xfab387], [syncCap, 0xf9e2af]].forEach(([mesh, colour]) => { mesh.material.emissive.set(colour); mesh.material.emissiveIntensity = 0; });
 
@@ -82,8 +83,11 @@ export function stepSimulation(dt) {
   const level = t < 0 ? 0 : event.type === 'music' ? 1 : Math.exp(-t * 14);
   // A sync tap comes from outside the phone, so the engine takes no part in it.
   const engine = event?.type && event.type !== 'sync';
-  lraMesh.visible = lraMesh.userData.wanted || (Boolean(engine) && !state.motorOpen);
-  lraMat.opacity = lraMesh.userData.wanted ? lraMat.opacity : 0.45;   // it only hints at itself while it works, and the screen stays readable
+  // While it works it hints at itself, pale enough for the screen to stay readable.
+  const hinting = !lraMesh.userData.wanted && Boolean(engine) && !state.motorOpen;
+  lraMesh.visible = lraMesh.userData.wanted || hinting;
+  if (hinting) lraMat.opacity = 0.45; else if (hinted) lraMat.opacity = lraMat.userData.baseOpacity;
+  hinted = hinting;
   lraMat.emissiveIntensity = engine ? 0.3 + 0.9 * level : 0.3;
   memsBoard.material.emissiveIntensity = partShown('mems') ? 0.9 * level : 0;
   brassDisc.material.emissiveIntensity = 0.6 * level;

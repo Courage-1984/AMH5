@@ -1,14 +1,14 @@
 # AMH5 Bill of Materials
 
-Part specifications for the dual-sensor capture rig. Quantities are for one rig.
+Part specifications for the dual-sensor capture rig: what exactly to buy, and why. How many of each: [shopping list](SHOPPING_LIST.md).
 
 ## Core
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Target device | Bare iPhone 14 Plus (no case) | 1 | 160.84 × 78.07 × 7.80 mm, 203 g, Lightning. |
-| MCU | ESP32-S3-N16R8 dev board: YD-ESP32-S3, or one of [two others](#which-esp32-s3-board) | 1 | Use the socket marked USB (native USB-CDC); 3.3 V logic. With its header pins soldered on. |
-| Capture host | Windows laptop/PC | 1 | Records motion and sound; RTX 4080 for Phase 2. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Target device | Bare iPhone 14 Plus (no case) | 160.84 × 78.07 × 7.80 mm, 203 g, Lightning. |
+| MCU | ESP32-S3-N16R8 dev board: YD-ESP32-S3, or one of [two others](#which-esp32-s3-board) | Use the socket marked USB (native USB-CDC); 3.3 V logic. With its header pins soldered on. |
+| Capture host | Windows laptop/PC | Records motion and sound; RTX 4080 for Phase 2. |
 
 ## Which ESP32-S3 board
 
@@ -44,33 +44,10 @@ before recording anything that counts.
 
 The dearer **UMC204HD still has only two inputs**: its extra sockets are outputs. It gains nothing here.
 
-### Shopping list: what differs per build
+### How many of each
 
-Everything in the other sections of this page is needed for every build, except Path B and Path C, which
-say so themselves. A dash means: do not buy it.
-
-| Item | Spec | 1 | 2 | 3 | 4 |
-| --- | --- | --- | --- | --- | --- |
-| Behringer UMC202HD | USB-B cable included, powered by the laptop | 1 | — | — | — |
-| Behringer UCA222 | fixed USB cable | — | 1 | 1 | — |
-| Behringer UMC404HD | with its own power supply | — | — | — | 1 |
-| USB sound card | mic input, 48 kHz. See Path B | — | — | 1 | — |
-| C1 and the 3.5 mm TRS plug | see Path B | — | — | 1 | — |
-| Path C parts | see Path C | — | 1 set | — | — |
-| R1, D3 and D4 | 1 MΩ, 2 × 1N4148. See Path B and the hub | 1 set | — | 1 set | 1 set |
-| Resistors R8 and R9 | 1 kΩ, metal film, 1 % | 2 | 2 | 2 | — |
-| Perfboard for the mixer | 2.54 mm pitch, 33 × 27.4 mm: 13 × 11 holes | 1 | 1 | 1 | — |
-| Socket, 3.5 mm stereo, for perfboard: Same Sky SJ1-3523N | on the mixer: PHONE, and with the UMC202HD also SYNC | 2 | 1 | 1 | — |
-| Lead, 3.5 mm **stereo** plug to plug | shielded, 0.75–1 m: adapter to mixer. It runs about 63 cm on the drawing | 1 | 1 | 1 | — |
-| Y-lead, 3.5 mm stereo to 2 × 6.35 mm mono | shielded, 1–2 m: adapter to inputs 1 and 2 | — | — | — | 1 |
-| Lead, 6.35 mm **mono** plug to plug | shielded, about 1.5 m. Cut it in two: a short end from the mixer to input 1, the rest from the hub to input 2 | 1 | — | — | — |
-| Lead, 6.35 mm mono plug to bare ends | shielded, under 1 m: hub to input 3 | — | — | — | 1 |
-| Thin shielded cable, single core | under 1 m: hub to the TRS plug | — | — | 1 | — |
-| Lead, RCA plug to bare ends | shielded, cut to about 15 cm: mixer to the white input | — | 1 | 1 | — |
-| Sync lead, 3.5 mm plug to plug | shielded, 0.5–1 m: sync board to mixer. Mono or stereo both work here | 1 | — | — | — |
-| Sync lead, 3.5 mm mono to RCA | shielded, 1–2 m: sync board to the red input | — | 1 | 1 | — |
-| Sync lead, 3.5 mm mono to 6.35 mm mono | shielded, 1–2 m: sync board to input 4 | — | — | — | 1 |
-| Powered USB hub | 3 or more ports, only if the laptop lacks them | 2 ports | 2 ports | 3 ports | 2 ports |
+The [shopping list](SHOPPING_LIST.md) says how many of everything each build needs. It is generated, and the page's **My build**
+shows it for the build of your choice, with boxes to tick. This page says what exactly to buy, and why.
 
 The UMC202HD needs two alike 3.5 mm leads. Label both ends of each: PHONE and SYNC.
 
@@ -120,18 +97,18 @@ value and its legs fit the same holes.
 
 ## Buttons and sync pulse
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Resistor | 1 kΩ | 2 | R14 and R15, one in series with each button. They stay on the sync board, next to the pins they protect. |
-| Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | 2 | SYNC and MARK. A clicking type would be recorded. No silent one has a full drawing, so the holes are those of the Omron B3F-4050, which clicks: pins 12.5 × 5.0 mm apart. Check yours against that. |
-| LED | 3 mm, green | 1 | Lit while samples flow. |
-| Resistor | 1 kΩ | 2 | R5 for the LED, R7 for the pulse. |
-| Resistor | 10 kΩ | 1 | R6. |
-| Socket for perfboard | 3.5 mm: Same Sky SJ1-3523N | 1 | SYNC OUT on the sync board. |
-| Perfboard | 2.54 mm pitch, 76.2 × 17.2 mm: 30 × 7 holes | 1 | The sync board: the resistors, the socket and the pod's plug. |
-| Perfboard | 2.54 mm pitch, 53.3 × 35.6 mm: 21 × 14 holes | 1 | The pod board: both buttons and the LED. |
-| Plug and socket, 4-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | The pod's lead to the sync board. It fits neither of the hub's sockets. Buy a spare set. |
-| Lead for the button pod | 4 wires, 26–28 AWG, soft: silicone wires in a sleeve, or flexible 4-core cable | 0.5 m | 300–500 mm long, so a press does not travel back to the rig. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Resistor | 1 kΩ | R14 and R15, one in series with each button. They stay on the sync board, next to the pins they protect. |
+| Tactile switch | 12 × 12 mm, momentary, soft or silent, with cap | SYNC and MARK. A clicking type would be recorded. No silent one has a full drawing, so the holes are those of the Omron B3F-4050, which clicks: pins 12.5 × 5.0 mm apart. Check yours against that. |
+| LED | 3 mm, green | Lit while samples flow. |
+| Resistor | 1 kΩ | R5 for the LED, R7 for the pulse. |
+| Resistor | 10 kΩ | R6. |
+| Socket for perfboard | 3.5 mm: Same Sky SJ1-3523N | SYNC OUT on the sync board. |
+| Perfboard | 2.54 mm pitch, 76.2 × 17.2 mm: 30 × 7 holes | The sync board: the resistors, the socket and the pod's plug. |
+| Perfboard | 2.54 mm pitch, 53.3 × 35.6 mm: 21 × 14 holes | The pod board: both buttons and the LED. |
+| Plug and socket, 4-way | JST XH, 2.5 mm, side-entry header, keyed | The pod's lead to the sync board. It fits neither of the hub's sockets. Buy a spare set. |
+| Lead for the button pod | 4 wires, 26–28 AWG, soft: silicone wires in a sleeve, or flexible 4-core cable | 300–500 mm long, so a press does not travel back to the rig. |
 
 ## Sensor hub
 
@@ -139,18 +116,18 @@ One small board between the sensor plugs and the ESP32-S3. Build it on the bread
 Once every check in [bench checks](../BENCH_CHECKS.md) passes, solder the same layout, hole for
 hole, onto perfboard. A breadboard's grip can loosen with vibration, so it is not the final board.
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Mini breadboard | 170 points, 47 × 35 mm | 1 | For the trial. |
-| Perfboard | 2.54 mm pitch, 47 × 35 mm: 17 rows of holes, used like the breadboard's | 1 | For the final board. |
-| Fuse F1 | Resettable, 50 mA hold, 60 V, wire legs: Bourns MF-R005 | 2 | One spare. 8.0 × 8.3 × 3.1 mm. Slow: a dead short takes about 2 to 8 s. A 100 mA part (MF-R010, about R6 each at DigiKey) also works, but trips at 200 mA and is 12.7 mm tall. |
-| Resistors R10–R13 | 220 Ω, 1/4 W | 4 | One in each signal wire. |
-| Capacitor C2 | 10 µF ceramic, 10 V or more | 1 | At most 4.1 mm thick: C3 stands right beside it. |
-| Capacitor C3 | 100 nF ceramic | 1 | |
-| Diodes D3 and D4 | 1N4148 | 2 | Hold piezo spikes to about 1 V. |
-| Plug and socket, 6-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Accelerometer. |
-| Plug and socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Piezo. Buy a spare set of each. |
-| Cap for the 5V pin | Heat-shrink or an empty jumper housing | 1 | Fit it before anything else. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Mini breadboard | 170 points, 47 × 35 mm | For the trial. |
+| Perfboard | 2.54 mm pitch, 47 × 35 mm: 17 rows of holes, used like the breadboard's | For the final board. |
+| Fuse F1 | Resettable, 50 mA hold, 60 V, wire legs: Bourns MF-R005 | One spare. 8.0 × 8.3 × 3.1 mm. Slow: a dead short takes about 2 to 8 s. A 100 mA part (MF-R010, about R6 each at DigiKey) also works, but trips at 200 mA and is 12.7 mm tall. |
+| Resistors R10–R13 | 220 Ω, 1/4 W | One in each signal wire. |
+| Capacitor C2 | 10 µF ceramic, 10 V or more | At most 4.1 mm thick: C3 stands right beside it. |
+| Capacitor C3 | 100 nF ceramic | |
+| Diodes D3 and D4 | 1N4148 | Hold piezo spikes to about 1 V. |
+| Plug and socket, 6-way | JST XH, 2.5 mm, side-entry header, keyed | Accelerometer. |
+| Plug and socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | Piezo. Buy a spare set of each. |
+| Cap for the 5V pin | Heat-shrink or an empty jumper housing | Fit it before anything else. |
 
 RS South Africa sells the JST XH housings, headers and contacts separately. Leads that come
 already crimped are easier: good crimps need the right tool. A side-entry XH header has 2.5 mm
@@ -158,26 +135,26 @@ spacing, not 2.54 mm. Over six pins the difference is 0.2 mm, so it still fits t
 
 ## Path A — digital MEMS (choose one sensor)
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | 1 | AMH5 default, for ground truth: 1.6 kHz bandwidth. Adafruit 1231. Its level shifters may be too slow for the full rate: see gate 5 of the [bench checks](../BENCH_CHECKS.md). The way out is the SparkFun SEN-09836, without shifters or regulator: 3.3 V only. |
-| LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | alt | Fallback. Bandwidth only ~149 Hz. No 8-bit low-power. |
-| MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | alt | Alternative; DLPF bypassed. |
-| Silicone hook-up wire | see the cable table | 6 | Slack and flexible, so it does not tug the phone. |
-| Insulating film | Polyimide (Kapton) tape, one layer | 1 | Under the board, so its solder joints cannot touch anything. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| ADXL345 breakout | 3.2 kHz, Full-Res 10–13 bit, 3.9 mg/LSB | AMH5 default, for ground truth: 1.6 kHz bandwidth. Adafruit 1231. Its level shifters may be too slow for the full rate: see gate 5 of the [bench checks](../BENCH_CHECKS.md). The way out is the SparkFun SEN-09836, without shifters or regulator: 3.3 V only. |
+| LIS3DH breakout | 1.344 kHz, 12-bit High-Res, 1–2 mg/LSB | Fallback. Bandwidth only ~149 Hz. No 8-bit low-power. |
+| MPU-6500 breakout | 4 kHz (ACCEL_FCHOICE_B = 1) | Alternative; DLPF bypassed. |
+| Silicone hook-up wire | see the cable table | Slack and flexible, so it does not tug the phone. |
+| Insulating film | Polyimide (Kapton) tape, one layer | Under the board, so its solder joints cannot touch anything. |
 
 ## Path B — analogue piezo (builds 1, 3 and 4)
 
 The piezo disc itself is needed for every build. C1, the TRS plug and the sound card are for build 3 only.
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Piezo disc | 27 mm brass/ceramic, passive: Murata 7BB-27-4, or PUI Audio AB2746B | 1 | Murata has withdrawn its disc, so buy it while shops have stock. The PUI one fits the same place, at 16 nF instead of 20 nF. A 35 mm disc does not fit beside the MEMS board. Tape on its flat brass side; never an active buzzer. |
-| Load resistor | 1 MΩ | 1 | Parallel load across piezo; bleeds static charge. |
-| DC-block capacitor | **1 µF non-polarised film** | 1 | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
-| 3.5 mm TRS plug | With screw terminals: Adafruit 2790 | 1 | Tip = signal, Sleeve = GND, Ring = N/C. |
-| USB sound card | ~2.2 kΩ mic input, 48 kHz: StarTech ICUSBAUDIOB, 62 × 27 × 12 mm | 1 | Pink mic jack. Measure it before you print the card tray. With C1 and the TRS plug. Not with the UMC202HD or UMC404HD. |
-| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | 1 | Sound card only: required for any 80–300 Hz use. A 1 MΩ instrument input does not need it. Not a classic TL072. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Piezo disc | 27 mm brass/ceramic, passive: Murata 7BB-27-4, or PUI Audio AB2746B | Murata has withdrawn its disc, so buy it while shops have stock. The PUI one fits the same place, at 16 nF instead of 20 nF. A 35 mm disc does not fit beside the MEMS board. Tape on its flat brass side; never an active buzzer. |
+| Load resistor | 1 MΩ | Parallel load across piezo; bleeds static charge. |
+| DC-block capacitor | **1 µF non-polarised film** | Series with TRS Tip; blocks 2.5–4.5 V electret bias. |
+| 3.5 mm TRS plug | With screw terminals: Adafruit 2790 | Tip = signal, Sleeve = GND, Ring = N/C. |
+| USB sound card | ~2.2 kΩ mic input, 48 kHz: StarTech ICUSBAUDIOB, 62 × 27 × 12 mm | Pink mic jack. Measure it before you print the card tray. With C1 and the TRS plug. Not with the UMC202HD or UMC404HD. |
+| Hi-Z buffer op-amp (optional) | Single-supply, rail-to-rail CMOS, very low input current | Sound card only: required for any 80–300 Hz use. A 1 MΩ instrument input does not need it. Not a classic TL072. |
 
 ## Path C — piezo → ESP32-S3 ADC (build 2)
 
@@ -186,14 +163,14 @@ these parts unless you settle them first.
 
 **Do not buy these yet.** The bias has two open problems: see Path C in the [bench checks](../BENCH_CHECKS.md).
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Bias resistors | 1 MΩ (×2) | 2 | 1.65 V midpoint divider; ~16–19 Hz cutoff. NOT 100 kΩ. No third 1 MΩ across the piezo. |
-| Series resistor | 10 kΩ | 1 | ADC pin protection. |
-| Clamping diodes | BAT54S, two Schottky in one SOT-23 | 1 | Dual clamp to 3V3 / GND, on an SOT-23 adapter board. Not final. Not a 1N5819: it leaks too much here. |
-| Low-leakage diode | BAV199 dual, SOT-23 | 1 | Compare on the bench; same adapter board. |
-| Perfboard | 2.54 mm pitch, 40.6 × 27.9 mm: 16 × 11 holes | 1 | Try the circuit on a breadboard first. It feeds ADC1 on GPIO 4. |
-| Socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | 1 | Takes the piezo's own plug, which then does not go into the hub. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Bias resistors | 1 MΩ (×2) | 1.65 V midpoint divider; ~16–19 Hz cutoff. NOT 100 kΩ. No third 1 MΩ across the piezo. |
+| Series resistor | 10 kΩ | ADC pin protection. |
+| Clamping diodes | BAT54S, two Schottky in one SOT-23 | Dual clamp to 3V3 / GND, on an SOT-23 adapter board. Not final. Not a 1N5819: it leaks too much here. |
+| Low-leakage diode | BAV199 dual, SOT-23 | Compare on the bench; same adapter board. |
+| Perfboard | 2.54 mm pitch, 40.6 × 27.9 mm: 16 × 11 holes | Try the circuit on a breadboard first. It feeds ADC1 on GPIO 4. |
+| Socket, 2-way | JST XH, 2.5 mm, side-entry header, keyed | Takes the piezo's own plug, which then does not go into the hub. |
 
 ## Printed parts
 
@@ -226,17 +203,17 @@ accelerometer, or a UMC202HD or UMC404HD, which record all sound on one clock. N
 
 Buy these with the rig, so that the design uses their real sizes.
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Foam for pads and bumpers | open-cell polyurethane, very soft: **CV40 of about 3 to 4 kPa**, at least 15 mm thick, 200 × 200 mm | 1 | CV40 (ISO 3386-1) is the figure that shops use. The 16–32 kPa in our calculations is another one, the foam's stiffness. The match rests on one published curve, so buy two or three kinds and test them (gate 2, foam). |
-| Soft foam pads | cut to size, 15 mm tall | 6 | Under the rear glass. The phone touches only these and the bumpers. |
-| Soft bumpers | same foam, cut to size | 6 | Four corners, two long edges. Clear of the ports and the Lightning plug. |
-| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | 12 to 20 | Four under each print that stands on the desk. Buy 25. They stop sliding and let air reach the vents. |
-| Foam saddle and foam foot | same foam: 15 × 6 mm, two of 4 × 4 mm, all 11.5 mm long; and 12 × 12 mm, 6.5 mm tall | 1 set | For the arm. The saddle holds the adapter's socket; the foot steadies the arm while the rubber feet carry the cradle. |
-| Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | 1 roll | Under the sync board and the mixer. |
-| Hook-and-loop tape | the kind that sticks to itself, any width | 0.5 m | Cut into strips 4 mm wide and about 100 mm long, to fit the 5 × 2.5 mm slots. Up to seven are needed: one wherever a cable is tied down. |
-| Screws | Nylon, M3 × 6 mm | 4 or 5 | One holds each tray to the electronics base, and two hold the arm to the cradle. Turn a steel M3 screw in and out first to cut the thread, then fit the nylon one fingertip tight: 0.1 N·m at most. Buy 10. Non-magnetic. |
-| Screws, countersunk | Nylon, M3 × 8 mm | 2 | One for each hatch button. The hole is about 2.6 mm: cut its thread with a steel screw first, as above. Buy 10. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Foam for pads and bumpers | open-cell polyurethane, very soft: **CV40 of about 3 to 4 kPa**, at least 15 mm thick, 200 × 200 mm | CV40 (ISO 3386-1) is the figure that shops use. The 16–32 kPa in our calculations is another one, the foam's stiffness. The match rests on one published curve, so buy two or three kinds and test them (gate 2, foam). |
+| Soft foam pads | cut to size, 15 mm tall | Under the rear glass. The phone touches only these and the bumpers. |
+| Soft bumpers | same foam, cut to size | Four corners, two long edges. Clear of the ports and the Lightning plug. |
+| Rubber feet | 3 mm high, 8 mm wide, self-adhesive | Four under each print that stands on the desk. Buy 25. They stop sliding and let air reach the vents. |
+| Foam saddle and foam foot | same foam: 15 × 6 mm, two of 4 × 4 mm, all 11.5 mm long; and 12 × 12 mm, 6.5 mm tall | For the arm. The saddle holds the adapter's socket; the foot steadies the arm while the rubber feet carry the cradle. |
+| Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | Under the sync board and the mixer. |
+| Hook-and-loop tape | the kind that sticks to itself, any width | Cut into strips 4 mm wide and about 100 mm long, to fit the 5 × 2.5 mm slots. Up to seven are needed: one wherever a cable is tied down. |
+| Screws | Nylon, M3 × 6 mm | One holds each tray to the electronics base, and two hold the arm to the cradle. Turn a steel M3 screw in and out first to cut the thread, then fit the nylon one fingertip tight: 0.1 N·m at most. Buy 10. Non-magnetic. |
+| Screws, countersunk | Nylon, M3 × 8 mm | One for each hatch button. The hole is about 2.6 mm: cut its thread with a steel screw first, as above. Buy 10. |
 
 ### What holds each part
 
@@ -300,13 +277,13 @@ print files exist. South African shops listed PETG at about R250–R350 per kilo
 
 ## Mechanical / isolation
 
-| Item | Spec | Qty | Notes |
-| --- | --- | --- | --- |
-| Open-cell acoustic foam | 20–30 mm thick | 1 | Mode 1 pad, the measurement reference. |
-| Microfibre cloth | clean, lint-free | 1 | Protects screen in Mode 1. |
-| Mounting tape | Thin, clear, double-sided, **removable**, about 0.15 mm: 3M 9425 or similar | 1 | Holds both sensors on the glass. **3M 9425: put the liner side on the glass.** The other side is permanent. See below. |
-| Prestik (adhesive putty) | thin dabs | — | Quick trials only. |
-| Bluetooth headphones (alt) | — | 1 | Silences the speaker (rule 1), but the sound cannot be recorded. |
+| Item | Spec | Notes |
+| --- | --- | --- |
+| Open-cell acoustic foam | 20–30 mm thick | Mode 1 pad, the measurement reference. |
+| Microfibre cloth | clean, lint-free | Protects screen in Mode 1. |
+| Mounting tape | Thin, clear, double-sided, **removable**, about 0.15 mm: 3M 9425 or similar | Holds both sensors on the glass. **3M 9425: put the liner side on the glass.** The other side is permanent. See below. |
+| Prestik (adhesive putty) | thin dabs | Quick trials only. |
+| Bluetooth headphones (alt) | — | Silences the speaker (rule 1), but the sound cannot be recorded. |
 
 ## Cables and wires
 

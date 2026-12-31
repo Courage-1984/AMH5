@@ -28,6 +28,7 @@ import { onAxis } from './orb.js';
 import { drawRail, onRail, stepsDone, tourPlace } from './rail.js';
 import { closeFlyout, flyout, flyoutOpen } from './flyout.js';
 import { circuitFor, drawingFor, openDiagram } from './diagrams.js';
+import { onMine, openMine } from './my-build.js';
 import { applyLens, endScene, flyBack, frameBox, goBack, goToView, here, lookAtParts, lookAtPlace, lookAtPoints, lookAtView, ofTheRig, onHistory, onUserMove, refit, rememberPose, resizeCamera, returnToPose, zoomBy } from './camera.js';
 import { hover } from './labels.js';
 import { CHAPTERS, hubAt, missingAt, printKeys, stepsOf, textOf } from './build-tour.js';
@@ -435,6 +436,7 @@ export function showStep(index, { play = true, seconds } = {}) {
   $('guide-title').textContent = step.title;
   $('guide-text').textContent = say(step.text);
   $('guide-tool').textContent = step.tool ? `Tool: ${step.tool}` : '';
+  $('guide-mine').hidden = !step.mine; $('guide-mine').textContent = step.mine === 'buy' ? 'Shopping list' : 'Enter sizes'; $('guide-mine').dataset.mineTab = step.mine ?? '';
   $('guide-check').textContent = say(step.check) ?? 'It is in, and it matches the drawing';
   $('guide-drawing').disabled = !step.drawing;   // it keeps its place, so that nothing beside it moves
   $('guide-drawing').dataset.tip = step.drawing ? 'The drawing for this step' : 'This step has no drawing';
@@ -1189,7 +1191,7 @@ async function copyText(text) {
   try { await noAnswer(navigator.clipboard.writeText(text)); return true; } catch { /* the older way, then */ }
   const field = document.createElement('textarea'), focused = document.activeElement;
   field.value = text; field.readOnly = true; field.style.cssText = 'position: fixed; top: 0; opacity: 0;';
-  document.body.append(field);
+  (document.querySelector('dialog[open]') ?? document.body).append(field);   // an open window holds the focus
   field.focus({ preventScroll: true }); field.select();
   let copied = false;
   try { copied = document.execCommand('copy'); } catch { /* not allowed either */ }
@@ -1215,6 +1217,12 @@ onAxis.callback = (text) => { hint(text, 2.5); refresh(); };
 // The same three buttons are in the bar, and in the menu that replaces it on a small screen.
 const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
 onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
+onPress('[data-open=mine]', () => { closeMenus(); openMine(); });
+onPress('#guide-mine', (b) => openMine(b.dataset.mineTab));
+Object.assign(onMine, {
+  show: (id) => { opener = null; select(id); }, say: (text) => hint(text), copy: copyText, tour: (id) => openTour(id),
+  prints: (key) => { if (state.rig !== 'cradle') setRig('cradle'); pointOut(key ?? printKeys(state)[0]); }
+});
 onPress('#guide-drawing', (b) => openDiagram(b.dataset.drawing));
 onPress('#guide-replay', () => { endTour(); showStep(guideStep); });
 onPress('#guide-play', playOn);

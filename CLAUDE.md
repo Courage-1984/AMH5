@@ -234,6 +234,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
 - `src/amh5/drawings.py` — the drawings to scale: prints, boards, leads, bought parts, layouts, connections and A4 templates. It works out
   the visible edges from `hardware/reference/shapes.json`, which `scripts/export_shapes.py` reads from the 3D page, and lists them all in
   `DRAWINGS.md` and `docs/data/drawings.json`. A browser test compares the shapes with the live page. Never type a size into a drawing.
+- `src/amh5/shopping.py` — the shopping list of each build and the sizes to measure. What sits on a board is counted from `BOARD_LAYOUTS`, and a size's limits
+  come from the room in its print. It makes `hardware/bom/SHOPPING_LIST.md` and `docs/data/shopping.json`. `BOM.md` holds reasons and shops, never quantities.
 - `docs/` — GitHub Pages: `index.html` + `css/` + `js/` modules (visualiser), with
   Three.js and the fonts self-hosted in `vendor/` (no CDN), and generated
   `data/*.json` (never edit by hand). Parts are built in millimetres; every wire
@@ -280,6 +282,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `js/arrive.js` moves parts in through `state.fx.arrive`, as a scene named `step:id`; `showStep()` in `ui.js` runs it. The hub is on the breadboard
   until the chapter that solders it (`hubAt()`). Tests check every step of all four tours: nothing passes through a print on its way in, each part comes
   in once, each step frames its subject and ends on its still, and the last one is the whole rig. A new part needs a step.
+  **My build** (`js/my-build.js`) shows `shopping.json` with ticks and typed sizes. They are kept in `localStorage` (`amh5.mine`), and travel in a link after the
+  `#`, so no server sees them; `takeFromLink()` checks everything that comes in and asks first. The page never changes a print: a size counts once it is in
+  `config.py` with `measured=True`. It never claims the owner's approval either. The tour's first two steps open it (`mine`).
   **The Diagrams window** (`js/diagrams.js`) lists `drawings.json` in groups, the chosen build first, with search and zoom. `drawingFor(id)` is the sized
   drawing of a part and `circuitFor(id)` its circuit; every part but the desk, the cloth and the laptop has one.
   **The Phone panel** shows the phone in the rig, alone or lifted out. Alone it goes through the stops of `js/phone-tour.js`, which list every row of
@@ -297,7 +302,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   The print viewer (`showPrint()` in `js/turn.js`) hides the whole `world` and shows copies of one print.
   The left side (`js/rail.js`) shows the tour's chapters (a press on the open one lists its steps) or the print checklist, or nothing; its ticks, and each build's place in the tour, are kept in
   `localStorage`. Whatever covers the scene must be left out by `freeArea()` (`js/camera.js`).
-  the top bar holds only the rig, tour, parts and diagrams. Sizes follow `--tap` in `app.css`:
+  the top bar holds only the rig, tour, My build, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.
   Rotate (`js/turn.js`, key `O`) turns a temporary copy of the selected phone, print, board or box about its
   own middle. The original is only hidden from the camera (render layers), so layout, wires, clearance,

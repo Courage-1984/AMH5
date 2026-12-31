@@ -49,6 +49,8 @@ from amh5.drawings import SHAPES_PATH
 from amh5.geometry import on_phone, to_scene
 from amh5.isolation import vibration_data
 from amh5.schematics import PHONE_DATA_PATH, schematic_files
+from amh5.shopping import GROUPS, ITEMS, MEASURES
+from amh5.shopping import count as needs
 
 pytestmark = pytest.mark.e2e
 
@@ -3479,7 +3481,7 @@ def test_every_shortcut_in_the_list_does_something(page) -> None:
 
 VIEW_ORDER = "overview exploded wiring underside sensors taptic cut adapter hub esp32 buttons audio laptop".split()
 OPTIONS = """() => { const s = window.__AMH5__.state;
-  return { flat: s.flat, xray: s.xrayMode, shell: s.shellOpacity, explode: s.explodeTarget, cut: s.sectionCut, at: s.cutAt, axis: s.cutAxis }; }"""
+  return { flat: s.flat, xray: s.xrayMode, motor: s.motorOpen, shell: s.shellOpacity, explode: s.explodeTarget, cut: s.sectionCut, at: s.cutAt, axis: s.cutAxis }; }"""
 
 
 @pytest.mark.still
@@ -3541,7 +3543,7 @@ def test_a_view_brings_its_settings_and_gives_yours_back(page) -> None:
     mine = page.evaluate(OPTIONS)
     assert mine["flat"] and mine["shell"] == 0.3
     brings = {
-        "taptic": {"xray": True},
+        "taptic": {"motor": True},
         "exploded": {"explode": 1},
         "cut": {"cut": True},
     }
@@ -3556,11 +3558,11 @@ def test_a_view_brings_its_settings_and_gives_yours_back(page) -> None:
     press(page, "[data-view=taptic]")
     settle(page)
     drag(page)
-    assert page.evaluate(OPTIONS)["xray"]
-    press(page, "[data-toggle=xrayMode]")
-    press(page, "[data-toggle=xrayMode]")
+    assert page.evaluate(OPTIONS)["motor"]
+    press(page, "[data-toggle=motorOpen]")
+    press(page, "[data-toggle=motorOpen]")
     page.keyboard.press("1")
-    assert page.evaluate(OPTIONS) == mine | {"xray": True}
+    assert page.evaluate(OPTIONS) == mine | {"motor": True}
     # The guide starts from your own settings too.
     press(page, "[data-view=exploded]")
     press(page, "#open-guide")
@@ -4953,9 +4955,9 @@ def test_a_pinned_list_stays_and_a_setting_left_on_shows_a_dot(page) -> None:
     page.click("[data-labels=all]")
     page.click("#tool-labels")
     dot = "getComputedStyle(document.getElementById('tool-labels'), '::after').width"
-    assert page.evaluate(dot) == "6px"
+    assert page.evaluate(dot) == "5px"
     page.keyboard.press("l")
-    assert page.evaluate(dot) != "6px"
+    assert page.evaluate(dot) != "5px"
     page.wait_for_function("location.search.includes('labels=off')")  # for "Main" is the usual one
 
 
@@ -5870,3 +5872,196 @@ def test_a_link_opens_a_place_of_the_vibration(page) -> None:
     settle(page)
     page.evaluate("window.__AMH5__.select('mems')")  # a part ends it
     assert page.evaluate("window.__AMH5__.state.act") is None
+
+
+# --- My build ---
+
+
+def mine_shows(page) -> dict:
+    """The four counts and what comes next."""
+    counts = page.locator("[data-mine] span").all_inner_texts()
+    return dict(zip("buy measure print build".split(), counts, strict=True)) | {
+        "next": page.locator("#mine-next").inner_text()
+    }
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("build", BUILD_KEYS)
+def test_my_build_lists_what_this_build_needs(page, build) -> None:
+    use_build(page, build)
+    page.click("#open-mine")
+    name = next(n for n in BUILDS if n.value == build)
+    rows = page.evaluate(
+        "[...document.querySelectorAll('[data-item]')].map((r) => [r.dataset.item, r.querySelector('.amount').textContent])"
+    )
+    listed = {i.key: needs(i, name) for i in ITEMS if needs(i, name)}
+    assert [key for key, _ in rows] == [
+        i.key for g in GROUPS for i in ITEMS if i.group == g and i.key in listed
+    ]
+    for key, amount in rows:
+        if amount[0].isdigit() and " " not in amount:
+            assert int(amount) == listed[key], key
+    page.click("[data-mine=measure]")
+    keys = page.evaluate(
+        "[...document.querySelectorAll('[data-measure]')].map((r) => r.dataset.measure)"
+    )
+    assert keys == [
+        m.key
+        for m in MEASURES
+        if (not m.builds or build in m.builds) and m.board in ("", DEFAULT_ESP32_BOARD.value)
+    ]
+    # A part leads to its place in the rig.
+    page.click("[data-mine=buy]")
+    page.locator("[data-item=adxl345] button").click()
+    assert page.locator("#mine").is_hidden()
+    assert page.evaluate("window.__AMH5__.state.selected") == "mems"
+
+
+@pytest.mark.still
+def test_sizes_are_judged_at_once(page) -> None:
+    page.click("#open-mine")
+    page.click("[data-mine=measure]")
+    judge = page.evaluate_handle("import('./js/my-build.js')")
+    judged = []
+    for m in MEASURES:
+        for size in m.sizes:
+            limits = {"assumed": size.assumed, "low": size.low, "high": size.high}
+            judged.append((limits, size.assumed, ("ok", "")))
+            if size.high is not None:
+                judged += [(limits, size.high, ("ok",)), (limits, size.high + 0.02, ("bad",))]
+            if size.low is not None:
+                judged += [(limits, size.low, ("ok",)), (limits, size.low - 0.02, ("bad",))]
+    kinds = judge.evaluate(
+        "(m, all) => all.map(([size, v]) => m.verdictOf(size, v).kind)", [row[:2] for row in judged]
+    )
+    assert len(judged) > 60
+    for (limits, value, wanted), kind in zip(judged, kinds, strict=True):
+        assert kind in wanted, (limits, value, kind)
+    # Inches or centimetres by mistake.
+    assert (
+        judge.evaluate("(m) => m.verdictOf({ assumed: 57.15, low: 56, high: 58 }, 5.7).kind")
+        == "odd"
+    )
+    row = page.locator("[data-measure=hub_breadboard]")
+    for i, value in enumerate(("48.2", "35.1", "8.6")):
+        row.locator("input").nth(i).fill(value)
+    assert row.locator(".result").inner_text() == "The hub tray must change"
+    assert row.locator(".verdict").first.inner_text() == "0.50 mm too large"
+    row.locator("input").first.fill("47.1")
+    assert row.locator(".result").inner_text() == "Fits the hub tray"
+    assert mine_shows(page)["measure"].startswith("1/")
+    text = judge.evaluate("(m) => m.sizesAsText()")
+    assert (
+        "hub_breadboard: length 47.1 (assumed 47), width 35.1 (assumed 35), height 8.6 (assumed 8.5). Fits the hub tray"
+        in text
+    )
+
+
+@pytest.mark.still
+def test_ticks_and_sizes_stay_and_travel_in_a_link(browser, page_url, page) -> None:
+    page.click("#open-mine")
+    first = mine_shows(page)
+    assert first["buy"].startswith("4/") and "ESP32" in first["next"]
+    page.locator("#have-esp32").check()
+    page.click("[data-mine=measure]")
+    page.locator("[data-measure=piezo] input").first.fill("26.9")
+    page.locator("[data-measure=piezo] input").nth(1).fill("0.55")
+    page.evaluate(
+        "import('./js/rail.js').then((r) => { r.printsDone.put('hub_tray', true); r.stepsDone.put('umc202hd/feet', true); })"
+    )
+    page.reload()
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    page.click("#open-mine")
+    now = mine_shows(page)
+    assert (now["buy"][:2], now["measure"][:2], now["print"][:2], now["build"][:2]) == (
+        "5/",
+        "1/",
+        "1/",
+        "1/",
+    )
+    link = page.evaluate("import('./js/my-build.js').then((m) => m.linkOfMine())")
+    assert (
+        "#mine=" in link and "mine" not in link.split("#")[0]
+    )  # nothing of it is sent to the server
+    # Another device: it asks first, and then has the same.
+    other = browser.new_context(viewport={"width": 390, "height": 844})
+    there = other.new_page()
+    errors = []
+    there.on("pageerror", lambda e: errors.append(str(e)))
+    there.goto(link)
+    there.wait_for_function("getComputedStyle(boot).display === 'none'")
+    assert there.locator("#mine-asks").is_visible() and "#" not in there.url
+    there.click("#mine-take")
+    assert mine_shows(there) == now
+    # A link that somebody has spoilt changes nothing.
+    broken = (
+        "eyJib3VnaHQiOnsiX19wcm90b19fIjp0cnVlLCJ4IjoxfSwic2l6ZXMiOnsicGllem8iOlsiPGI-IiwtNV19fQ"
+    )
+    for bad in ("%%%", "AAAA", broken):
+        there.goto("about:blank")
+        there.goto(f"{page_url.split('?')[0]}#mine={bad}")
+        there.wait_for_function("getComputedStyle(boot).display === 'none'")
+        if there.locator("#mine-asks").is_visible():
+            there.locator("#mine-asks form button").first.click()
+        there.click("#menu-main-button")
+        there.click("#menu-main [data-open=mine]")
+        assert mine_shows(there) == now, bad
+    assert errors == []
+    other.close()
+
+
+@pytest.mark.still
+def test_my_build_leads_on_through_every_stage(page) -> None:
+    page.evaluate(
+        """async () => {
+          const { shopping } = await import('./js/data.js'), bought = Object.fromEntries(shopping.items.map((i) => [i.key, true]));
+          localStorage.setItem('amh5.mine', JSON.stringify({ bought, sizes: Object.fromEntries(shopping.measures.map((m) => [m.key, m.sizes.map((s) => s.assumed)])) }));
+        }"""
+    )
+    page.reload()
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    page.click("#open-mine")
+    assert mine_shows(page)["next"] == "Next, print: Phone cradle"
+    page.click("#mine-next")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.printFocus") == "cradle_shell"
+    page.evaluate(
+        "import('./js/rail.js').then((r) => Object.keys(window.__AMH5__.rig.prints).forEach((p) => r.printsDone.put(p, true)))"
+    )
+    page.click("#open-mine")
+    assert mine_shows(page)["next"] == "Next, build: What you will build"
+    page.click("#mine-next")
+    settle(page)
+    assert page.evaluate("window.__AMH5__.state.step") == "meet"
+    page.click("#guide-mine")  # and the tour leads back
+    assert page.locator("[data-mine=buy]").get_attribute("aria-pressed") == "true"
+    page.keyboard.press("Escape")
+    page.evaluate(
+        "import('./js/build-tour.js').then(async (t) => { const r = await import('./js/rail.js'); t.stepsOf(window.__AMH5__.state).forEach((s) => r.stepsDone.put(`umc202hd/${s.id}`, true)); })"
+    )
+    page.click("#open-mine")
+    done = mine_shows(page)
+    assert done["build"] == "83/83" and "sign the bench checks" in done["next"]
+    assert page.locator(
+        "#mine-next"
+    ).is_disabled()  # the approval is a signature on paper, not a button
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("size", [(390, 844), (820, 1100), (1366, 768)])
+def test_my_build_fits_the_screen(page, size) -> None:
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    press(page, "#open-mine")
+    for tab in ("buy", "measure"):
+        page.click(f"[data-mine={tab}]")
+        bad = page.evaluate(
+            """() => {
+              const box = document.getElementById('mine').getBoundingClientRect(), least = matchMedia('(pointer: coarse), (max-width: 899px)').matches ? 40 : 30, out = [];
+              if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) out.push('window');
+              const body = document.getElementById('mine-body');
+              if (body.scrollWidth > body.clientWidth) out.push('too wide');
+              document.querySelectorAll('#mine button').forEach((b) => { const r = b.getBoundingClientRect(); if (r.width && r.height < least) out.push(b.textContent); });
+              return out;
+            }"""
+        )
+        assert bad == [], (size, tab)

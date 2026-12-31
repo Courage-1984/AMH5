@@ -295,6 +295,45 @@ body:not(.bare) #tool-hide .off { display: none; }
 #link-box p { margin: 4px 0 10px; color: var(--subtext); }
 #link-text { width: 100%; height: 36px; padding: 0 9px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--crust); color: var(--text); font: 12px var(--mono); }
 
+/* My build: the shopping list and the sizes */
+#mine { width: min(860px, calc(100vw - 24px)); height: min(840px, calc(100dvh - 24px)); max-width: none; max-height: none; padding: 6px 10px 10px; }
+#mine[open] { display: flex; flex-direction: column; gap: 7px; }
+#mine form { display: flex; align-items: center; justify-content: space-between; padding-left: 6px; }
+#mine-top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#mine-top button { flex-wrap: wrap; justify-content: space-between; height: auto; padding: 7px 10px 8px; gap: 5px; background: var(--base); font-weight: 600; }
+#mine-top button[aria-pressed="true"] { background: var(--surface0); }
+#mine-top span { color: var(--subtext); font: 12px var(--mono); }
+#mine-top em { flex: 1 0 100%; height: 4px; border-radius: 2px; background: var(--surface1); overflow: hidden; }
+#mine-top i { display: block; height: 100%; background: var(--blue); }
+#mine-top .done i { background: var(--green); } #mine-top .done span { color: var(--green); }
+#mine-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#mine-bar button:not(.primary) { background: var(--surface0); }
+#mine-next { max-width: 100%; }
+#mine-say { color: var(--green); font-size: 12px; }
+#mine-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px; border-top: 1px solid var(--surface0); }
+#mine-body h3 { margin: 12px 4px 2px; color: var(--subtext); font-size: 12px; font-weight: 600; }
+#mine-body .about, #mine-body .none { margin: 8px 4px; color: var(--subtext); }
+#mine .line { display: grid; grid-template-columns: 22px 62px 1fr auto; align-items: center; gap: 8px; min-height: var(--tap); padding: 4px; border-bottom: 1px solid var(--surface0); }
+#mine .line > input { width: 18px; height: 18px; accent-color: var(--green); }
+#mine .line label { cursor: pointer; }
+#mine .line b { display: block; font-weight: 600; }
+#mine .line small { display: block; color: var(--subtext); font-size: 12px; line-height: 1.4; }
+#mine .line > input:checked ~ label b { color: var(--subtext); }
+#mine .amount { font: 12px var(--mono); }
+#mine .measure { grid-template-columns: minmax(150px, 1fr) 2.4fr 130px; align-items: start; padding: 8px 4px; }
+#mine .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px 10px; }
+#mine .field span { display: block; color: var(--subtext); font-size: 12px; line-height: 1.3; }
+#mine .field input { width: 100%; height: var(--tap); padding: 0 8px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--base); color: var(--text); font: 13px var(--mono); appearance: textfield; }
+#mine .field input::-webkit-inner-spin-button { display: none; }
+#mine .field input::placeholder { color: var(--surface2); }
+#mine .verdict { min-height: 17px; }
+#mine .result { font-size: 12px; font-weight: 600; text-align: right; }
+#mine :is(.verdict, .result).ok { color: var(--green); } #mine :is(.verdict, .result).bad { color: var(--red); } #mine :is(.verdict, .result).odd { color: var(--yellow); }
+#mine-asks { width: min(400px, calc(100vw - 24px)); }
+#mine-asks p { margin: 6px 0 4px; }
+#mine-asks .actions { justify-content: flex-end; gap: 6px; }
+#guide-mine { margin-top: 5px; background: var(--surface0); }
+
 /* Shortcuts */
 dialog { margin: auto; padding: 16px 18px; color: var(--text); }
 dialog::backdrop { background: rgba(17, 17, 27, 0.7); }
@@ -383,6 +422,12 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
 }
 @media (max-width: 899px) { .scope { height: 32px; } .scope-head { margin: 2px 0; } #dock-more { padding: 4px 10px; } }
 @media (max-width: 899px) { #rail { display: none; } }
+@media (max-width: 620px) {
+  #mine-top button { padding: 6px 7px; font-size: 12px; }
+  #mine .line { grid-template-columns: 22px 46px 1fr auto; }
+  #mine .measure { grid-template-columns: 1fr; }
+  #mine .result { text-align: left; }
+}
 /* On a medium screen the names give way: the dots and the numbers remain, with the name as their tooltip. */
 @media (min-width: 900px) and (max-width: 1179px) { #rail .name, #rail .caption, #rail .chapter small, #rail .bits { display: none; } #rail button { justify-content: center; padding: 0; } #rail .done .number { text-decoration: underline; } }
 @media (min-width: 900px) { #menu-wiring { width: 264px; } .side-open #tools { right: calc(var(--side) + 16px); } }

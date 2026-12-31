@@ -29,6 +29,7 @@ import { drawScene, joined } from './skins.js';
 import { slow, watchPace } from './shade.js';
 import { stepScene } from './scenes.js';
 import { fadeStopSizes } from './phone-tour.js';
+import { takeFromLink } from './my-build.js';
 import * as vibration from './vibration.js';
 import { vibrating } from './vibration.js';
 import { comparing, moveStage } from './compare.js';
@@ -115,6 +116,7 @@ try {
   startHistory();
   if (print && printFocus && state.rig === 'cradle' && partShown(printFocus)) pointOut(print); else if (print) viewPrint(print, onBed);
   document.getElementById('boot').style.display = 'none';
+  takeFromLink();
   window.dispatchEvent(new Event('amh5:ready'));   // boot is over: stop treating errors as fatal
 } catch (err) {
   window.showBootError('Scene init failed: ' + err.message);

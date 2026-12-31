@@ -43,6 +43,10 @@ twelve chapters. In each one the camera goes to the spot and the part moves in f
 Then it waits for you. A step names the tool, the holes or pins, one check to tick, and its own drawing. **Play all** runs
 the rest as a film. Your ticks and your place are kept in the browser, for each build apart.
 
+**My build** holds the shopping list of the chosen build with boxes to tick, and a place for the size of each part: it says at
+once whether the part fits its print. It also shows how far you are, and what comes next. Ticks and sizes stay in your browser;
+**Other device** puts them into a link. The list is also in [`SHOPPING_LIST.md`](hardware/bom/SHOPPING_LIST.md).
+
 **Diagrams** holds 80 drawings, those of the chosen build first, with a search box and zoom: every print, board, lead and
 bought part to scale, how each build is laid out and connected, the circuits, and A4 templates to print at true size.
 They match the 3D page. Whether they match your own parts, only callipers can tell, so sizes that still have to be
@@ -78,6 +82,7 @@ src/amh5/                 What generates the page's data and the drawings
   schematics.py           Circuit drawings from the netlist
   drawings.py             Drawings to scale, from the shapes of the 3D page
   isolation.py            How the phone moves on its foam, and how its motor moves it
+  shopping.py             The shopping list, and the limits for each measured size
 scripts/                  export_shapes.py (reads the 3D page), export_site_data.py
 tests/                    Unit tests, and browser checks in e2e/
 ```

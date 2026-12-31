@@ -115,7 +115,7 @@ const padRest = pads.map((pad) => pad.position.clone());
 
 const lying = new THREE.Quaternion(), swayed = new THREE.Vector3(), tilted = new THREE.Quaternion();   // how the phone lies, and how far its motor has moved it
 // Exploded view, vibration, and whatever an animation moves.
-export function placeMovingParts(shake) {
+export function placeMovingParts({ sway = 0, y: rises = 0 } = {}) {
   restArrivals();
   const { fx } = state, L = layoutNow(), stage = (i) => fx.explode?.[i] ?? state.explodeCurrent;
   const e = stage(0), cradled = state.rig === 'cradle', lift = cradled ? e * CRADLE_LIFT : 0;
@@ -135,9 +135,9 @@ export function placeMovingParts(shake) {
   const gently = (t) => t ** 2 * (3 - 2 * t);   // starts and lands softly
   const out = gently(state.outCurrent), others = Math.max(e, gently(state.lowering), gently(fx.out ?? 0));
   const raised = lift + Math.max(others, out) * L.phoneLift, left = cradled && !state.showSensors ? Math.max(0, out - others) * L.phoneLift : 0;
-  swingOf(state.rig, shake.sway, swayed, tilted);
+  swingOf(state.rig, sway, swayed, tilted);
   phoneAssembly.quaternion.copy(lying).multiply(tilted);
-  phoneAssembly.position.set(L.phoneX ?? 0, L.phoneY + raised + shake.y, 0).add(swayed.applyQuaternion(lying));
+  phoneAssembly.position.set(L.phoneX ?? 0, L.phoneY + raised + rises, 0).add(swayed.applyQuaternion(lying));
   adapterSocket.position.y = L.socket[1] + raised;   // the adapter stays in the phone when that is lifted out
   sensorsGroup.position.y = -e * SENSOR_DROP - left;   // away from the rear glass, whichever way up it is; and left behind when the phone is lifted out bare
   memsGroup.position.y = memsRest - (fx.sensorDrop?.mems ?? 0); piezoGroup.position.y = piezoRest - (fx.sensorDrop?.piezo ?? 0);
@@ -146,9 +146,9 @@ export function placeMovingParts(shake) {
   // The pads give a little: their tops follow the phone, their undersides stay put.
   pads.forEach((pad, i) => {
     const rest = padRest[i], height = pad.geometry.parameters.height;
-    pad.scale.y = 1 + shake.y / height;
-    movedAt(state.rig, shake.sway, rest, swayed);
-    pad.position.set(rest.x + swayed.x / 2, rest.y + shake.y / 2, rest.z + swayed.z / 2);
+    pad.scale.y = 1 + rises / height;
+    movedAt(state.rig, sway, rest, swayed);
+    pad.position.set(rest.x + swayed.x / 2, rest.y + rises / 2, rest.z + swayed.z / 2);
   });
   cloth.position.y = FOAM_MM + CLOTH / 2 + e * CLOTH_LIFT;
   placeArrivals();   // what a step of the build tour brings in

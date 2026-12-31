@@ -1,0 +1,1884 @@
+{
+ "seen": "29/12/2026",
+ "groups": [
+  "Main parts",
+  "Sensors",
+  "Small parts",
+  "Boards and sockets",
+  "Leads and wire",
+  "Foam, tape and screws",
+  "Printing",
+  "Tools"
+ ],
+ "items": [
+  {
+   "key": "phone",
+   "group": "Main parts",
+   "name": "iPhone 14 Plus",
+   "spec": "Without a case",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": true,
+   "optional": false,
+   "part": "phone",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "laptop",
+   "group": "Main parts",
+   "name": "Laptop with Windows",
+   "spec": "Records motion and sound",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": true,
+   "optional": false,
+   "part": "laptop",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "lightning_adapter",
+   "group": "Main parts",
+   "name": "Lightning to 3.5 mm adapter",
+   "spec": "Apple's own. No longer made, so look after it",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": true,
+   "optional": false,
+   "part": "lightning_adapter",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "esp32",
+   "group": "Main parts",
+   "name": "ESP32-S3-N16R8 board",
+   "spec": "YD-ESP32-S3, DevKitC-1 or Waveshare DEV-KIT, with its pins soldered on",
+   "unit": "",
+   "note": "Choose before printing: each has its own tray",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "esp32",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "umc202hd",
+   "group": "Main parts",
+   "name": "Behringer UMC202HD",
+   "spec": "With its USB cable",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "R1,960–R2,485",
+   "have": false,
+   "optional": false,
+   "part": "umc202hd",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "uca222",
+   "group": "Main parts",
+   "name": "Behringer UCA222",
+   "spec": "Its USB cable is fixed to it",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "R700–R899",
+   "have": false,
+   "optional": false,
+   "part": "uca222",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "umc404hd",
+   "group": "Main parts",
+   "name": "Behringer UMC404HD",
+   "spec": "With its own power supply",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "R2,950–R3,660",
+   "have": false,
+   "optional": false,
+   "part": "umc404hd",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "soundcard",
+   "group": "Main parts",
+   "name": "USB sound card",
+   "spec": "StarTech ICUSBAUDIOB: pink mic jack, 48 kHz",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "soundcard",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "usb_hub",
+   "group": "Main parts",
+   "name": "Powered USB hub",
+   "spec": "Only if the laptop has too few ports",
+   "unit": "if needed",
+   "note": "Needs 2 ports, or 3 with the sound card",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": true,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "adxl345",
+   "group": "Sensors",
+   "name": "Accelerometer board",
+   "spec": "ADXL345: Adafruit 1231, with two rows of holes",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "mems",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "piezo",
+   "group": "Sensors",
+   "name": "Piezo disc, 27 mm",
+   "spec": "Murata 7BB-27-4, or PUI Audio AB2746B. Never a buzzer",
+   "unit": "",
+   "note": "Murata has stopped making it",
+   "buy": 2,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "piezo",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "mount_tape",
+   "group": "Sensors",
+   "name": "Thin removable tape",
+   "spec": "Clear, double-sided, about 0.15 mm: 3M 9425 or alike",
+   "unit": "roll",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "mount_tape",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "kapton",
+   "group": "Sensors",
+   "name": "Polyimide tape (Kapton)",
+   "spec": "One layer, under the accelerometer board",
+   "unit": "roll",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "mems",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "r_220ohm",
+   "group": "Small parts",
+   "name": "Resistor 220 Ω",
+   "spec": "Yageo MFR-25, 1/4 W, 1 %: five colour bands",
+   "unit": "",
+   "note": "Sold by ten or more",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "r10",
+   "needs": {
+    "umc202hd": 4,
+    "uca222-esp32": 4,
+    "uca222-card": 4,
+    "umc404hd": 4
+   }
+  },
+  {
+   "key": "r_1kohm",
+   "group": "Small parts",
+   "name": "Resistor 1 kΩ",
+   "spec": "Yageo MFR-25, 1/4 W, 1 %: five colour bands",
+   "unit": "",
+   "note": "Sold by ten or more",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "r7",
+   "needs": {
+    "umc202hd": 6,
+    "uca222-esp32": 6,
+    "uca222-card": 6,
+    "umc404hd": 4
+   }
+  },
+  {
+   "key": "r_10kohm",
+   "group": "Small parts",
+   "name": "Resistor 10 kΩ",
+   "spec": "Yageo MFR-25, 1/4 W, 1 %: five colour bands",
+   "unit": "",
+   "note": "Sold by ten or more",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "r6",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 2,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "r_1mohm",
+   "group": "Small parts",
+   "name": "Resistor 1 MΩ",
+   "spec": "Yageo MFR-25, 1/4 W, 1 %: five colour bands",
+   "unit": "",
+   "note": "Sold by ten or more",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "r1",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 2,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "c1",
+   "group": "Small parts",
+   "name": "Capacitor C1, 1 µF film",
+   "spec": "WIMA MKS 2, 63 V, legs 5 mm apart",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "cap_1uf",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "c2",
+   "group": "Small parts",
+   "name": "Capacitor C2, 10 µF ceramic",
+   "spec": "KEMET C324C106K3R5TA, at most 4.1 mm thick",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "c2",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "c3",
+   "group": "Small parts",
+   "name": "Capacitor C3, 100 nF ceramic",
+   "spec": "Vishay K104K15X7RF5TL2",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "c3",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "fuse",
+   "group": "Small parts",
+   "name": "Fuse F1, resettable",
+   "spec": "Bourns MF-R005: holds 50 mA",
+   "unit": "",
+   "note": "",
+   "buy": 2,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "f1",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "signal_diode",
+   "group": "Small parts",
+   "name": "Diode 1N4148",
+   "spec": "D3 and D4, across the piezo",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "d3",
+   "needs": {
+    "umc202hd": 2,
+    "uca222-esp32": 0,
+    "uca222-card": 2,
+    "umc404hd": 2
+   }
+  },
+  {
+   "key": "bat54s",
+   "group": "Small parts",
+   "name": "Clamping diodes BAT54S",
+   "spec": "Two in one SOT-23, on an adapter board",
+   "unit": "",
+   "note": "Not final. Compare it with a BAV199",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "d1",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 1,
+    "uca222-card": 0,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "led",
+   "group": "Small parts",
+   "name": "LED, 3 mm green",
+   "spec": "Kingbright WP710A10GD",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "status_led",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "button",
+   "group": "Small parts",
+   "name": "Tactile switch with cap",
+   "spec": "12 × 12 mm, soft or silent: a click would be recorded",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "button_sync",
+   "needs": {
+    "umc202hd": 2,
+    "uca222-esp32": 2,
+    "uca222-card": 2,
+    "umc404hd": 2
+   }
+  },
+  {
+   "key": "cap_5v",
+   "group": "Small parts",
+   "name": "Cap for the 5V pin",
+   "spec": "Heat-shrink, or an empty jumper housing",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "esp32_5v",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "hub_breadboard",
+   "group": "Boards and sockets",
+   "name": "Mini breadboard",
+   "spec": "170 points, 47 × 35 mm",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "hub_breadboard",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "perfboard_hub",
+   "group": "Boards and sockets",
+   "name": "Perfboard: the hub",
+   "spec": "2.54 mm pitch, cut to 47 × 35 mm: 17 × 12 holes",
+   "unit": "",
+   "note": "All pieces come from one large sheet",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sensor_hub",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "perfboard_sync",
+   "group": "Boards and sockets",
+   "name": "Perfboard: the sync board",
+   "spec": "2.54 mm pitch, cut to 76.2 × 17.24 mm: 30 × 7 holes",
+   "unit": "",
+   "note": "All pieces come from one large sheet",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "control_board",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "perfboard_pod",
+   "group": "Boards and sockets",
+   "name": "Perfboard: the button pod",
+   "spec": "2.54 mm pitch, cut to 53.34 × 35.56 mm: 21 × 14 holes",
+   "unit": "",
+   "note": "All pieces come from one large sheet",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "pod_board",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "perfboard_mixer",
+   "group": "Boards and sockets",
+   "name": "Perfboard: the mixer",
+   "spec": "2.54 mm pitch, cut to 33.02 × 27.4 mm: 13 × 11 holes",
+   "unit": "",
+   "note": "All pieces come from one large sheet",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "mixer_board",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "perfboard_path_c",
+   "group": "Boards and sockets",
+   "name": "Perfboard: Path C",
+   "spec": "2.54 mm pitch, cut to 40.64 × 27.94 mm: 16 × 11 holes",
+   "unit": "",
+   "note": "All pieces come from one large sheet",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "pathc_circuit",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 1,
+    "uca222-card": 0,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "xh6",
+   "group": "Boards and sockets",
+   "name": "Plug and socket, 6-way",
+   "spec": "JST XH, 2.5 mm, side-entry header",
+   "unit": "pair",
+   "note": "",
+   "buy": 2,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sensor_connector",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "xh2",
+   "group": "Boards and sockets",
+   "name": "Plug and socket, 2-way",
+   "spec": "JST XH, 2.5 mm, side-entry header",
+   "unit": "pair",
+   "note": "",
+   "buy": 2,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sensor_connector",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "xh4",
+   "group": "Boards and sockets",
+   "name": "Plug and socket, 4-way",
+   "spec": "JST XH, 2.5 mm, side-entry header",
+   "unit": "pair",
+   "note": "",
+   "buy": 2,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "pod_plug",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "mini_socket",
+   "group": "Boards and sockets",
+   "name": "Socket, 3.5 mm",
+   "spec": "Same Sky SJ1-3523N",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sync_socket",
+   "needs": {
+    "umc202hd": 3,
+    "uca222-esp32": 2,
+    "uca222-card": 2,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "board_feet",
+   "group": "Boards and sockets",
+   "name": "Nylon feet, 3 mm high",
+   "spec": "Four under each soldered board",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 16,
+    "uca222-esp32": 20,
+    "uca222-card": 16,
+    "umc404hd": 12
+   }
+  },
+  {
+   "key": "wire_bare",
+   "group": "Boards and sockets",
+   "name": "Bare tinned wire",
+   "spec": "0.5 to 0.6 mm, for the links under the boards",
+   "unit": "1 m",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "phone_lead",
+   "group": "Leads and wire",
+   "name": "Phone lead",
+   "spec": "3.5 mm stereo plug at both ends, shielded, 0.75 to 1 m",
+   "unit": "",
+   "note": "Label it PHONE",
+   "buy": 0,
+   "price": "about R34",
+   "have": false,
+   "optional": false,
+   "part": "phone_lead",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "phone_y_lead",
+   "group": "Leads and wire",
+   "name": "Phone lead: a Y",
+   "spec": "3.5 mm stereo to two 6.35 mm mono plugs, shielded, 1 to 2 m",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "phone_lead",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "jack_lead",
+   "group": "Leads and wire",
+   "name": "Lead, 6.35 mm mono plug to plug",
+   "spec": "Shielded, about 1.5 m. Cut it in two",
+   "unit": "",
+   "note": "The short end goes to input 1, the rest from the hub to input 2",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "jack_plugs",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "jack_bare",
+   "group": "Leads and wire",
+   "name": "Lead, 6.35 mm mono plug to bare ends",
+   "spec": "Shielded, under 1 m",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "jack_plugs",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "rca_bare",
+   "group": "Leads and wire",
+   "name": "Lead, RCA plug to bare ends",
+   "spec": "Shielded, cut to about 15 cm",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "rca_plugs",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "sync_mini",
+   "group": "Leads and wire",
+   "name": "Sync lead",
+   "spec": "3.5 mm plug at both ends, shielded, 0.5 to 1 m",
+   "unit": "",
+   "note": "Label it SYNC. Mono or stereo both work",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sync_lead",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "sync_rca",
+   "group": "Leads and wire",
+   "name": "Sync lead",
+   "spec": "3.5 mm mono plug to RCA, shielded, 1 to 2 m",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sync_lead",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "sync_jack",
+   "group": "Leads and wire",
+   "name": "Sync lead",
+   "spec": "3.5 mm mono to 6.35 mm mono plug, shielded, 1 to 2 m",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "sync_lead",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 0,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "trs_plug",
+   "group": "Leads and wire",
+   "name": "3.5 mm plug with screw terminals",
+   "spec": "Adafruit 2790",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "trs_plug",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "mic_cable",
+   "group": "Leads and wire",
+   "name": "Thin shielded cable",
+   "spec": "One core, under 1 m, from the hub to the screw plug",
+   "unit": "1 m",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "wires_b",
+   "needs": {
+    "umc202hd": 0,
+    "uca222-esp32": 0,
+    "uca222-card": 1,
+    "umc404hd": 0
+   }
+  },
+  {
+   "key": "wire_30",
+   "group": "Leads and wire",
+   "name": "Silicone wire, thin",
+   "spec": "28 to 30 AWG, stranded, six colours",
+   "unit": "1 m each",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "wires_a",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "wire_26",
+   "group": "Leads and wire",
+   "name": "Silicone wire",
+   "spec": "26 to 28 AWG, stranded, six colours",
+   "unit": "1 m each",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "wires_a",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "pod_cable",
+   "group": "Leads and wire",
+   "name": "Soft four-core cable",
+   "spec": "26 to 28 AWG, for the button pod",
+   "unit": "0.5 m",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "pod_lead",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "usb_cable",
+   "group": "Leads and wire",
+   "name": "USB cable that carries data",
+   "spec": "1 m or less. USB-C, or Micro-USB for the DevKitC-1",
+   "unit": "",
+   "note": "Plug body at most 12 × 18 mm",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "usb_cable",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "foam_soft",
+   "group": "Foam, tape and screws",
+   "name": "Very soft foam",
+   "spec": "Open-cell, CV40 of 3 to 4 kPa, at least 15 mm thick, 200 × 200 mm",
+   "unit": "sheet",
+   "note": "Buy two kinds and test them",
+   "buy": 2,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "cradle_pads",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "foam_block",
+   "group": "Foam, tape and screws",
+   "name": "Acoustic foam",
+   "spec": "Open-cell, 20 to 30 mm thick, for the reference rig",
+   "unit": "sheet",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "foam",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "cloth",
+   "group": "Foam, tape and screws",
+   "name": "Microfibre cloth",
+   "spec": "Clean, without lint",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "cloth",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "foam_tape",
+   "group": "Foam, tape and screws",
+   "name": "Thin foam tape",
+   "spec": "Single-sided, 1.5 to 2 mm thick, about 10 mm wide",
+   "unit": "roll",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "module_foam",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "hook_loop",
+   "group": "Foam, tape and screws",
+   "name": "Hook-and-loop tape",
+   "spec": "The kind that sticks to itself. Cut into strips 4 mm wide",
+   "unit": "0.5 m",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "cable_clips",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "rubber_feet",
+   "group": "Foam, tape and screws",
+   "name": "Rubber feet",
+   "spec": "Self-adhesive, 8 mm wide, 3 mm high",
+   "unit": "",
+   "note": "",
+   "buy": 25,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "cradle_feet",
+   "needs": {
+    "umc202hd": 16,
+    "uca222-esp32": 16,
+    "uca222-card": 20,
+    "umc404hd": 12
+   }
+  },
+  {
+   "key": "screw_m3x6",
+   "group": "Foam, tape and screws",
+   "name": "Nylon screw M3 × 6",
+   "spec": "Never steel",
+   "unit": "",
+   "note": "",
+   "buy": 10,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "hub_tray",
+   "needs": {
+    "umc202hd": 4,
+    "uca222-esp32": 5,
+    "uca222-card": 4,
+    "umc404hd": 4
+   }
+  },
+  {
+   "key": "screw_m3x8",
+   "group": "Foam, tape and screws",
+   "name": "Nylon screw M3 × 8, countersunk",
+   "spec": "One for each hatch button",
+   "unit": "",
+   "note": "",
+   "buy": 10,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "hatch_buttons",
+   "needs": {
+    "umc202hd": 2,
+    "uca222-esp32": 2,
+    "uca222-card": 2,
+    "umc404hd": 2
+   }
+  },
+  {
+   "key": "screw_steel",
+   "group": "Foam, tape and screws",
+   "name": "Steel screw M3 × 8",
+   "spec": "Only to cut the threads: in once, and out again",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "petg",
+   "group": "Printing",
+   "name": "PETG filament",
+   "spec": "About 1 kg, for the prints and their test pieces. Dried before use",
+   "unit": "spool",
+   "note": "Clear Creality PETG is at hand",
+   "buy": 0,
+   "price": "R250–R350",
+   "have": false,
+   "optional": false,
+   "part": "cradle_shell",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "pla",
+   "group": "Printing",
+   "name": "PLA filament",
+   "spec": "For the sensor jig only. Test pieces are printed in the plastic of the final part",
+   "unit": "a little",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": true,
+   "optional": false,
+   "part": "sensor_jig",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "callipers",
+   "group": "Tools",
+   "name": "Callipers",
+   "spec": "To 0.1 mm or better",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "multimeter",
+   "group": "Tools",
+   "name": "Multimeter",
+   "spec": "With a beeper",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "iron",
+   "group": "Tools",
+   "name": "Soldering iron and solder",
+   "spec": "",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "scale",
+   "group": "Tools",
+   "name": "Kitchen scale",
+   "spec": "For the foam test: 370 g",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "cutters",
+   "group": "Tools",
+   "name": "Fine saw, sharp knife, side cutters",
+   "spec": "For boards, foam and wires",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  },
+  {
+   "key": "screwdriver",
+   "group": "Tools",
+   "name": "Small screwdriver",
+   "spec": "",
+   "unit": "",
+   "note": "",
+   "buy": 0,
+   "price": "",
+   "have": false,
+   "optional": false,
+   "part": "",
+   "needs": {
+    "umc202hd": 1,
+    "uca222-esp32": 1,
+    "uca222-card": 1,
+    "umc404hd": 1
+   }
+  }
+ ],
+ "measures": [
+  {
+   "key": "esp32_yd",
+   "name": "ESP32-S3 board: YD-ESP32-S3",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 57.15,
+     "low": 56.35,
+     "high": 57.65
+    },
+    {
+     "name": "Width",
+     "assumed": 27.94,
+     "low": 27.54,
+     "high": 28.14
+    },
+    {
+     "name": "Thickness",
+     "assumed": 1.6,
+     "low": 1.4,
+     "high": 1.7
+    },
+    {
+     "name": "Between the rows of pins",
+     "assumed": 25.4,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "The bare board, without its sockets. For the rows, from the middle of one pin to the middle of the other",
+   "prints": [
+    "esp32_tray"
+   ],
+   "builds": [],
+   "board": "yd"
+  },
+  {
+   "key": "esp32_devkitc",
+   "name": "ESP32-S3 board: ESP32-S3-DevKitC-1",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 62.74,
+     "low": 61.94,
+     "high": 63.24
+    },
+    {
+     "name": "Width",
+     "assumed": 25.4,
+     "low": 25.0,
+     "high": 25.6
+    },
+    {
+     "name": "Thickness",
+     "assumed": 1.6,
+     "low": 1.4,
+     "high": 1.7
+    },
+    {
+     "name": "Between the rows of pins",
+     "assumed": 22.86,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "The bare board, without its sockets. For the rows, from the middle of one pin to the middle of the other",
+   "prints": [
+    "esp32_tray"
+   ],
+   "builds": [],
+   "board": "devkitc"
+  },
+  {
+   "key": "esp32_waveshare",
+   "name": "ESP32-S3 board: ESP32-S3-DEV-KIT",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 63.3,
+     "low": 62.5,
+     "high": 63.8
+    },
+    {
+     "name": "Width",
+     "assumed": 25.4,
+     "low": 25.0,
+     "high": 25.6
+    },
+    {
+     "name": "Thickness",
+     "assumed": 1.6,
+     "low": 1.4,
+     "high": 1.7
+    },
+    {
+     "name": "Between the rows of pins",
+     "assumed": 22.86,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "The bare board, without its sockets. For the rows, from the middle of one pin to the middle of the other",
+   "prints": [
+    "esp32_tray"
+   ],
+   "builds": [],
+   "board": "waveshare"
+  },
+  {
+   "key": "usb_plug",
+   "name": "USB plug at the ESP32-S3",
+   "sizes": [
+    {
+     "name": "Width of its body",
+     "assumed": 12.0,
+     "low": null,
+     "high": 12.6
+    },
+    {
+     "name": "Length of its body",
+     "assumed": 18.0,
+     "low": null,
+     "high": 20.0
+    },
+    {
+     "name": "Height of its body",
+     "assumed": 6.4,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "The plastic body only, without the metal",
+   "prints": [
+    "esp32_tray"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "adxl345",
+   "name": "Accelerometer board",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 25.4,
+     "low": 24.6,
+     "high": 25.7
+    },
+    {
+     "name": "Width",
+     "assumed": 17.78,
+     "low": 16.98,
+     "high": 18.08
+    },
+    {
+     "name": "Height",
+     "assumed": 4.53,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "Height with its parts, without wires",
+   "prints": [
+    "sensor_jig"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "piezo",
+   "name": "Piezo disc",
+   "sizes": [
+    {
+     "name": "Across",
+     "assumed": 27.0,
+     "low": 26.2,
+     "high": 27.3
+    },
+    {
+     "name": "Thickness",
+     "assumed": 0.54,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "Before its leads are soldered on",
+   "prints": [
+    "sensor_jig"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "hub_breadboard",
+   "name": "Mini breadboard",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 47.0,
+     "low": 46.2,
+     "high": 47.7
+    },
+    {
+     "name": "Width",
+     "assumed": 35.0,
+     "low": 34.2,
+     "high": 35.7
+    },
+    {
+     "name": "Height",
+     "assumed": 8.5,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "",
+   "prints": [
+    "hub_tray"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "lightning_adapter",
+   "name": "Lightning adapter",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 82.0,
+     "low": 78.0,
+     "high": 86.0
+    },
+    {
+     "name": "Across its socket",
+     "assumed": 7.0,
+     "low": 6.0,
+     "high": 8.0
+    }
+   ],
+   "how": "Laid out straight, from the metal tip to the end of its socket",
+   "prints": [
+    "cradle_arm"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "lead_plug",
+   "name": "Plug of the phone lead",
+   "sizes": [
+    {
+     "name": "What sticks out of the adapter",
+     "assumed": 27.6,
+     "low": null,
+     "high": 35.0
+    }
+   ],
+   "how": "Plugged in, without the cable",
+   "prints": [
+    "cradle_arm"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "soundcard",
+   "name": "USB sound card",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 62.0,
+     "low": 61.2,
+     "high": 62.7
+    },
+    {
+     "name": "Width",
+     "assumed": 27.0,
+     "low": 26.2,
+     "high": 27.5
+    },
+    {
+     "name": "Height",
+     "assumed": 12.0,
+     "low": 11.2,
+     "high": 12.1
+    }
+   ],
+   "how": "Length with its USB plug",
+   "prints": [
+    "card_tray"
+   ],
+   "builds": [
+    "uca222-card"
+   ],
+   "board": ""
+  },
+  {
+   "key": "trs_plug",
+   "name": "Plug with screw terminals",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 42.4,
+     "low": null,
+     "high": 50.4
+    },
+    {
+     "name": "Width",
+     "assumed": 19.0,
+     "low": null,
+     "high": 20.5
+    },
+    {
+     "name": "Height",
+     "assumed": 12.8,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "",
+   "prints": [
+    "card_tray"
+   ],
+   "builds": [
+    "uca222-card"
+   ],
+   "board": ""
+  },
+  {
+   "key": "rubber_feet",
+   "name": "Rubber feet",
+   "sizes": [
+    {
+     "name": "Height",
+     "assumed": 3.0,
+     "low": 2.5,
+     "high": 4.0
+    }
+   ],
+   "how": "Once stuck on",
+   "prints": [
+    "phone_cradle"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "foam_tape",
+   "name": "Thin foam tape",
+   "sizes": [
+    {
+     "name": "Thickness",
+     "assumed": 1.5,
+     "low": 1.0,
+     "high": 2.0
+    }
+   ],
+   "how": "Pressed down as the board will press it",
+   "prints": [
+    "electronics_base",
+    "mixer_tray"
+   ],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "mount_tape",
+   "name": "Mounting tape",
+   "sizes": [
+    {
+     "name": "Thickness",
+     "assumed": 0.15,
+     "low": null,
+     "high": 0.3
+    }
+   ],
+   "how": "Stack ten layers and divide by ten",
+   "prints": [],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "xh6",
+   "name": "6-way plug in its socket",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 17.4,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Width",
+     "assumed": 14.3,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Height",
+     "assumed": 6.1,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "Joined",
+   "prints": [],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "mini_socket",
+   "name": "3.5 mm socket",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 14.3,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Width",
+     "assumed": 12.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Height",
+     "assumed": 5.0,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "With its round nose",
+   "prints": [],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "button",
+   "name": "Tactile switch",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 12.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Width",
+     "assumed": 12.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Height",
+     "assumed": 7.3,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "Without its cap",
+   "prints": [],
+   "builds": [],
+   "board": ""
+  },
+  {
+   "key": "umc202hd",
+   "name": "Behringer UMC202HD",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 170.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Width",
+     "assumed": 125.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Height",
+     "assumed": 46.45,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "",
+   "prints": [],
+   "builds": [
+    "umc202hd"
+   ],
+   "board": ""
+  },
+  {
+   "key": "uca222",
+   "name": "Behringer UCA222",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 88.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Width",
+     "assumed": 60.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Height",
+     "assumed": 22.0,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "",
+   "prints": [],
+   "builds": [
+    "uca222-esp32",
+    "uca222-card"
+   ],
+   "board": ""
+  },
+  {
+   "key": "umc404hd",
+   "name": "Behringer UMC404HD",
+   "sizes": [
+    {
+     "name": "Length",
+     "assumed": 292.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Width",
+     "assumed": 130.0,
+     "low": null,
+     "high": null
+    },
+    {
+     "name": "Height",
+     "assumed": 45.81,
+     "low": null,
+     "high": null
+    }
+   ],
+   "how": "",
+   "prints": [],
+   "builds": [
+    "umc404hd"
+   ],
+   "board": ""
+  }
+ ]
+}

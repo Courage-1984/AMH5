@@ -7,12 +7,11 @@ function ticks(name) {
   let kept = [];
   try { kept = JSON.parse(window.localStorage.getItem(name)) ?? []; } catch { /* unreadable or not allowed: start empty */ }
   const set = new Set(Array.isArray(kept) ? kept.filter((item) => typeof item === 'string') : []);
+  const write = () => { try { window.localStorage.setItem(name, JSON.stringify([...set])); } catch { /* as above */ } };
   return {
-    has: (item) => set.has(item),
-    put(item, on) {
-      if (on) set.add(item); else set.delete(item);
-      try { window.localStorage.setItem(name, JSON.stringify([...set])); } catch { /* as above */ }
-    }
+    has: (item) => set.has(item), all: () => [...set],
+    put(item, on) { if (on) set.add(item); else set.delete(item); write(); },
+    replace(items) { set.clear(); items.forEach((item) => set.add(item)); write(); }
   };
 }
 export const stepsDone = ticks('amh5.tour.done'), printsDone = ticks('amh5.prints');

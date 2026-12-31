@@ -22,6 +22,7 @@ dual-sensor capture rig. The authoritative electrical/physics constants live in
 Wire from these. They are generated from `config.py`, and a test fails if they drift. The page's **Build tour** opens the
 right one at each step.
 
+- [Shopping list for each build](bom/SHOPPING_LIST.md), and [what exactly to buy, and why](bom/BOM.md)
 - [Every drawing](reference/DRAWINGS.md): prints, boards hole by hole, leads, bought parts, layouts and A4 templates
 
 - [Path A: ESP32-S3 to MEMS](schematics/path-a-mems-spi.svg)

@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from amh5.config import PROJECT_ROOT
 
-#: ``drawings.py`` and ``export_shapes.py`` only draw. The owner approved both by name on 31/12/2026.
+#: ``drawings.py``, ``export_shapes.py`` and ``export_ar.py`` only draw, and ``shopping.py`` only lists. The owner approved each by
+#: name on 31/12/2026.
 ALLOWED = {
     "__init__.py",
     "config.py",
@@ -16,6 +17,7 @@ ALLOWED = {
     "geometry.py",
     "isolation.py",
     "schematics.py",
+    "shopping.py",
 }
 SCRIPTS = ["export_shapes.py", "export_site_data.py"]
 

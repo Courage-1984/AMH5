@@ -45,6 +45,9 @@ Repeat step 3 once with the mixer and the audio box in place of the headphones, 
 Use callipers, in millimetres. "Assumed" is what `PARTS` in `config.py` uses now: the maker's
 figure for the model that we chose. Your own part may differ.
 
+The page's **My build → Measure** takes the same sizes, for your build only. It says at once whether a part fits its print, and
+**Copy sizes** gives them all as text, to enter in `config.py`.
+
 | Part | Assumed (L × W × H) | Measured | Exact model bought |
 | --- | --- | --- | --- |
 | ESP32-S3 board: YD-ESP32-S3 | 57.15 × 27.94 | | |
