@@ -15,7 +15,7 @@ export const VIEWS = {
     cut: [V(-4, 13, 44), V(-0.22, 0.4, 1), 38], adapter: { parts: ['cradle_arm', 'adapter_saddle', 'lightning_adapter'], from: V(0.75, 0.75, 0.45), room: 1.05 },
     hub: { parts: ['sensor_hub', 'hub_breadboard', 'sensor_connector'], from: V(-0.35, 0.85, 0.6) },
     esp32: { parts: ['esp32', 'esp32_tray', 'usb_cable'], from: V(-0.5, 0.8, -0.6), room: 1.1 }, buttons: { parts: POD, from: V(-0.35, 0.9, 0.45), room: 1.25 },
-    audio: { parts: AUDIO, from: V(0.1, 0.75, 0.75), room: 1.1 },
+    audio: { parts: AUDIO, from: V(0.1, 0.75, 0.75), room: 1.1 }, laptop: { parts: ['laptop'], from: V(-0.42, 0.5, 1), room: 1.04 },
     // Not in the list any more, but old links and the number keys still lead to them.
     plan: { fit: true, from: V(0, 1, 5e-4) }, phone: { parts: ['phone'], from: V(0.25, 0.9, 0.5), room: 1.1 }, wires: [V(-58, 13, 42), V(-0.25, 0.85, 0.6), 42],
     top: { fit: true, from: V(0, 1, 5e-4) }, front: { fit: true, from: V(0, 0, 1) }, side: { fit: true, from: V(1, 0, 0) }, electronics: [V(-124, 12, 30), V(-0.25, 0.9, 0.6), 78]
@@ -27,7 +27,7 @@ export const VIEWS = {
     cut: [V(-4, 29, -44), V(0.22, 0.4, -1), 38], adapter: [V(0, 24, -118), V(0.8, 0.75, -0.45), 48],
     hub: { parts: ['sensor_hub', 'hub_breadboard', 'sensor_connector'], from: V(-0.35, 0.85, 0.6) },
     esp32: { parts: ['esp32', 'usb_cable'], from: V(-0.5, 0.8, -0.6), room: 1.2 }, buttons: { parts: POD, from: V(-0.35, 0.9, 0.45), room: 1.25 },
-    audio: { parts: AUDIO, from: V(0.1, 0.75, 0.75), room: 1.1 },
+    audio: { parts: AUDIO, from: V(0.1, 0.75, 0.75), room: 1.1 }, laptop: { parts: ['laptop'], from: V(-0.42, 0.5, 1), room: 1.04 },
     plan: { fit: true, from: V(0, 1, 5e-4) }, phone: { parts: ['phone'], from: V(0.4, 0.9, 0.35), room: 1.1 }, wires: [V(-55, 24, -40), V(0.15, 0.85, -0.6), 46],
     top: { fit: true, from: V(0, 1, 5e-4) }, front: { fit: true, from: V(0, 0, 1) }, side: { fit: true, from: V(-1, 0, 0) }, electronics: [V(-130, 12, -45), V(0.45, 0.85, 0.5), 90]
   }
@@ -38,7 +38,7 @@ export const VIEW_NAMES = Object.keys(VIEWS.cradle);
 export const VIEW_GROUPS = [
   ['Whole rig', { overview: 'Overview', exploded: 'Exploded', wiring: 'Signals', underside: 'Underside' }],
   ['Phone', { sensors: 'Sensors', taptic: 'Taptic Engine', cut: 'Sensor cut', adapter: 'Adapter' }],
-  ['Electronics', { hub: 'Sensor hub', esp32: 'ESP32-S3', buttons: 'Button pod', audio: 'Audio box' }]
+  ['Electronics', { hub: 'Sensor hub', esp32: 'ESP32-S3', buttons: 'Button pod', audio: 'Audio box', laptop: 'Laptop' }]
 ];
 export const VIEW_LABELS = Object.assign({}, ...VIEW_GROUPS.map(([, views]) => views));
 export const OTHER_LABELS = { plan: 'Plan', phone: 'Phone', wires: 'Sensor wires', top: 'Top', front: 'Front', side: 'Side', electronics: 'Electronics' };
@@ -46,7 +46,7 @@ export const OTHER_LABELS = { plan: 'Plan', phone: 'Phone', wires: 'Sensor wires
 export const VIEW_TIPS = {
   overview: 'The whole rig of this build', exploded: 'Every part moved apart', wiring: 'What runs along each wire', underside: 'The cradle and its hatch from below',
   sensors: 'Accelerometer and piezo on the glass', taptic: 'The motor, through the phone', cut: 'A cut through both sensors', adapter: 'The Lightning adapter and its rest',
-  hub: 'The board that joins the sensors', esp32: 'The board that records motion', buttons: 'SYNC, MARK and the light', audio: 'What records the sound'
+  hub: 'The board that joins the sensors', esp32: 'The board that records motion', buttons: 'SYNC, MARK and the light', audio: 'What records the sound', laptop: 'Every trace, on one screen'
 };
 export const NUMBER_KEYS = ['overview', 'phone', 'sensors', 'electronics', 'underside', 'audio', 'top', 'front', 'side'];
 // From below, the foam and the desk rigs show nothing but foam and glass.

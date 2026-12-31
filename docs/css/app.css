@@ -74,10 +74,11 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #view-bar strong { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 #view-count { display: block; color: var(--subtext); font: 12px var(--mono); }
 #view-bar button { padding: 0 8px; }
+#view-tour { gap: 4px; }
 #view-back, #view-next { font-size: 18px; }
 #view-play svg { width: 16px; height: 16px; fill: currentColor; }
 #view-play .stop, #view-play.on .play { display: none; } #view-play.on .stop { display: inline; }
-/* The left side: build steps or prints. */
+/* The left side: chapters of the tour, or prints. */
 #notes #rail { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 3px; pointer-events: auto; }
 #rail .caption { padding: 3px 8px 2px; color: var(--subtext); font-size: 12px; }
 #rail button { display: flex; justify-content: flex-start; gap: 9px; width: 100%; padding: 0 10px 0 8px; }
@@ -92,6 +93,12 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #rail .chapter.done .name::after { content: none; }
 #rail .chapter.done small { color: var(--green); }
 #rail .step { padding-left: 20px; }
+/* Where you are in the open chapter: one piece for each step. */
+#rail .bits { display: flex; gap: 3px; margin: 0 10px 5px 35px; }
+#rail .bits i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface1); }
+#rail .bits .done { background: var(--green); } #rail .bits .here { background: var(--blue); }
+#rail .chapter[aria-expanded] .name::after { content: '▸'; margin-left: 7px; color: var(--subtext); }
+#rail .chapter[aria-expanded="true"] .name::after { content: '▾'; }
 #rail .print { display: flex; align-items: center; }
 #rail .print input { flex: none; width: 18px; height: 18px; margin: 0 2px 0 8px; accent-color: var(--green); }
 #desk-warning, #keepout-legend { padding: 6px 10px; font-size: 12px; }
@@ -107,8 +114,8 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .menu .caption { margin: 0; padding: 6px 9px 2px; color: var(--subtext); font-size: 12px; }
 .panel hr, .menu hr { margin: 4px; border: 0; border-top: 1px solid var(--surface0); }
 .panel .switch { width: 100%; justify-content: flex-start; }
-.panel .switch::after { content: 'Off'; margin-left: auto; color: var(--subtext); font: 12px var(--mono); }
-.panel .switch[aria-pressed="true"]::after { content: 'On'; color: inherit; }
+.menu .switch::after, .panel .switch::after { content: 'Off'; margin-left: auto; color: var(--subtext); font: 12px var(--mono); }
+.menu .switch[aria-pressed="true"]::after, .panel .switch[aria-pressed="true"]::after { content: 'On'; color: inherit; }
 /* Panels that stay open beside the toolbar while you work in the scene. */
 .panel { position: absolute; top: 0; right: calc(100% + 8px); width: 256px; max-height: calc(100dvh - var(--bar) - var(--dock-height) - 32px); overflow-y: auto; padding: 5px 6px 7px; }
 .panel header, .menu header, .fly header { display: flex; align-items: center; justify-content: space-between; padding-left: 7px; }
@@ -176,6 +183,17 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #tool-strip > button[aria-pressed="true"][aria-expanded="false"]::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
 #tool-strip > button { width: var(--tap); padding: 0; }
 #tool-strip .flying { background: var(--surface0); }
+#tool-strip .name { display: none; }
+/* Room for their names, in the width that the orbit ball and the pan pad take anyway. */
+@media (min-width: 1180px) and (min-height: 700px) {
+  body:not(.traces) #tool-strip { width: 94px; }
+  body:not(.traces) #tool-strip > button { justify-content: flex-start; gap: 7px; width: 100%; padding: 0 6px; font-size: 12.5px; }
+  body:not(.traces) #tool-strip > button svg { flex: none; }
+  body:not(.traces) #tool-strip .name { display: inline; }
+}
+/* During the build tour only what helps with building: its card has the steps, and the way back to the whole rig stays. */
+.in-tour #top-bar [aria-label="Rig"], .in-tour:not(.demo) #dock, .in-tour #dock :is([data-trigger], #dock-caption), .in-tour #view-bar > :not(#show-rig), .in-tour #view-bar:has(#show-rig[hidden]),
+.in-tour #tool-strip :is(#tool-views, #tool-labels, #tool-phone, #tool-prints, #tool-explode, #tool-save) { display: none; }
 /* Panels that open beside a tool, see flyout.js. */
 .fly { position: fixed; z-index: 11; width: max-content; overflow-y: auto; padding: 4px; }
 .fly .row { width: 236px; max-width: 100%; }
@@ -188,7 +206,7 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 #tool-strip .gap { position: relative; margin-top: 7px; }
 #tool-strip .gap::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid var(--surface1); }
 /* Hide panels: only the scene, its labels and the one button that brings everything back, which stays where it is. */
-.bare #top-bar, .bare #notes, .bare #tools, .bare .side, .bare .menu, .bare #dock { display: none !important; }
+.bare #top-bar, .bare #notes, .bare #tools, .bare .side, .bare .menu, .bare #dock, .bare #start { display: none !important; }
 #tool-hide { position: fixed; z-index: 9; bottom: 8px; left: 8px; width: calc(var(--tap) + 4px); height: calc(var(--tap) + 6px); padding: 0; }
 #tool-hide svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .bare #tool-hide { opacity: 0.55; } .bare #tool-hide:hover, .bare #tool-hide:focus-visible { opacity: 1; }
@@ -231,12 +249,16 @@ body:not(.bare) #tool-hide .off { display: none; }
 .faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 4px; }
 .faces button { background: var(--surface0); }
 .turning #label-layer { display: none; }
+.find { width: 100%; height: var(--tap); padding: 0 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--base); color: var(--text); font: inherit; }
+#parts-find { margin-top: 7px; }
+#parts-list .none { color: var(--subtext); }
 #parts-list h3 { margin-top: 8px; color: var(--subtext); font-size: 12px; }
 #parts-list ul { display: grid; grid-template-columns: 1fr 1fr; margin: 2px -8px 0; list-style: none; }
 #parts-list button { width: 100%; justify-content: flex-start; padding: 0 8px; white-space: normal; text-align: left; line-height: 1.2; }
 
 /* Dock */
 #dock { position: fixed; bottom: 8px; left: 50%; width: min(460px, calc(100vw - 16px)); transform: translateX(-50%); }
+#dock-caption { padding: 0 4px 0 9px; color: var(--subtext); font-size: 12px; }
 .dock-row { display: flex; align-items: center; gap: 2px; height: calc(var(--tap) + 4px); padding: 0 3px; }
 #mini-scope { flex: 1; min-width: 24px; width: 0; height: 24px; margin: 0 6px; }
 #live-value { min-width: 44px; text-align: right; font: 600 12px var(--mono); }
@@ -245,6 +267,15 @@ body:not(.bare) #tool-hide .off { display: none; }
 .scope-head span { font-family: var(--mono); }
 .scope { display: block; width: 100%; height: 50px; border-radius: 4px; }
 .x { color: var(--red); } .y { color: #7f849c; } .z { color: var(--blue); } .piezo { color: var(--peach); } .phone { color: var(--green); }
+/* What this is, for a first visit. */
+#start { position: fixed; bottom: calc(var(--dock-height) + 20px); left: 50%; width: min(420px, calc(100vw - 16px)); transform: translateX(-50%); padding: 10px 12px 11px; }
+#start header { display: flex; align-items: center; justify-content: space-between; }
+#start header button { margin: -5px -6px -5px 0; }
+#start h2 { display: flex; align-items: center; gap: 6px; margin-left: -5px; font: 700 16px/1 var(--mono); }
+#start p { margin: 3px 0 10px; }
+#start .actions { justify-content: flex-start; gap: 6px; }
+#start .actions button:not(.primary) { background: var(--surface0); }
+.menu-open #start, .panel-open #start, .side-open #start { display: none; }
 #hint { position: fixed; z-index: 9; bottom: calc(var(--dock-height) + 18px); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 6px;
   background: var(--text); color: var(--crust); font-weight: 600; white-space: nowrap; pointer-events: none; }
 #hint:empty { display: none; }
@@ -274,7 +305,6 @@ dialog h2 { font-size: 15px; }
 #diagrams .link { color: var(--blue); }
 #diagram-body { flex: 1; display: flex; gap: 10px; min-height: 0; }
 #diagram-side { flex: none; display: flex; flex-direction: column; gap: 4px; width: 196px; min-height: 0; }
-#diagram-find { height: var(--tap); padding: 0 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--base); color: var(--text); font: inherit; }
 #diagram-tabs { flex: 1; min-height: 0; overflow-y: auto; }
 #diagram-tabs .caption { padding: 8px 8px 2px; color: var(--subtext); font-size: 12px; }
 #diagram-tabs button { width: 100%; justify-content: flex-start; padding: 0 8px; text-align: left; }
@@ -317,10 +347,10 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   #diagram-scale { display: none; }
   .menu-open #tools { display: none; }
   #tools:has(~ #parts:not([hidden])) #tools-toggle { display: none; }   /* the long list needs the room */
-  #notes:has(~ #tools.open) :is(#desk-warning, #keepout-legend) { display: none; }   /* the open tools reach across */
+  #notes:has(~ #tools.open) :is(#desk-warning, #keepout-legend, #view-tour) { display: none; }   /* the open tools reach across */
   .panel-open #desk-warning, .panel-open :is(#view-back, #view-next, #view-bar div) { display: none; }   /* an open panel has the name and the arrows itself */
   #keepout-legend { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 9px; }
-  #notes { right: 140px; left: 8px; width: auto; transform: none; align-items: flex-start; gap: 6px; }   /* clear of the orb */
+  #notes { right: 110px; left: 8px; width: auto; transform: none; align-items: flex-start; gap: 6px; }   /* clear of the orb */
   .menu, .side { top: auto; right: 8px; left: 8px; width: auto; }
   .menu { bottom: 8px; max-height: 70dvh; z-index: 30; }
   .panel { position: fixed; top: auto; right: 8px; bottom: calc(var(--dock-height) + 16px); left: 8px; width: auto; max-height: min(44dvh, calc(100dvh - var(--dock-height) - 236px)); }
@@ -328,11 +358,18 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
   .side { bottom: calc(var(--dock-height) + 16px); max-height: 38dvh; }
   /* The dock takes the whole width, so the eye sits above it, and gives way to whatever opens there. */
   #tool-hide { bottom: calc(var(--dock-height) + 16px); }
-  .side-open #tool-hide, .panel-open #tool-hide, .menu-open #tool-hide, body:has(.flying) #tool-hide { display: none; }
+  .side-open #tool-hide, .panel-open #tool-hide, .menu-open #tool-hide, body:has(.flying, #start:not([hidden])) #tool-hide { display: none; }
   #hint { bottom: calc(var(--dock-height) + 68px); max-width: calc(100vw - 16px); white-space: normal; text-align: center; }
-  #view-bar div { width: 92px; }
+  #view-bar div { width: 88px; }
+  #view-tour .views { display: none; }
   .side-open #view-bar { display: none; }   /* a sheet needs the room, and has its own way back */
-  #guide { height: min(38dvh, 304px); }   /* it stands on the dock, so one height keeps its header in place */
+  /* The tour's card is as tall as its text and stands on the bottom edge, so its buttons go last: there they never move. */
+  .in-tour #dock { display: none; }
+  #guide { bottom: 8px; display: flex; flex-direction: column; max-height: 46dvh; padding-bottom: 4px; }
+  #guide > * { flex: none; }
+  #guide-bar { order: 8; margin: 2px -6px 0 0; }
+  #guide header { order: 9; top: auto; bottom: -4px; margin: 0 -11px -4px; border-top: 1px solid var(--surface0); }
+  .in-tour #hint { bottom: calc(46dvh + 16px); }
   /* One sheet at a time: the panel returns when the menu closes. */
   .menu-open .side { display: none; }
   .menu-open #hint { display: none; }
@@ -340,12 +377,13 @@ kbd { padding: 1px 6px; border-radius: 4px; background: var(--surface0); font: 1
 @media (max-width: 899px) { .scope { height: 32px; } .scope-head { margin: 2px 0; } #dock-more { padding: 4px 10px; } }
 @media (max-width: 899px) { #rail { display: none; } }
 /* On a medium screen the names give way: the dots and the numbers remain, with the name as their tooltip. */
-@media (min-width: 900px) and (max-width: 1179px) { #rail .name, #rail .caption { display: none; } #rail button { justify-content: center; padding: 0; } #rail .done .number { text-decoration: underline; } }
+@media (min-width: 900px) and (max-width: 1179px) { #rail .name, #rail .caption, #rail .chapter small, #rail .bits { display: none; } #rail button { justify-content: center; padding: 0; } #rail .done .number { text-decoration: underline; } }
 @media (min-width: 900px) { #menu-wiring { width: 264px; } .side-open #tools { right: calc(var(--side) + 16px); } }
 @media (max-width: 460px) {
   #top-bar { gap: 0; padding: 0 4px; }
   #top-bar h1 { margin: 0 4px 0 2px; font-size: 12px; }
   #top-bar button, .dock-row button { padding: 0 7px; font-size: 12px; }
+  #dock-caption { padding-left: 6px; } #mini-scope { display: none; } #live-value { margin-left: auto; }
 }
 @media (max-height: 600px) and (max-width: 899px) { #tools.open #tool-strip { grid-template-columns: repeat(5, 40px); } }
 @media (max-height: 560px) and (min-width: 900px) { .scope { height: 36px; } }

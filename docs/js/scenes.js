@@ -40,7 +40,9 @@ export const SCENES = {
       const press = { sw1: pulse(t, 1.6, 1.8, 2.6, 2.8), sw2: pulse(t, 3.7, 3.9, 4.6, 4.8) };
       return { press, light: Math.max(1 - rise(t, 0, 0.7), press.sw1, press.sw2, rise(t, 5.6, 6.4)), signals: during(t, [[1.7, 3.1, 'S'], [3.8, 5.1, 'S']]) };
     }, says: [[1.6, 'SYNC'], [3.7, 'MARK']] },
-  audio: { seconds: 8, path: [[0, { turn: -360, zoom: 0.8 }], [2, { turn: -330, zoom: 0.8 }], [5, { turn: -150, tilt: 4, zoom: 1.05 }]], events: [[1, 'music'], [5.6, 'music']] }
+  audio: { seconds: 8, path: [[0, { turn: -360, zoom: 0.8 }], [2, { turn: -330, zoom: 0.8 }], [5, { turn: -150, tilt: 4, zoom: 1.05 }]], events: [[1, 'music'], [5.6, 'music']] },
+  // Along the cables, as the signals go, and up to the screen that draws them.
+  laptop: { seconds: 7, path: () => [[0, { turn: -30, tilt: -10, zoom: 0.9, shift: [-90, -60, 330] }], [2.6, { turn: -14, tilt: 0, zoom: 1.1, shift: [-50, -30, 130] }]], events: [[1.2, 'take']] }
 };
 // The stops of the phone tour share one movement; *lean* is the side it comes from. What moves besides is the stop's own.
 export const stopScene = (lean = 1, fx = null) => ({

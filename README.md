@@ -1,3 +1,5 @@
+<img src="docs/brand/amh5-logo.svg" alt="" width="112" />
+
 # Project AMH5
 
 **A rig that measures smartphone haptics, and later a model that recreates them.**
@@ -28,9 +30,11 @@ The page is served directly from `main` → `/docs` (no build step, no CI). It c
 be opened as a file; to view it locally, run
 `uv run python -m http.server -d docs` and open <http://localhost:8000>.
 
+A first visit starts with three choices: see it work, build it, or look around. They are also under `⋯`, **About AMH5**.
+
 Tap a part to see what it does and follow its wires. **Rotate** on its card turns the phone, a print, a board
 or a box on its own, to look at it from every side. The top bar holds the build tour,
-the parts list and the drawings. It opens on the printed cradle with build 1 (UMC202HD);
+the parts list, which can be searched, and the drawings. It opens on the printed cradle with build 1 (UMC202HD);
 **Wiring** in the tool strip switches between the four builds, and the tag at the top left names the
 current one.
 
@@ -44,8 +48,8 @@ bought part to scale, how each build is laid out and connected, the circuits, an
 They match the 3D page. Whether they match your own parts, only callipers can tell, so sizes that still have to be
 measured are marked. The list is also in [`DRAWINGS.md`](hardware/reference/DRAWINGS.md).
 
-At the right, **Views** lists twelve views, each with a short animation that plays when you choose it. The bar at the
-top left names what you see: its arrows (or `V`) go to the next one, ▶ plays the animation, **Tour** runs through
+At the right, **Views** lists thirteen views, each with a short animation that plays when you choose it. The bar at the
+top left names what you see: its arrows (or `V`) go to the next one, ▶ plays the animation, **Play views** runs through
 them all, and **Show rig** brings back whatever is hidden. The square pad under the orbit ball slides the scene;
 tick **Hold** to slide by dragging in the scene itself. **Phone** goes round the bare phone in thirteen stops, with
 every size, tolerance and keep-out zone in our tables. **Prints** shows each print in the rig, alone, or on the
@@ -62,8 +66,9 @@ Its hardware numbers come from `src/amh5/config.py`. After changing one, run
 CLAUDE.md                 Rules, hardware specification, data-integrity rules
 docs/                     The 3D page (GitHub Pages root)
   index.html, css/, js/   Page source
-  vendor/                 Three.js 0.160.0 and fonts, self-hosted with their licences
+  vendor/                 Three.js 0.160.0 with a few of its add-ons, and fonts, self-hosted with their licences
   data/, diagrams/        Generated; do not edit
+  brand/                  The logo (amh5-logo.svg), and the icons and share images made from it
 hardware/                 Parts list, bench checks, circuit drawings, reference images
 src/amh5/                 What generates the page's data and the drawings
   config.py               Every hardware constant (source of truth)

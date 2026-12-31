@@ -270,6 +270,20 @@ There are six pads and six bumpers. None of them covers Apple's three patches on
 window in the side wall, where even plastic and foam should have the same thickness everywhere. The
 foam's softness matters most: do the weight test in the [bench checks](../BENCH_CHECKS.md).
 
+### Printer and filament at hand
+
+Known since 31/12/2026. The printer is the one that every print is designed for.
+
+| What | At hand | Use it like this |
+| --- | --- | --- |
+| Printer | Bambu Lab A1, 256 × 256 mm bed | Every print fits with a margin for a brim |
+| Nozzles | 0.4 and 0.2 mm | **0.4 mm for everything.** The thinnest walls are 1.2 mm: three lines side by side. The 0.2 mm only takes longer |
+| PETG | Clear, Creality, kept with desiccant and seldom used | For the final prints. Dry it first, as its maker says: damp PETG strings and gets weak |
+| PLA | Creality and unbranded, in nearly every colour | For the test pieces of [gate 3](../BENCH_CHECKS.md#gate-3-fit-coupons) that only check a size, and for the sensor jig |
+| Accuracy | Well under a millimetre by experience, not measured | The gate 3 test pieces give the figure. Our tightest play is 0.1 mm, at the ESP32's hooks, then 0.2 mm around the sensors |
+
+The page shows the prints in lavender so that they stand out. It is not a filament to look for.
+
 ### Print material
 
 | Choice | Use it for | Why |

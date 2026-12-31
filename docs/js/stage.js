@@ -4,8 +4,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export const container = document.getElementById('canvas-container');
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color('#11111b');
-scene.fog = new THREE.FogExp2('#11111b', 0.008);
+export const BACKGROUND = '#11111b';
+scene.background = new THREE.Color(BACKGROUND);
+scene.fog = new THREE.FogExp2(BACKGROUND, 0.008);
 
 export const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
 camera.position.set(10, 20, 24);
@@ -38,6 +39,7 @@ const panel = (w, h, brightness, x, y, z) => {
 };
 room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: 0x3a4156, side: THREE.BackSide })));
 panel(16, 8, 5, 0, 14, 4); panel(5, 12, 3, -13, 6, -5); panel(5, 10, 2.2, 13, 5, 7); panel(24, 3, 1.6, 0, 3, -16);
+panel(14, 10, 2.6, -3, -14, -3);   // under the desk, for the views from below: brass and solder would mirror darkness there
 
 function lightRoom() {
   const generator = new THREE.PMREMGenerator(renderer);
@@ -67,7 +69,7 @@ rimLight.position.set(-16, 10, -12);
 scene.add(rimLight);
 
 // Lights the undersides, only while the camera is below the desk.
-export const underLight = new THREE.DirectionalLight(0xdce6ff, 1.6);
+export const underLight = new THREE.DirectionalLight(0xfff0e0, 2.6);
 underLight.position.set(-20, -16, -10);   // from the side, or the rear glass would mirror it into the sensors' view
 underLight.visible = false;
 scene.add(underLight);

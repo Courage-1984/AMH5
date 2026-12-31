@@ -7,7 +7,7 @@ import { interactables, objectVisible } from './registry.js';
 import { rig } from './data.js';
 import { MM, world } from './units.js';
 import { box, label, pins } from './parts.js';
-import { createDeskGridTexture } from './textures.js';
+import { createMatTexture, finish } from './textures.js';
 import { hatchButtons } from './cradle.js';
 import { printOf } from './prints.js';
 import { breadboard, esp, pathCBoard, soundcard } from './bench.js';
@@ -40,7 +40,7 @@ export const outdated = () => Boolean(state.turning) && situation() !== began;
 const plain = (material) => {
   const copy = material.clone();
   Object.assign(copy, { opacity: material.userData.baseOpacity ?? material.opacity, transparent: material.userData.baseTransparent ?? material.transparent, visible: true, clippingPlanes: null });
-  return copy;
+  return finish(copy);
 };
 // Copies of these meshes on the pivot, around *middle*.
 function copyAll(meshes, middle) {
@@ -72,8 +72,8 @@ export function repaint() {
 // --- One print by itself: only the printed piece, without its screws, feet and foam, and nothing else in the scene ---
 const bed = new THREE.Group(), BED = rig.printer_bed_mm;
 bed.scale.setScalar(MM);
-const bedTexture = createDeskGridTexture(BED, BED);
-box(bed, BED, 2, BED, new THREE.MeshStandardMaterial({ color: 0x8d93ab, map: bedTexture, roughness: 0.9 }), 0, -1.05, 0).receiveShadow = true;
+const bedTexture = createMatTexture(BED, BED);
+box(bed, BED, 2, BED, new THREE.MeshStandardMaterial({ map: bedTexture, roughness: 0.9 }), 0, -1.05, 0).receiveShadow = true;
 label(bed, `BAMBU LAB A1  ${BED} × ${BED} mm`, 110, 7, 0, 0.1, BED / 2 - 8, '#a6adc8');
 bed.visible = false; scene.add(bed);
 const groupOfPrint = (key) => (key === 'hatch_button' ? hatchButtons[0] : [...printOf].find(([, id]) => id === rig.prints[key].part)[0]);

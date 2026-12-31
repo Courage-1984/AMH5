@@ -17,6 +17,7 @@ import { boardSeat, espSeat } from './prints.js';
 import { addPoint, clearMeasure } from './measure.js';
 import { angles, onTurn, outdated, overPart, repaint, resetTurn, setAngle, pieceBox, showFace, showPrint, startTurning, stopTurning, turnBy, turnsWith } from './turn.js';
 import { savePicture } from './picture.js';
+import { slow } from './shade.js';
 import { CRADLE_VIEWS, NUMBER_KEYS, OTHER_LABELS, SPOTLIGHTS, VIEWS, VIEW_GROUPS, VIEW_LABELS, VIEW_SETS, VIEW_TIPS, viewsHere } from './views.js';
 import { SCENES, dropScene, haltScene, onScene, pathOf, playing, startScene, stopScene } from './scenes.js';
 import { STOPS, STOP_NAMES, placeOfStop } from './phone-tour.js';
@@ -120,6 +121,8 @@ export function refresh() {
   $('keepout-legend').hidden = !state.showKeepOuts;
   $('dock-more').hidden = !state.dockOpen;
   $('dock-toggle').setAttribute('aria-expanded', String(state.dockOpen));
+  document.body.classList.toggle('traces', state.dockOpen);
+  setOff(document.querySelector('[data-toggle=softShade]'), slow.off ? 'Too slow on this device' : '');
   press($('sound'), sound.on);
   press($('tool-explode'), state.explodeTarget > 0);
   press($('tool-measure'), state.measuring);
@@ -221,6 +224,7 @@ function showSide(name) {
   if (name) closeFlyout();   // the tools move aside for a side panel
   ['card', 'guide', 'parts', 'turn'].forEach((id) => { $(id).hidden = id !== name; });
   document.body.classList.toggle('side-open', Boolean(name));
+  document.body.classList.toggle('in-tour', name === 'guide');
   if (name) toggleTools(false);   // on a small screen both do not fit
   if (name && !roomy.matches && openPanel()) showPanel(null);
   all('[data-open=guide]').forEach((b) => b.setAttribute('aria-expanded', String(guideStep >= 0)));
@@ -418,6 +422,7 @@ export function showStep(index, { play = true, seconds } = {}) {
   // The tour builds the whole rig, so nothing stays switched off.
   ['A', 'P', 'S', state.paths.C ? 'C' : 'B'].forEach((path) => setPathState(path, true));
   tourPlace.put(tourKey(), step.id);
+  document.body.classList.toggle('demo', Boolean(step.demo));   // the simulated traces belong to the step then
   $('guide-count').textContent = `${guideStep + 1}/${steps.length}`;
   $('guide-count').setAttribute('aria-label', `Step ${guideStep + 1} of ${steps.length}`);
   $('guide-chapter').textContent = CHAPTERS[step.chapter];
@@ -468,6 +473,7 @@ function endGuide() {
 }
 $('guide-done').addEventListener('change', (e) => { stepsDone.put(`${tourKey()}/${steps[guideStep].id}`, e.target.checked); refresh(); });
 onRail.step = (index) => { endTour(); showStep(index); };
+onRail.redraw = () => refresh();
 $('guide-back').addEventListener('click', () => { endTour(); showStep(guideStep - 1); });
 $('guide-next').addEventListener('click', () => { endTour(); if (guideStep < steps.length - 1) showStep(guideStep + 1); else closeSide(); });
 
@@ -510,21 +516,25 @@ function fillParts() {
   const names = ids.map((id) => cardFor(id).name);
   // Some wires exist once per audio setup, or on Path A and Path C.
   const suffix = (id) => rig.audio_setups[netNamed(id)?.setups[0]]?.model.replace('Behringer ', '') ?? 'Path C';
-  $('parts-list').replaceChildren(...GROUPS.flatMap((title) => {
+  const words = $('parts-find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = GROUPS.flatMap((title) => {
     const heading = document.createElement('h3'), list = document.createElement('ul');
     heading.textContent = title;
     ids.forEach((id, i) => {
-      if (groupOf(id) !== title) return;
+      if (groupOf(id) !== title || !words.every((word) => `${title} ${names[i]} ${id} ${cardFor(id).facts.join(' ')}`.toLowerCase().includes(word))) return;
       const button = document.createElement('button');
       button.textContent = names.indexOf(names[i]) === i ? names[i] : `${names[i]} (${suffix(id)})`;
       button.dataset.part = id;
       button.addEventListener('click', () => { select(id); $('card-close').focus(); });
       const li = document.createElement('li'); li.append(button); list.append(li);
     });
-    return [heading, list];
-  }));
+    return words.length && !list.children.length ? [] : [heading, list];
+  });
+  if (!rows.length) { const none = document.createElement('p'); none.className = 'none'; none.textContent = 'Nothing found'; rows.push(none); }
+  $('parts-list').replaceChildren(...rows);
 }
 fillParts();
+$('parts-find').addEventListener('input', fillParts);
 
 // --- Clearance of the sensors and their wires from the cradle ---
 const shellEdge = -(rig.cradle.bay_outside_mm[1] / 2);
@@ -593,7 +603,7 @@ canvas.addEventListener('pointerup', (e) => {
   }
   // The desk is too easily hit by accident, so it opens from the parts list only.
   if (!hit || hit.id === 'desk') { if (state.selected) closeSide(); return; }
-  opener = null;
+  opener = null; endStart();
   select(hit.id);
 });
 // The visitor takes the camera: a scene stops there, and the parts go to their places.
@@ -622,7 +632,7 @@ function openMenu(button) {
   menu.hidden = false;
   // Below its button in the bar, or beside the tools, clear of the camera's buttons and the pan pad.
   menu.style.setProperty('--from-right', `${Math.max(8, window.innerWidth - (strip ? $('tools').getBoundingClientRect().left - 6 : at.right))}px`);
-  menu.style.setProperty('--from-top', `${strip ? Math.max(8, Math.min(at.top, window.innerHeight - menu.offsetHeight - 8)) : at.bottom + 6}px`);
+  menu.style.setProperty('--from-top', `${strip ? Math.max(8, Math.min(at.height ? at.top : 52, window.innerHeight - menu.offsetHeight - 8)) : at.bottom + 6}px`);
   document.body.classList.add('menu-open');
   tellMenuLinks();
   refit();
@@ -694,7 +704,7 @@ function onStage() {
   if (guideStep >= 0) return { name: 'Build tour', count: `${guideStep + 1}/${steps.length}`, step: (by) => { if (steps[guideStep + by]) showStep(guideStep + by); }, scene: true };
   if (at >= 0) return { name: VIEW_LABELS[state.view], count: `${at + 1}/${names.length}`, step: cycleView, scene: true };
   if (state.view) return { name: OTHER_LABELS[state.view], count: 'Fixed view', step: cycleView };
-  return { name: state.phoneOnly ? 'Phone alone' : state.phoneOut ? 'Phone lifted' : 'Own view', count: state.phoneOnly || state.phoneOut ? 'Phone tool' : 'Not a named view', step: cycleView };
+  return { name: state.phoneOnly ? 'Phone alone' : state.phoneOut ? 'Phone lifted' : 'Own view', count: state.phoneOnly || state.phoneOut ? 'Phone tool' : 'Set by hand', step: cycleView };
 }
 function drawBar() {
   const { name, count, step, scene } = onStage(), still = canPlay() ? '' : 'Your computer asks for less motion';
@@ -704,6 +714,8 @@ function drawBar() {
   $('view-play').setAttribute('aria-label', playing() ? 'Stop' : 'Play');
   setOff($('view-play'), scene ? still : 'Choose a view first'); setOff($('view-tour'), still);
   press($('view-tour'), Boolean(touring)); press($('guide-play'), touring === 'step');
+  $('view-tour').innerHTML = touring ? 'Stop' : `Play<span class="views">${state.stop ? 'all' : 'views'}</span>`;
+  $('guide-play').textContent = touring === 'step' ? 'Stop' : 'Play all';
   ['guide-replay', 'guide-play'].forEach((id) => setOff($(id), still));
   $('show-rig').hidden = !somethingHidden();
 }
@@ -722,12 +734,13 @@ onPress('#view-next', () => { endTour(); onStage().step(1); });
 onPress('#view-play', () => {
   if (playing()) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); } else if (guideStep >= 0) showStep(guideStep); else if (state.stop) showStop(state.stop); else showView(state.view);
 });
-onPress('#view-tour', () => {
+onPress('#view-tour', playOn);
+function playOn() {
   if (touring) { endTour(); haltScene(); endScene(); finishStep(); drawBar(); return; }
   const kind = guideStep >= 0 ? 'step' : state.stop ? 'stop' : 'view';
   if (kind === 'step') showStep(guideStep); else if (kind === 'stop') showStop(STOP_NAMES[0]); else showView(viewsHere()[0]);
   touring = kind; drawBar();
-});
+}
 // Back to a place from before, with what belongs to its view.
 function comeBack(place) {
   if (!place || place.rig !== state.rig) { enterView('overview'); return; }
@@ -1131,7 +1144,7 @@ const openerFor = (b) => (b.closest('.menu') ? $('menu-main-button') : b);
 onPress('[data-open=diagrams]', () => { closeMenus(); openDiagram(); });
 onPress('#guide-drawing', (b) => openDiagram(b.dataset.drawing));
 onPress('#guide-replay', () => { endTour(); showStep(guideStep); });
-onPress('#guide-play', () => $('view-tour').click());
+onPress('#guide-play', playOn);
 onPress('#details-drawing, #details-circuit', (b) => { $('details').close(); openDiagram(b.dataset.drawing); });
 onPress('[data-open=guide]', (b) => {
   opener = openerFor(b); closeMenus();
@@ -1142,9 +1155,23 @@ onPress('[data-open=parts]', (b) => {
   opener = openerFor(b); closeMenus();
   if (!$('parts').hidden) { closeSide(); return; }
   if (!sideOpen()) rememberPose();
+  $('parts-find').value = '';
   leavePart(); refresh(); fillParts(); showSide('parts');
-  $('parts-list').querySelector('button').focus();
+  $('parts-find').focus({ preventScroll: true });
 });
+// --- The start card: what this is and where to begin. By itself on the first visit only ---
+const seen = { get: () => { try { return window.localStorage.getItem('amh5.seen'); } catch { return null; } }, put: () => { try { window.localStorage.setItem('amh5.seen', '1'); } catch { /* not allowed: it shows again next time */ } } };
+export function showStart(asked = false) {
+  if (!asked && seen.get()) return false;
+  $('start').hidden = false;
+  if (asked) $('start-see').focus({ preventScroll: true });
+  return true;
+}
+const endStart = () => { if ($('start').hidden) return false; $('start').hidden = true; seen.put(); return true; };
+onPress('#open-start', () => { closeMenus(); closeAll(); showStart(true); });
+onPress('#start-close, #start-look', () => { endStart(); hint('Tap a part', 6); });
+onPress('#start-see', () => { endStart(); if (canPlay()) { showView(viewsHere()[0]); touring = 'view'; drawBar(); } else showView('wiring'); });
+onPress('#start-build', () => { endStart(); openTour(); });
 onPress('#open-shortcuts', () => { closeMenus(); $('shortcuts').showModal(); });
 onPress('#reset', () => { closeMenus(true); reset(); });
 $('explode').addEventListener('input', (e) => { clearMeasure(); setOption('explodeTarget', Number(e.target.value) / 100); });
@@ -1177,6 +1204,7 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     if (bare()) hidePanels(false);
+    else if (!$('start').hidden) endStart();
     else if (document.body.classList.contains('menu-open')) closeMenus(true);
     else if (flyoutOpen()) closeFlyout();
     else if (state.viewing) { if (openPanel()) closePanel(); else showRig(); }
@@ -1187,6 +1215,7 @@ window.addEventListener('keydown', (e) => {
     else if (somethingHidden()) showRig();
     return;
   }
+  if (e.target.matches?.('input[type=search], input[type=text], input[type=number]')) return;   // letters are letters there
   if ((state.viewing || state.printFocus) && /^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input')) {
     e.preventDefault();
     stepPrint(e.key === 'ArrowRight' ? 1 : -1);

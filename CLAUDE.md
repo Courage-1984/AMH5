@@ -240,6 +240,11 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   is drawn from the netlist, so change `NETLIST` in `config.py`, not the page; its path is
   in `js/routes.js` (wires bend at 4 mm or more, cables at 10 mm, clear of no-metal zones). Controls change `js/state.js`,
   then `refresh()` redraws them; frames are drawn only on `invalidate()`.
+  **Drawing** goes through `drawScene()` in `js/skins.js`, never `renderer.render()`: it joins the shapes of a part that share a finish into one for the
+  length of one picture, which halves the time. Everything else (tapping, cutting, tests) sees the shapes themselves. `js/shade.js` lays soft shading
+  over it, off in a section and in the flat view, and switches itself off on a slow computer. With `?debug=1` it is off unless `&shade=1`.
+  **Colours:** Catppuccin Mocha. Every print is Lavender (`shellMat`, `plastic()` in `cradle.js`), and `PRINT_COLOURS` gives each its own. A picture painted in
+  a canvas becomes a texture through `painted()` in `textures.js` only, or its colours come out pale. `finish()` there draws the print's layers and the desk's soft edge.
   Every visible mesh needs `registerComp()` and a full entry in `components.js` or `small-parts.js`
   (purpose, size, what to buy, one check); a browser test fails otherwise. Small items name their
   bigger part in `PARENT` (`state.js`). `UMC202HD` / `UCA222` / `UMC404HD` is `state.audio` (`two_input` / `small_box` / `one_box`; stored names, never rename them). The orb's axes
@@ -248,18 +253,21 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   Zoom, Fit all, Flat view and Previous view sit under the orbit ball (`#camera-tools`), and the pan pad (`js/pan.js`) under those.
   Its tick (`#pan-hold`) makes a drag in the scene slide it.
   All other tools live in the
-  tool strip (`#tool-strip`), but for the eye (`#tool-hide`) at the bottom left. A tool opens one of three things: a menu that closes when you click elsewhere (`.menu`:
+  tool strip (`#tool-strip`, with names from 1180 px), but for the eye (`#tool-hide`) at the bottom left. A tool opens one of three things: a menu that closes when you click elsewhere (`.menu`:
   Wiring), a flyout to its left (`.fly`, `js/flyout.js`: Views, Labels, Explode; hover or focus shows it, a press keeps it open), or a
   panel that stays open while you work in the scene (`.panel`, one at a time, `PANELS` in `ui.js`: Phone, Prints, Section).
   All of them have a cross, and a second press on their button closes them. A tool whose setting is still on shows a dot.
   A button that switches something on brings it into sight (`SHOWS`, `setBuild()`, `setHub()` in `ui.js`), unless
   `cameraFree()` says that something else holds the camera; switching off never moves it. `fit: true` in a view, and
   `lookAtParts()`, frame parts by their corners (`fitPoints()`), clear of an open Wiring menu.
+  Names in the scene stand beside their part, never on it (`beside()` in `labels.js`); one that fills the picture has its name at the edge.
+  The start card (`#start`, `showStart()`) shows by itself on the first visit only.
   Tooltips (`js/tips.js`) come from `data-tip`, with the key in `data-key`; never use `title`. Every button needs one unless its
   own text explains it; a browser test checks. A control that does not apply gets its reason through `setOff()`.
   The address follows the camera (`cam=`, only away from the named views). Copy link falls back to a box with the link.
   **The bar** (`#view-bar`, `onStage()` in `ui.js`) names what is shown: a view, a stop of the phone tour, a print or a part. It has the
-  arrows, the animation and the tour. "Show rig" appears whenever anything is hidden (`somethingHidden()`) and must always bring all of it
+  arrows, the animation and Play views. While a step of the build tour is shown (`.in-tour`) only "Show rig" is left of it, the simulation bar shows only for
+  steps with a `demo`, and tools that would leave the tour are away: at most 40 controls. A new control has to keep to that. "Show rig" appears whenever anything is hidden (`somethingHidden()`) and must always bring all of it
   back (`showRig()`); a new way to hide things belongs in both.
   **Scenes** (`js/scenes.js`): each view in the list has an animation of 5 to 9 seconds. It writes only to `state.fx`, which
   `placeMovingParts()`, `placeCut()`, `stepSimulation()` and `showSignals()` read, never to a setting, and ends exactly on the still view.
@@ -282,7 +290,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `giveBack()` returns them with the next view, so change a setting through `setOption()` or call `takeOver()` first.
   The section (`js/cut.js`) cuts everything but the desk and the laptop, and works out the filled faces from the meshes.
   The print viewer (`showPrint()` in `js/turn.js`) hides the whole `world` and shows copies of one print.
-  The left side (`js/rail.js`) shows the tour's chapters or the print checklist, or nothing; its ticks, and each build's place in the tour, are kept in
+  The left side (`js/rail.js`) shows the tour's chapters (a press on the open one lists its steps) or the print checklist, or nothing; its ticks, and each build's place in the tour, are kept in
   `localStorage`. Whatever covers the scene must be left out by `freeArea()` (`js/camera.js`).
   the top bar holds only the rig, tour, parts and diagrams. Sizes follow `--tap` in `app.css`:
   30 px for a mouse, 40 px for fingers.
@@ -296,6 +304,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   Until the phone is in the cradle, the sensors' plugs and wires are hidden (`sensorsAway()`). The hub is `js/hub.js`, the cradle
   `js/cradle.js`, every other print `js/prints.js`. The jig shows only in its steps of the tour, when selected
   and when exploded. Cables with a jacket are in `SHEATHS` (`routes.js`).
+  **Logo:** `docs/brand/amh5-logo.svg` is the owner's own file: never change it. The favicons, the app icons, `og-image.jpg` (1200 × 630) and `og-square.jpg`
+  are made from it by hand, not by a script. A test checks that each file named in the page's head exists at the size it states.
   `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 

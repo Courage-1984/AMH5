@@ -4,7 +4,7 @@ import { audioSetup, partShown, phoneAside, reducedMotion, state } from './state
 import { invalidate } from './stage.js';
 import { DURATION, Recorder, eventAt, fingerHeight, litFor, phaseAt, signalsAt } from './signals.js';
 import { laptopScreenCtx, laptopScreenTex } from './textures.js';
-import { brassDisc, lraMat, lraMesh, memsBoard } from './phone.js';
+import { brassDisc, lraMat, lraMesh, memsBoard, showScreen } from './phone.js';
 import { fingerGroup, setFingerHeight } from './rig.js';
 import { caps } from './controls.js';
 
@@ -28,6 +28,7 @@ const READOUT = {
 export function triggerPulse(type) {
   if (type === 'typing' && state.rig !== 'cradle') return false;
   recorder.start(type); tail = TAIL; lit = { type, t: 0 };
+  showScreen(/^(music|take)$/.test(type) ? 'music' : 'keyboard');
   $('event-name').textContent = READOUT[type];
   if (sound.on) sound.play(type);
   invalidate();
@@ -136,7 +137,13 @@ const PHONE_RANGE = 0.5;   // volts
 const drawPhone = (ctx) => (state.paths.P || phoneInput().pulse > 0) && trace(ctx, recorder.phone, recorder.piezoCount, recorder.piezoRate, COLOURS.phone, PHONE_RANGE);
 
 const RIG_LABEL = { cradle: 'CRADLE', foam: 'FOAM', desk: 'DESK: BAD' };
+let drawn = '';
+const sizeOf = ({ clientWidth, clientHeight }) => clientWidth * 10000 + clientHeight;
 export function drawScopes() {
+  // Nothing new since the last picture: the traces and the laptop's screen stay as they are.
+  const input = phoneInput(), now = [recorder.time, recorder.cleared, state.rig, input.sound, input.pulse, state.dockOpen, sizeOf(mini), sizeOf(memsCanvas), sizeOf(phoneCanvas), window.devicePixelRatio].join();
+  if (now === drawn) return;
+  drawn = now;
   if (fit(mini)) {
     const ctx = mini.getContext('2d');
     ctx.clearRect(0, 0, mini.width, mini.height);

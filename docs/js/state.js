@@ -29,6 +29,7 @@ export const DEFAULTS = {
   explodeTarget: 0,         // 0 to 1
   printColours: false,      // true: every print has a colour of its own
   flat: false,              // true: no perspective, as in a technical drawing
+  softShade: true,          // corners a little darker, see shade.js
   dockOpen: false
 };
 // P is the phone's sound; S is the buttons and the sync pulse.

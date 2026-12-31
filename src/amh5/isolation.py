@@ -18,18 +18,33 @@ from itertools import pairwise
 import numpy as np
 from numpy.typing import NDArray
 
-from .config import ADAPTER, CRADLE, DEVICE, PHONE, CradleSpec, Rect
+from .config import (
+    ADAPTER,
+    CRADLE,
+    DEVICE,
+    MOUNTING_MODES,
+    PHONE,
+    PLACEMENT_A,
+    SIMULATION,
+    CradleSpec,
+    MountingMode,
+    Rect,
+)
 
 __all__ = [
     "CABLE_LIMIT_N_PER_M",
     "Mode",
+    "Motion",
+    "foam_range_kpa",
     "level_error_db",
     "lift_off_force_n",
     "modes",
     "modulus_for_kpa",
+    "motion",
     "mount_resonance_hz",
     "press_dip_mm",
     "rest_tilt_mm",
+    "vibration_data",
 ]
 
 GRAVITY = 9.80665
@@ -64,12 +79,13 @@ def _sideways(area: float, width: float, height: float) -> float:
     return area / (height**3 / width**2 + 3.0 * height)
 
 
-def _pad_springs(pads: Sequence[Rect], height: float) -> list[_Spring]:
+def _pad_springs(pads: Sequence[Rect], height: float, face: int = -1) -> list[_Spring]:
+    """*face* is the side that lies on them: -1 for the rear glass, 1 for the screen."""
     springs = []
     for p in pads:
         w, d = p.x_max_mm - p.x_min_mm, p.y_max_mm - p.y_min_mm
         x = (p.x_min_mm + p.x_max_mm) / 2 - PHONE.width_mm / 2
-        z = -PHONE.depth_mm / 2
+        z = face * PHONE.depth_mm / 2
         k = (_sideways(w * d, w, height), _sideways(w * d, d, height), w * d / height)
         # Split along both sides, so that a long pad also resists tilting.
         for i in range(4):
@@ -125,6 +141,107 @@ def _mass(mass_g: float) -> NDArray[np.float64]:
     w, length, d = PHONE.width_mm / 1000, PHONE.length_mm / 1000, PHONE.depth_mm / 1000
     turn = [length**2 + d**2, w**2 + d**2, w**2 + length**2]
     return np.diag([m, m, m, *(m * t / 12 for t in turn)])
+
+
+@dataclass(frozen=True)
+class Motion:
+    """How the phone moves, as one stiff piece, while its motor swings from side to side.
+
+    It is scaled so that the accelerometer moves by 1 mm along X. The axes are those of this module:
+    X across the rear glass from the camera's side, Y towards the port, Z out of the screen.
+    """
+
+    shift: tuple[float, float, float]  # of the phone's centre, mm
+    turn: tuple[float, float, float]  # radians
+    passed: float  # the part of the motor's push that gets through the foam to what it lies on
+
+    def at(self, x_mm: float, y_mm: float, z_mm: float = 0.0) -> tuple[float, float, float]:
+        """The movement of a place on the phone, given in Apple's frame, in mm."""
+        x, y = x_mm - PHONE.width_mm / 2, y_mm - PHONE.length_mm / 2
+        (a, b, c), (sx, sy, sz) = self.turn, self.shift
+        return sx + b * z_mm - c * y, sy + c * x - a * z_mm, sz + a * y - b * x
+
+    @property
+    def still_point_mm(self) -> tuple[float, float]:
+        """The one place that does not move, in Apple's frame: the phone swings about it.
+
+        Elsewhere the movement grows with the distance from there.
+        """
+        x, y = -self.shift[1] / self.turn[2], self.shift[0] / self.turn[2]
+        return x + PHONE.width_mm / 2, y + PHONE.length_mm / 2
+
+
+def foam_range_kpa(cradle: CradleSpec = CRADLE) -> tuple[float, float]:
+    """The softest and the firmest foam that keep all six swings in the target band."""
+    low, high = cradle.pad_resonance_hz
+    firm = modulus_for_kpa(high, cradle)
+    return firm * (low / modes(firm, cradle)[0].frequency_hz) ** 2, firm
+
+
+def motion(hz: float, modulus_kpa: float, rig: str = "cradle") -> Motion:
+    """The phone's answer to its motor at *hz*, in the ``cradle`` or face down on the ``foam`` block.
+
+    The motor is taken to push along X through its own centre, the phone to be stiff and its
+    weight to be spread evenly. None of the three is confirmed by Apple.
+    """
+    if rig == "cradle":
+        springs = _pad_springs(CRADLE.pads, CRADLE.cavity_depth_mm) + _bumper_springs(CRADLE)
+    else:
+        low, high = MOUNTING_MODES[MountingMode.FACE_DOWN_FOAM].foam_thickness_mm
+        whole = Rect(0.0, 0.0, PHONE.width_mm, PHONE.length_mm)
+        springs = _pad_springs((whole,), (low + high) / 2, face=1)
+    stiffness = _stiffness(springs) * modulus_kpa
+    omega = 2 * math.pi * hz
+    motor = PHONE.taptic_engine
+    lever = ((motor.y_min_mm + motor.y_max_mm) - PHONE.length_mm) / 2000
+    push = np.array([1.0, 0, 0, 0, 0, -lever])
+    mass = _mass(DEVICE.mass_g + CRADLE.sensor_mass_g)
+    move = np.linalg.solve(stiffness - omega**2 * mass, push)
+    raw = Motion(tuple(move[:3] * 1000), tuple(move[3:]), abs(float((stiffness @ move)[0])))
+    one = raw.at(*_centre(PLACEMENT_A.mems))[0]
+    return Motion(
+        tuple(float(v) / one for v in raw.shift),
+        tuple(float(v) / one for v in raw.turn),
+        raw.passed,
+    )
+
+
+def _centre(r: Rect) -> tuple[float, float]:
+    return (r.x_min_mm + r.x_max_mm) / 2, (r.y_min_mm + r.y_max_mm) / 2
+
+
+def vibration_data() -> dict:
+    """What the page shows of the vibration. Calculated, not measured."""
+    hz, foam = SIMULATION.click_hz, foam_range_kpa()
+    middle = sum(foam) / 2
+    rigs = {}
+    for name in ("cradle", "foam"):
+        m = motion(hz, middle, name)
+        rigs[name] = {
+            "shift": m.shift,
+            "turn": m.turn,
+            "passed": [motion(hz, kpa, name).passed for kpa in foam],
+        }
+    m = motion(hz, middle)
+    half = PHONE.width_mm / 2
+    return {
+        "hz": hz,
+        "foam_kpa": foam,
+        "rigs": rigs,
+        "still_point_mm": m.still_point_mm,
+        # Sideways movement compared with the middle of the phone. Below zero: the other way.
+        "compared": {
+            name: m.at(x, y)[0] / m.shift[0]
+            for name, (x, y) in {
+                "top": (half, 0.0),
+                "bottom": (half, PHONE.length_mm),
+                "mems": _centre(PLACEMENT_A.mems),
+                "piezo": (PLACEMENT_A.piezo.x_mm, PLACEMENT_A.piezo.y_mm),
+            }.items()
+        },
+        # How far something moves to and fro, from the middle to one side, at 1 g of acceleration.
+        "mm_per_g": GRAVITY / (2 * math.pi * hz) ** 2 * 1000,
+    }
 
 
 def modes(

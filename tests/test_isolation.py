@@ -12,6 +12,7 @@ from amh5.config import (
     MOUNT_LAYER_MM,
     PARTS,
     PHONE,
+    PLACEMENT_A,
     PROJECT_ROOT,
     PUTTY_LAYER_MM,
     Rect,
@@ -19,13 +20,16 @@ from amh5.config import (
 from amh5.isolation import (
     CABLE_LIMIT_N_PER_M,
     GRAVITY,
+    foam_range_kpa,
     level_error_db,
     lift_off_force_n,
     modes,
     modulus_for_kpa,
+    motion,
     mount_resonance_hz,
     press_dip_mm,
     rest_tilt_mm,
+    vibration_data,
 )
 
 #: One big pad centred under the phone, so that its swings are known in closed form.
@@ -129,3 +133,51 @@ def test_pads_carry_the_whole_phone() -> None:
     assert DEVICE.mass_g + CRADLE.sensor_mass_g > 200
     for pad in CRADLE.pads:
         assert min(pad.x_max_mm - pad.x_min_mm, pad.y_max_mm - pad.y_min_mm) >= 10
+
+
+# --- How the phone moves while its motor swings ---
+
+
+def test_the_phone_moves_as_a_free_body_would() -> None:
+    """On soft foam and well above its swings, the textbook answer for a push beside the middle."""
+    length, width = PHONE.length_mm / 1000, PHONE.width_mm / 1000
+    motor = PHONE.taptic_engine
+    lever = (motor.y_min_mm + motor.y_max_mm) / 2000 - length / 2
+    still = length / 2 - (length**2 + width**2) / 12 / lever
+    found = motion(150, 1e-6)
+    assert found.still_point_mm[1] / 1000 == pytest.approx(still, rel=1e-3)
+    assert found.still_point_mm[0] == pytest.approx(PHONE.width_mm / 2, abs=0.05)
+    assert found.at(*found.still_point_mm)[:2] == pytest.approx((0, 0), abs=1e-9)
+    # Elsewhere it grows with the distance from that point.
+    near, far = (math.hypot(*found.at(found.still_point_mm[0] + d, 60)[:2]) for d in (0, 30))
+    drop = 60 - found.still_point_mm[1]
+    assert far / near == pytest.approx(math.hypot(30, drop) / drop)
+    assert found.passed == pytest.approx(0, abs=1e-6)
+
+
+def test_motion_is_measured_against_the_accelerometer() -> None:
+    mems = PLACEMENT_A.mems
+    middle = (mems.x_min_mm + mems.x_max_mm) / 2, (mems.y_min_mm + mems.y_max_mm) / 2
+    for rig in ("cradle", "foam"):
+        found = motion(150, 24, rig)
+        assert found.at(*middle)[0] == pytest.approx(1)
+        # A stiff body: no two places on it come closer together.
+        a, b = found.at(10, 20), found.at(60, 150)
+        apart = ((60 - 10) * (b[0] - a[0]) + (150 - 20) * (b[1] - a[1])) / 1000
+        assert apart == pytest.approx(0, abs=1e-6)
+
+
+def test_cradle_and_foam_let_the_phone_move_alike_and_pass_little_on() -> None:
+    data = vibration_data()
+    cradle, foam = data["rigs"]["cradle"], data["rigs"]["foam"]
+    assert cradle["shift"][0] == pytest.approx(foam["shift"][0], rel=0.02)
+    assert cradle["turn"][2] == pytest.approx(foam["turn"][2], rel=0.02)
+    assert max(cradle["passed"]) < 0.015 < max(foam["passed"]) < 0.04
+    compared = data["compared"]
+    assert compared["top"] < 0 < 1 < compared["mems"] < compared["bottom"]
+    assert data["mm_per_g"] * 1.5 == pytest.approx(0.0166, abs=1e-4)
+
+
+def test_foam_range_is_the_one_in_the_parts_list() -> None:
+    assert [round(kpa) for kpa in foam_range_kpa()] == [16, 33]
+    assert "16–32 kPa" in (PROJECT_ROOT / "hardware/bom/BOM.md").read_text(encoding="utf-8")

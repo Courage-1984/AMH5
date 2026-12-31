@@ -1,9 +1,11 @@
 // Clickable parts and label anchors.
 import * as THREE from 'three';
 import { COMPONENT_DB } from './components.js';
+import { finish } from './textures.js';
 import { MM } from './units.js';
 
 export const interactables = [];
+export const registered = { changes: 0 };   // counts up whenever that list changes, see skins.js
 export const anchors = new Map();
 export const roots = new Map();   // part ID: everything that was registered under it, for the build tour to move
 
@@ -16,13 +18,14 @@ function ownMaterial(material) {
   own.userData.baseOpacity = material.userData.baseOpacity ?? material.opacity;
   own.userData.baseSide = material.userData.baseSide ?? material.side;
   own.userData.baseTransparent = material.userData.baseTransparent ?? material.transparent;
-  return own;
+  return finish(own);
 }
 export function ownMaterials(mesh) {
   mesh.material = Array.isArray(mesh.material) ? mesh.material.map(ownMaterial) : ownMaterial(mesh.material);
 }
 
 export function registerComp(obj, compId) {
+  registered.changes++;
   if (!COMPONENT_DB[compId]) throw new Error(`no inspector entry for ${compId}`);
   roots.set(compId, [...(roots.get(compId) ?? []), obj]);
   obj.traverse((child) => {
@@ -42,7 +45,7 @@ export function showOnly(parent, groups, name) {
   Object.entries(groups).forEach(([key, g]) => {
     const wanted = key === name;
     if (g.visible === wanted && (g.parent === parent) === wanted) return;
-    g.visible = wanted;
+    g.visible = wanted; registered.changes++;
     if (wanted) parent.add(g); else parent.remove(g);
     const own = new Set();
     g.traverse((o) => { if (o.userData.compId && o.isMesh) own.add(o); });

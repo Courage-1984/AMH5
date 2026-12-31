@@ -6,6 +6,7 @@ import { world } from './units.js';
 import { BOARD_TOP, add, boardPins, boardSpec, cylinder, group, label, layResistor, mat, miniSocket, mouthOf, perfboard, pin } from './parts.js';
 import { adapterSocket } from './bench.js';
 import { addAnchor, registerComp } from './registry.js';
+import { painted } from './textures.js';
 
 const { audio_boxes: BOXES, audio_plugs: PLUGS, panel_out_mm: OUT } = rig;
 // The two conductors of a lead leave a plug one above the other, this far from its axis.
@@ -81,7 +82,7 @@ function print(face, w, h, z, draw) {
   const ctx = canvas.getContext('2d');
   ctx.scale(k, k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   draw(ctx, (text, x, y, size = 2.1, colour = '#e6e9ef', style = '700', most = undefined) => { ctx.fillStyle = colour; ctx.font = `${style} ${size}px Inter, sans-serif`; ctx.fillText(text, x, y, most); });
-  const texture = new THREE.CanvasTexture(canvas); texture.anisotropy = 8; texture.colorSpace = THREE.SRGBColorSpace;
+  const texture = painted(canvas);
   const sheet = add(face, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }), 0, 0, z);
   sheet.name = 'print';
   return sheet;

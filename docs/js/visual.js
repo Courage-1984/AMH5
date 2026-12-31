@@ -8,6 +8,7 @@ import { cutToo, placeCut, planesFor } from './cut.js';
 import { adapterSocket, breadboard, desk, esp, laptop, pathCBoard, pathCPlug, soundcard, trsPlug } from './bench.js';
 import { mixer, mixerSync, mixerSyncPlug, phonePlug, uca, umc, umc202 } from './audio.js';
 import { controlBoard, podBoard, podPlug, syncPlug } from './controls.js';
+import { plastic } from './cradle.js';
 import { printOf } from './prints.js';
 import { breadboardBuild, connector, hub, piezoJumpers, plugs, sockets, soldered } from './hub.js';
 import { adapterPlug, camBump, display, frame, frontScreen, keepOutGroup, lraMesh, magsafe, memsGroup, phoneAssembly, piezoGroup, rearGlass, sensorAxes, sensorsGroup, sizeLines } from './phone.js';
@@ -60,10 +61,10 @@ const LOOSE = new Set([...['sensor_hub', 'control_board', 'pod_board', 'mixer_bo
 // Pieces of a part that the build tour fits one by one.
 const PIECES = [...[0, 1, 2, 3, 4].map((i) => `hub_jumpers:${i}`), ...[1, 2, 3, 4].map((i) => `jack_plugs:input${i}`), 'rca_plugs:input_l', 'rca_plugs:input_r', 'module_foam:sync', 'module_foam:mixer', 'phone_lead:phone_plug', 'phone_lead:mixer_plug', 'sync_lead:sync_plug', 'sync_lead:mixer_sync_plug'];
 const alwaysOn = new Set(['hub_jumpers', 'jack_plugs', 'rca_plugs']), left = (key) => Boolean(state.missing?.has(key));
-// Every printed piece with the key of its print, and a colour for each print that is told apart from its neighbours.
+// Every printed piece with the key of its print, and a colour for each print, from the same palette (Catppuccin Mocha).
 export const PRINT_COLOURS = {
-  phone_cradle: 0x89b4fa, cradle_arm: 0x4fc3d9, sensor_hatch: 0xf38ba8, hatch_button: 0xf9e2af, electronics_base: 0x8fd18a, hub_tray: 0xfab387,
-  esp32_tray: 0xb98cf0, path_c_tray: 0x5fd6c0, button_pod: 0xe57f9a, mixer_tray: 0xf0a8dc, card_tray: 0x9aa5f5, sensor_jig: 0xd9b38c
+  phone_cradle: 0x89b4fa, cradle_arm: 0x89dceb, sensor_hatch: 0xf38ba8, hatch_button: 0xf9e2af, electronics_base: 0xa6e3a1, hub_tray: 0xfab387,
+  esp32_tray: 0xcba6f7, path_c_tray: 0x94e2d5, button_pod: 0xeba0ac, mixer_tray: 0xf5c2e7, card_tray: 0x74c7ec, sensor_jig: 0xf5e0dc
 };
 const keyOfPart = Object.fromEntries(Object.entries(rig.prints).map(([key, print]) => [print.part, key]));
 const printed = [];
@@ -97,7 +98,7 @@ export function applyVisualState() {
   desk.visible = !state.below;
   underLight.visible = state.below;
   placeCut();
-  printed.forEach(([mesh, key, own]) => { if (state.printColours) mesh.material.color.set(PRINT_COLOURS[key]); else mesh.material.color.copy(own); });
+  printed.forEach(([mesh, key, own]) => { if (state.printColours) plastic(PRINT_COLOURS[key], mesh.material.color); else mesh.material.color.copy(own); });
   sizeLines.visible = state.showSizes;
   showStopSizes();
   sensorAxes.visible = state.showArrows && (!state.focus || (state.focus.parts.has('mems') && isolated({ compId: 'mems' })));

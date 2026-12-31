@@ -315,7 +315,18 @@ the page, marked "not recommended". Choose again here before building it.
 
 ## Gate 3: fit coupons
 
-Small test prints, in the final material. Each one replaces a guess before a big print is made.
+Small test prints, in the final material and with the 0.4 mm nozzle. Each one replaces a guess before a big print is made.
+
+**First, the printer itself.** Print a plain block of 20 × 20 × 10 mm with a 3.8 mm hole through it, once in each material that you
+will use. PETG and PLA shrink differently, so one does not stand for the other.
+
+| Measure with callipers | Drawn | PETG | PLA |
+| --- | --- | --- | --- |
+| Across, both ways | 20.0 × 20.0 | | |
+| Height | 10.0 | | |
+| Hole, across | 3.8 | | |
+
+Up to 0.1 mm off is fine. More than that goes into the clearances before anything else is printed.
 
 | Coupon | Passes when | Best clearance |
 | --- | --- | --- |

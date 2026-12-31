@@ -1,0 +1,17 @@
+{
+  "name": "AMH5: how an iPhone vibrates",
+  "short_name": "AMH5",
+  "description": "Interactive 3D model and build guide of a rig that records how an iPhone 14 Plus vibrates.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#11111b",
+  "theme_color": "#11111b",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -87,7 +87,8 @@ export function freeArea() {
   if (document.body.classList.contains('bare')) return { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
   const w = window.innerWidth;
   const top = document.getElementById('top-bar').getBoundingClientRect().bottom;
-  let bottom = document.getElementById('dock').getBoundingClientRect().top, right = narrow.matches ? w : document.getElementById('tools').getBoundingClientRect().left;
+  const dock = document.getElementById('dock').getBoundingClientRect();
+  let bottom = dock.height ? dock.top : window.innerHeight - 8, right = narrow.matches ? w : document.getElementById('tools').getBoundingClientRect().left;
   const panel = document.querySelector('.panel:not([hidden])');
   if (panel && !narrow.matches) right = panel.getBoundingClientRect().left - 8;
   const rail = document.getElementById('rail').getBoundingClientRect().right;   // 0 while it is hidden

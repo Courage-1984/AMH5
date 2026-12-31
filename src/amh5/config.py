@@ -1983,7 +1983,7 @@ class PrintSpec:
         return tuple(PARTS[key].short for key in self.fits if not PARTS[key].measured)
 
 
-#: The bed of the owner's Bambu Lab A1. ``PRINT_BED_MM`` leaves a margin round it.
+#: The bed of the Bambu Lab A1 at hand. ``PRINT_BED_MM`` leaves a margin round it.
 A1_BED_MM: float = 256.0
 
 #: Every print, each with a name of its own.
@@ -2074,7 +2074,7 @@ PRINTS: dict[str, PrintSpec] = {
 MIN_WIRE_BEND_MM: float = 4.0
 MIN_CABLE_BEND_MM: float = 10.0
 
-#: Usable bed of the owner's printer, a Bambu Lab A1 (256 × 256), less a margin for a brim.
+#: Usable bed of the printer at hand, a Bambu Lab A1 (256 × 256), less a margin for a brim.
 PRINT_BED_MM: float = 246.0
 
 

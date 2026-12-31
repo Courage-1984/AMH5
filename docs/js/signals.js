@@ -78,7 +78,7 @@ export function fingerHeight(t, sim, rest = 30) {
 
 export class Recorder {
   constructor(sim, memsRate, piezoRate) {
-    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null, held: 0, window: sim.scope_window_s });
+    Object.assign(this, { sim, memsRate, piezoRate, time: 0, event: null, held: 0, cleared: 0, window: sim.scope_window_s });
     const longest = Math.max(sim.scope_window_s, sim.take_window_s);
     this.mems = [0, 1, 2].map(() => new Float32Array(Math.round(longest * memsRate)));
     this.piezo = new Float32Array(Math.round(longest * piezoRate));
@@ -90,7 +90,7 @@ export class Recorder {
     this.event = { type, start: this.time }; this.held = 0;
     this.window = type === 'take' ? this.sim.take_window_s : this.sim.scope_window_s;
   }
-  clear() { [...this.mems, this.piezo, this.phone].forEach((ring) => ring.fill(0)); this.event = null; this.held = 0; }
+  clear() { [...this.mems, this.piezo, this.phone].forEach((ring) => ring.fill(0)); this.event = null; this.held = 0; this.cleared++; }
   get age() { return this.event ? this.time - this.event.start : Infinity; }
   // *input* is what reaches the phone's input: its sound or not, and the height of a sync pulse mixed into it, in volts.
   step(dt, onDesk = false, input = { sound: true, pulse: 0, pulseMs: 0 }) {

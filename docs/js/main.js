@@ -3,7 +3,7 @@ import { phoneLoop } from './outline.js';
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { MM, toScene, world } from './units.js';
-import { partShown, reducedMotion, state } from './state.js';
+import { DEFAULTS, partShown, reducedMotion, state } from './state.js';
 import { camera, controls, framePending, invalidate, renderer, scene, setFrame } from './stage.js';
 import { interactables } from './registry.js';
 import { pins, pinPosition } from './parts.js';
@@ -25,12 +25,14 @@ import { drawMeasure, measured } from './measure.js';
 import { stepTurn, turning } from './turn.js';
 import * as section from './cut.js';
 import { drawPicture } from './picture.js';
+import { drawScene, joined } from './skins.js';
+import { slow, watchPace } from './shade.js';
 import { stepScene } from './scenes.js';
 import { fadeStopSizes } from './phone-tour.js';
 import { readUrl, writeUrl } from './url.js';
 import './tips.js';
 import './pan.js';
-import { checkClearance, hint, openTour, pointOut, refresh, select, setPath, setRig, showClearance, showStop, showView, viewPrint } from './ui.js';
+import { checkClearance, hint, openTour, pointOut, refresh, select, setPath, setRig, showClearance, showStart, showStop, showView, viewPrint } from './ui.js';
 
 let last = 0, frames = 0;
 let running = false;   // the last frame asked for this one, so the time between them counts
@@ -42,6 +44,7 @@ function frame(now) {
   // After a rest there is no meaningful time since the last frame. The cap covers a hidden tab.
   const dt = running ? THREE.MathUtils.clamp((now - last) / 1000, 0.001, 0.25) : 1 / 60;
   last = now; frames++;
+  watchPace(dt, running);
 
   const acting = stepScene(dt), cameraMoving = stepCamera(dt);
   controls.update();   // asks for another frame itself while it is still gliding
@@ -70,7 +73,7 @@ function frame(now) {
   const gliding = stepTurn(dt);
   drawScopes();
   drawMeasure(freeArea());
-  renderer.render(scene, camera);
+  drawScene();
   drawOrb();
   updateLabels();
   if (playing || exploding || lowering || lifting || restless || gliding || acting) invalidate(); else if (cameraMoving) invalidate(false);
@@ -81,8 +84,9 @@ function frame(now) {
 // Internals for the browser checks in tests/e2e; exposed only with ?debug=1.
 const query = new URLSearchParams(window.location.search);
 if (query.get('debug') === '1') {
+  if (query.get('shade') !== '1') DEFAULTS.softShade = state.softShade = false;   // the checks of places and sizes run faster without it
   window.__AMH5__ = {
-    THREE, MM, toScene, cableLength, jackets, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
+    THREE, MM, toScene, cableLength, jackets, joined, drawScene, slow, flowing, turning, printOf, rig, netlist, scene, world, camera, controls, interactables, wires, pins, pinPosition, state,
     adapterRest, arm, leadClamp, foam1, cloth, fingerGroup, recorder, signals, triggerPulse, boxes: { umc202hd: umc202, umc404hd: umc, uca222: uca }, checkClearance, setRig, setPath, select, invalidate, freeArea, lookAlong, measured, section, drawPicture, bench, cradle, phoneLoop, ...phoneParts,
     renderer, get idle() { return !framePending(); },
     get explode() { return state.explodeCurrent; }, get frames() { return frames; }
@@ -101,7 +105,7 @@ try {
   else if (step) { goToView('overview', 0); stepCamera(0); openTour(step, { play: false, seconds: 0 }); }
   else if (stop) { goToView('overview', 0); stepCamera(0); showStop(stop, { play: false, seconds: 0 }); }
   else if (restored || query.get('debug') === '1') showView(state.view, { play: false, seconds: 0, keep: true });
-  else { introMove(); hint('Tap a part', 8); }
+  else { introMove(); if (!showStart()) hint('Tap a part', 8); }
   if (query.get('cam')) goToWords(query.get('cam'));
   startHistory();
   if (print && printFocus && state.rig === 'cradle' && partShown(printFocus)) pointOut(print); else if (print) viewPrint(print, onBed);

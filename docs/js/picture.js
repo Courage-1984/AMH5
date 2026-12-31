@@ -1,9 +1,10 @@
 // Saves what is on the screen, with its labels, as a PNG file.
-import { camera, renderer, scene } from './stage.js';
+import { drawScene } from './skins.js';
+import { renderer } from './stage.js';
 import { state } from './state.js';
 
 export function drawPicture() {
-  renderer.render(scene, camera);   // the picture is only readable straight after drawing
+  drawScene();   // the picture is only readable straight after drawing
   const source = renderer.domElement, scale = source.width / source.clientWidth;
   const canvas = document.createElement('canvas');
   canvas.width = source.width; canvas.height = source.height;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { rig } from './data.js';
+import { painted } from './textures.js';
 import { world } from './units.js';
 
 export const mat = (color, roughness = 0.55, metalness = 0.05, extra = {}) =>
@@ -37,7 +38,7 @@ export function label(parent, text, width, depth, x, y, z, colour = '#e6e9ef') {
   size = Math.min(size, size * canvas.width / ctx.measureText(text).width);
   ctx.font = `bold ${size}px monospace`;
   ctx.fillText(text, canvas.width / 2, canvas.height / 2);
-  const texture = new THREE.CanvasTexture(canvas); texture.anisotropy = 8;
+  const texture = painted(canvas);
   const mesh = add(parent, new THREE.PlaneGeometry(width, depth),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }), x, y, z);
   mesh.rotation.x = -Math.PI / 2;

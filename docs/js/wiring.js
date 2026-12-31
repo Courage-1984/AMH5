@@ -58,6 +58,17 @@ const sheaths = SHEATHS.map(({ part, colour, radius, holds, centre }) => {
 export const jackets = () => sheaths.filter((s) => s.mesh.visible).map((s) => ({ part: s.mesh.userData.compId, mesh: s.mesh, curve: s.curve, radius: s.radius, wires: s.wires.filter((w) => w.mesh.visible) }));
 export const cableLength = (part) => sheaths.find((s) => s.mesh.userData.compId === part).curve.len.at(-1);
 
+// A ring every 1.3 mm keeps the tightest bend round. A short wire needs far fewer of them than a long cable.
+const RINGS = [48, 96, 144, 240], EACH = 1.3;
+function sized(mesh, curve) {
+  const { tubularSegments, radius, radialSegments } = mesh.geometry.parameters, need = curve.len.at(-1) / EACH, rings = RINGS.find((n) => n >= need) ?? RINGS.at(-1);
+  if (rings === tubularSegments) return;
+  const { count } = mesh.geometry.drawRange;   // a wire that the tour is drawing stays drawn as far as it was
+  mesh.geometry.dispose();
+  mesh.geometry = new THREE.TubeGeometry(FLAT, rings, radius, radialSegments, false);   // its shape is written right after this
+  if (count < Infinity) mesh.geometry.setDrawRange(0, Math.floor(count / tubularSegments / radialSegments / 6 * rings) * radialSegments * 6);
+}
+const FLAT = new Path();
 // Rewrite an existing TubeGeometry in place so it follows *curve*.
 const tubePoint = new THREE.Vector3(), tubeNormal = new THREE.Vector3();
 function updateTube(geometry, curve) {
@@ -91,6 +102,7 @@ export function updateWiring() {
     if (w.rig === state.rig && w.board === state.espBoard && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
     w.a.copy(a); w.b.copy(b); w.rig = state.rig; w.board = state.espBoard; moved.add(w);
     w.curve.set(route(w, a, b));
+    sized(w.mesh, w.curve);
     updateTube(w.mesh.geometry, w.curve);
   });
   sheaths.forEach((s) => {
@@ -102,6 +114,7 @@ export function updateWiring() {
     if (key === s.key && !inside.some((w) => moved.has(w))) return;
     s.key = key;
     s.curve.set(s.centre(inside[0]));
+    sized(s.mesh, s.curve);
     updateTube(s.mesh.geometry, s.curve);
   });
   return moved.size > 0;

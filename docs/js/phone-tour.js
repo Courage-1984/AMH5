@@ -6,6 +6,7 @@ import { state } from './state.js';
 import { PD, PL, PW, ax, az } from './units.js';
 import { group } from './parts.js';
 import { keepOutGroup, phone } from './phone.js';
+import { painted } from './textures.js';
 
 const p = rig.phone, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const zone = Object.fromEntries(rig.keep_outs.map((z) => [z.name, z.shape])), feature = Object.fromEntries(p.edge_features.map((f, i) => [f.name, { ...f, wide: p.edge_feature_width_mm[i] }]));
@@ -22,7 +23,7 @@ function figure(g, text, at, high) {
   c.width = Math.ceil(pen.measureText(text).width) + 24; c.height = 60;
   pen.fillStyle = '#181825'; pen.fillRect(0, 0, c.width, 60);
   Object.assign(pen, { font, fillStyle: INK, textAlign: 'center', textBaseline: 'middle' }); pen.fillText(text, c.width / 2, 32);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), ...over }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: painted(c), ...over }));
   sprite.scale.set(high * c.width / 60, high, 1); sprite.position.copy(at); sprite.renderOrder = 9;
   g.add(sprite);
 }

@@ -27,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 const make = (tag, className, text = '') => { const el = document.createElement(tag); el.className = className; el.textContent = text; return el; };
 const row = (mark, name) => { const button = make('button', ''); button.append(mark, make('span', 'name', name)); return button; };
 
-export const onRail = { step: () => {}, print: () => {} };
+export const onRail = { step: () => {}, print: () => {}, redraw: () => {} };
 // *tour* is { steps, at, build } while the build tour is open, or null. *prints* belong to the open Prints panel, or it is null: the
 // *keys* in their order, how many of them the build needs (*mine*), and the one that is shown (*at*).
 export function drawRail(tour, prints) {
@@ -37,20 +37,22 @@ export function drawRail(tour, prints) {
   if (tour) drawTour(tour);
   if (show === 'rail-prints') drawPrints(prints);
 }
-let drawn = '';
-// The chapters with how many of their steps are ticked off. The open one shows its steps.
+let drawn = '', listed = false;   // *listed*: the open chapter shows the names of its steps as well. A press on it changes that
+// The chapters with how many of their steps are ticked off, and where in the open one you are.
 function drawTour({ steps, at, build }) {
   const open = steps[at].chapter, chapters = [...new Set(steps.map((step) => step.chapter))], done = (step) => stepsDone.has(`${build}/${step.id}`);
-  const key = [build, open, ...steps.map((step) => step.id)].join();
+  const key = [build, open, listed, ...steps.map((step) => step.id)].join();
   if (key !== drawn) {   // only then, so that the keyboard keeps its place in the list
     drawn = key;
     $('rail-steps').replaceChildren(make('p', 'caption', 'Build tour'), ...chapters.flatMap((chapter, n) => {
       const inside = steps.filter((step) => step.chapter === chapter), head = row(make('i', 'number', String(n + 1)), CHAPTERS[chapter]);
       head.className = 'chapter'; head.dataset.chapter = chapter; head.append(make('small', ''));
-      head.setAttribute('aria-expanded', String(chapter === open));
-      head.addEventListener('click', () => onRail.step(inside[0].index));
-      if (chapter !== open) return [head];
-      return [head, ...inside.map((step, i) => {
+      if (chapter !== open) { head.addEventListener('click', () => onRail.step(inside[0].index)); return [head]; }
+      head.setAttribute('aria-expanded', String(listed)); head.setAttribute('aria-current', 'true');
+      head.addEventListener('click', () => { listed = !listed; onRail.redraw(); $('rail-steps').querySelector('[aria-expanded]').focus({ preventScroll: true }); });
+      const bits = make('div', 'bits');
+      bits.setAttribute('aria-hidden', 'true'); bits.append(...inside.map(() => make('i', '')));
+      return [head, bits, ...(!listed ? [] : inside).map((step, i) => {
         const button = row(make('i', 'number', String(i + 1)), step.title);
         button.dataset.step = step.id; button.className = 'step';
         button.addEventListener('click', () => onRail.step(step.index));
@@ -63,18 +65,19 @@ function drawTour({ steps, at, build }) {
     head.querySelector('small').textContent = `${ticked}/${inside.length}`;
     head.classList.toggle('done', ticked === inside.length);
     head.dataset.tip = `${CHAPTERS[chapter]}, ${ticked} of ${inside.length} checked`;
+    if (chapter === open) [...$('rail-steps').querySelector('.bits').children].forEach((bit, i) => { bit.className = inside[i].index === at ? 'here' : done(inside[i]) ? 'done' : ''; });
   });
-  steps.filter((step) => step.chapter === open).forEach((step) => {
+  (listed ? steps.filter((step) => step.chapter === open) : []).forEach((step) => {
     const button = $('rail-steps').querySelector(`[data-step="${step.id}"]`);
     button.classList.toggle('done', done(step));
     button.dataset.tip = `${step.title}${done(step) ? ', checked' : ''}`;
     if (step.index === at) { button.setAttribute('aria-current', 'step'); button.scrollIntoView({ block: 'nearest' }); } else button.removeAttribute('aria-current');
   });
 }
-let listed = '';
+let printsListed = '';
 function drawPrints({ keys, mine, at }) {
-  if (keys.join() + mine !== listed) {   // only for another build, so that the keyboard keeps its place in the list
-    listed = keys.join() + mine;
+  if (keys.join() + mine !== printsListed) {   // only for another build, so that the keyboard keeps its place in the list
+    printsListed = keys.join() + mine;
     const lines = keys.map((key, i) => {
       const { name, quantity } = rig.prints[key], line = make('div', i < mine ? 'print' : 'print other'), tick = make('input', ''), button = row(make('i', 'number', String(i + 1)), quantity > 1 ? `${name} ×${quantity}` : name);
       tick.type = 'checkbox'; tick.checked = printsDone.has(key);

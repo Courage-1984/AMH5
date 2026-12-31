@@ -3,9 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project AMH5 — Interactive 3D Workbench Visualiser</title>
-  <meta name="description" content="Project AMH5: interactive 3D model of the iPhone 14 Plus haptics capture rig, with its cradle, sensors, wiring and simulated signals." />
-  <link rel="icon" href="data:," />
+  <title>AMH5: how an iPhone vibrates, in 3D</title>
+  <meta name="description" content="Interactive 3D model and build guide of a rig that records how an iPhone 14 Plus vibrates: its cradle, sensors, wiring and simulated signals." />
+  <link rel="canonical" href="https://courage-1984.github.io/AMH5/" />
+  <meta name="theme-color" content="#11111b" />
+  <!-- The logo. Everything in brand/ and the icons beside this page are made from brand/amh5-logo.svg -->
+  <link rel="icon" href="favicon.ico" sizes="32x32" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <!-- What a shared link shows. The addresses have to be complete, and the first picture is the one that most apps take. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="AMH5" />
+  <meta property="og:locale" content="en_GB" />
+  <meta property="og:url" content="https://courage-1984.github.io/AMH5/" />
+  <meta property="og:title" content="AMH5: how an iPhone vibrates, in 3D" />
+  <meta property="og:description" content="Turn the rig around, watch it work, and build it step by step: an interactive 3D model with every part, wire and drawing." />
+  <meta property="og:image" content="https://courage-1984.github.io/AMH5/brand/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The AMH5 logo beside the 3D model of the rig: an iPhone in a printed cradle, wired to sensors and an audio box" />
+  <meta property="og:image" content="https://courage-1984.github.io/AMH5/brand/og-square.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="1200" />
+  <meta property="og:image:alt" content="The AMH5 logo above the 3D model of the rig" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AMH5: how an iPhone vibrates, in 3D" />
+  <meta name="twitter:description" content="Turn the rig around, watch it work, and build it step by step." />
+  <meta name="twitter:image" content="https://courage-1984.github.io/AMH5/brand/og-image.jpg" />
+  <meta name="twitter:image:alt" content="The AMH5 logo beside the 3D model of the rig" />
   <link rel="stylesheet" href="css/app.css" />
   <!-- Three.js 0.160.0, served from this site (see docs/vendor) -->
   <script type="importmap">
@@ -41,7 +69,7 @@
       <div aria-live="polite"><strong id="view-name"></strong><span id="view-count"></span></div>
       <button id="view-next" aria-label="Next" data-tip="The next one" data-key="V">›</button>
       <button id="view-play" aria-label="Play" data-tip="Play the animation"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M6 4l10 6l-10 6z"/><path class="stop" d="M5 5h10v10H5z"/></svg></button>
-      <button id="view-tour" aria-pressed="false" data-tip="Play them all, one after the other">Tour</button>
+      <button id="view-tour" aria-pressed="false" data-tip="Play them all, one after the other">Play<span class="views">views</span></button>
       <button id="show-rig" class="primary" data-tip="Bring everything back" hidden>Show rig</button>
     </div>
     <div id="desk-warning" class="surface" hidden>⚠ Comparison only: the desk distorts readings.</div>
@@ -76,7 +104,9 @@
 
   <div id="menu-more" class="menu surface" role="group" aria-label="More" hidden>
     <header><h2>More</h2><button data-close-menu aria-label="Close" data-tip="Close">✕</button></header>
+    <button id="open-start" data-tip="What this is, and where to begin">About AMH5</button>
     <button id="open-shortcuts" data-tip="Every key" data-key="?">Shortcuts</button>
+    <button class="switch" data-toggle="softShade" data-tip="Corners a little darker, as in a room">Soft shading</button>
     <button id="reset" data-tip="Back to the first rig, build and view" data-key="R">Reset</button>
     <a class="link" href="https://github.com/Courage-1984/AMH5" target="_blank" rel="noopener">GitHub</a>
   </div>
@@ -104,26 +134,26 @@
     </div>
     <button id="tools-toggle" data-tip="Camera, views and tools" class="surface" aria-expanded="false" aria-controls="tool-strip">Tools</button>
     <div id="tool-strip" class="surface" role="group" aria-label="Tools">
-      <button id="tool-views" aria-label="Views" data-tip="Views" data-key="V"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg></button>
+      <button id="tool-views" aria-label="Views" data-tip="Views" data-key="V"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 4v8l-7 4l-7-4V6zM3 6l7 4l7-4M10 10v8"/></svg><span class="name">Views</span></button>
       <div class="fly surface" id="fly-views" role="group" aria-label="Views" hidden><header><h2>Views</h2><button data-close-fly aria-label="Close" data-tip="Close">✕</button></header></div>
-      <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" data-tip="Builds, paths and boards"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg></button>
-      <button id="tool-labels" aria-label="Labels" data-tip="Labels" data-key="L"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6.5l7.5 7.5l-6.5 6.5L3 9.5zM6.3 6.3v0.1"/></svg></button>
+      <button aria-expanded="false" aria-controls="menu-wiring" aria-label="Wiring" data-tip="Builds, paths and boards"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h4c5 0 2 10 7 10h3M3 10h3M14 5h3M2 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg><span class="name">Wiring</span></button>
+      <button id="tool-labels" aria-label="Labels" data-tip="Labels" data-key="L"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6.5l7.5 7.5l-6.5 6.5L3 9.5zM6.3 6.3v0.1"/></svg><span class="name">Labels</span></button>
       <div class="fly surface" role="group" aria-label="Labels" hidden>
         <header><h2>Labels</h2><button data-close-fly aria-label="Close" data-tip="Close">✕</button></header>
         <div class="segments wide"><button data-labels="off" data-tip="No names">Off</button><button data-labels="main" data-tip="Names of up to five main parts">Main</button><button data-labels="all" data-tip="Every part that there is room for">All</button></div>
       </div>
-      <button id="tool-phone" aria-label="Phone" data-tip="The phone: every place and size" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg></button>
-      <button id="tool-prints" aria-label="Prints" data-tip="The prints, one at a time" aria-expanded="false" aria-controls="panel-prints"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9l6-3l6 3v6l-6 3l-6-3zM4 9l6 3l6-3M10 12v6M7 2h6"/></svg></button>
-      <button id="tool-section" class="gap" aria-label="Section" data-tip="Cut through the rig" data-key="S" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg></button>
-      <button id="tool-explode" aria-label="Explode" data-tip="Explode" data-key="E"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg></button>
+      <button id="tool-phone" aria-label="Phone" data-tip="The phone: every place and size" aria-expanded="false" aria-controls="panel-phone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 2h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M9 15.3h2"/></svg><span class="name">Phone</span></button>
+      <button id="tool-prints" aria-label="Prints" data-tip="The prints, one at a time" aria-expanded="false" aria-controls="panel-prints"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9l6-3l6 3v6l-6 3l-6-3zM4 9l6 3l6-3M10 12v6M7 2h6"/></svg><span class="name">Prints</span></button>
+      <button id="tool-section" class="gap" aria-label="Section" data-tip="Cut through the rig" data-key="S" aria-expanded="false" aria-controls="panel-section"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM10 2v16M12 8l3 0M12 12l3 0"/></svg><span class="name">Section</span></button>
+      <button id="tool-explode" aria-label="Explode" data-tip="Explode" data-key="E"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v5M8 4l2-2l2 2M10 18v-5M8 16l2 2l2-2M4 10h12"/></svg><span class="name">Explode</span></button>
       <div class="fly surface" role="group" aria-label="Explode" hidden>
         <header><h2>Explode</h2><button data-close-fly aria-label="Close" data-tip="Close">✕</button></header>
         <div class="segments wide"><button data-explode="0" data-tip="Every part in its place" data-key="E">Together</button><button data-explode="50" data-tip="Halfway apart">Half</button><button data-explode="100" data-tip="As far apart as they go" data-key="E">Apart</button></div>
         <div class="row"><input type="range" id="explode" aria-label="Explode, in per cent" min="0" max="100" value="0" /><output id="explode-value" for="explode">0%</output></div>
       </div>
-      <button id="tool-measure" class="gap" aria-label="Measure" data-tip="Distance between two points" data-key="N"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg></button>
-      <button id="tool-save" class="gap" aria-label="Save picture" data-tip="Save a picture of the scene"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg></button>
-      <button id="tool-link" aria-label="Copy link" data-tip="Copy a link to what you see now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M9 6l2-2a3.2 3.2 0 0 1 5 5l-2 2M11 14l-2 2a3.2 3.2 0 0 1-5-5l2-2"/></svg></button>
+      <button id="tool-measure" class="gap" aria-label="Measure" data-tip="Distance between two points" data-key="N"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13L13 2l5 5L7 18zM6 9l2 2M9 6l2 2"/></svg><span class="name">Measure</span></button>
+      <button id="tool-save" class="gap" aria-label="Save picture" data-tip="Save a picture of the scene"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4l4-4M3 16h14"/></svg><span class="name">Picture</span></button>
+      <button id="tool-link" aria-label="Copy link" data-tip="Copy a link to what you see now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M9 6l2-2a3.2 3.2 0 0 1 5 5l-2 2M11 14l-2 2a3.2 3.2 0 0 1-5-5l2-2"/></svg><span class="name">Link</span></button>
     </div>
     <section id="panel-phone" class="panel surface" aria-label="Phone" hidden>
       <header><h2>Phone</h2><button data-close-panel aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
@@ -217,7 +247,14 @@
 
   <section id="parts" class="side surface" aria-label="Parts list" hidden>
     <header><h2>Parts</h2><button data-close aria-label="Close parts list" data-tip="Close" data-key="Esc">✕</button></header>
+    <input type="search" id="parts-find" class="find" placeholder="Search" aria-label="Search the parts" autocomplete="off" />
     <div id="parts-list"></div>
+  </section>
+
+  <section id="start" class="surface" aria-labelledby="start-title" hidden>
+    <header><h2 id="start-title"><img src="brand/amh5-logo.svg" alt="" width="34" height="34" />AMH5</h2><button id="start-close" aria-label="Close" data-tip="Close" data-key="Esc">✕</button></header>
+    <p>A rig that records how an iPhone 14 Plus vibrates. Later, software will learn from it to make new vibrations.</p>
+    <div class="actions"><button id="start-see" data-tip="Every view, one after the other" class="primary">See it work</button><button id="start-build" data-tip="One action at a time, from the first part">Build it</button><button id="start-look" data-tip="Turn it, and tap a part">Look around</button></div>
   </section>
 
   <div id="hint" role="status"></div>
@@ -233,6 +270,7 @@
       <canvas id="phone-scope" class="scope" role="img" aria-label="Simulated phone audio trace"></canvas>
     </div>
     <div class="dock-row">
+      <span class="caption" id="dock-caption">Simulate</span>
       <button data-trigger="click" data-tip="One tap of the Taptic Engine" data-key="Space">Click</button>
       <button data-trigger="typing" data-tip="A finger types on the screen" data-key="G" data-cradle-only>Type</button>
       <button data-trigger="sync" data-tip="Tap the phone and press SYNC together" data-key="T">Sync</button>
@@ -258,7 +296,7 @@
     <form method="dialog"><h2 id="diagrams-title">Diagrams</h2><button aria-label="Close diagrams" data-tip="Close" data-key="Esc">✕</button></form>
     <div id="diagram-body">
       <div id="diagram-side">
-        <input type="search" id="diagram-find" placeholder="Search" aria-label="Search the drawings" autocomplete="off" />
+        <input type="search" id="diagram-find" class="find" placeholder="Search" aria-label="Search the drawings" autocomplete="off" />
         <div id="diagram-tabs" role="group" aria-label="Drawing"></div>
       </div>
       <div id="diagram-main">

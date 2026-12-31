@@ -6,6 +6,7 @@ import { PD, PL, PW, ax, az, world } from './units.js';
 import { add, box, cylinder, group, label, mat } from './parts.js';
 import { cornerProfile, countersunk, plate, roundRect } from './outline.js';
 import { addAnchor, registerComp } from './registry.js';
+import { finish } from './textures.js';
 
 const c = rig.cradle;
 const gap = c.wall_gap_mm, wall = c.wall_mm, foot = c.foot_mm;
@@ -22,7 +23,10 @@ export const cradle = group(world);
 export const shell = group(cradle);
 export const padGroup = group(cradle);
 export const hatch = group(cradle);
-export const shellMat = mat(0x7086b8, 0.75, 0.02, { envMapIntensity: 0.4 });
+// Every print is Catppuccin Mocha's Lavender: no wire and no signal has that colour. A lit surface shows lighter than its material
+// is, so the plastic is that much darker, and the palette's own colour is what you see.
+export const plastic = (hex, colour = new THREE.Color()) => colour.set(hex).multiplyScalar(0.62);
+export const shellMat = finish(mat(plastic(0xb4befe), 0.75, 0.02, { envMapIntensity: 0.4, userData: { finish: ['printed'] } }));
 export const padMat = mat(0x7f849c, 0.98, 0, { envMapIntensity: 0.4 });
 export const solids = [];   // axis-aligned boxes that nothing but the phone may come near
 
@@ -78,7 +82,7 @@ export function cableRest(parent, material, { x, y, z, radius, along }, from, na
 }
 // Each print is marked with its own name. *down* puts it on the underside.
 export function nameOn(parent, id, width, x, y, z, { depth = 3.4, turn = 0, down = false, upright = false, text = rig.prints[id].label } = {}) {
-  const mark = label(parent, text, width, depth, x, y + (down ? -0.03 : 0.03), z, '#c6cee6');
+  const mark = label(parent, text, width, depth, x, y + (down ? -0.03 : 0.03), z, '#1e1e2e');
   if (down) mark.rotation.x = Math.PI / 2;
   if (upright) mark.rotation.x = 0;
   mark.rotation.z = turn;

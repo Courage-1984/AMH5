@@ -6,6 +6,7 @@ import { PD, PL, PW, ax, az, world } from './units.js';
 import { add, box, cylinder, group, label, mat, metal, pin, rounded } from './parts.js';
 import { between, clipTo, fourCorners, inset, phoneLoop, plate, profiled, roundRect, withCutout } from './outline.js';
 import { addAnchor, registerComp } from './registry.js';
+import { painted } from './textures.js';
 
 const spec = rig.phone;
 const rear = -PD / 2;
@@ -26,28 +27,52 @@ export const frontScreen = add(phone, plate(glassLoop, glassThick, glassRound), 
 // Anything flat on a face of the phone is drawn this far out of it, so that the two do not flicker.
 const SKIN = 0.03;
 
-// A lit home screen with a keyboard, so typing has something to hit.
-function screenTexture() {
+// What the screen shows: a chat with its keyboard, so that typing has something to hit, or a player while music plays.
+const INK = '#cdd6f4', QUIET = '#a6adc8', CARD = '#313244';
+function screenOf(draw) {
   const c = document.createElement('canvas'); c.width = 360; c.height = 778;
   const g = c.getContext('2d');
   g.fillStyle = '#181825'; g.fillRect(0, 0, 360, 778);
-  g.fillStyle = '#cdd6f4'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText('9:41', 62, 25);   // status bar, beside the cut-out
-  g.fillRect(288, 12, 26, 13); g.fillRect(315, 16, 2, 5); g.textAlign = 'left';
-  g.fillStyle = '#313244'; g.fillRect(20, 90, 300, 56); g.fillRect(70, 170, 270, 56);
-  g.fillStyle = '#cdd6f4'; g.font = '20px sans-serif';
-  g.fillText('AMH5 typing capture', 34, 125); g.fillText('tap, tap, tap…', 84, 205);
-  g.fillStyle = '#313244'; g.fillRect(0, 500, 360, 278);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, r) => [...row].forEach((letter, i) => {
-    const x = 18 + r * 17 + i * 36, y = 538 + r * 56;
-    g.fillStyle = '#585b70'; g.fillRect(x - 15, y - 22, 30, 44);
-    g.fillStyle = '#ffffff'; g.fillText(letter, x, y);
-  }));
-  g.fillStyle = '#585b70'; g.fillRect(84, 690, 190, 42);
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+  g.fillStyle = INK; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText('9:41', 62, 25);   // status bar, beside the cut-out
+  g.fillRect(288, 12, 26, 13); g.fillRect(315, 16, 2, 5);
+  draw(g);
+  return painted(c);
 }
+const screens = {
+  keyboard: screenOf((g) => {
+    g.textAlign = 'left';
+    g.fillStyle = CARD; g.fillRect(20, 90, 300, 56); g.fillRect(70, 170, 270, 56);
+    g.fillStyle = INK; g.font = '20px sans-serif';
+    g.fillText('AMH5 typing capture', 34, 125); g.fillText('tap, tap, tap…', 84, 205);
+    g.fillStyle = CARD; g.fillRect(0, 500, 360, 278);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, r) => [...row].forEach((letter, i) => {
+      const x = 18 + r * 17 + i * 36, y = 538 + r * 56;
+      g.fillStyle = '#585b70'; g.fillRect(x - 15, y - 22, 30, 44);
+      g.fillStyle = '#ffffff'; g.fillText(letter, x, y);
+    }));
+    g.fillStyle = '#585b70'; g.fillRect(84, 690, 190, 42);
+  }),
+  music: screenOf((g) => {
+    const cover = g.createLinearGradient(45, 110, 315, 380);
+    cover.addColorStop(0, '#cba6f7'); cover.addColorStop(1, '#89b4fa');
+    g.fillStyle = cover; g.fillRect(45, 110, 270, 270);
+    // The beat, as bars on the cover.
+    g.fillStyle = 'rgba(17, 17, 27, 0.55)';
+    [40, 90, 150, 70, 120, 180, 100, 60, 130].forEach((high, i) => g.fillRect(69 + i * 26, 245 - high / 2, 14, high));
+    g.textAlign = 'left'; g.fillStyle = INK; g.font = 'bold 24px sans-serif'; g.fillText('AMH5 test track', 45, 432);
+    g.fillStyle = QUIET; g.font = '19px sans-serif'; g.fillText('Music Haptics on', 45, 462);
+    g.fillStyle = CARD; g.fillRect(45, 500, 270, 6); g.fillStyle = INK; g.fillRect(45, 500, 96, 6);
+    g.beginPath(); g.arc(141, 503, 8, 0, 7); g.fill();
+    const wedge = (points) => { g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.fill(); };
+    g.fillRect(163, 575, 13, 50); g.fillRect(186, 575, 13, 50);   // pause
+    wedge([[112, 580], [112, 620], [84, 600]]); g.fillRect(78, 580, 6, 40);
+    wedge([[250, 580], [250, 620], [278, 600]]); g.fillRect(279, 580, 6, 40);
+  })
+};
 export const display = add(phone, plate(withCutout(inset(phoneLoop, spec.bezel_mm)), 0.02),
-  new THREE.MeshBasicMaterial({ map: screenTexture() }), 0, PD / 2 + SKIN - 0.01, 0);
+  new THREE.MeshBasicMaterial({ map: screens.keyboard }), 0, PD / 2 + SKIN - 0.01, 0);
+export const showScreen = (name) => { display.material.map = screens[name]; };
 // Where the typing finger lands (the "H" key), in phone coordinates.
 export const keyPoint = new THREE.Vector3(spec.display_mm[0] * (18 + 17 + 5 * 36 - 180) / 360,
   PD / 2 + SKIN, spec.display_mm[1] * (594 - 389) / 778);
@@ -89,7 +114,7 @@ function lensTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
   [[1, '#d5dde6'], [0.91, '#0b0b12'], [0.6, '#12141f'], [0.41, '#2b3350'], [0.34, '#0d1020'], [0.16, '#3d4a78']].forEach(([r, colour]) => { g.fillStyle = colour; g.beginPath(); g.arc(128, 128, 128 * r, 0, 7); g.fill(); });
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+  return painted(c);
 }
 const lensMap = lensTexture(), cameraGlass = [];
 export const lenses = spec.cameras.map((c) => {
@@ -156,7 +181,7 @@ function sizeText(text, x, y, z) {
   const g = c.getContext('2d');
   g.fillStyle = '#181825'; g.fillRect(0, 0, 320, 64);
   g.fillStyle = sizeColour; g.font = 'bold 42px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 34);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), ...overAll }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: painted(c), ...overAll }));
   sprite.scale.set(30, 6, 1); sprite.position.set(x, y, z); sprite.renderOrder = 9;
   sizeLines.add(sprite);
 }
@@ -255,7 +280,7 @@ export const sensorAxes = group(onBoard, bx(board.items[0].x_mm), by(board.items
   sensorAxes.add(new THREE.ArrowHelper(way, new THREE.Vector3(), 12, colour, 3, 2));
   const g = c.getContext('2d');
   g.font = 'bold 52px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = colour; g.fillText(name, 32, 34);
-  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), toneMapped: false }));
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: painted(c), toneMapped: false }));
   sign.scale.setScalar(3.4); sign.position.copy(way).multiplyScalar(14); sensorAxes.add(sign);
 });
 registerComp(memsGroup, 'mems');

@@ -1009,7 +1009,8 @@ def test_copy_stays_within_the_limits(page) -> None:
     parts = set(
         page.evaluate("[...document.querySelectorAll('[data-part]')].map((b) => b.textContent)")
     )
-    assert [b for b in buttons if b not in parts and len(b.split()) > 2] == []
+    long = [b for b in buttons if b not in parts and len(b.split()) > 2]
+    assert long == ["See it work"]  # on the start card
 
 
 def test_selecting_a_part_frames_it_and_fades_the_rest(page) -> None:
@@ -1725,6 +1726,8 @@ def test_keyboard_reaches_every_part(page, part_of) -> None:
     assert set(listed) == set(clickable)
     names = page.locator("#parts [data-part]").all_text_contents()
     assert len(set(names)) == len(names)
+    assert page.evaluate("document.activeElement.id") == "parts-find"
+    page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.dataset.part") == listed[0]
     for part in listed[part_of::4]:  # including parts of other rigs and of Path C
         press(page, f'#parts [data-part="{part}"]')
@@ -2032,6 +2035,21 @@ def test_every_step_says_one_thing_and_opens_a_drawing(page, build) -> None:
     assert ("not recommended" in by_id["meet"]) == (build == "uca222-esp32")
 
 
+def pose_of(page) -> list[float]:
+    """Where the camera is."""
+    return page.evaluate(POSE)
+
+
+def moves_on(page, read) -> bool:
+    """Whether what *read* gives changes soon. A busy computer draws only a few pictures a second."""
+    first = read(page)
+    for _ in range(12):
+        page.wait_for_timeout(250)
+        if math.dist(first, read(page)) > 0.05:
+            return True
+    return False
+
+
 def places(page) -> list[float]:
     """Where every part is."""
     return page.evaluate(
@@ -2059,9 +2077,7 @@ def test_a_step_plays_and_ends_exactly_on_its_still(page, names) -> None:
         page.evaluate("(id) => import('./js/ui.js').then((ui) => { ui.openTour(id); })", name)
         page.wait_for_timeout(1300)
         assert page.locator("#view-play").get_attribute("aria-label") == "Stop", name
-        first = places(page)
-        page.wait_for_timeout(300)
-        assert places(page) != first, name  # something moves
+        assert moves_on(page, places), name
         page.wait_for_function(
             "document.getElementById('view-play').getAttribute('aria-label') === 'Play'"
         )
@@ -2089,7 +2105,8 @@ def test_play_all_runs_the_tour_and_a_touch_stops_it(page) -> None:
     page.evaluate("import('./js/ui.js').then((ui) => { ui.openTour('unplug'); })")
     page.wait_for_timeout(900)
     assert "hub_breadboard" in page.evaluate(IN_SCENE)["parts"]
-    page.click("#view-play")
+    page.click("#guide-play")  # it runs on from there...
+    page.click("#guide-play")  # ...and stops at once
     settle(page)
     assert "hub_breadboard" not in page.evaluate(IN_SCENE)["parts"]
     assert page.evaluate("window.__AMH5__.state.fx") == {}
@@ -2488,7 +2505,7 @@ def test_reduced_motion_skips_moves_and_pulses(browser, page_url) -> None:
     context.close()
 
 
-def test_first_visit_moves_in_and_gives_one_hint(browser, page_url) -> None:
+def test_first_visit_moves_in_and_offers_three_ways_to_begin(browser, page_url) -> None:
     context = browser.new_context()
     page = context.new_page()
     outside = []
@@ -2502,9 +2519,20 @@ def test_first_visit_moves_in_and_gives_one_hint(browser, page_url) -> None:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(page_url.split("?")[0])
     page.wait_for_function("getComputedStyle(boot).display === 'none'")
-    assert page.locator("#hint").inner_text() == "Tap a part"
+    start = page.locator("#start")
+    assert start.is_visible() and page.locator("#hint").inner_text() == ""
     assert page.locator(".side:visible, .menu:visible").count() == 0
+    page.click("#start-look")
+    assert start.is_hidden() and page.locator("#hint").inner_text() == "Tap a part"
     page.wait_for_timeout(300)
+    page.reload()  # the second visit knows it
+    page.wait_for_function("getComputedStyle(boot).display === 'none'")
+    assert start.is_hidden() and page.locator("#hint").inner_text() == "Tap a part"
+    page.click("#menu-more-button")
+    page.click("#open-start")
+    assert start.is_visible()
+    page.click("#start-build")
+    assert start.is_hidden() and page.locator("#guide").is_visible()
     assert outside == [] and errors == []  # everything is served from this site
     context.close()
 
@@ -2848,9 +2876,10 @@ def test_every_view_keeps_the_phone_or_its_subject_in_frame(page, rig) -> None:
         "sensors": "mems",
         "taptic": "taptic",
         "cut": "mems",
+        "laptop": "laptop",
     }
     names = page.evaluate("async () => (await import('./js/views.js')).VIEW_NAMES")
-    assert len(names) == 19  # twelve in the list, and seven with a number key or an old link only
+    assert len(names) == 20  # thirteen in the list, and seven with a number key or an old link only
     for name in names:
         page.evaluate("async (name) => (await import('./js/ui.js')).showView(name)", name)
         settle(page)
@@ -3305,7 +3334,12 @@ def test_labels_have_a_button_of_their_own(page) -> None:
 def test_chapters_on_the_left_jump_and_remember_ticks(page) -> None:
     press(page, "#open-guide")
     chapters, steps = page.locator("#rail-steps .chapter"), page.locator("#rail-steps .step")
-    assert chapters.count() == 12 and steps.count() == 5  # only the open chapter shows its steps
+    assert chapters.count() == 12 and steps.count() == 0
+    assert (
+        page.locator("#rail-steps .bits i").count() == 5
+    )  # one piece for each step of the open one
+    page.click("[data-chapter=ready]")  # a press on the open chapter lists its steps
+    assert steps.count() == 5 and page.evaluate("window.__AMH5__.state.step") == "meet"
     page.click("[data-chapter=wires]")
     assert page.evaluate("window.__AMH5__.state.step") == "esp32"
     assert steps.count() == 15 and "0/15" in page.locator("[data-chapter=wires]").inner_text()
@@ -3315,7 +3349,9 @@ def test_chapters_on_the_left_jump_and_remember_ticks(page) -> None:
     page.locator("#guide-done").check()
     assert "done" in steps.nth(3).get_attribute("class")
     assert "1/15" in page.locator("[data-chapter=wires]").inner_text()
+    assert page.locator("#rail-steps .bits .done").count() == 0  # you are there, which counts more
     reload(page)  # the ticks are still there on the next visit
+    page.click("[data-chapter=wires]")
     done = "[...document.querySelectorAll('#rail-steps .step')].map((b) => b.classList.contains('done'))"
     assert page.evaluate(done) == [i == 3 for i in range(15)]
     # Each build has ticks of its own.
@@ -3439,22 +3475,20 @@ def test_every_shortcut_in_the_list_does_something(page) -> None:
 
 # --- The views ---
 
-VIEW_ORDER = (
-    "overview exploded wiring underside sensors taptic cut adapter hub esp32 buttons audio".split()
-)
+VIEW_ORDER = "overview exploded wiring underside sensors taptic cut adapter hub esp32 buttons audio laptop".split()
 OPTIONS = """() => { const s = window.__AMH5__.state;
   return { flat: s.flat, xray: s.xrayMode, shell: s.shellOpacity, explode: s.explodeTarget, cut: s.sectionCut, at: s.cutAt, axis: s.cutAxis }; }"""
 
 
 @pytest.mark.still
-def test_v_goes_through_twelve_views_and_back(page) -> None:
+def test_v_goes_through_every_view_and_back(page) -> None:
     view = "window.__AMH5__.state.view"
     poses = [page.evaluate(POSE)]
     for i, name in enumerate(VIEW_ORDER[1:], start=2):
         page.keyboard.press("v")
         settle(page)
         assert page.evaluate(view) == name
-        assert page.locator("#view-count").inner_text() == f"{i}/12"
+        assert page.locator("#view-count").inner_text() == f"{i}/13"
         assert page.locator(f"[data-view={name}]").get_attribute("aria-pressed") == "true"
         poses.append(page.evaluate(POSE))
     # No two of them look alike.
@@ -3463,11 +3497,11 @@ def test_v_goes_through_twelve_views_and_back(page) -> None:
     page.keyboard.press("v")
     assert page.evaluate(view) == "overview"
     page.keyboard.press("Shift+V")
-    assert page.evaluate(view) == "audio"
+    assert page.evaluate(view) == "laptop"
     page.keyboard.press("Shift+V")
-    assert page.evaluate(view) == "buttons"
-    page.keyboard.press("v")
     assert page.evaluate(view) == "audio"
+    page.keyboard.press("v")
+    assert page.evaluate(view) == "laptop"
     # After a drag it goes on from the last view, not from the start.
     page.keyboard.press("Shift+V")
     settle(page)
@@ -3475,7 +3509,7 @@ def test_v_goes_through_twelve_views_and_back(page) -> None:
     drag(page)
     assert page.evaluate(view) is None
     page.keyboard.press("v")
-    assert page.evaluate(view) == "audio"
+    assert page.evaluate(view) == "laptop"
 
 
 @pytest.mark.still
@@ -3492,7 +3526,7 @@ def test_views_list_opens_on_hover_and_skips_what_a_rig_lacks(page) -> None:
     use_rig(page, "foam")
     assert page.locator("[data-view=underside]").get_attribute("aria-disabled") == "true"
     seen = set()
-    for _ in range(11):
+    for _ in range(12):
         page.keyboard.press("v")
         seen.add(page.evaluate("window.__AMH5__.state.view"))
     assert seen == set(VIEW_ORDER) - {"underside"}
@@ -4560,14 +4594,16 @@ def test_colours_and_shell_work_on_a_print_alone(page, rig) -> None:
     page.click("[data-print-mode=alone]")
     look = """() => { const m = []; window.__AMH5__.turning().group.traverse((o) => { if (o.isMesh && o.userData.solid) m.push(o.material); });
       return { colours: [...new Set(m.map((x) => x.color.getHexString()))], opacity: Math.min(...m.map((x) => x.opacity)) }; }"""
+    plastic = page.evaluate("""async () => { const { plastic } = await import('./js/cradle.js'), { PRINT_COLOURS: c } = await import('./js/visual.js');
+      return Object.fromEntries(Object.entries(c).map(([key, hex]) => [key, plastic(hex).getHexString()])); }""")
     plain = page.evaluate(look)
     page.click("[data-toggle=printColours]")
-    assert page.evaluate(look)["colours"] == ["89b4fa"] != plain["colours"]
+    assert page.evaluate(look)["colours"] == [plastic["phone_cradle"]] != plain["colours"]
     page.click("[data-shell='0.3']")
     assert page.evaluate(look)["opacity"] == pytest.approx(0.3)
     page.click("#print-next")  # the next one looks the same way
     seen = page.evaluate(look)
-    assert seen["opacity"] == pytest.approx(0.3) and seen["colours"] == ["4fc3d9"]
+    assert seen["opacity"] == pytest.approx(0.3) and seen["colours"] == [plastic["cradle_arm"]]
     off = page.locator("[data-shell='0']")
     assert off.is_hidden()  # it would leave nothing to look at
     page.click("[data-shell='1']")
@@ -4614,10 +4650,7 @@ def test_a_scene_moves_and_ends_exactly_on_the_still_view(page, rig, part_of) ->
     for name in names:
         press(page, f"[data-view={name}]")
         page.wait_for_timeout(1500)
-        first = page.evaluate(POSE)
-        page.wait_for_timeout(700)
-        second = page.evaluate(POSE)
-        assert math.dist(first, second) > 0.05, name  # on its way
+        assert moves_on(page, pose_of), name
         assert page.locator("#view-play").get_attribute("aria-label") == "Stop"
         assert f"view={name}" in page.url or name == "overview"  # nothing half-finished in the link
         assert "explode=" not in page.url and "section=" not in page.url
@@ -4766,7 +4799,7 @@ SUBJECT = {
     "overview": None, "exploded": None, "wiring": None, "underside": ["cradle_shell", "cradle_hatch"],
     "sensors": ["mems", "piezo"], "taptic": ["taptic"], "cut": ["mems", "piezo"], "adapter": ["lightning_adapter"],
     "hub": ["sensor_hub", "hub_breadboard"], "esp32": ["esp32"], "buttons": ["button_pod", "pod_board"],
-    "audio": ["umc202hd", "umc404hd", "uca222"],
+    "audio": ["umc202hd", "umc404hd", "uca222"], "laptop": ["laptop"],
 }  # fmt: skip
 
 
@@ -5470,3 +5503,229 @@ def test_the_tour_goes_on_with_another_board(page, name) -> None:
     open_step(page, "power")
     marked = "marked USB" in page.locator("#guide-text").inner_text()
     assert marked == (len(ESP32_BOARDS[name].sockets) > 1)
+
+
+# --- Drawing: joined shapes, soft shading and colours ---
+
+BOTH_WAYS = """async () => {
+  const A = window.__AMH5__, gl = A.renderer.getContext(), { drawingBufferWidth: w, drawingBufferHeight: h } = gl, pictures = [], calls = [];
+  for (const on of [true, false]) {
+    A.joined.on = on; A.renderer.shadowMap.needsUpdate = true;
+    A.drawScene(); calls.push(A.renderer.info.render.calls);
+    const pixels = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels); pictures.push(pixels);
+  }
+  A.joined.on = true;
+  let off = 0, light = 0;
+  for (let i = 0; i < pictures[0].length; i += 4) {
+    if (Math.max(...[0, 1, 2].map((k) => Math.abs(pictures[0][i + k] - pictures[1][i + k]))) > 40) off++;
+    light = Math.max(light, pictures[0][i]);
+  }
+  return { calls, off: off / (w * h), light, skins: A.joined.count() };
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize(
+    "link",
+    [
+        "view=overview",
+        "view=exploded",
+        "view=wiring",
+        "view=cut",
+        "view=taptic",
+        "view=overview&colours=1",
+        "shell=30",
+        "part=esp32",
+        "step=mems",
+        "rig=foam",
+        "build=uca222-card&hub=soldered&board=devkitc",
+    ],
+)
+def test_joined_shapes_look_the_same_and_cost_less(page, link) -> None:
+    page.goto(f"{page.url.split('?')[0]}?debug=1&labels=off&{link}")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    found = page.evaluate(BOTH_WAYS)
+    joined, single = found["calls"]
+    assert found["light"] > 100 and found["skins"] > 50  # there is a picture, and there are skins
+    assert found["off"] < 0.002, found
+    assert joined <= 400 and joined < single * 0.7
+
+
+@pytest.mark.still
+def test_shapes_are_all_back_after_a_picture(page) -> None:
+    """Tapping, cutting and turning work with the shapes, so a drawing must leave no trace."""
+    look = """() => { const A = window.__AMH5__, m = []; A.scene.traverse((o) => m.push([o.id, o.layers.mask, o.visible, o.parent?.id ?? 0])); return m; }"""
+    before = page.evaluate(look)
+    page.evaluate("window.__AMH5__.drawScene()")
+    assert page.evaluate(look) == before
+    # A piece that moves on its own is drawn where it is, not where its skin was made: one by one.
+    calls = page.evaluate(
+        """async () => {
+          const A = window.__AMH5__, { pads } = await import('./js/cradle.js'), draw = () => { A.drawScene(); return A.renderer.info.render.calls; };
+          const together = draw();
+          pads[0].position.x += 1;
+          const apart = draw();
+          pads[0].position.x -= 1;
+          return [together, apart, draw()];
+        }"""
+    )
+    assert calls[1] > calls[0] == calls[2]
+
+
+@pytest.mark.still
+def test_soft_shading_darkens_corners_and_can_be_switched_off(page) -> None:
+    page.goto(f"{page.url.split('?')[0]}?debug=1&shade=1&labels=off&view=hub")
+    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
+    settle(page)
+    light = """() => { const A = window.__AMH5__, gl = A.renderer.getContext(), { drawingBufferWidth: w, drawingBufferHeight: h } = gl, p = new Uint8Array(w * h * 4);
+      A.drawScene(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p); let sum = 0; for (let i = 0; i < p.length; i += 4) sum += p[i]; return sum / (w * h); }"""
+    shaded = page.evaluate(light)
+    assert page.evaluate(light) == shaded  # the same picture every time
+    press(page, "[data-toggle=softShade]")
+    settle(page)
+    plain = page.evaluate(light)
+    assert plain * 0.8 < shaded < plain * 0.995
+    press(page, "[data-toggle=softShade]")
+    press(page, "#tool-section")  # in a cut it would darken faces that are only drawn
+    settle(page)
+    cut = page.evaluate(light)
+    page.evaluate("window.__AMH5__.state.softShade = false")
+    assert page.evaluate(light) == cut
+    # Too slow: it goes, and its switch says why.
+    page.evaluate("window.__AMH5__.slow.off = true")
+    page.evaluate("import('./js/ui.js').then((ui) => ui.refresh())")
+    settle(page)
+    assert "slow" in page.locator("[data-toggle=softShade]").get_attribute("data-tip")
+
+
+def test_every_painted_picture_has_the_colours_it_was_painted_in(page) -> None:
+    wrong = page.evaluate(
+        """() => { const A = window.__AMH5__, bad = []; A.scene.traverse((o) => [o.material].flat().forEach((m) => { if (m?.map && m.map.colorSpace !== 'srgb') bad.push(o.userData.compId ?? o.name); })); return bad; }"""
+    )
+    assert wrong == []
+
+
+@pytest.mark.still
+def test_the_phones_screen_follows_what_happens(page) -> None:
+    screen = "import('./js/phone.js').then((p) => p.display.material.map.id)"
+    keys = page.evaluate(screen)
+    press(page, "[data-trigger=music]")
+    assert page.evaluate(screen) != keys
+    press(page, "[data-trigger=typing]")
+    assert page.evaluate(screen) == keys
+
+
+# --- The controls ---
+
+BESIDE = """async () => {
+  const A = window.__AMH5__, { familyOf, OVERLAYS } = await import('./js/state.js'), free = A.freeArea(), covered = [];
+  const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  document.querySelectorAll('.label:not([hidden])').forEach((el) => {
+    const { id } = el.dataset, r = el.getBoundingClientRect();
+    if (id.startsWith('net:')) return;
+    const family = familyOf(id).filter((part) => part === id || !OVERLAYS.includes(part)), v = new A.THREE.Vector3(), spots = [];
+    A.interactables.filter((o) => family.includes(o.userData.compId) && !o.userData.net && !o.isInstancedMesh && shown(o)).forEach((o) => {
+      const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += Math.max(1, Math.floor(p.count / 400))) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).project(A.camera); spots.push([(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]); }
+    });
+    const wide = Math.max(...spots.map((s) => s[0])) - Math.min(...spots.map((s) => s[0])), high = Math.max(...spots.map((s) => s[1])) - Math.min(...spots.map((s) => s[1]));
+    const fills = wide > free.w * 0.8 || high > free.h * 0.8;
+    if (!fills && spots.some(([x, y]) => x > r.left + 1 && x < r.right - 1 && y > r.top + 1 && y < r.bottom - 1)) covered.push(el.textContent);
+  });
+  return covered;
+}"""
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("size", [(1366, 768), (390, 844)])
+def test_names_stand_beside_their_parts(page, size) -> None:
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    shown = 0
+    for view in VIEW_ORDER:
+        page.evaluate("async (name) => (await import('./js/ui.js')).showView(name)", view)
+        settle(page)
+        shown += len(page.evaluate(LABELS))
+        assert page.evaluate(BESIDE) == [], view
+    assert shown > 20
+    for step in ("mems", "piezo", "c2", "esp32", "adapter", "sockets"):
+        open_step(page, step)
+        assert page.evaluate(LABELS), step
+        assert page.evaluate(BESIDE) == [], step
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("build", BUILD_KEYS)
+def test_the_tour_is_calm(page, build) -> None:
+    """One set of step buttons and at most forty controls, at every step."""
+    page.set_viewport_size({"width": 1440, "height": 900})
+    use_build(page, build)
+    press(page, "#open-guide")
+    count = int(page.locator("#guide-count").inner_text().split("/")[1])
+    seen = page.evaluate(
+        """async (count) => {
+          const ui = await import('./js/ui.js'), out = [];
+          for (let i = 0; i < count; i++) {
+            ui.showStep(i);
+            const shown = [...document.querySelectorAll('button, a, input, select')].filter((e) => !e.closest('dialog') && e.checkVisibility() && e.getBoundingClientRect().width);
+            out.push([shown.length, ['view-bar', 'view-next'].some((id) => document.getElementById(id).getClientRects().length)]);
+          }
+          return out;
+        }""",
+        count,
+    )
+    assert max(n for n, _ in seen) <= 40 and not any(bar for _, bar in seen)
+    # Whatever is hidden can still be brought back from there.
+    press(page, "#tool-section")
+    settle(page)
+    assert page.locator("#show-rig").is_visible() and page.locator("#view-next").is_hidden()
+
+
+@pytest.mark.still
+def test_the_parts_list_can_be_searched(page) -> None:
+    press(page, "#open-parts")
+    names = page.locator("#parts-list button")
+    everything = names.count()
+    page.keyboard.type("resistor r1")  # letters, not shortcuts
+    found = names.all_inner_texts()
+    assert 5 <= len(found) < 12 and "Resistor R10" in found
+    assert page.evaluate("window.__AMH5__.state.rig") == "cradle"
+    page.locator("#parts-find").fill("zzz")
+    assert page.locator("#parts-list").inner_text() == "Nothing found"
+    page.locator("#parts-find").fill("")
+    assert names.count() == everything
+    page.keyboard.press("Escape")
+    assert page.locator("#parts").is_hidden()
+
+
+@pytest.mark.still
+def test_tools_have_names_where_there_is_room(page) -> None:
+    page.set_viewport_size({"width": 1366, "height": 768})
+    strip = page.locator("#tool-strip")
+    assert strip.inner_text().split() == (
+        "Views Wiring Labels Phone Prints Section Explode Measure Picture Link".split()
+    )
+    assert strip.bounding_box()["width"] == page.locator("#pan-box").bounding_box()["width"]
+    page.set_viewport_size({"width": 1100, "height": 768})
+    assert strip.inner_text().strip() == ""
+
+
+def test_icons_and_share_images_exist_at_their_stated_size(page) -> None:
+    found = page.evaluate(
+        """async () => {
+          const home = document.querySelector('link[rel=canonical]').href, here = location.href.replace(/[^/]*$/, ''), out = [];
+          const size = async (url) => { const image = new Image(); image.src = url; await image.decode(); return [image.naturalWidth, image.naturalHeight]; };
+          const metas = [...document.querySelectorAll('meta[property^="og:image"]')].map((m) => [m.getAttribute('property'), m.content]);
+          metas.forEach(([name, value], i) => { if (name === 'og:image') out.push([value, metas.slice(i + 1, i + 4).filter(([n]) => /width|height/.test(n)).map(([, v]) => Number(v))]); });
+          for (const row of out) { if (!row[0].startsWith(home)) throw new Error(row[0]); row.push(await size(row[0].replace(home, here))); }
+          const manifest = await (await fetch('site.webmanifest')).json();
+          for (const { src, sizes } of manifest.icons) out.push([src, sizes === 'any' ? null : sizes.split('x').map(Number), await size(src)]);
+          for (const link of document.querySelectorAll('link[rel*=icon]')) out.push([link.getAttribute('href'), null, await size(link.href)]);
+          const card = document.querySelector('meta[name="twitter:image"]').content;
+          return { out, card: out.some(([url]) => url === card) };
+        }"""
+    )
+    assert len(found["out"]) == 9 and found["card"]
+    for name, stated, real in found["out"]:
+        assert real[0] > 0 and stated in (None, real), name

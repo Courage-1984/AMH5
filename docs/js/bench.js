@@ -1,16 +1,18 @@
 // Desk, breadboard, ESP32-S3 boards, Path C parts, sound card and laptop, in millimetres.
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
+import { BACKGROUND } from './stage.js';
 import { world } from './units.js';
 import { BOARD_TOP, add, boardPins, boardSpec, box, cylinder, group, label, layDiode, layResistor, mat, metal, perfboard, pin, rounded, xhOnBoard } from './parts.js';
-import { createDeskGridTexture, laptopScreenTex } from './textures.js';
+import { createMatTexture, finish, keyboardTexture, laptopScreenTex } from './textures.js';
 import { addAnchor, registerComp, showOnly } from './registry.js';
 
 const PITCH = rig.breadboard_pitch_mm;
 
 // --- Desk ---
 export const deskSize = [1140, 14, 840];
-export const desk = box(world, ...deskSize, mat(0xffffff, 0.9, 0, { envMapIntensity: 0.15, map: createDeskGridTexture(deskSize[0], deskSize[2]) }), 0, -deskSize[1] / 2, -120);
+const deskTop = mat(0xffffff, 0.92, 0, { envMapIntensity: 0.15, map: createMatTexture(deskSize[0], deskSize[2]), userData: { finish: ['fading', { half: [deskSize[0] / 2, deskSize[2] / 2], over: 130, into: BACKGROUND }] } });
+export const desk = box(world, ...deskSize, finish(deskTop), 0, -deskSize[1] / 2, -120);
 registerComp(desk, 'desk');
 
 // --- 830-point breadboard: 63 rows, a–j either side of a 7.62 mm gap, four rails ---
@@ -196,7 +198,9 @@ export const laptop = group(world, 80, 0, -390);
 laptop.rotation.y = -0.2;
 const shell = mat(0x8a91a5, 0.42, 0.75);
 rounded(laptop, 320, 16, 220, 5, shell, 0, 8, 0);
-box(laptop, 280, 0.6, 105, mat(0x2b2e3d, 0.7), 0, 16.2, -28);
+box(laptop, 286, 0.6, 108, mat(0x181825, 0.8), 0, 16.0, -28);
+add(laptop, new THREE.PlaneGeometry(286, 108), mat(0xffffff, 0.75, 0, { map: keyboardTexture(286, 108), transparent: true }), 0, 16.4, -28).rotation.x = -Math.PI / 2;
+rounded(laptop, 104, 0.5, 58, 0.2, mat(0x45475a, 0.45, 0.1), 0, 16.1, 68);   // the touchpad
 const lid = group(laptop, 0, 16, -108); lid.rotation.x = -0.22;
 export const lidBack = rounded(lid, 320, 200, 7, 3, shell, 0, 100, 0);
 add(lid, new THREE.PlaneGeometry(300, 180), new THREE.MeshBasicMaterial({ map: laptopScreenTex }), 0, 100, 3.7);
