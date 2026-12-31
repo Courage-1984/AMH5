@@ -204,8 +204,10 @@ What stays outside the socket, from one documented example of each. Any brand wi
 
 | Example | Diameter | Outside the socket |
 | --- | --- | --- |
-| Neutrik NP2X, 6.35 mm | 14.5 | about 60 |
-| REAN NYS352, RCA | 11.3 | about 35 |
+| Neutrik NP2X, 6.35 mm mono | 14.5 | about 61.3 |
+| REAN NYS352, RCA | 11.3 | about 35.1 |
+| REAN NYS231, 3.5 mm stereo | 9.2 | about 27.6 |
+| Adafruit 2790, 3.5 mm with screws | 19 | about 28.2 |
 
 ## Not known
 

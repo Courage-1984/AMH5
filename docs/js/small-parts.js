@@ -2,17 +2,18 @@
 // card: [title of at most 3 words, line of at most 12 words, at most 3 facts, warning only for real risk].
 import { rig } from './data.js';
 
-const { controls, hub, parts, cradle, phone, mixer, audio_setups: setups } = rig;
+const { controls, hub, parts, cradle, phone, mixer, mini_socket: mini, audio_setups: setups } = rig;
 const mm = (size) => `${size.join(' × ')} mm`;
 const rand = ([low, high]) => `R${low.toLocaleString('en-GB')}–R${high.toLocaleString('en-GB')} (checked 29/12/2026)`;
 const kilo = (ohms) => `${ohms / 1000} kΩ`;
 const inputs = (setup) => setup.inputs.map(({ socket, source }) => `${socket}: ${source}`).join('\n');
 const one = setups.one_box, small = setups.small_box, two = setups.two_input;
 const plugs = rig.audio_plugs, size = (plug) => `${plug.diameter_mm} mm across, about ${plug.outside_mm} mm outside the socket`;
+const boardSize = (key) => { const [across, along] = rig.boards[key].size_mm; return `${along} × ${across} mm, holes ${rig.breadboard_pitch_mm} mm apart`; };
 const volts = (v) => `${v.toFixed(2)} V`;
 const resistor = (name, value, line, role, bands, path, safety = 'Measure it with a multimeter before soldering.') => ({
   card: [`Resistor ${name}`, line, [value]], path, name: `${name}: ${value} Resistor`, role,
-  spec: `Value: ${value}, 1/4 W\nColour bands: ${bands}\nEither way round is correct`, buy: `One ${value} resistor, 1/4 W`, safety
+  spec: `Value: ${value}, 1/4 W\nColour bands: ${bands}\nBody: ${parts.resistor.size_mm[0]} mm long, ${parts.resistor.size_mm[1]} mm across (Yageo MFR-25)\nEither way round is correct`, buy: `One ${value} resistor, 1/4 W`, safety
 });
 const diode = (name, line, role, safety) => ({
   card: [`Diode ${name}`, line, ['Better: BAT54S', 'Not final']], path: 'C', name: `${name}: Schottky Clamp Diode`, role,
@@ -21,7 +22,7 @@ const diode = (name, line, role, safety) => ({
 
 const capacitor = (name, value, line, role) => ({
   card: [`Capacitor ${name}`, line, [value, 'Ceramic']], path: 'A', name: `${name}: ${value} Ceramic Capacitor`, role,
-  spec: `Value: ${value}, 10 V or more\nEither way round is correct`, buy: `One ${value} ceramic capacitor, 10 V or more`, safety: 'Do not use an electrolytic: it fails if it is fitted backwards.'
+  spec: `Value: ${value}, 10 V or more\nDrawn: ${parts[name.toLowerCase()].name.match(/\((.*)\)/)[1]}, ${mm(parts[name.toLowerCase()].size_mm)} at most\nEither way round is correct`, buy: `One ${value} ceramic capacitor, 10 V or more`, safety: 'Do not use an electrolytic: it fails if it is fitted backwards.'
 });
 const clamp = (name, way) => ({
   card: [`Diode ${name}`, 'Holds piezo spikes to about one volt.', [hub.piezo_clamp_diode]], path: 'B', name: `${name}: Spike Clamp Diode`,
@@ -237,14 +238,14 @@ export const SMALL_PARTS = {
   },
   card_holder: {
     card: ['Card holder', 'Keeps the sound card still in its tray.', ['Two clips']], path: 'B', name: 'Sound Card Holder',
-    role: 'Two clips on the floor of the card tray, so the piezo lead cannot drag the sound card about.', spec: 'Printed with the card tray', safety: 'Measure the sound card before printing it.'
+    role: 'Two clips on the floor of the card tray, so the piezo lead cannot drag the sound card about.', spec: `Printed with the card tray\nMade for a card of ${mm(parts.soundcard.size_mm)}`, safety: 'Measure the sound card before printing it.'
   },
   // Buttons and sync
   control_board: {
     card: ['Sync board', 'Makes the sync pulse and guards the pins.', ['On the base', '3.3 V']], path: 'S', name: 'Sync Board',
     role: 'A strip of perfboard on the electronics base. It holds the circuit that makes the sync pulse, its socket, the socket for the button pod, and the three resistors that protect the pins.',
-    spec: `Strip width: ${cradle.sync_strip_width_mm} mm\nPins: GPIO ${controls.sync_gpio}, ${controls.mark_gpio}, ${controls.led_gpio} and ${controls.pulse_gpio}`,
-    buy: 'Perfboard with 2.54 mm holes, cut to fit', safety: 'With USB unplugged, each button must join its pin to GND only while pressed.'
+    spec: `Size: ${boardSize('sync')}\nPins: GPIO ${controls.sync_gpio}, ${controls.mark_gpio}, ${controls.led_gpio} and ${controls.pulse_gpio}`,
+    buy: 'Perfboard with 2.54 mm holes, cut to size', safety: 'With USB unplugged, each button must join its pin to GND only while pressed.'
   },
   pod_plug: {
     card: ['Pod plug', 'Joins the button pod to the sync board.', ['4-way', 'Keyed', 'JST XH']], path: 'S', name: 'Keyed Plug: Pod to Sync Board',
@@ -253,7 +254,7 @@ export const SMALL_PARTS = {
   },
   pod_board: {
     card: ['Pod board', 'Carries the two buttons and the light.', ['In the pod']], path: 'S', name: 'Pod Board',
-    role: 'A small piece of perfboard inside the button pod. It has no resistors: those stay on the base, next to the pins they protect.', spec: 'Size: 54 × 36 mm', buy: 'Perfboard with 2.54 mm holes, cut to fit',
+    role: 'A small piece of perfboard inside the button pod. It has no resistors: those stay on the base, next to the pins they protect.', spec: `Size: ${boardSize('pod')}`, buy: 'Perfboard with 2.54 mm holes, cut to size',
     safety: 'Use soft or silent buttons: a click would be recorded.'
   },
   pod_lead: {
@@ -269,7 +270,7 @@ export const SMALL_PARTS = {
   button_sync: {
     card: ['Sync button', 'Press at the start and end of a take.', [`GPIO ${controls.sync_gpio}`, `${controls.sync_pulse_ms} ms pulse`]], path: 'S', name: 'SYNC Button',
     role: 'Puts the same moment into both recordings: an event in the accelerometer stream and a short pulse in the audio. The software lines the two up with it.',
-    spec: `Size: ${mm(parts.button.size_mm)}, without cap\nPulse: ${controls.sync_pulse_ms} ms\nPresses closer than ${controls.debounce_ms} ms count as one`,
+    spec: `Size: ${mm(parts.button.size_mm)}, without cap\nPins: ${rig.switch.pins_mm.join(' × ')} mm apart. Cut off the two plastic pegs\nPulse: ${controls.sync_pulse_ms} ms\nPresses closer than ${controls.debounce_ms} ms count as one`,
     buy: 'One 12 × 12 mm tactile switch with cap, soft or silent', safety: 'Keep tapping the phone at both ends too, until the pulse has passed its bench check.'
   },
   button_mark: {
@@ -280,7 +281,7 @@ export const SMALL_PARTS = {
   },
   status_led: {
     card: ['Status light', 'Lit while the accelerometer is sending data.', [`GPIO ${controls.led_gpio}`, 'Green']], path: 'S', name: 'Status Light',
-    role: 'Shows at a glance that samples are flowing before you start a take.', spec: `Size: ${parts.led.size_mm[0]} mm LED\nSeries resistor: R5`, buy: 'One 3 mm green LED', safety: 'The short leg goes to GND.'
+    role: 'Shows at a glance that samples are flowing before you start a take.', spec: `Lens: 3 mm, legs ${rig.led.leg_pitch_mm} mm apart\nDrawn: ${rig.led.model}\nSeries resistor: R5`, buy: 'One 3 mm green LED', safety: 'The short leg goes to GND.'
   },
   r5: resistor('R5', kilo(controls.led_resistor_ohms), 'Limits the current through the status light.', 'Keeps the light dim and the pin safe.', 'brown, black, red', 'S'),
   r6: resistor('R6', kilo(controls.pulse_series_ohms), 'With R7, shrinks the sync pulse.', 'The pin gives 3.3 V, far too loud for an audio input. R6 and R7 divide it down to about 0.3 V.', 'brown, black, orange', 'S'),
@@ -289,7 +290,7 @@ export const SMALL_PARTS = {
   r15: resistor('R15', kilo(controls.button_series_ohms), 'Keeps a MARK press safe for the pin.', 'Does for GPIO 6 what R14 does for GPIO 5.', 'brown, black, red', 'S'),
   sync_socket: {
     card: ['Sync socket', 'Sends the pulse to the audio box.', ['3.5 mm', 'About 0.3 V']], path: 'S', name: 'SYNC OUT Socket',
-    role: 'Takes the cable that carries the sync pulse to its own channel on the audio box.', spec: 'Type: 3.5 mm, mono or stereo\nTip: pulse | Sleeve: ground', buy: 'One 3.5 mm socket', safety: 'Never plug headphones or the phone in here.'
+    role: 'Takes the cable that carries the sync pulse to its own channel on the audio box.', spec: `Type: 3.5 mm, for perfboard\nDrawn: ${mini.model}, ${mm(mini.body_mm)}\nTip: pulse | Sleeve: ground | Ring: free`, buy: `One 3.5 mm stereo socket for perfboard: ${mini.model}`, safety: 'Never plug headphones or the phone in here.'
   },
   sync_lead: {
     card: ['Sync cable', 'Carries the sync pulse towards the audio box.', ['3.5 mm mono']], path: 'S', name: 'Sync Cable',
@@ -302,7 +303,7 @@ export const SMALL_PARTS = {
   // Audio
   phone_lead: {
     card: ['Phone audio cable', "Carries the phone's sound to the audio box.", ['3.5 mm stereo']], path: 'P', name: 'Phone Audio Cable',
-    role: 'Plugs into the Lightning adapter, so the recording holds exactly what the phone played beside what it did.', spec: 'Tip: left | Ring: right | Sleeve: ground\nLevel: about 1 V at full volume',
+    role: 'Plugs into the Lightning adapter, so the recording holds exactly what the phone played beside what it did.', spec: `Tip: left | Ring: right | Sleeve: ground\nLevel: about 1 V at full volume\nDrawn: ${plugs.mini.example}, ${size(plugs.mini)}`,
     buy: 'UMC202HD and UCA222: 3.5 mm stereo plug to plug, shielded, 0.5–1 m\nUMC404HD: 3.5 mm stereo to 2 × 6.35 mm mono, 1–2 m', safety: 'Haptics stayed active with wired headphones on the adapter. Check once more with the audio box.'
   },
   umc202hd: {
@@ -333,18 +334,18 @@ export const SMALL_PARTS = {
   },
   mixer_board: {
     card: ['Mixer', 'Joins left and right into one channel.', ['Not with UMC404HD']], path: 'P', name: 'Phone Mixer Board',
-    role: 'Two equal resistors add the phone\'s left and right together, so that they need one input only. With the UMC202HD the sync pulse joins them here, without a resistor of its own: R6 and R7 already make it small. A short lead goes on to the audio box.', spec: `R8 and R9: ${kilo(mixer.channel_ohms)} each\nSync pulse in the mix: ${Math.round(mixer.sync_volts * 1000)} mV, with the phone connected\nLeft of each phone channel: ${mixer.phone_gain.toFixed(2)} with the sync lead, 0.50 without\nLead to the box: 6.35 mm mono (UMC202HD) or RCA (UCA222)`, buy: 'A small piece of perfboard, 32 × 28 mm',
+    role: 'Two equal resistors add the phone\'s left and right together, so that they need one input only. With the UMC202HD the sync pulse joins them here, without a resistor of its own: R6 and R7 already make it small. A short lead goes on to the audio box.', spec: `R8 and R9: ${kilo(mixer.channel_ohms)} each\nSync pulse in the mix: ${Math.round(mixer.sync_volts * 1000)} mV, with the phone connected\nLeft of each phone channel: ${mixer.phone_gain.toFixed(2)} with the sync lead, 0.50 without\nLead to the box: 6.35 mm mono (UMC202HD) or RCA (UCA222)`, buy: `A small piece of perfboard, ${boardSize('mixer')}`,
     safety: 'Never twist left and right together without the resistors.'
   },
   mixer_jack: {
     card: ['Mixer socket', "Takes the phone's audio cable.", ['3.5 mm stereo']], path: 'P', name: 'Mixer Input Socket',
-    role: 'A proper socket instead of bare wire ends, so the phone\'s lead can be unplugged and never pulls on a soldered joint.', spec: 'Tip: left | Ring: right | Sleeve: ground', buy: 'One 3.5 mm stereo socket for perfboard',
+    role: 'A proper socket instead of bare wire ends, so the phone\'s lead can be unplugged and never pulls on a soldered joint.', spec: `Drawn: ${mini.model}, ${mm(mini.body_mm)}\nTip: left | Ring: right | Sleeve: ground`, buy: `One 3.5 mm stereo socket for perfboard: ${mini.model}`,
     safety: 'Do not plug it into the SYNC socket by mistake: label both.'
   },
   mixer_sync_jack: {
     card: ['Mixer sync socket', 'Adds the sync pulse to the mix.', ['3.5 mm', 'UMC202HD only']], path: 'S', name: 'Mixer Sync Socket',
-    role: 'Takes the sync lead where the audio box has no input to spare. It sits on the side opposite the phone\'s socket, so the two plugs are hard to swap.', spec: 'Tip: pulse | Sleeve: ground', buy: 'One 3.5 mm socket for perfboard',
-    safety: 'Label it SYNC. The phone\'s plug here would short its right channel to ground.'
+    role: 'Takes the sync lead where the audio box has no input to spare. It sits on the side opposite the phone\'s socket, so the two plugs are hard to swap.', spec: `Drawn: ${mini.model}, ${mm(mini.body_mm)}\nTip: pulse | Sleeve: ground | Ring: free`, buy: `One 3.5 mm stereo socket for perfboard: ${mini.model}`,
+    safety: 'Label it SYNC. The phone\'s plug here would miss R8 and lose its right channel.'
   },
   r8: resistor('R8', kilo(mixer.channel_ohms), "Feeds the phone's left channel into the mix.", 'With R9 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
   r9: resistor('R9', kilo(mixer.channel_ohms), "Feeds the phone's right channel into the mix.", 'With R8 it mixes left and right without shorting them together.', 'brown, black, red', 'P'),
@@ -374,8 +375,8 @@ export const BUY = {
   breadboard: 'One 830-point breadboard',
   sensor_hub: 'One 170-point mini breadboard to try it, then perfboard of the same size. The fuse, resistors, capacitors and diodes are listed under their own names',
   cap_1uf: 'One 1 µF film capacitor, non-polarised',
-  trs_plug: 'One 3.5 mm TRS plug with screw terminals',
-  soundcard: 'One USB sound card with a microphone input that records at 48 kHz',
+  trs_plug: 'One 3.5 mm stereo plug with screw terminals: Adafruit 2790',
+  soundcard: 'One USB sound card with a microphone input that records at 48 kHz: StarTech ICUSBAUDIOB. Another one needs another card tray',
   pathc_circuit: 'Two 1 MΩ resistors, one 10 kΩ resistor, one BAT54S on an adapter board, and perfboard',
   lightning_adapter: "Apple's own Lightning to 3.5 mm headphone adapter. It appears to be discontinued, so check stock early",
   usb_cable: 'One USB cable that carries data, not only power',

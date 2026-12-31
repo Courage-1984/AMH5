@@ -2,7 +2,7 @@
 // trays for the mixer and the sound card, and the sensor jig. Only the arm touches the cradle. All in millimetres.
 import { rig } from './data.js';
 import { PD, PL, PW, ax, az, world } from './units.js';
-import { box, cylinder, group, mat } from './parts.js';
+import { box, boardSpec, cylinder, group, mat, mouthOf } from './parts.js';
 import { addAnchor, registerComp, showOnly } from './registry.js';
 import { ARM_X, PEG, PEG_HOLE, PILOT, SCREW_HOLE, armPegZ, armScrewZ, block, cableRest, corners, feet, floorTop, hatch, hatchButtons, nameOn, outerX, outerZ, padMat, post, shell, shellMat, tieSlots, wedge } from './cradle.js';
 import { rowZ } from './hub.js';
@@ -14,6 +14,7 @@ const tapeMat = mat(0x313244, 0.98);
 // Printed stops around a board, so that no plug pulled out of it can drag it along. *halfX* and *halfZ* are half its size, *skip* names
 // the stops that something else replaces: 'x+' or 'z-', followed by the end it is nearer to.
 const play4 = c.board_play_mm, SCREW = 6;
+const half = (key) => { const [across, along] = boardSpec(key).size_mm; return [across / 2, along / 2]; };
 function stops(parent, { x, z, halfX, halfZ, from, to, inset = 2, skip = [] }) {
   const add = part(parent), span = (sign, a, b) => [sign * a, sign * b].sort((p, q) => p - q);
   [-1, 1].forEach((side) => [-1, 1].forEach((end) => {
@@ -41,7 +42,8 @@ export const espSeat = { x: espTrayX, floor: trayTop + t.lift_mm, usbEnd: espFro
 // Where the middle of a board sits: they turn their USB sockets towards the laptop.
 export const boardSeat = (name) => { const [long, , thick] = rig.esp32_boards[name].size_mm; return [espSeat.x, espSeat.floor + thick / 2, espSeat.usbEnd + long / 2]; };
 const stripX = [farX, farX + c.sync_strip_width_mm];
-export const strip = { x: (stripX[0] + wall + stripX[1]) / 2, y: floorTop + tape, z: 13 };
+const [syncX, syncZ] = half('sync');
+export const strip = { x: stripX[0] + wall + play4 + syncX, y: floorTop + tape, z: z0 + wall + play4 + syncZ };   // against the outer wall and the one towards the laptop
 // Where each tray goes: its middle, two pegs and one screw.
 const trayX = innerX - 2.5 - c.hub_tray_mm[1] / 2, trayZ = hubSeat.z;
 // The Path C board lies in the corner furthest from the ESP32-S3's antenna.
@@ -69,11 +71,12 @@ onBase(farX, stripX[1], floorTop, rimTop, z0, z0 + wall);
 onBase(strip.x + 8, innerX, floorTop, rimTop, z1 - wall, z1);
 onBase(farX, strip.x - 8, floorTop, rimTop, z1 - wall, z1);
 onBase(strip.x - 8, strip.x + 8, floorTop, low, z1 - wall, z1);                              // the pod's lead leaves here
-[[z0 + wall, -7, rimTop], [-7, 7, low + 1], [7, z1 - wall, rimTop]].forEach(([from, to, top]) => onBase(farX, farX + wall, floorTop, top, from, to));
+const syncOut = strip.z + mouthOf('sync', 'sync').at[2];   // the sync plug's middle, which leaves over a low piece of the wall
+[[z0 + wall, syncOut - 7, rimTop], [syncOut - 7, syncOut + 7, low + 1], [syncOut + 7, z1 - wall, rimTop]].forEach(([from, to, top]) => onBase(farX, farX + wall, floorTop, top, from, to));
 foam(base, 12, 70, strip.x, floorTop, strip.z);
 // The sync board lies on foam tape between the outer wall and these stops.
 const boardThick = 4.6;   // from the feet of a perfboard to its top
-stops(base, { x: strip.x, z: strip.z, halfX: 9, halfZ: 38.5, from: floorTop, to: strip.y + boardThick - 0.1, inset: 0, skip: ['x--', 'x-+', 'z--', 'z-+'] });
+stops(base, { x: strip.x, z: strip.z, halfX: syncX, halfZ: syncZ, from: floorTop, to: strip.y + boardThick - 0.1, inset: 0, skip: ['x--', 'x-+', 'z--', 'z-+'] });
 const clips = group(base);
 Object.values(holds).forEach((hold) => cableRest(clips, shellMat, hold, floorTop, 'print'));
 registerComp(clips, 'cable_clips');
@@ -99,9 +102,10 @@ function screwHead(parent, x, y, z) {   // a nylon M3 × 6 mm screw, down throug
 const [hubLong, hubWide] = rig.hub.board_mm;
 stops(hubTray, { x: hubSeat.x, z: hubSeat.z, halfX: hubWide / 2, halfZ: hubLong / 2, from: trayTop, to: trayTop + boardThick - 0.2 });
 // The Path C board is held in the same way. On the side of the phone the stops leave room for the plug.
-stops(pathCTray, { x: pathCSeat.x, z: pathCSeat.z, halfX: 21, halfZ: 14, from: trayTop, to: trayTop + boardThick - 0.2, inset: 1.6, skip: ['z--', 'z-+', 'z+-', 'z++'] });
+const [pathCX, pathCZ] = half('path_c');
+stops(pathCTray, { x: pathCSeat.x, z: pathCSeat.z, halfX: pathCX, halfZ: pathCZ, from: trayTop, to: trayTop + boardThick - 0.2, inset: 1.6, skip: ['z--', 'z-+', 'z+-', 'z++'] });
 [-1, 1].forEach((side) => [-8, 8].forEach((dx) => part(pathCTray)(pathCSeat.x + dx - 3, pathCSeat.x + dx + 3, trayTop, trayTop + boardThick - 0.2,
-  ...[side * (14 + play4), side * (16 + play4)].sort((a, b) => a - b).map((dz) => pathCSeat.z + dz))));
+  ...[side * (pathCZ + play4), side * (pathCZ + play4 + 2)].sort((a, b) => a - b).map((dz) => pathCSeat.z + dz))));
 
 // The ESP32-S3's tray, once for each board: the same floor, pegs and screw, and stops that fit that board only. The board stands on two
 // bars. A hook beside pin 12 of each header holds it down: no wire lands there, and nothing hard stands beside the antenna.
@@ -184,7 +188,8 @@ onPod(-px, px, foot, POD_FLOOR, -pz, pz, tieSlots(podHold));
 onPod(px - 2, px, POD_FLOOR, foot + 13, -pz + 2, pz - 2);
 onPod(-px, -px + 2, POD_FLOOR, foot + 13, -4, pz - 2);
 cableRest(pod, shellMat, podHold, POD_FLOOR, 'print');
-stops(pod, { x: 0, z: 0, halfX: 27, halfZ: 18, from: POD_FLOOR, to: POD_FLOOR + boardThick - 0.1, inset: 3, skip: ['x--'] });
+const [podX, podZ] = half('pod');
+stops(pod, { x: 0, z: 0, halfX: podX, halfZ: podZ, from: POD_FLOOR, to: POD_FLOOR + boardThick - 0.1, inset: 3, skip: ['x--'] });
 nameOn(pod, 'button_pod', 34, 0, foot + 7, pz, { upright: true, depth: 5 }).position.z = pz + 0.03;
 feet(pod, corners(-px + 5, px - 5, -pz, pz));   // clear of the slots for the lead's tie
 
@@ -199,31 +204,33 @@ export const mixHold = { x: mixerSeat.x + 7.6, y: 15.2, z: mZ[0] + 5, radius: 2.
 onMix(...mX, foot, floorTop, ...mZ, tieSlots(mixHold));
 onMix(...mX, floorTop, rimTop, mZ[1] - 2, mZ[1]);
 onMix(...mX, floorTop, low, mZ[0], mZ[0] + 2);
-[[mX[0], mX[0] + 2], [mX[1] - 2, mX[1]]].forEach((side) => [[mZ[0] + 2, mixerSeat.z - 8, rimTop], [mixerSeat.z - 8, mixerSeat.z + 8, low + 1], [mixerSeat.z + 8, mZ[1] - 2, rimTop]]
+[[mX[0], mX[0] + 2], [mX[1] - 2, mX[1]]].forEach((side) => [[mZ[0] + 2, mixerSeat.z - 8, rimTop], [mixerSeat.z - 8, mixerSeat.z + 8, low], [mixerSeat.z + 8, mZ[1] - 2, rimTop]]
   .forEach(([from, to, top]) => onMix(...side, floorTop, top, from, to)));
 cableRest(mixerTray, shellMat, mixHold, floorTop, 'print');
 foam(mixerTray, 12, 28, mixerSeat.x, floorTop, mixerSeat.z);
 // The board lies crosswise. Pulling either plug pushes it against the stops on the other side.
-stops(mixerTray, { x: mixerSeat.x, z: mixerSeat.z, halfX: 14, halfZ: 16, from: floorTop, to: mixerSeat.y + boardThick - 0.1, inset: 3, skip: ['z-+'] });
+const [mixX, mixZ] = half('mixer');   // it is turned by a quarter in here
+stops(mixerTray, { x: mixerSeat.x, z: mixerSeat.z, halfX: mixZ, halfZ: mixX, from: floorTop, to: mixerSeat.y + boardThick - 0.1, inset: 3, skip: ['z-+'] });
 feet(mixerTray, corners(...mX, ...mZ, 5));
 
 // --- Sound card tray, only where the piezo has a sound card of its own. ---
-const [cardLong, cardWide] = c.card_tray_mm, cX = [farX - 16.5 - cardWide, farX - 16.5], cZ = [26, 26 + cardLong];
-export const cardSeat = { x: cX[1] - 17, y: floorTop + 2, z: 64 };
+const [cardLong, cardWide] = c.card_tray_mm, cX = [farX - 16.5 - cardWide, farX - 16.5], cZ = [16, 16 + cardLong];
+export const cardSeat = { x: cX[1] - 18, y: floorTop + 2, z: 54 };
+const [cardBox, cardAcross, cardHigh] = rig.parts.soundcard.size_mm, halfCard = cardAcross / 2, endOfCard = (cardBox - 12) / 2;   // without its USB plug
 const onCard = part(cardTray);
 onCard(...cX, foot, floorTop, ...cZ);
 onCard(...cX, floorTop, rimTop, cZ[1] - 2, cZ[1]);
-onCard(cX[1] - 2, cX[1], floorTop, rimTop, cZ[0], 92);
+onCard(cX[1] - 2, cX[1], floorTop, rimTop, cZ[0], cardSeat.z + 28);
 onCard(cX[0], cX[0] + 2, floorTop, rimTop, cZ[0] + 2, cZ[1] - 2);
 onCard(...cX, floorTop, low, cZ[0], cZ[0] + 2);                                                // the USB cable leaves over this low side
 // Two cheeks with lips hold the card down, and a stop at each corner keeps it there when a plug is pulled.
-const cardHolder = group(cardTray), onCardHolder = part(cardHolder), cardBase = floorTop + 2, cardTop = cardBase + 12.1;
-onCardHolder(cardSeat.x - 14.5, cardSeat.x + 14.5, floorTop, cardBase, cardSeat.z - 15, cardSeat.z + 15);
+const cardHolder = group(cardTray), onCardHolder = part(cardHolder), cardBase = floorTop + 2, cardTop = cardBase + cardHigh + 0.1;
+onCardHolder(cardSeat.x - halfCard - 2.5, cardSeat.x + halfCard + 2.5, floorTop, cardBase, cardSeat.z - 15, cardSeat.z + 15);
 [-1, 1].forEach((side) => {
-  const span = (a, b) => [cardSeat.x + side * a, cardSeat.x + side * b].sort((p, q) => p - q), z = [cardSeat.z - 8, cardSeat.z + 8], face = cardSeat.x + side * 12.3;
-  onCardHolder(...span(12.3, 14.5), cardBase, cardTop + 1.6, ...z);
-  wedge(cardHolder, shellMat, [...span(11.3, 12.3), ...z], [face, face, ...z], cardTop, cardTop + 1.6, 'print');
-  [[8, 12, -1], [10.4, 14.4, 1]].forEach(([from, to, end]) => onCard(...span(from, to), floorTop, cardBase + 6, ...[end * 26.4, end * 28.8].map((dz) => cardSeat.z + dz).sort((p, q) => p - q)));
+  const span = (a, b) => [cardSeat.x + side * a, cardSeat.x + side * b].sort((p, q) => p - q), z = [cardSeat.z - 8, cardSeat.z + 8], near = halfCard + 0.3, face = cardSeat.x + side * near;
+  onCardHolder(...span(near, near + 2.2), cardBase, cardTop + 1.6, ...z);
+  wedge(cardHolder, shellMat, [...span(near - 1, near), ...z], [face, face, ...z], cardTop, cardTop + 1.6, 'print');
+  [[8, 12, -1], side < 0 ? [12.3, 15.5, 1] : [10.4, 14.4, 1]].forEach(([from, to, end]) => onCard(...span(from, to), floorTop, cardBase + 6, ...[end * (endOfCard + play4), end * (endOfCard + play4 + 2.4)].map((dz) => cardSeat.z + dz).sort((p, q) => p - q)));
 });
 feet(cardTray, corners(...cX, ...cZ));
 

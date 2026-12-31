@@ -1,6 +1,6 @@
 // Everything the visitor operates. Each control changes the state, then refresh() redraws them all from it.
 import * as THREE from 'three';
-import { COMPONENT_DB, cardFor, detailsFor, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
+import { COMPONENT_DB, cardFor, detailsFor, measureFirst, netAvailable, partOfNet, relatedTo, wiringOf } from './components.js';
 import { BUILD_OF, DEFAULTS, OVERLAYS, applyBuild, buildNow, PARENT, RIG_OF, SETUPS_OF, espBoard, onBoard, familyOf, giveBack, inSetup, inShell, lend, SENSOR_PARTS, sensorsHidden, partShown, pathKey, pathsOf, reducedMotion, resetState, setPathState, sensorsAway, state, takeOver } from './state.js';
 import { camera, container, controls, invalidate, renderer } from './stage.js';
 import { interactables, objectVisible } from './registry.js';
@@ -845,6 +845,7 @@ function showPrintInfo() {
   $('print-count').textContent = `${keys.indexOf(printAt) + 1}/${keys.length}`;
   $('print-line').textContent = `${needed(printAt) ? '' : 'Not in this build. '}${print.holds}${tray ? ` (${espBoard().name})` : ''}.`;
   $('print-facts').replaceChildren(...[`${[wide, long, high].map(Math.round).join(' × ')} mm`, print.quantity > 1 ? `Print ${print.quantity}` : 'Print one', print.on_bed].map((fact) => { const li = document.createElement('li'); li.textContent = fact; return li; }));
+  $('print-measure').textContent = measureFirst(printAt);
   all('[data-print-mode]').forEach((b) => press(b, b.dataset.printMode === printMode()));
   setOff(document.querySelector('[data-print-mode=rig]'), whyNotInRig(printAt));
 }

@@ -864,7 +864,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "Every board to choose from is in ESP32_BOARDS. Measure the one in hand."
+      "notes": "Every board to choose from is in ESP32_BOARDS. Measure the one in hand.",
+      "basis": "official",
+      "short": "ESP32 board"
     },
     "breadboard": {
       "name": "830-point breadboard",
@@ -875,7 +877,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "63 rows"
+      "notes": "63 rows",
+      "basis": "official",
+      "short": ""
     },
     "adxl345": {
       "name": "ADXL345 breakout (Adafruit 1231, sold since 23/03/2022)",
@@ -886,7 +890,9 @@
       ],
       "mass_g": 1.5,
       "measured": false,
-      "notes": "Mass is that of the sister board 2809. Older stock is 24.13 × 19.05."
+      "notes": "Mass is that of the sister board 2809. Older stock is 24.13 × 19.05.",
+      "basis": "official",
+      "short": "accelerometer board"
     },
     "lis3dh": {
       "name": "LIS3DH breakout (Adafruit 2809)",
@@ -897,7 +903,9 @@
       ],
       "mass_g": 1.5,
       "measured": false,
-      "notes": ""
+      "notes": "",
+      "basis": "official",
+      "short": ""
     },
     "piezo": {
       "name": "Piezo disc (Murata 7BB-27-4, or PUI AB2746B)",
@@ -908,7 +916,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "",
+      "basis": "official",
+      "short": "piezo disc"
     },
     "c1": {
       "name": "1 µF film capacitor (WIMA MKS2 class)",
@@ -919,7 +929,48 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "5.0 pitch"
+      "notes": "5.0 pitch",
+      "basis": "official",
+      "short": ""
+    },
+    "c2": {
+      "name": "10 µF ceramic capacitor (KEMET C324C106K3R5TA)",
+      "size_mm": [
+        5.08,
+        4.07,
+        5.84
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "",
+      "basis": "official",
+      "short": ""
+    },
+    "c3": {
+      "name": "100 nF ceramic capacitor (Vishay K104K15X7RF5TL2)",
+      "size_mm": [
+        4.0,
+        2.6,
+        4.0
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "",
+      "basis": "official",
+      "short": ""
+    },
+    "signal_diode": {
+      "name": "1N4148 (DO-35)",
+      "size_mm": [
+        3.4,
+        1.75,
+        1.75
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "",
+      "basis": "official",
+      "short": ""
     },
     "schottky": {
       "name": "1N5819 (DO-41)",
@@ -930,28 +981,48 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "",
+      "basis": "official",
+      "short": ""
     },
     "resistor": {
-      "name": "1/4 W resistor",
-      "size_mm": null,
+      "name": "1/4 W resistor (Yageo MFR-25)",
+      "size_mm": [
+        6.3,
+        2.4,
+        2.4
+      ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "Legs 0.55 across, bent to 10.16.",
+      "basis": "official",
+      "short": ""
     },
     "trs_plug": {
-      "name": "3.5 mm TRS screw-terminal plug",
-      "size_mm": null,
+      "name": "3.5 mm screw-terminal plug (Adafruit 2790)",
+      "size_mm": [
+        42.4,
+        19.0,
+        12.8
+      ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "",
+      "basis": "official",
+      "short": "screw plug"
     },
     "soundcard": {
-      "name": "USB sound card",
-      "size_mm": null,
-      "mass_g": null,
+      "name": "USB sound card (StarTech ICUSBAUDIOB)",
+      "size_mm": [
+        62.0,
+        27.0,
+        12.0
+      ],
+      "mass_g": 14.0,
       "measured": false,
-      "notes": ""
+      "notes": "The maker prints the outside only. We take the length to include its USB plug, and the places of the two sockets are assumed.",
+      "basis": "official",
+      "short": "sound card"
     },
     "lightning_adapter": {
       "name": "Lightning to 3.5 mm adapter",
@@ -962,7 +1033,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "From photos of the owner's own part, not callipers. Every piece is in ADAPTER."
+      "notes": "From photos of the owner's own part, not callipers. Every piece is in ADAPTER.",
+      "basis": "read off",
+      "short": "Lightning adapter"
     },
     "sensor_connector": {
       "name": "JST XH plugs with side-entry headers, 6-way and 2-way",
@@ -973,7 +1046,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "2.5 pitch, 3 A, for 30 to 22 AWG wire. The header is 11.5 long, 2.3 of it behind its pins."
+      "notes": "2.5 pitch, 3 A, for 30 to 22 AWG wire. The header is 11.5 long, 2.3 of it behind its pins.",
+      "basis": "official",
+      "short": ""
     },
     "hub_breadboard": {
       "name": "170-point mini breadboard",
@@ -984,7 +1059,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "17 rows"
+      "notes": "17 rows. 8 to 10 high, by brand.",
+      "basis": "read off",
+      "short": "breadboard"
     },
     "fuse": {
       "name": "Bourns MF-R005 resettable fuse",
@@ -995,7 +1072,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "5.1 pitch"
+      "notes": "5.1 pitch",
+      "basis": "official",
+      "short": ""
     },
     "button": {
       "name": "12 mm soft tactile switch with cap",
@@ -1006,7 +1085,9 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "Silent or soft type: a click would be recorded. Size without the cap."
+      "notes": "Silent or soft type: a click would be recorded. Size without the cap.",
+      "basis": "official",
+      "short": ""
     },
     "pod_connector": {
       "name": "JST XH plug with side-entry header, 4-way",
@@ -1017,25 +1098,48 @@
       ],
       "mass_g": null,
       "measured": false,
-      "notes": "2.5 pitch"
+      "notes": "2.5 pitch",
+      "basis": "official",
+      "short": ""
     },
     "led": {
-      "name": "3 mm green LED",
+      "name": "3 mm green LED (Kingbright WP710A10GD)",
       "size_mm": [
-        3.0,
-        3.0,
+        3.2,
+        3.2,
+        4.6
+      ],
+      "mass_g": null,
+      "measured": false,
+      "notes": "",
+      "basis": "official",
+      "short": ""
+    },
+    "sync_socket": {
+      "name": "3.5 mm board socket (Same Sky SJ1-3523N)",
+      "size_mm": [
+        14.3,
+        12.0,
         5.0
       ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "With its nose. On the sync board and, once or twice, on the mixer.",
+      "basis": "official",
+      "short": ""
     },
-    "sync_socket": {
-      "name": "3.5 mm panel socket",
-      "size_mm": null,
+    "mini_plug": {
+      "name": "3.5 mm plug (REAN NYS231)",
+      "size_mm": [
+        41.75,
+        9.2,
+        9.2
+      ],
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "",
+      "basis": "official",
+      "short": ""
     },
     "umc202hd": {
       "name": "Behringer UMC202HD",
@@ -1046,7 +1150,9 @@
       ],
       "mass_g": 500.0,
       "measured": false,
-      "notes": "Behringer's own figures"
+      "notes": "Behringer's own figures",
+      "basis": "official",
+      "short": ""
     },
     "umc404hd": {
       "name": "Behringer UMC404HD",
@@ -1057,7 +1163,9 @@
       ],
       "mass_g": 1200.0,
       "measured": false,
-      "notes": "Behringer's own figures"
+      "notes": "Behringer's own figures",
+      "basis": "official",
+      "short": ""
     },
     "uca222": {
       "name": "Behringer UCA222",
@@ -1068,14 +1176,18 @@
       ],
       "mass_g": 100.0,
       "measured": false,
-      "notes": "Behringer's own figures"
+      "notes": "Behringer's own figures",
+      "basis": "official",
+      "short": ""
     },
     "perfboard": {
       "name": "Perfboard, 2.54 pitch",
       "size_mm": null,
       "mass_g": null,
       "measured": false,
-      "notes": ""
+      "notes": "1.6 thick, holes 1.0 across. Cut each board to its size in BOARD_LAYOUTS.",
+      "basis": "official",
+      "short": ""
     }
   },
   "audio_boxes": {
@@ -2172,14 +2284,2516 @@
   },
   "audio_plugs": {
     "jack": {
-      "example": "Neutrik NP2X, 6.35 mm",
+      "example": "Neutrik NP2X, 6.35 mm mono",
+      "pieces": [
+        {
+          "name": "finger",
+          "long_mm": 30.7,
+          "across_mm": [
+            6.29,
+            6.29
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "shoulder",
+          "long_mm": 1.1,
+          "across_mm": [
+            8.9,
+            8.9
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "body",
+          "long_mm": 28.1,
+          "across_mm": [
+            13.0,
+            13.5
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "ribs",
+          "long_mm": 11.7,
+          "across_mm": [
+            14.3,
+            14.3
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "collar",
+          "long_mm": 10.7,
+          "across_mm": [
+            14.5,
+            14.5
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "sleeve",
+          "long_mm": 9.7,
+          "across_mm": [
+            11.8,
+            9.7
+          ],
+          "high_mm": null
+        }
+      ],
+      "inside": 1,
+      "overall_mm": 92.0,
       "diameter_mm": 14.5,
-      "outside_mm": 60.0
+      "cable_mm": [
+        4.0,
+        7.0
+      ],
+      "source": "https://www.neutrik.com/media/8522/download/np2x-1.pdf",
+      "outside_mm": 61.3
     },
     "rca": {
       "example": "REAN NYS352, RCA",
+      "pieces": [
+        {
+          "name": "pin",
+          "long_mm": 8.2,
+          "across_mm": [
+            3.2,
+            3.2
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "ring",
+          "long_mm": 5.7,
+          "across_mm": [
+            8.9,
+            9.6
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "flange",
+          "long_mm": 1.8,
+          "across_mm": [
+            11.2,
+            11.2
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "handle",
+          "long_mm": 27.6,
+          "across_mm": [
+            11.3,
+            11.3
+          ],
+          "high_mm": null
+        }
+      ],
+      "inside": 1,
+      "overall_mm": 43.3,
       "diameter_mm": 11.3,
-      "outside_mm": 35.0
+      "cable_mm": [
+        0.0,
+        7.2
+      ],
+      "source": "https://www.rean-connectors.com/media/14512/download/NYS352%28LINE%29.pdf",
+      "outside_mm": 35.1
+    },
+    "mini": {
+      "example": "REAN NYS231, 3.5 mm stereo",
+      "pieces": [
+        {
+          "name": "finger",
+          "long_mm": 14.15,
+          "across_mm": [
+            3.5,
+            3.5
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "nose",
+          "long_mm": 3.0,
+          "across_mm": [
+            6.0,
+            6.0
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "shoulder",
+          "long_mm": 1.2,
+          "across_mm": [
+            7.0,
+            7.0
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "rim",
+          "long_mm": 0.4,
+          "across_mm": [
+            8.5,
+            8.5
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "handle",
+          "long_mm": 23.0,
+          "across_mm": [
+            9.2,
+            9.2
+          ],
+          "high_mm": null
+        }
+      ],
+      "inside": 1,
+      "overall_mm": 41.75,
+      "diameter_mm": 9.2,
+      "cable_mm": [
+        0.0,
+        4.5
+      ],
+      "source": "https://www.rean-connectors.com/media/14506/download/NYS231%28LINE%29.pdf",
+      "outside_mm": 27.6
+    },
+    "screw": {
+      "example": "Adafruit 2790, 3.5 mm with screws",
+      "pieces": [
+        {
+          "name": "finger",
+          "long_mm": 14.2,
+          "across_mm": [
+            3.5,
+            3.5
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "collar",
+          "long_mm": 0.4,
+          "across_mm": [
+            6.0,
+            6.0
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "grip",
+          "long_mm": 11.8,
+          "across_mm": [
+            10.5,
+            17.0
+          ],
+          "high_mm": null
+        },
+        {
+          "name": "housing",
+          "long_mm": 10.0,
+          "across_mm": [
+            19.0,
+            19.0
+          ],
+          "high_mm": 12.8
+        },
+        {
+          "name": "terminals",
+          "long_mm": 6.0,
+          "across_mm": [
+            15.0,
+            15.0
+          ],
+          "high_mm": 10.0
+        }
+      ],
+      "inside": 1,
+      "overall_mm": 42.4,
+      "diameter_mm": 19.0,
+      "cable_mm": [
+        0.4,
+        1.3
+      ],
+      "source": "https://cdn-shop.adafruit.com/product-files/2790/C4341++3.5.pdf",
+      "outside_mm": 28.2
+    }
+  },
+  "screw_pitch_mm": 5.0,
+  "mini_socket": {
+    "model": "Same Sky SJ1-3523N",
+    "body_mm": [
+      12.0,
+      11.0,
+      5.0
+    ],
+    "nose_mm": [
+      6.0,
+      3.3
+    ],
+    "hole_mm": 3.6,
+    "axis_mm": 2.5,
+    "pin_rows_mm": [
+      3.5,
+      8.5
+    ],
+    "tip_to_ring_mm": 10.0,
+    "pin_mm": [
+      1.0,
+      3.0
+    ],
+    "pegs_mm": [
+      1.0,
+      3.5,
+      10.0
+    ],
+    "peg_diameter_mm": 0.9,
+    "source": "https://jp.sameskydevices.com/product/resource/sj1-352xn.pdf"
+  },
+  "switch": {
+    "model": "Omron B3F-4050, for its size only: it clicks",
+    "body_mm": 12.0,
+    "body_high_mm": 4.3,
+    "high_mm": 7.3,
+    "plunger_mm": 3.8,
+    "pins_mm": [
+      12.5,
+      5.0
+    ],
+    "pin_long_mm": 3.5,
+    "pegs_mm": 9.0,
+    "cap_mm": [
+      12.0,
+      5.5
+    ],
+    "cap_top_mm": 10.0,
+    "source": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf"
+  },
+  "led": {
+    "model": "Kingbright WP710A10GD",
+    "lens_mm": 2.9,
+    "flange_mm": [
+      3.2,
+      1.0
+    ],
+    "high_mm": 4.6,
+    "leg_pitch_mm": 2.54,
+    "leg_mm": 0.5,
+    "legs_long_mm": [
+      25.5,
+      27.0
+    ],
+    "source": "https://www.kingbrightusa.com/images/catalog/SPEC/WP710A10GD.pdf"
+  },
+  "boards": {
+    "hub": {
+      "title": "Sensor hub",
+      "columns": "jihgf··edcba",
+      "rows": 17,
+      "size_mm": [
+        35.0,
+        47.0
+      ],
+      "foot_mm": [
+        1.25,
+        1.4
+      ],
+      "legs": {
+        "hub_a.1": [
+          13.97,
+          -20.32
+        ],
+        "hub_a.2": [
+          13.97,
+          -17.78
+        ],
+        "hub_a.3": [
+          13.97,
+          -15.24
+        ],
+        "hub_a.4": [
+          13.97,
+          -12.7
+        ],
+        "hub_a.5": [
+          13.97,
+          -10.16
+        ],
+        "hub_a.6": [
+          13.97,
+          -7.62
+        ],
+        "r12.1": [
+          -6.35,
+          -17.78
+        ],
+        "r12.2": [
+          3.81,
+          -17.78
+        ],
+        "r10.1": [
+          -6.35,
+          -15.24
+        ],
+        "r10.2": [
+          3.81,
+          -15.24
+        ],
+        "r11.1": [
+          -6.35,
+          -12.7
+        ],
+        "r11.2": [
+          3.81,
+          -12.7
+        ],
+        "r13.1": [
+          -6.35,
+          -10.16
+        ],
+        "r13.2": [
+          3.81,
+          -10.16
+        ],
+        "f1.1": [
+          -6.35,
+          -7.62
+        ],
+        "f1.2": [
+          3.81,
+          -7.62
+        ],
+        "c2.1": [
+          6.35,
+          -7.62
+        ],
+        "c2.2": [
+          6.35,
+          -5.08
+        ],
+        "c3.1": [
+          8.89,
+          -7.62
+        ],
+        "c3.2": [
+          8.89,
+          -5.08
+        ],
+        "hub_b.1": [
+          13.97,
+          0.0
+        ],
+        "hub_b.2": [
+          13.97,
+          2.54
+        ],
+        "r1.1": [
+          11.43,
+          0.0
+        ],
+        "r1.2": [
+          11.43,
+          12.7
+        ],
+        "d3.anode": [
+          8.89,
+          0.0
+        ],
+        "d3.cathode": [
+          8.89,
+          12.7
+        ],
+        "d4.cathode": [
+          -11.43,
+          0.0
+        ],
+        "d4.anode": [
+          -11.43,
+          12.7
+        ],
+        "c1.1": [
+          -6.35,
+          0.0
+        ],
+        "c1.2": [
+          -6.35,
+          5.08
+        ]
+      },
+      "pins": {
+        "hub_a.1": [
+          13.97,
+          -20.32
+        ],
+        "hub_a.2": [
+          13.97,
+          -17.78
+        ],
+        "hub_a.3": [
+          13.97,
+          -15.24
+        ],
+        "hub_a.4": [
+          13.97,
+          -12.7
+        ],
+        "hub_a.5": [
+          13.97,
+          -10.16
+        ],
+        "hub_a.6": [
+          13.97,
+          -7.62
+        ],
+        "r12.1": [
+          -6.35,
+          -17.78
+        ],
+        "r12.2": [
+          3.81,
+          -17.78
+        ],
+        "r10.1": [
+          -6.35,
+          -15.24
+        ],
+        "r10.2": [
+          3.81,
+          -15.24
+        ],
+        "r11.1": [
+          -6.35,
+          -12.7
+        ],
+        "r11.2": [
+          3.81,
+          -12.7
+        ],
+        "r13.1": [
+          -6.35,
+          -10.16
+        ],
+        "r13.2": [
+          3.81,
+          -10.16
+        ],
+        "f1.1": [
+          -6.35,
+          -7.62
+        ],
+        "f1.2": [
+          3.81,
+          -7.62
+        ],
+        "c2.1": [
+          6.35,
+          -7.62
+        ],
+        "c2.2": [
+          6.35,
+          -5.08
+        ],
+        "c3.1": [
+          8.89,
+          -7.62
+        ],
+        "c3.2": [
+          8.89,
+          -5.08
+        ],
+        "hub_b.1": [
+          13.97,
+          0.0
+        ],
+        "hub_b.2": [
+          13.97,
+          2.54
+        ],
+        "r1.1": [
+          11.43,
+          0.0
+        ],
+        "r1.2": [
+          11.43,
+          12.7
+        ],
+        "d3.anode": [
+          8.89,
+          0.0
+        ],
+        "d3.cathode": [
+          8.89,
+          12.7
+        ],
+        "d4.cathode": [
+          -11.43,
+          0.0
+        ],
+        "d4.anode": [
+          -11.43,
+          12.7
+        ],
+        "c1.1": [
+          -6.35,
+          0.0
+        ],
+        "c1.2": [
+          -6.35,
+          5.08
+        ],
+        "hub.gnd": [
+          -11.43,
+          -20.32
+        ],
+        "hub.inst": [
+          -13.97,
+          0.0
+        ],
+        "hub.mic": [
+          -13.97,
+          5.08
+        ],
+        "hub.shield": [
+          -13.97,
+          12.7
+        ]
+      },
+      "wire_holes": {
+        "hub.gnd": [
+          -11.43,
+          -20.32
+        ],
+        "r12.1": [
+          -11.43,
+          -17.78
+        ],
+        "r10.1": [
+          -11.43,
+          -15.24
+        ],
+        "r11.1": [
+          -11.43,
+          -12.7
+        ],
+        "r13.1": [
+          -11.43,
+          -10.16
+        ],
+        "f1.1": [
+          -11.43,
+          -7.62
+        ],
+        "hub.inst": [
+          -13.97,
+          0.0
+        ],
+        "hub.mic": [
+          -13.97,
+          5.08
+        ],
+        "hub.shield": [
+          -13.97,
+          12.7
+        ]
+      },
+      "holes": {
+        "hub_a.1": "a1",
+        "hub_a.2": "a2",
+        "hub_a.3": "a3",
+        "hub_a.4": "a4",
+        "hub_a.5": "a5",
+        "hub_a.6": "a6",
+        "r12.1": "g2",
+        "r12.2": "e2",
+        "r10.1": "g3",
+        "r10.2": "e3",
+        "r11.1": "g4",
+        "r11.2": "e4",
+        "r13.1": "g5",
+        "r13.2": "e5",
+        "f1.1": "g6",
+        "f1.2": "e6",
+        "c2.1": "d6",
+        "c2.2": "d7",
+        "c3.1": "c6",
+        "c3.2": "c7",
+        "hub_b.1": "a9",
+        "hub_b.2": "a10",
+        "r1.1": "b9",
+        "r1.2": "b14",
+        "d3.anode": "c9",
+        "d3.cathode": "c14",
+        "d4.cathode": "i9",
+        "d4.anode": "i14",
+        "c1.1": "g9",
+        "c1.2": "g11",
+        "hub.gnd": "i1",
+        "hub.inst": "j9",
+        "hub.mic": "j11",
+        "hub.shield": "j14"
+      },
+      "parts": {
+        "hub_a": {
+          "part": "sensor_connector",
+          "value": "6-way",
+          "facing": "x+",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            11.670000000000002,
+            23.17,
+            -22.67,
+            -5.270000000000001
+          ]
+        },
+        "r12": {
+          "part": "resistor",
+          "value": "220 Ω",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -4.42,
+            1.8800000000000001,
+            -18.98,
+            -16.580000000000002
+          ]
+        },
+        "r10": {
+          "part": "resistor",
+          "value": "220 Ω",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -4.42,
+            1.8800000000000001,
+            -16.44,
+            -14.040000000000001
+          ]
+        },
+        "r11": {
+          "part": "resistor",
+          "value": "220 Ω",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -4.42,
+            1.8800000000000001,
+            -13.899999999999999,
+            -11.5
+          ]
+        },
+        "r13": {
+          "part": "resistor",
+          "value": "220 Ω",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -4.42,
+            1.8800000000000001,
+            -11.36,
+            -8.96
+          ]
+        },
+        "f1": {
+          "part": "fuse",
+          "value": "50 mA",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.5
+          ],
+          "body_mm": [
+            -5.27,
+            2.7300000000000004,
+            -8.67,
+            -5.57
+          ]
+        },
+        "c2": {
+          "part": "c2",
+          "value": "10 µF",
+          "facing": "",
+          "lean_mm": [
+            -0.85,
+            0.0
+          ],
+          "body_mm": [
+            3.465,
+            7.535,
+            -8.89,
+            -3.8099999999999996
+          ]
+        },
+        "c3": {
+          "part": "c3",
+          "value": "100 nF",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            7.590000000000001,
+            10.190000000000001,
+            -8.35,
+            -4.35
+          ]
+        },
+        "hub_b": {
+          "part": "sensor_connector",
+          "value": "2-way",
+          "facing": "x+",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            11.670000000000002,
+            23.17,
+            -2.43,
+            4.970000000000001
+          ]
+        },
+        "r1": {
+          "part": "resistor",
+          "value": "1 MΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            2.0
+          ],
+          "body_mm": [
+            10.23,
+            12.629999999999999,
+            5.199999999999999,
+            11.5
+          ]
+        },
+        "d3": {
+          "part": "signal_diode",
+          "value": "1N4148",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            8.015,
+            9.765,
+            4.6499999999999995,
+            8.049999999999999
+          ]
+        },
+        "d4": {
+          "part": "signal_diode",
+          "value": "1N4148",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -12.305,
+            -10.555,
+            4.6499999999999995,
+            8.049999999999999
+          ]
+        },
+        "c1": {
+          "part": "c1",
+          "value": "1 µF",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -8.85,
+            -3.8499999999999996,
+            -1.06,
+            6.140000000000001
+          ]
+        }
+      },
+      "ways": {
+        "f1.2>c2.1": [
+          [
+            3.81,
+            -7.62,
+            0
+          ],
+          [
+            6.35,
+            -7.62,
+            0
+          ]
+        ],
+        "c2.1>c3.1": [
+          [
+            6.35,
+            -7.62,
+            0
+          ],
+          [
+            8.89,
+            -7.62,
+            0
+          ]
+        ],
+        "c3.1>hub_a.6": [
+          [
+            8.89,
+            -7.62,
+            0
+          ],
+          [
+            13.97,
+            -7.62,
+            0
+          ]
+        ],
+        "hub.gnd>c2.2": [
+          [
+            -11.43,
+            -20.32,
+            0
+          ],
+          [
+            11.43,
+            -20.32,
+            1
+          ],
+          [
+            11.43,
+            -5.08,
+            0
+          ],
+          [
+            6.35,
+            -5.08,
+            0
+          ]
+        ],
+        "c2.2>c3.2": [
+          [
+            6.35,
+            -5.08,
+            0
+          ],
+          [
+            8.89,
+            -5.08,
+            0
+          ]
+        ],
+        "c3.2>hub_a.1": [
+          [
+            8.89,
+            -5.08,
+            0
+          ],
+          [
+            11.43,
+            -5.08,
+            1
+          ],
+          [
+            11.43,
+            -20.32,
+            0
+          ],
+          [
+            13.97,
+            -20.32,
+            0
+          ]
+        ],
+        "r10.2>hub_a.3": [
+          [
+            3.81,
+            -15.24,
+            0
+          ],
+          [
+            13.97,
+            -15.24,
+            0
+          ]
+        ],
+        "r11.2>hub_a.4": [
+          [
+            3.81,
+            -12.7,
+            0
+          ],
+          [
+            13.97,
+            -12.7,
+            0
+          ]
+        ],
+        "r12.2>hub_a.2": [
+          [
+            3.81,
+            -17.78,
+            0
+          ],
+          [
+            13.97,
+            -17.78,
+            0
+          ]
+        ],
+        "r13.2>hub_a.5": [
+          [
+            3.81,
+            -10.16,
+            0
+          ],
+          [
+            13.97,
+            -10.16,
+            0
+          ]
+        ],
+        "hub_b.1>r1.1": [
+          [
+            13.97,
+            0.0,
+            0
+          ],
+          [
+            11.43,
+            0.0,
+            0
+          ]
+        ],
+        "r1.1>d3.anode": [
+          [
+            11.43,
+            0.0,
+            0
+          ],
+          [
+            8.89,
+            0.0,
+            0
+          ]
+        ],
+        "d3.anode>d4.cathode": [
+          [
+            8.89,
+            0.0,
+            0
+          ],
+          [
+            -11.43,
+            0.0,
+            0
+          ]
+        ],
+        "d4.cathode>hub.inst": [
+          [
+            -11.43,
+            0.0,
+            0
+          ],
+          [
+            -13.97,
+            0.0,
+            0
+          ]
+        ],
+        "hub_b.2>r1.2": [
+          [
+            13.97,
+            2.54,
+            0
+          ],
+          [
+            6.35,
+            2.54,
+            0
+          ],
+          [
+            6.35,
+            12.7,
+            0
+          ],
+          [
+            11.43,
+            12.7,
+            0
+          ]
+        ],
+        "r1.2>d3.cathode": [
+          [
+            11.43,
+            12.7,
+            0
+          ],
+          [
+            8.89,
+            12.7,
+            0
+          ]
+        ],
+        "d3.cathode>d4.anode": [
+          [
+            8.89,
+            12.7,
+            0
+          ],
+          [
+            -11.43,
+            12.7,
+            0
+          ]
+        ],
+        "d4.anode>hub.shield": [
+          [
+            -11.43,
+            12.7,
+            0
+          ],
+          [
+            -13.97,
+            12.7,
+            0
+          ]
+        ],
+        "d4.cathode>c1.1": [
+          [
+            -11.43,
+            0.0,
+            0
+          ],
+          [
+            -6.35,
+            0.0,
+            0
+          ]
+        ],
+        "c1.2>hub.mic": [
+          [
+            -6.35,
+            5.08,
+            0
+          ],
+          [
+            -13.97,
+            5.08,
+            0
+          ]
+        ]
+      },
+      "jumpers": [
+        [
+          [
+            11.43,
+            -20.32
+          ],
+          [
+            11.43,
+            -5.08
+          ]
+        ]
+      ],
+      "breadboard_jumpers": [
+        [
+          [
+            -3.81,
+            -20.32
+          ],
+          [
+            3.81,
+            -20.32
+          ]
+        ],
+        [
+          [
+            11.43,
+            -20.32
+          ],
+          [
+            11.43,
+            -5.08
+          ]
+        ],
+        [
+          [
+            6.35,
+            0.0
+          ],
+          [
+            -3.81,
+            0.0
+          ]
+        ],
+        [
+          [
+            6.35,
+            2.54
+          ],
+          [
+            6.35,
+            12.7
+          ]
+        ],
+        [
+          [
+            3.81,
+            12.7
+          ],
+          [
+            -3.81,
+            12.7
+          ]
+        ]
+      ]
+    },
+    "sync": {
+      "title": "Sync board",
+      "columns": "ABCDEFG",
+      "rows": 30,
+      "size_mm": [
+        17.24,
+        76.2
+      ],
+      "foot_mm": [
+        1.5,
+        2.0
+      ],
+      "legs": {
+        "pod.1": [
+          -5.08,
+          29.21
+        ],
+        "pod.2": [
+          -2.54,
+          29.21
+        ],
+        "pod.3": [
+          0.0,
+          29.21
+        ],
+        "pod.4": [
+          2.54,
+          29.21
+        ],
+        "r14.1": [
+          5.08,
+          24.13
+        ],
+        "r14.2": [
+          -5.08,
+          24.13
+        ],
+        "r15.1": [
+          5.08,
+          19.05
+        ],
+        "r15.2": [
+          -5.08,
+          19.05
+        ],
+        "r5.1": [
+          5.08,
+          13.97
+        ],
+        "r5.2": [
+          -5.08,
+          13.97
+        ],
+        "r6.1": [
+          5.08,
+          8.89
+        ],
+        "r6.2": [
+          -5.08,
+          8.89
+        ],
+        "r7.1": [
+          -5.08,
+          3.81
+        ],
+        "r7.2": [
+          5.08,
+          3.81
+        ],
+        "sync.sleeve": [
+          -5.08,
+          -13.97
+        ],
+        "sync.tip": [
+          0.0,
+          -8.89
+        ],
+        "sync.ring": [
+          0.0,
+          -19.05
+        ]
+      },
+      "pins": {
+        "pod.1": [
+          -5.08,
+          29.21
+        ],
+        "pod.2": [
+          -2.54,
+          29.21
+        ],
+        "pod.3": [
+          0.0,
+          29.21
+        ],
+        "pod.4": [
+          2.54,
+          29.21
+        ],
+        "r14.1": [
+          5.08,
+          24.13
+        ],
+        "r14.2": [
+          -5.08,
+          24.13
+        ],
+        "r15.1": [
+          5.08,
+          19.05
+        ],
+        "r15.2": [
+          -5.08,
+          19.05
+        ],
+        "r5.1": [
+          5.08,
+          13.97
+        ],
+        "r5.2": [
+          -5.08,
+          13.97
+        ],
+        "r6.1": [
+          5.08,
+          8.89
+        ],
+        "r6.2": [
+          -5.08,
+          8.89
+        ],
+        "r7.1": [
+          -5.08,
+          3.81
+        ],
+        "r7.2": [
+          5.08,
+          3.81
+        ],
+        "sync.sleeve": [
+          -5.08,
+          -13.97
+        ],
+        "sync.tip": [
+          0.0,
+          -8.89
+        ],
+        "base.gnd": [
+          -7.62,
+          24.13
+        ]
+      },
+      "wire_holes": {
+        "r14.1": [
+          7.62,
+          24.13
+        ],
+        "r15.1": [
+          7.62,
+          19.05
+        ],
+        "r5.1": [
+          7.62,
+          13.97
+        ],
+        "r6.1": [
+          7.62,
+          8.89
+        ],
+        "r7.2": [
+          7.62,
+          3.81
+        ],
+        "base.gnd": [
+          -7.62,
+          24.13
+        ]
+      },
+      "holes": {
+        "pod.1": "B27",
+        "pod.2": "C27",
+        "pod.3": "D27",
+        "pod.4": "E27",
+        "r14.1": "F25",
+        "r14.2": "B25",
+        "r15.1": "F23",
+        "r15.2": "B23",
+        "r5.1": "F21",
+        "r5.2": "B21",
+        "r6.1": "F19",
+        "r6.2": "B19",
+        "r7.1": "B17",
+        "r7.2": "F17",
+        "sync.sleeve": "B10",
+        "sync.tip": "D12",
+        "sync.ring": "D8",
+        "base.gnd": "A25"
+      },
+      "parts": {
+        "pod": {
+          "part": "pod_connector",
+          "value": "4-way",
+          "facing": "z+",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -7.470000000000001,
+            4.93,
+            26.91,
+            38.41
+          ]
+        },
+        "r14": {
+          "part": "resistor",
+          "value": "1 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -3.15,
+            3.15,
+            22.93,
+            25.33
+          ]
+        },
+        "r15": {
+          "part": "resistor",
+          "value": "1 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -3.15,
+            3.15,
+            17.85,
+            20.25
+          ]
+        },
+        "r5": {
+          "part": "resistor",
+          "value": "1 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -3.15,
+            3.15,
+            12.770000000000001,
+            15.17
+          ]
+        },
+        "r6": {
+          "part": "resistor",
+          "value": "10 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -3.15,
+            3.15,
+            7.69,
+            10.09
+          ]
+        },
+        "r7": {
+          "part": "resistor",
+          "value": "1 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -3.15,
+            3.15,
+            2.6100000000000003,
+            5.01
+          ]
+        },
+        "sync": {
+          "part": "sync_socket",
+          "value": "",
+          "facing": "x-",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -8.58,
+            2.42,
+            -19.97,
+            -7.970000000000001
+          ]
+        }
+      },
+      "ways": {
+        "r14.2>pod.2": [
+          [
+            -5.08,
+            24.13,
+            0
+          ],
+          [
+            -2.54,
+            24.13,
+            0
+          ],
+          [
+            -2.54,
+            29.21,
+            0
+          ]
+        ],
+        "r15.2>pod.3": [
+          [
+            -5.08,
+            19.05,
+            0
+          ],
+          [
+            0.0,
+            19.05,
+            0
+          ],
+          [
+            0.0,
+            29.21,
+            0
+          ]
+        ],
+        "r5.2>pod.4": [
+          [
+            -5.08,
+            13.97,
+            0
+          ],
+          [
+            2.54,
+            13.97,
+            0
+          ],
+          [
+            2.54,
+            29.21,
+            0
+          ]
+        ],
+        "r6.2>r7.1": [
+          [
+            -5.08,
+            8.89,
+            0
+          ],
+          [
+            -5.08,
+            3.81,
+            0
+          ]
+        ],
+        "r7.1>sync.tip": [
+          [
+            -5.08,
+            3.81,
+            0
+          ],
+          [
+            -5.08,
+            -3.81,
+            0
+          ],
+          [
+            0.0,
+            -3.81,
+            0
+          ],
+          [
+            0.0,
+            -8.89,
+            0
+          ]
+        ],
+        "base.gnd>pod.1": [
+          [
+            -7.62,
+            24.13,
+            0
+          ],
+          [
+            -7.62,
+            29.21,
+            0
+          ],
+          [
+            -5.08,
+            29.21,
+            0
+          ]
+        ],
+        "r7.2>sync.sleeve": [
+          [
+            5.08,
+            3.81,
+            0
+          ],
+          [
+            5.08,
+            -13.97,
+            0
+          ],
+          [
+            -5.08,
+            -13.97,
+            0
+          ]
+        ]
+      },
+      "jumpers": [],
+      "breadboard_jumpers": []
+    },
+    "pod": {
+      "title": "Button pod's board",
+      "columns": "ABCDEFGHIJKLMNOPQRSTU",
+      "rows": 14,
+      "size_mm": [
+        53.34,
+        35.56
+      ],
+      "foot_mm": [
+        1.5,
+        2.0
+      ],
+      "legs": {
+        "sw1.1": [
+          -20.32,
+          1.27
+        ],
+        "sw1.2": [
+          -7.62,
+          6.35
+        ],
+        "sw1.1b": [
+          -7.62,
+          1.27
+        ],
+        "sw1.2b": [
+          -20.32,
+          6.35
+        ],
+        "sw2.1": [
+          7.62,
+          1.27
+        ],
+        "sw2.2": [
+          7.62,
+          6.35
+        ],
+        "sw2.1b": [
+          20.32,
+          1.27
+        ],
+        "sw2.2b": [
+          20.32,
+          6.35
+        ],
+        "led1.cathode": [
+          -2.54,
+          -8.89
+        ],
+        "led1.anode": [
+          0.0,
+          -8.89
+        ]
+      },
+      "pins": {
+        "sw1.1": [
+          -20.32,
+          1.27
+        ],
+        "sw1.2": [
+          -7.62,
+          6.35
+        ],
+        "sw2.1": [
+          7.62,
+          1.27
+        ],
+        "sw2.2": [
+          7.62,
+          6.35
+        ],
+        "led1.cathode": [
+          -2.54,
+          -8.89
+        ],
+        "led1.anode": [
+          0.0,
+          -8.89
+        ]
+      },
+      "wire_holes": {
+        "sw1.1": [
+          -17.78,
+          -13.97
+        ],
+        "led1.cathode": [
+          -7.62,
+          -13.97
+        ],
+        "led1.anode": [
+          0.0,
+          -13.97
+        ],
+        "sw2.1": [
+          7.62,
+          -13.97
+        ]
+      },
+      "holes": {
+        "sw1.1": "C8",
+        "sw1.2": "H10",
+        "sw1.1b": "H8",
+        "sw1.2b": "C10",
+        "sw2.1": "N8",
+        "sw2.2": "N10",
+        "sw2.1b": "S8",
+        "sw2.2b": "S10",
+        "led1.cathode": "J4",
+        "led1.anode": "K4"
+      },
+      "parts": {
+        "sw1": {
+          "part": "button",
+          "value": "SYNC",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -19.97,
+            -7.970000000000001,
+            -2.1900000000000004,
+            9.809999999999999
+          ]
+        },
+        "sw2": {
+          "part": "button",
+          "value": "MARK",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            7.970000000000001,
+            19.97,
+            -2.1900000000000004,
+            9.809999999999999
+          ]
+        },
+        "led1": {
+          "part": "led",
+          "value": "green",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -2.87,
+            0.33000000000000007,
+            -10.49,
+            -7.290000000000001
+          ]
+        }
+      },
+      "ways": {
+        "led1.cathode>sw2.2": [
+          [
+            -2.54,
+            -8.89,
+            0
+          ],
+          [
+            -2.54,
+            6.35,
+            0
+          ],
+          [
+            7.62,
+            6.35,
+            0
+          ]
+        ],
+        "sw2.2>sw1.2": [
+          [
+            7.62,
+            6.35,
+            0
+          ],
+          [
+            -7.62,
+            6.35,
+            0
+          ]
+        ]
+      },
+      "jumpers": [],
+      "breadboard_jumpers": []
+    },
+    "mixer": {
+      "title": "Mixer",
+      "columns": "ABCDEFGHIJKLM",
+      "rows": 11,
+      "size_mm": [
+        33.02,
+        27.4
+      ],
+      "foot_mm": [
+        1.5,
+        2.0
+      ],
+      "legs": {
+        "mixer_in.sleeve": [
+          0.0,
+          -10.16
+        ],
+        "mixer_in.tip": [
+          -5.08,
+          -5.08
+        ],
+        "mixer_in.ring": [
+          5.08,
+          -5.08
+        ],
+        "r8.1": [
+          -7.62,
+          -5.08
+        ],
+        "r8.2": [
+          -7.62,
+          5.08
+        ],
+        "r9.1": [
+          7.62,
+          -5.08
+        ],
+        "r9.2": [
+          7.62,
+          5.08
+        ],
+        "mixer_sync.sleeve": [
+          0.0,
+          10.16
+        ],
+        "mixer_sync.tip": [
+          5.08,
+          5.08
+        ],
+        "mixer_sync.ring": [
+          -5.08,
+          5.08
+        ]
+      },
+      "pins": {
+        "mixer_in.sleeve": [
+          0.0,
+          -10.16
+        ],
+        "mixer_in.tip": [
+          -5.08,
+          -5.08
+        ],
+        "mixer_in.ring": [
+          5.08,
+          -5.08
+        ],
+        "r8.1": [
+          -7.62,
+          -5.08
+        ],
+        "r8.2": [
+          -7.62,
+          5.08
+        ],
+        "r9.1": [
+          7.62,
+          -5.08
+        ],
+        "r9.2": [
+          7.62,
+          5.08
+        ],
+        "mixer_sync.sleeve": [
+          0.0,
+          10.16
+        ],
+        "mixer_sync.tip": [
+          5.08,
+          5.08
+        ],
+        "mixer.gnd": [
+          12.7,
+          5.08
+        ]
+      },
+      "wire_holes": {
+        "r9.2": [
+          10.16,
+          5.08
+        ],
+        "mixer.gnd": [
+          12.7,
+          5.08
+        ]
+      },
+      "holes": {
+        "mixer_in.sleeve": "G2",
+        "mixer_in.tip": "E4",
+        "mixer_in.ring": "I4",
+        "r8.1": "D4",
+        "r8.2": "D8",
+        "r9.1": "J4",
+        "r9.2": "J8",
+        "mixer_sync.sleeve": "G10",
+        "mixer_sync.tip": "I8",
+        "mixer_sync.ring": "E8",
+        "mixer.gnd": "L8"
+      },
+      "parts": {
+        "mixer_in": {
+          "part": "sync_socket",
+          "value": "",
+          "facing": "z-",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -6.0,
+            6.0,
+            -13.66,
+            -2.66
+          ]
+        },
+        "r8": {
+          "part": "resistor",
+          "value": "1 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -8.82,
+            -6.42,
+            -3.15,
+            3.15
+          ]
+        },
+        "r9": {
+          "part": "resistor",
+          "value": "1 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            6.42,
+            8.82,
+            -3.15,
+            3.15
+          ]
+        },
+        "mixer_sync": {
+          "part": "sync_socket",
+          "value": "",
+          "facing": "z+",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -6.0,
+            6.0,
+            2.66,
+            13.66
+          ]
+        }
+      },
+      "ways": {
+        "mixer_in.tip>r8.1": [
+          [
+            -5.08,
+            -5.08,
+            0
+          ],
+          [
+            -7.62,
+            -5.08,
+            0
+          ]
+        ],
+        "mixer_in.ring>r9.1": [
+          [
+            5.08,
+            -5.08,
+            0
+          ],
+          [
+            7.62,
+            -5.08,
+            0
+          ]
+        ],
+        "mixer_sync.tip>r8.2": [
+          [
+            5.08,
+            5.08,
+            0
+          ],
+          [
+            5.08,
+            0.0,
+            0
+          ],
+          [
+            -7.62,
+            0.0,
+            0
+          ],
+          [
+            -7.62,
+            5.08,
+            0
+          ]
+        ],
+        "r8.2>r9.2": [
+          [
+            -7.62,
+            5.08,
+            0
+          ],
+          [
+            -7.62,
+            0.0,
+            0
+          ],
+          [
+            5.08,
+            0.0,
+            0
+          ],
+          [
+            5.08,
+            5.08,
+            0
+          ],
+          [
+            7.62,
+            5.08,
+            0
+          ]
+        ],
+        "mixer_in.sleeve>mixer_sync.sleeve": [
+          [
+            0.0,
+            -10.16,
+            0
+          ],
+          [
+            12.7,
+            -10.16,
+            0
+          ],
+          [
+            12.7,
+            10.16,
+            0
+          ],
+          [
+            0.0,
+            10.16,
+            0
+          ]
+        ],
+        "mixer_sync.sleeve>mixer.gnd": [
+          [
+            0.0,
+            10.16,
+            0
+          ],
+          [
+            12.7,
+            10.16,
+            0
+          ],
+          [
+            12.7,
+            5.08,
+            0
+          ]
+        ],
+        "mixer_in.sleeve>mixer.gnd": [
+          [
+            0.0,
+            -10.16,
+            0
+          ],
+          [
+            12.7,
+            -10.16,
+            0
+          ],
+          [
+            12.7,
+            5.08,
+            0
+          ]
+        ]
+      },
+      "jumpers": [],
+      "breadboard_jumpers": []
+    },
+    "path_c": {
+      "title": "Path C board",
+      "columns": "ABCDEFGHIJKLMNOP",
+      "rows": 11,
+      "size_mm": [
+        40.64,
+        27.94
+      ],
+      "foot_mm": [
+        1.5,
+        2.0
+      ],
+      "legs": {
+        "r2.1": [
+          -16.51,
+          -10.16
+        ],
+        "r2.2": [
+          -3.81,
+          -10.16
+        ],
+        "r3.1": [
+          -3.81,
+          -5.08
+        ],
+        "r3.2": [
+          -13.97,
+          -5.08
+        ],
+        "r4.1": [
+          -3.81,
+          0.0
+        ],
+        "r4.2": [
+          6.35,
+          0.0
+        ],
+        "d1.anode": [
+          6.35,
+          5.08
+        ],
+        "d1.cathode": [
+          -3.81,
+          5.08
+        ],
+        "d2.anode": [
+          -3.81,
+          10.16
+        ],
+        "d2.cathode": [
+          6.35,
+          10.16
+        ],
+        "hub_c.1": [
+          11.43,
+          -2.54
+        ],
+        "hub_c.2": [
+          11.43,
+          0.0
+        ]
+      },
+      "pins": {
+        "r2.1": [
+          -16.51,
+          -10.16
+        ],
+        "r2.2": [
+          -3.81,
+          -10.16
+        ],
+        "r3.1": [
+          -3.81,
+          -5.08
+        ],
+        "r3.2": [
+          -13.97,
+          -5.08
+        ],
+        "r4.1": [
+          -3.81,
+          0.0
+        ],
+        "r4.2": [
+          6.35,
+          0.0
+        ],
+        "d1.anode": [
+          6.35,
+          5.08
+        ],
+        "d1.cathode": [
+          -3.81,
+          5.08
+        ],
+        "d2.anode": [
+          -3.81,
+          10.16
+        ],
+        "d2.cathode": [
+          6.35,
+          10.16
+        ],
+        "hub_c.1": [
+          11.43,
+          -2.54
+        ],
+        "hub_c.2": [
+          11.43,
+          0.0
+        ]
+      },
+      "wire_holes": {
+        "r2.1": [
+          -16.51,
+          -2.54
+        ],
+        "d2.cathode": [
+          8.89,
+          10.16
+        ],
+        "d2.anode": [
+          -6.35,
+          12.7
+        ]
+      },
+      "holes": {
+        "r2.1": "B2",
+        "r2.2": "G2",
+        "r3.1": "G4",
+        "r3.2": "C4",
+        "r4.1": "G6",
+        "r4.2": "K6",
+        "d1.anode": "K8",
+        "d1.cathode": "G8",
+        "d2.anode": "G10",
+        "d2.cathode": "K10",
+        "hub_c.1": "M5",
+        "hub_c.2": "M6"
+      },
+      "parts": {
+        "r2": {
+          "part": "resistor",
+          "value": "1 MΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -13.31,
+            -7.01,
+            -11.36,
+            -8.96
+          ]
+        },
+        "r3": {
+          "part": "resistor",
+          "value": "1 MΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -12.040000000000001,
+            -5.74,
+            -6.28,
+            -3.88
+          ]
+        },
+        "r4": {
+          "part": "resistor",
+          "value": "10 kΩ",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -1.8800000000000001,
+            4.42,
+            -1.2,
+            1.2
+          ]
+        },
+        "d1": {
+          "part": "schottky",
+          "value": "1N5819",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -1.3300000000000003,
+            3.87,
+            3.73,
+            6.43
+          ]
+        },
+        "d2": {
+          "part": "schottky",
+          "value": "1N5819",
+          "facing": "",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            -1.3300000000000003,
+            3.87,
+            8.81,
+            11.51
+          ]
+        },
+        "hub_c": {
+          "part": "sensor_connector",
+          "value": "2-way",
+          "facing": "x+",
+          "lean_mm": [
+            0.0,
+            0.0
+          ],
+          "body_mm": [
+            9.129999999999999,
+            20.63,
+            -4.970000000000001,
+            2.43
+          ]
+        }
+      },
+      "ways": {
+        "hub_c.1>r2.2": [
+          [
+            11.43,
+            -2.54,
+            0
+          ],
+          [
+            11.43,
+            -10.16,
+            0
+          ],
+          [
+            -3.81,
+            -10.16,
+            0
+          ]
+        ],
+        "r2.2>r3.1": [
+          [
+            -3.81,
+            -10.16,
+            0
+          ],
+          [
+            -3.81,
+            -5.08,
+            0
+          ]
+        ],
+        "r3.1>r4.1": [
+          [
+            -3.81,
+            -5.08,
+            0
+          ],
+          [
+            -3.81,
+            0.0,
+            0
+          ]
+        ],
+        "r4.2>d1.anode": [
+          [
+            6.35,
+            0.0,
+            0
+          ],
+          [
+            6.35,
+            5.08,
+            0
+          ]
+        ],
+        "d1.anode>d2.cathode": [
+          [
+            6.35,
+            5.08,
+            0
+          ],
+          [
+            6.35,
+            10.16,
+            0
+          ]
+        ],
+        "r2.1>d1.cathode": [
+          [
+            -16.51,
+            -10.16,
+            0
+          ],
+          [
+            -16.51,
+            5.08,
+            0
+          ],
+          [
+            -3.81,
+            5.08,
+            0
+          ]
+        ],
+        "hub_c.2>r3.2": [
+          [
+            11.43,
+            0.0,
+            0
+          ],
+          [
+            11.43,
+            12.7,
+            0
+          ],
+          [
+            -3.81,
+            12.7,
+            0
+          ],
+          [
+            -3.81,
+            7.62,
+            0
+          ],
+          [
+            1.27,
+            7.62,
+            0
+          ],
+          [
+            1.27,
+            2.54,
+            0
+          ],
+          [
+            -13.97,
+            2.54,
+            0
+          ],
+          [
+            -13.97,
+            -5.08,
+            0
+          ]
+        ],
+        "r3.2>d2.anode": [
+          [
+            -13.97,
+            -5.08,
+            0
+          ],
+          [
+            -13.97,
+            2.54,
+            0
+          ],
+          [
+            1.27,
+            2.54,
+            0
+          ],
+          [
+            1.27,
+            7.62,
+            0
+          ],
+          [
+            -3.81,
+            7.62,
+            0
+          ],
+          [
+            -3.81,
+            10.16,
+            0
+          ]
+        ]
+      },
+      "jumpers": [],
+      "breadboard_jumpers": []
     }
   },
   "panel_out_mm": {
@@ -2230,7 +4844,7 @@
       4.5
     ],
     "lead_plug_mm": [
-      24.0,
+      27.6,
       35.0
     ],
     "overall_mm": 82.0
@@ -2643,12 +5257,12 @@
       500.0
     ],
     "mixer_tray_mm": [
-      48.0,
+      49.0,
       50.0
     ],
     "card_tray_mm": [
-      96.0,
-      35.0
+      106.0,
+      37.0
     ],
     "foam_tape_mm": 1.5,
     "jig_mm": [
@@ -2817,12 +5431,12 @@
         68.0
       ],
       "mixer_tray": [
-        48.0,
+        49.0,
         50.0
       ],
       "card_tray": [
-        96.0,
-        35.0
+        106.0,
+        37.0
       ],
       "sensor_jig": [
         45.0,
@@ -2838,7 +5452,9 @@
       "holds": "The phone, on foam. The slot for the sensor wires is open at the top",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [],
+      "measure_first": []
     },
     "cradle_arm": {
       "name": "Cradle arm",
@@ -2847,7 +5463,13 @@
       "holds": "The Lightning adapter in a foam saddle, and the audio lead at its end",
       "on_bed": "Flat underside down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [
+        "lightning_adapter"
+      ],
+      "measure_first": [
+        "Lightning adapter"
+      ]
     },
     "sensor_hatch": {
       "name": "Sensor hatch",
@@ -2856,7 +5478,9 @@
       "holds": "Closes the opening under the sensors",
       "on_bed": "Outside face down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [],
+      "measure_first": []
     },
     "hatch_button": {
       "name": "Hatch button",
@@ -2865,7 +5489,9 @@
       "holds": "Turns over the hatch to hold it shut",
       "on_bed": "Plain face down, countersink up",
       "quantity": 2,
-      "flipped": true
+      "flipped": true,
+      "fits": [],
+      "measure_first": []
     },
     "electronics_base": {
       "name": "Electronics base",
@@ -2874,7 +5500,9 @@
       "holds": "Its trays and the sync board",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [],
+      "measure_first": []
     },
     "hub_tray": {
       "name": "Hub tray",
@@ -2883,7 +5511,13 @@
       "holds": "The breadboard, later the soldered board",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [
+        "hub_breadboard"
+      ],
+      "measure_first": [
+        "breadboard"
+      ]
     },
     "esp32_tray": {
       "name": "ESP32 tray",
@@ -2892,7 +5526,13 @@
       "holds": "The ESP32-S3",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [
+        "esp32"
+      ],
+      "measure_first": [
+        "ESP32 board"
+      ]
     },
     "path_c_tray": {
       "name": "Path C tray",
@@ -2901,7 +5541,9 @@
       "holds": "The Path C board, away from the ESP32-S3's antenna",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [],
+      "measure_first": []
     },
     "button_pod": {
       "name": "Button pod",
@@ -2910,7 +5552,9 @@
       "holds": "SYNC, MARK and the light. Stands on its own",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [],
+      "measure_first": []
     },
     "mixer_tray": {
       "name": "Mixer tray",
@@ -2919,7 +5563,9 @@
       "holds": "The mixer",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [],
+      "measure_first": []
     },
     "card_tray": {
       "name": "Card tray",
@@ -2928,7 +5574,15 @@
       "holds": "The USB sound card",
       "on_bed": "Floor down",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [
+        "soundcard",
+        "trs_plug"
+      ],
+      "measure_first": [
+        "sound card",
+        "screw plug"
+      ]
     },
     "sensor_jig": {
       "name": "Sensor jig",
@@ -2937,7 +5591,15 @@
       "holds": "Nothing: it sets both sensors in place, and comes off before a take",
       "on_bed": "Flat plate down, hooks up",
       "quantity": 1,
-      "flipped": false
+      "flipped": false,
+      "fits": [
+        "adxl345",
+        "piezo"
+      ],
+      "measure_first": [
+        "accelerometer board",
+        "piezo disc"
+      ]
     }
   },
   "printer_bed_mm": 256.0,

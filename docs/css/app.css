@@ -127,6 +127,7 @@ button.primary { background: var(--blue); color: var(--crust); font-weight: 600;
 .panel .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
 .panel .switches .switch { padding: 0 6px; font-size: 12px; }
 #panel-prints .facts { min-height: 38px; margin: 2px 7px 5px; }
+#print-measure { min-height: 38px; margin: 0 7px 4px; color: var(--yellow); font-size: 12px; }
 .panel .segments.wide button { flex: 1; padding: 0 4px; }
 .panel [data-cut-axis="x"] { color: var(--red); } .panel [data-cut-axis="y"] { color: var(--green); } .panel [data-cut-axis="z"] { color: var(--blue); }
 .panel .row, .fly .row, .menu .row { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 9px; }

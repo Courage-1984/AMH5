@@ -65,7 +65,7 @@ WIRE_GAPS = """() => {
     return mesh.localToWorld(c.divideScalar(radialSegments));
   };
   const shown = A.wires.filter((w) => w.mesh.visible);
-  const gaps = shown.flatMap((w) => [[false, w.from], [true, w.to]].map(([last, end]) =>
+  const gaps = shown.flatMap((w) => [[false, w.at[0]], [true, w.at[1]]].map(([last, end]) =>
     ringCentre(w.mesh, last).distanceTo(A.pins[end].getWorldPosition(new V())) / A.MM));
   return { count: shown.length, worst: Math.max(...gaps) };
 }"""
@@ -84,10 +84,10 @@ WIRE_COLLISIONS = """() => {
   const flat = ['PlaneGeometry', 'RingGeometry', 'CircleGeometry'];
   // A cable's jacket is drawn around its own conductors, which are tested as wires.
   const jackets = ['pod_lead', 'piezo_lead'];
-  const solids = A.interactables.filter((o) => shown(o) && !own.has(o) && !jackets.includes(o.userData.compId) && !o.isInstancedMesh && o.parent.type !== 'ArrowHelper'
+  const solids = A.interactables.filter((o) => shown(o) && !own.has(o) && !jackets.includes(o.userData.compId) && !o.isInstancedMesh && !o.userData.link && o.parent.type !== 'ArrowHelper'
     && !flat.includes(o.geometry.type)).map((o) => {
     o.geometry.computeBoundingBox();
-    return { part: o.userData.compId, box: o.geometry.boundingBox, inverse: o.matrixWorld.clone().invert() };
+    return { part: o.userData.compId, plate: o.userData.plate, box: o.geometry.boundingBox, inverse: o.matrixWorld.clone().invert() };
   });
   const tested = { wires: wires.length, solids: solids.length };
   wires.forEach((w, i) => {
@@ -98,6 +98,8 @@ WIRE_COLLISIONS = """() => {
         // The sensor wires run through their own plug.
         if (/^(sensor_connector|pathc_plug)$/.test(s.part) && /hub_[abc]/.test(w.from + w.to)) return;
         if (s.part === 'pod_plug' && w.from.startsWith('pod.')) return;
+        // A jumper goes through the holes of its own board.
+        if (s.plate && w.net.path === 'A' && /^(hub|c3)[.]/.test(w.from) && /^(c2|hub_a)[.]/.test(w.to)) return;
         const q = p.clone().multiplyScalar(A.MM).applyMatrix4(s.inverse);
         if (s.box.distanceToPoint(q) - w.radius < -0.05) bad.push(`${w.net.name} (${w.from} to ${w.to}) in ${s.part}`);
       });
@@ -380,7 +382,8 @@ def test_wires_clear_every_part_and_each_other(page, rig) -> None:
 # that of the circle through three points on the drawn path.
 TIGHT_BENDS = """([wire, cable]) => {
   const A = window.__AMH5__, bad = [];
-  A.wires.filter((w) => w.mesh.visible).forEach((w) => {
+  // The bare links under a board, 0.5 mm thick, are bent sharply on purpose.
+  A.wires.filter((w) => w.mesh.visible && w.radius > 0.3).forEach((w) => {
     const length = w.curve.len.at(-1), limit = w.radius > 1 ? cable : wire, h = w.radius > 1 ? 2 : 1;
     let least = Infinity;
     for (let d = 5; d <= length - 5; d += 0.5) {
@@ -1000,7 +1003,7 @@ def test_copy_stays_within_the_limits(page) -> None:
         "esp32_5v",
         "umc404hd",
         "umc202hd",
-    }
+    } | {spec.part for spec in PRINTS.values() if spec.measure_first}
     buttons = page.evaluate(
         "[...document.querySelectorAll('button:not([data-build]):not(#build-tag):not(#rail button)')].map((b) => b.textContent.trim())"
     )

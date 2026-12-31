@@ -4,7 +4,7 @@ import { netlist, rig } from './data.js';
 import { state } from './state.js';
 import { partOfNet, wireShown } from './components.js';
 import { world } from './units.js';
-import { group, mat, pinPosition } from './parts.js';
+import { group, mat, pinPosition, pins } from './parts.js';
 import { registerComp } from './registry.js';
 import { SHEATHS, boardOf, route } from './routes.js';
 
@@ -33,14 +33,16 @@ netlist.nets.forEach((net) => {
   const cable = net.colour === 'cable';
   for (let i = 1; i < net.ends.length; i++) {
     const [from, to] = [net.ends[net.star ? 0 : i - 1], net.ends[i]];
-    const curve = new Path();
-    const lead = net.path === 'audio' || from.startsWith('sync_plug');   // one conductor of a shielded lead
-    const radius = net.name === 'AUDIO_OUT' ? rig.adapter.cable_diameter_mm / 2 : cable ? 2.2 : lead ? 0.9 : 0.4;   // 30 AWG silicone is about 0.8 mm across
+    const curve = new Path(), outside = !boardOf(from) || boardOf(from) !== boardOf(to);   // a link on one board is a thin bare wire
+    const lead = outside && (net.path === 'audio' || from.startsWith('sync_plug'));   // one conductor of a shielded lead
+    const radius = net.name === 'AUDIO_OUT' ? rig.adapter.cable_diameter_mm / 2 : cable ? 2.2 : lead ? 0.9 : outside ? 0.4 : 0.25;   // 30 AWG silicone is about 0.8 mm across, a bare link 0.5 mm
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, cable || lead ? 240 : 180, radius, 8, false), mat(net.name === 'AUDIO_OUT' ? 0xe4e4ea : COLOURS[net.colour], 0.55));
     wireGroup.add(mesh);
     registerComp(mesh, partOfNet(net));
     mesh.userData.net = net.name;
-    const wire = { net, from, to, curve, mesh, radius, a: V(Infinity, 0, 0), b: V(Infinity, 0, 0) };
+    // A wire from elsewhere has a hole of its own beside the leg that it belongs to.
+    const at = [from, to].map((end) => (outside && pins[`@${end}`] ? `@${end}` : end));
+    const wire = { net, from, to, at, curve, mesh, radius, a: V(Infinity, 0, 0), b: V(Infinity, 0, 0) };
     wires.push(wire);
   }
 });
@@ -85,7 +87,7 @@ export function updateWiring() {
   wires.forEach((w) => {
     w.mesh.visible = wireShown(w);
     if (!w.mesh.visible) return;
-    const a = pinPosition(w.from), b = pinPosition(w.to);
+    const [a, b] = w.at.map(pinPosition);
     if (w.rig === state.rig && w.board === state.espBoard && a.distanceTo(w.a) < 0.02 && b.distanceTo(w.b) < 0.02) return;
     w.a.copy(a); w.b.copy(b); w.rig = state.rig; w.board = state.espBoard; moved.add(w);
     w.curve.set(route(w, a, b));

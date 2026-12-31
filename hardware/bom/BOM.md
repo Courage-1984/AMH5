@@ -194,8 +194,8 @@ parts are measured (gate 1).
 | ESP32 tray | 34 × 86 mm | all | The ESP32-S3 | Floor down. 34 × 92 mm for the DevKitC-1 or the Waveshare. It is marked with its board |
 | Path C tray | 49 × 40 mm | 2 | The Path C board, away from the ESP32-S3's antenna | Floor down |
 | Button pod | 68 × 46 mm | all | SYNC, MARK and the light. Stands on its own | Floor down |
-| Mixer tray | 50 × 48 mm | 1, 2, 3 | The mixer | Floor down |
-| Card tray | 35 × 96 mm | 3 | The USB sound card | Floor down |
+| Mixer tray | 50 × 49 mm | 1, 2, 3 | The mixer | Floor down |
+| Card tray | 37 × 106 mm | 3 | The USB sound card | Floor down |
 | Sensor jig | 72 × 45 mm | all | Nothing: it sets both sensors in place, and comes off before a take | Flat plate down, hooks up |
 
 Leave 20 mm between the cradle's wall and the electronics base (12 mm at the wire rail). Every audio box

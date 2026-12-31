@@ -187,7 +187,7 @@ export const COMPONENT_DB = {
     name: '3.5 mm TRS Screw-Terminal Plug',
     path: 'B', badge: 'Path B: Piezo',
     role: 'A 1 MΩ parallel load across the piezo bleeds static charge; a 1 µF non-polarised film capacitor in series with the TRS Tip blocks the 2.5–4.5 V electret mic bias from cheap USB sound cards. Without a high-impedance buffer this path is for onsets only.',
-    spec: 'Tip (T): piezo red → 1 MΩ node → 1 µF cap → Tip\nRing (R): N/C — LEAVE EMPTY\nSleeve (S): piezo black / ground\nParts: 1 MΩ 1/4 W + 1 µF non-polarised film',
+    spec: 'Tip (L): piezo red → 1 MΩ node → 1 µF cap → Tip\nRing (R): N/C — LEAVE EMPTY\nSleeve (⏚): piezo black / ground\nDrawn: Adafruit 2790, 42.4 mm long, 19 mm wide\nParts: 1 MΩ 1/4 W + 1 µF non-polarised film',
     safety: 'Leave Ring (R) disconnected — many PC pink mic jacks carry bias power on Ring.'
   },
   cap_1uf: {
@@ -201,7 +201,7 @@ export const COMPONENT_DB = {
     name: 'USB Sound Card Dongle (Pink Mic Jack)',
     path: 'B', badge: 'Path B: Piezo',
     role: 'Provides a dedicated 3.5 mm pink microphone input at 48 kHz and isolates the laptop\'s built-in audio chip from piezo spikes.',
-    spec: 'Input: pink 3.5 mm TRS mic jack (~2.2 kΩ)\nSample rate: 48,000 Hz, 16-bit',
+    spec: `Input: pink 3.5 mm TRS mic jack (~2.2 kΩ)\nSample rate: 48,000 Hz, 16-bit\nDrawn: StarTech ICUSBAUDIOB, ${rig.parts.soundcard.size_mm.join(' × ')} mm. The places of its sockets are assumed`,
     safety: 'Do NOT substitute a 1-to-2 headphone splitter — it will not break out the mic channel.'
   },
   pathc_circuit: {
@@ -317,10 +317,13 @@ export function netCard(name) {
   return { ...COMPONENT_DB[partOfNet(net)], name: netTitle(name), line: ends.map(endName).join(' → '), facts: [], warn };
 }
 // Card text for any selection: a part ID, or 'net:SCK' for one wire.
+// A print that has to fit a bought part says so until that part is measured, in PARTS in config.py.
+export const measureFirst = (print) => { const wait = rig.prints[print]?.measure_first ?? []; return wait.length ? `Measure first: ${wait.join(', ')}.` : ''; };
 export function cardFor(id) {
   if (id.startsWith('net:')) return netCard(id.slice(4));
   const card = { ...detailsFor(id), name: COMPONENT_DB[id].label };
   if (id === 'piezo') card.facts = [`Path ${state.paths.C ? 'C' : 'B'}`, ...card.facts.slice(1)];
+  card.warn ||= measureFirst(Object.keys(rig.prints).find((key) => rig.prints[key].part === id));
   return card;
 }
 // The long text of a part. The piezo feeds either the sound card or the ESP32-S3.

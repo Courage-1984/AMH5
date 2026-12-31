@@ -8,9 +8,11 @@ from itertools import pairwise
 
 import pytest
 
+from amh5 import config
 from amh5.config import (
     ADAPTER,
     AUDIO_SETUPS,
+    BOARD_LAYOUTS,
     BREADBOARD_PITCH_MM,
     BREAKOUT,
     BUILDS,
@@ -48,7 +50,11 @@ from amh5.config import (
 )
 from amh5.geometry import (
     DATA_DIR,
+    board_nets,
+    board_pins,
+    check_board,
     clearance_mm,
+    has_board,
     on_phone,
     placement_conflicts,
     site_files,
@@ -563,3 +569,73 @@ def test_esp32_boards_add_up_and_fit_their_tray(board) -> None:
     used = [end.split("-") for n in NETLIST for end in n.ends if end.startswith("esp32.J")]
     assert all(abs(int(number) - ESP32_TRAY.hook_pin) > reach for _, number in used)
     assert thick == 1.6
+
+
+# --- The small boards, hole by hole ---
+
+
+@pytest.mark.parametrize("key", BOARD_LAYOUTS)
+def test_every_board_can_be_built_on_the_grid_and_joins_what_the_netlist_says(key: str) -> None:
+    check_board(key)
+    used = [build for build in BUILDS.values() if has_board(key, build)]
+    assert used
+    for build in used:
+        wanted = {
+            n.name for n in build.nets if any(e in board_pins(BOARD_LAYOUTS[key]) for e in n.ends)
+        }
+        assert set(board_nets(key, build)) == wanted
+
+
+def test_every_joint_of_the_netlist_has_a_hole_on_one_board() -> None:
+    boards = [set(board_pins(board)) for board in BOARD_LAYOUTS.values()]
+    owners = {end.split(".")[0] for board in boards for end in board}
+    for net in NETLIST:
+        for end in net.ends:
+            here = [board for board in boards if end in board]
+            assert len(here) == (end.split(".")[0] in owners), end
+
+
+@pytest.mark.parametrize(
+    ("key", "change", "message"),
+    [
+        ("sync", {"links": ("F25 G25", "B25 D25 D27")}, "BTN_SYNC_S is not joined"),
+        ("mixer", {"links": ("E4 D4", "I4 J4", "D8 D6 I6 I8 K8", "G2 L2 L10 G10", "D4 D6")}, "touches"),
+        ("path_c", {"wire_holes": {"r2.1": "B2", "d2.cathode": "L10", "d2.anode": "F11"}}, "more than one"),
+        ("pod", {"links": ("D2 D8 C8", "H2 H4 J4 J10 N10", "J10 H10", "K2 K4", "N2 N8", "H4 H8")}, "touches"),
+        ("path_c", {"edge_mm": (1.27, 0.0), "wire_holes": {"r2.1": "A2", "d2.cathode": "L10", "d2.anode": "F11"}}, "foot"),
+    ],
+)  # fmt: skip
+def test_a_wrong_board_is_refused(monkeypatch, key: str, change: dict, message: str) -> None:
+    monkeypatch.setitem(BOARD_LAYOUTS, key, replace(BOARD_LAYOUTS[key], **change))
+    with pytest.raises(ValueError, match=message):
+        check_board(key)
+
+
+def test_real_legs_reach_the_holes_of_the_grid() -> None:
+    """A leg may be up to a quarter of a millimetre beside the middle of its hole."""
+    socket, switch = config.MINI_SOCKET, config.SWITCH
+    pairs = [
+        (socket.pin_rows_mm[1] - socket.pin_rows_mm[0], 2),
+        (socket.tip_to_ring_mm, 4),
+        (switch.pins_mm[0], 5),
+        (switch.pins_mm[1], 2),
+        (config.LED.leg_pitch_mm, 1),
+        (5 * 2.5, 5),  # the 6-way plug
+    ]
+    for real, holes in pairs:
+        assert abs(real - holes * 2.54) / 2 <= 0.25, (real, holes)
+
+
+def test_the_pieces_of_every_plug_add_up_to_its_makers_length() -> None:
+    for plug in config.AUDIO_PLUGS.values():
+        assert sum(p.long_mm for p in plug.pieces) == pytest.approx(plug.overall_mm, abs=0.01)
+        assert max(max(p.across_mm) for p in plug.pieces) == pytest.approx(plug.diameter_mm)
+
+
+def test_a_print_says_what_to_measure_until_it_is_measured(monkeypatch) -> None:
+    tray = PRINTS["card_tray"]
+    assert len(tray.measure_first) == 2
+    for key in tray.fits:
+        monkeypatch.setitem(PARTS, key, replace(PARTS[key], measured=True))
+    assert tray.measure_first == ()
+    assert not PRINTS["phone_cradle"].measure_first

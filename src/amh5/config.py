@@ -1047,18 +1047,163 @@ AUDIO_BOXES: dict[str, AudioBoxSpec] = {
 
 
 @dataclass(frozen=True)
-class AudioPlugSpec:
-    """The part of a plug that stays outside its socket, from one documented example."""
+class PlugPiece:
+    """One length of a plug, from its tip to its cable. Round, unless ``high_mm`` is given."""
+
+    name: str
+    long_mm: float
+    across_mm: tuple[float, float]  # at its start and at its end
+    high_mm: float | None = None
+
+
+@dataclass(frozen=True)
+class PlugSpec:
+    """One documented plug. Overall sizes are printed by the maker; the pieces are read off."""
 
     example: str
-    diameter_mm: float
-    outside_mm: float  # worked out from the maker's drawing: about ±1 mm
+    pieces: tuple[PlugPiece, ...]
+    #: How many of the pieces go into the socket.
+    inside: int
+    overall_mm: float  # as the maker prints it
+    diameter_mm: float  # its handle, as the maker prints it
+    cable_mm: tuple[float, float]  # thinnest and thickest cable that it grips
+    source: str
+
+    @property
+    def outside_mm(self) -> float:
+        """How far it stands out of its socket."""
+        return round(sum(p.long_mm for p in self.pieces[self.inside :]), 2)
 
 
-AUDIO_PLUGS: dict[str, AudioPlugSpec] = {
-    "jack": AudioPlugSpec("Neutrik NP2X, 6.35 mm", 14.5, 60.0),
-    "rca": AudioPlugSpec("REAN NYS352, RCA", 11.3, 35.0),
+#: The sum of the pieces is the maker's overall length. A test checks it.
+AUDIO_PLUGS: dict[str, PlugSpec] = {
+    "jack": PlugSpec(
+        "Neutrik NP2X, 6.35 mm mono",
+        (
+            PlugPiece("finger", 30.7, (6.29, 6.29)),
+            PlugPiece("shoulder", 1.1, (8.9, 8.9)),
+            PlugPiece("body", 28.1, (13.0, 13.5)),
+            PlugPiece("ribs", 11.7, (14.3, 14.3)),
+            PlugPiece("collar", 10.7, (14.5, 14.5)),
+            PlugPiece("sleeve", 9.7, (11.8, 9.7)),
+        ),
+        1,
+        92.0,
+        14.5,
+        (4.0, 7.0),
+        "https://www.neutrik.com/media/8522/download/np2x-1.pdf",
+    ),
+    "rca": PlugSpec(
+        "REAN NYS352, RCA",
+        (
+            PlugPiece("pin", 8.2, (3.2, 3.2)),
+            PlugPiece("ring", 5.7, (8.9, 9.6)),
+            PlugPiece("flange", 1.8, (11.2, 11.2)),
+            PlugPiece("handle", 27.6, (11.3, 11.3)),
+        ),
+        1,  # the ring goes over the socket, down to the case
+        43.3,
+        11.3,
+        (0.0, 7.2),
+        "https://www.rean-connectors.com/media/14512/download/NYS352%28LINE%29.pdf",
+    ),
+    "mini": PlugSpec(
+        "REAN NYS231, 3.5 mm stereo",
+        (
+            PlugPiece("finger", 14.15, (3.5, 3.5)),
+            PlugPiece("nose", 3.0, (6.0, 6.0)),
+            PlugPiece("shoulder", 1.2, (7.0, 7.0)),
+            PlugPiece("rim", 0.4, (8.5, 8.5)),
+            PlugPiece("handle", 23.0, (9.2, 9.2)),
+        ),
+        1,
+        41.75,
+        9.2,
+        (0.0, 4.5),
+        "https://www.rean-connectors.com/media/14506/download/NYS231%28LINE%29.pdf",
+    ),
+    "screw": PlugSpec(
+        "Adafruit 2790, 3.5 mm with screws",
+        (
+            PlugPiece("finger", 14.2, (3.5, 3.5)),
+            PlugPiece("collar", 0.4, (6.0, 6.0)),
+            PlugPiece("grip", 11.8, (10.5, 17.0)),
+            PlugPiece("housing", 10.0, (19.0, 19.0), 12.8),
+            PlugPiece("terminals", 6.0, (15.0, 15.0), 10.0),
+        ),
+        1,
+        42.4,
+        19.0,
+        (0.4, 1.3),  # each wire: 26 to 16 AWG
+        "https://cdn-shop.adafruit.com/product-files/2790/C4341++3.5.pdf",
+    ),
 }
+#: The screws of the plug above, side by side. Seen with the screws up and the finger towards you, the
+#: ground is on the left and the tip on the right.
+SCREW_PITCH_MM: float = 5.0
+
+
+@dataclass(frozen=True)
+class MiniSocketSpec:
+    """The 3.5 mm socket on the sync and mixer boards: Same Sky SJ1-3523N, all printed by the maker.
+
+    Its three pins and its four plastic pegs fall on a 2.54 mm grid within 0.12 mm.
+    """
+
+    model: str = "Same Sky SJ1-3523N"
+    body_mm: tuple[float, float, float] = (12.0, 11.0, 5.0)  # across, deep, high
+    nose_mm: tuple[float, float] = (6.0, 3.3)  # diameter, how far it stands out
+    hole_mm: float = 3.6
+    axis_mm: float = 2.5  # the hole's middle, above the board
+    #: Behind the front of the body: the sleeve's pin, then the pins of tip and ring.
+    pin_rows_mm: tuple[float, float] = (3.5, 8.5)
+    tip_to_ring_mm: float = 10.0
+    pin_mm: tuple[float, float] = (1.0, 3.0)  # wide, long
+    pegs_mm: tuple[float, float, float] = (1.0, 3.5, 10.0)  # two rows, and across
+    peg_diameter_mm: float = 0.9
+    source: str = "https://jp.sameskydevices.com/product/resource/sj1-352xn.pdf"
+
+
+MINI_SOCKET = MiniSocketSpec()
+
+
+@dataclass(frozen=True)
+class SwitchSpec:
+    """The sizes of a 12 mm push switch. Omron's B3F-4050 clicks, so it stands in for the size only:
+    no silent 12 mm switch has a drawing that we could open."""
+
+    model: str = "Omron B3F-4050, for its size only: it clicks"
+    body_mm: float = 12.0
+    body_high_mm: float = 4.3
+    high_mm: float = 7.3  # to the top of the plunger
+    plunger_mm: float = 3.8  # square
+    #: Between the pins: across, where two pins are one contact, and between the two contacts.
+    pins_mm: tuple[float, float] = (12.5, 5.0)
+    pin_long_mm: float = 3.5
+    pegs_mm: float = 9.0  # two pegs, Ø 1.6. Cut them off: perfboard has no holes there
+    cap_mm: tuple[float, float] = (12.0, 5.5)  # square, high: Omron B32-13x0
+    cap_top_mm: float = 10.0  # above the board
+    source: str = "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf"
+
+
+SWITCH = SwitchSpec()
+
+
+@dataclass(frozen=True)
+class LedSpec:
+    """The status light: Kingbright WP710A10GD, 3 mm, green."""
+
+    model: str = "Kingbright WP710A10GD"
+    lens_mm: float = 2.9
+    flange_mm: tuple[float, float] = (3.2, 1.0)  # across, high
+    high_mm: float = 4.6  # flange and lens
+    leg_pitch_mm: float = 2.54
+    leg_mm: float = 0.5
+    legs_long_mm: tuple[float, float] = (25.5, 27.0)  # cathode, anode
+    source: str = "https://www.kingbrightusa.com/images/catalog/SPEC/WP710A10GD.pdf"
+
+
+LED = LedSpec()
 
 
 # --------------------------------------------------------------------------- #
@@ -1350,11 +1495,15 @@ class PartSpec:
     """A real part of the rig. ``size_mm`` is (length, width, height)."""
 
     name: str
-    size_mm: tuple[float, float, float] | None  # None: measure the real part
+    size_mm: tuple[float, float, float] | None  # None: it has no size of its own
     mass_g: float | None = None
-    #: True once the part in hand has been measured with callipers.
+    #: True once the part in hand has been measured with callipers, and its size entered here.
     measured: bool = False
     notes: str = ""
+    #: Where the size comes from until then.
+    basis: Basis = Basis.OFFICIAL
+    #: What to call it in one or two words.
+    short: str = ""
 
 
 PARTS: dict[str, PartSpec] = {
@@ -1362,6 +1511,7 @@ PARTS: dict[str, PartSpec] = {
         f"ESP32-S3-N16R8 dev board ({ESP32_BOARDS[DEFAULT_ESP32_BOARD].name})",
         ESP32_BOARDS[DEFAULT_ESP32_BOARD].size_mm,
         notes="Every board to choose from is in ESP32_BOARDS. Measure the one in hand.",
+        short="ESP32 board",
     ),
     "breadboard": PartSpec("830-point breadboard", (165.1, 54.6, 8.5), notes="63 rows"),
     # Every hole and chip of this board is in BREAKOUT, and both discs are in PIEZO_DISCS.
@@ -1370,25 +1520,50 @@ PARTS: dict[str, PartSpec] = {
         (25.40, 17.78, 4.53),
         1.5,
         notes="Mass is that of the sister board 2809. Older stock is 24.13 × 19.05.",
+        short="accelerometer board",
     ),
     "lis3dh": PartSpec("LIS3DH breakout (Adafruit 2809)", (25.40, 17.78, 4.53), 1.5),
-    "piezo": PartSpec("Piezo disc (Murata 7BB-27-4, or PUI AB2746B)", (27.0, 27.0, 0.54)),
+    "piezo": PartSpec(
+        "Piezo disc (Murata 7BB-27-4, or PUI AB2746B)", (27.0, 27.0, 0.54), short="piezo disc"
+    ),
     "c1": PartSpec("1 µF film capacitor (WIMA MKS2 class)", (7.2, 5.0, 10.0), notes="5.0 pitch"),
+    "c2": PartSpec("10 µF ceramic capacitor (KEMET C324C106K3R5TA)", (5.08, 4.07, 5.84)),
+    "c3": PartSpec("100 nF ceramic capacitor (Vishay K104K15X7RF5TL2)", (4.0, 2.6, 4.0)),
+    "signal_diode": PartSpec("1N4148 (DO-35)", (3.4, 1.75, 1.75)),
     "schottky": PartSpec("1N5819 (DO-41)", (5.2, 2.7, 2.7)),
-    "resistor": PartSpec("1/4 W resistor", None),
-    "trs_plug": PartSpec("3.5 mm TRS screw-terminal plug", None),
-    "soundcard": PartSpec("USB sound card", None),
+    "resistor": PartSpec(
+        "1/4 W resistor (Yageo MFR-25)", (6.3, 2.4, 2.4), notes="Legs 0.55 across, bent to 10.16."
+    ),
+    "trs_plug": PartSpec(
+        "3.5 mm screw-terminal plug (Adafruit 2790)", (42.4, 19.0, 12.8), short="screw plug"
+    ),
+    "soundcard": PartSpec(
+        "USB sound card (StarTech ICUSBAUDIOB)",
+        (62.0, 27.0, 12.0),
+        14.0,
+        notes="The maker prints the outside only. We take the length to include its USB plug, and the "
+        "places of the two sockets are assumed.",
+        short="sound card",
+    ),
     "lightning_adapter": PartSpec(
         "Lightning to 3.5 mm adapter",
         (82.0, 8.75, 7.0),
         notes="From photos of the owner's own part, not callipers. Every piece is in ADAPTER.",
+        basis=Basis.READ_OFF,
+        short="Lightning adapter",
     ),
     "sensor_connector": PartSpec(
         "JST XH plugs with side-entry headers, 6-way and 2-way",
         (17.4, 14.3, 6.1),  # the 6-way pair, joined: across, along the wires, high
         notes="2.5 pitch, 3 A, for 30 to 22 AWG wire. The header is 11.5 long, 2.3 of it behind its pins.",
     ),
-    "hub_breadboard": PartSpec("170-point mini breadboard", (47.0, 35.0, 8.5), notes="17 rows"),
+    "hub_breadboard": PartSpec(
+        "170-point mini breadboard",
+        (47.0, 35.0, 8.5),
+        notes="17 rows. 8 to 10 high, by brand.",
+        basis=Basis.READ_OFF,
+        short="breadboard",
+    ),
     "fuse": PartSpec("Bourns MF-R005 resettable fuse", (8.0, 3.1, 8.3), notes="5.1 pitch"),
     "button": PartSpec(
         "12 mm soft tactile switch with cap",
@@ -1398,13 +1573,22 @@ PARTS: dict[str, PartSpec] = {
     "pod_connector": PartSpec(
         "JST XH plug with side-entry header, 4-way", (12.4, 14.3, 6.1), notes="2.5 pitch"
     ),
-    "led": PartSpec("3 mm green LED", (3.0, 3.0, 5.0)),
-    "sync_socket": PartSpec("3.5 mm panel socket", None),
+    "led": PartSpec(f"3 mm green LED ({LED.model})", (3.2, 3.2, 4.6)),
+    "sync_socket": PartSpec(
+        f"3.5 mm board socket ({MINI_SOCKET.model})",
+        (14.3, 12.0, 5.0),
+        notes="With its nose. On the sync board and, once or twice, on the mixer.",
+    ),
+    "mini_plug": PartSpec("3.5 mm plug (REAN NYS231)", (41.75, 9.2, 9.2)),
     **{
         key: PartSpec(box.name, box.size_mm, box.mass_g, notes="Behringer's own figures")
         for key, box in AUDIO_BOXES.items()
     },
-    "perfboard": PartSpec("Perfboard, 2.54 pitch", None),
+    "perfboard": PartSpec(
+        "Perfboard, 2.54 pitch",
+        None,
+        notes="1.6 thick, holes 1.0 across. Cut each board to its size in BOARD_LAYOUTS.",
+    ),
 }
 
 
@@ -1437,8 +1621,9 @@ class AdapterSpec:
     #: the aim, and the range allowed. Any more, and the cable bends tighter than 4 mm.
     slack_mm: float = 4.0
     slack_range_mm: tuple[float, float] = (3.0, 4.5)
-    #: The plug of the audio lead that goes into it: as drawn, and the longest to allow for. Assumed.
-    lead_plug_mm: tuple[float, float] = (24.0, 35.0)
+    #: The plug of the audio lead that goes into it, outside the socket: the REAN NYS231 as drawn, and
+    #: the longest to allow for.
+    lead_plug_mm: tuple[float, float] = (27.6, 35.0)
 
     @property
     def overall_mm(self) -> float:
@@ -1665,8 +1850,8 @@ class CradleSpec:
     sync_strip_width_mm: float = 24.0
     button_pod_mm: tuple[float, float] = (46.0, 68.0)
     button_pod_lead_mm: tuple[float, float] = (300.0, 500.0)  # shortest and longest
-    mixer_tray_mm: tuple[float, float] = (48.0, 50.0)  # wherever the phone is mixed to one channel
-    card_tray_mm: tuple[float, float] = (96.0, 35.0)  # for the piezo's own sound card only
+    mixer_tray_mm: tuple[float, float] = (49.0, 50.0)  # wherever the phone is mixed to one channel
+    card_tray_mm: tuple[float, float] = (106.0, 37.0)  # for the piezo's own sound card only
     foam_tape_mm: float = 1.5  # under the sync board and the mixer
     #: Fits over the bottom corner of the phone while the sensors go on, then comes off.
     jig_mm: tuple[float, float] = (45.0, 72.0)
@@ -1787,6 +1972,13 @@ class PrintSpec:
     quantity: int = 1
     #: Printed the other way up from how it sits in the rig.
     flipped: bool = False
+    #: The bought parts that it has to fit, as keys of PARTS. Measure them before printing it.
+    fits: tuple[str, ...] = ()
+
+    @property
+    def measure_first(self) -> tuple[str, ...]:
+        """What has to be measured before it is printed. Empty once that is done."""
+        return tuple(PARTS[key].short for key in self.fits if not PARTS[key].measured)
 
 
 #: The bed of the owner's Bambu Lab A1. ``PRINT_BED_MM`` leaves a margin round it.
@@ -1807,6 +1999,7 @@ PRINTS: dict[str, PrintSpec] = {
         "cradle_arm",
         "The Lightning adapter in a foam saddle, and the audio lead at its end",
         "Flat underside down",
+        fits=("lightning_adapter",),
     ),
     "sensor_hatch": PrintSpec(
         "Sensor hatch",
@@ -1832,9 +2025,16 @@ PRINTS: dict[str, PrintSpec] = {
         "Floor down",
     ),
     "hub_tray": PrintSpec(
-        "Hub tray", "HUB TRAY", "hub_tray", "The breadboard, later the soldered board", "Floor down"
+        "Hub tray",
+        "HUB TRAY",
+        "hub_tray",
+        "The breadboard, later the soldered board",
+        "Floor down",
+        fits=("hub_breadboard",),
     ),
-    "esp32_tray": PrintSpec("ESP32 tray", "ESP32 TRAY", "esp32_tray", "The ESP32-S3", "Floor down"),
+    "esp32_tray": PrintSpec(
+        "ESP32 tray", "ESP32 TRAY", "esp32_tray", "The ESP32-S3", "Floor down", fits=("esp32",)
+    ),
     "path_c_tray": PrintSpec(
         "Path C tray",
         "PATH C TRAY",
@@ -1851,7 +2051,12 @@ PRINTS: dict[str, PrintSpec] = {
     ),
     "mixer_tray": PrintSpec("Mixer tray", "MIXER TRAY", "mixer_tray", "The mixer", "Floor down"),
     "card_tray": PrintSpec(
-        "Card tray", "CARD TRAY", "card_tray", "The USB sound card", "Floor down"
+        "Card tray",
+        "CARD TRAY",
+        "card_tray",
+        "The USB sound card",
+        "Floor down",
+        fits=("soundcard", "trs_plug"),
     ),
     "sensor_jig": PrintSpec(
         "Sensor jig",
@@ -1859,6 +2064,7 @@ PRINTS: dict[str, PrintSpec] = {
         "sensor_jig",
         "Nothing: it sets both sensors in place, and comes off before a take",
         "Flat plate down, hooks up",
+        fits=("adxl345", "piezo"),
     ),
 }
 
@@ -2034,6 +2240,234 @@ NETLIST: tuple[Net, ...] = (
     Net("SYNC_TWO", "sync", ("sync_plug.tip", "mixer_sync_plug.tip"), "purple", _TWO),
     Net("SYNC_GND_TWO", "sync", ("sync_plug.sleeve", "mixer_sync_plug.sleeve"), "black", _TWO),
 )
+
+
+# --------------------------------------------------------------------------- #
+# The small boards, hole by hole
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class BoardPart:
+    """A part on a small board, by the holes that its legs go into."""
+
+    name: str  # as in NETLIST, before the dot
+    part: str  # its key in PARTS
+    legs: dict[str, str]  # leg, as in NETLIST after the dot: hole
+    value: str = ""
+    #: For plugs and sockets: the side that they open to, "x-", "x+", "z-" or "z+".
+    facing: str = ""
+    #: The body stands this far beside the middle of its legs.
+    lean_mm: tuple[float, float] = (0.0, 0.0)
+    #: Legs that no wire uses. They have to stay clear of everything else.
+    spare: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class BoardLayout:
+    """One small board, seen from the side of its parts. Holes are named by column and row, as "B25".
+
+    ``x`` runs along the columns and ``z`` along the rows, as on the 3D page. Every hole lies on a
+    2.54 mm grid. ``links`` are bare wires on the solder side, each a chain of holes in straight
+    lines; no two nets may meet. ``jumpers`` are insulated wires on the side of the parts, and may
+    cross anything. ``amh5.geometry`` checks all of it against NETLIST for every build.
+    """
+
+    title: str
+    columns: str  # one letter for each, from the left. "·" is a column that is never used
+    rows: int
+    parts: tuple[BoardPart, ...]
+    #: Where a wire from elsewhere is soldered in: its end in NETLIST and the hole.
+    wire_holes: dict[str, str]
+    links: tuple[str, ...]
+    jumpers: tuple[str, ...] = ()
+    #: From the outer holes to the edge of the board: at the sides, and at both ends.
+    edge_mm: tuple[float, float] = (1.27, 1.27)
+    #: What the breadboard needs in place of the links: it joins each half row by itself.
+    breadboard_jumpers: tuple[str, ...] = ()
+
+    @property
+    def size_mm(self) -> tuple[float, float]:
+        """Across (x) and along (z)."""
+        across = (len(self.columns) - 1) * BREADBOARD_PITCH_MM + 2 * self.edge_mm[0]
+        along = (self.rows - 1) * BREADBOARD_PITCH_MM + 2 * self.edge_mm[1]
+        return round(across, 2), round(along, 2)
+
+    def hole_mm(self, hole: str) -> tuple[float, float]:
+        """Where a hole lies, from the middle of the board."""
+        column, row = self.columns.index(hole[0]), int(hole[1:])
+        if not 1 <= row <= self.rows:
+            raise ValueError(f"{self.title}: no row {row}")
+        x = (column - (len(self.columns) - 1) / 2) * BREADBOARD_PITCH_MM
+        return round(x, 3), round((row - (self.rows + 1) / 2) * BREADBOARD_PITCH_MM, 3)
+
+
+def _resistor(name: str, ohms: float, first: str, second: str, **more: object) -> BoardPart:
+    value = f"{ohms / 1e6:g} MΩ" if ohms >= 1e6 else f"{ohms / 1e3:g} kΩ" if ohms >= 1e3 else f"{ohms:g} Ω"  # fmt: skip
+    return BoardPart(name, "resistor", {"1": first, "2": second}, value, **more)
+
+
+def _mini_socket(name: str, sleeve: str, tip: str, ring: str, facing: str) -> BoardPart:
+    spare = () if name == "mixer_in" else ("ring",)
+    legs = {"sleeve": sleeve, "tip": tip, "ring": ring}
+    return BoardPart(name, "sync_socket", legs, facing=facing, spare=spare)
+
+
+#: The soldered hub copies the breadboard hole for hole. Column a faces the phone, column j the ESP32-S3.
+BOARD_LAYOUTS: dict[str, BoardLayout] = {
+    "hub": BoardLayout(
+        title="Sensor hub",
+        columns="jihgf··edcba",
+        rows=17,
+        edge_mm=((HUB.board_mm[1] - 11 * 2.54) / 2, (HUB.board_mm[0] - 16 * 2.54) / 2),
+        parts=(
+            BoardPart(
+                "hub_a", "sensor_connector", {str(i): f"a{i}" for i in range(1, 7)}, "6-way", "x+"
+            ),
+            _resistor("r12", HUB.signal_series_ohms, "g2", "e2"),
+            _resistor("r10", HUB.signal_series_ohms, "g3", "e3"),
+            _resistor("r11", HUB.signal_series_ohms, "g4", "e4"),
+            _resistor("r13", HUB.signal_series_ohms, "g5", "e5"),
+            BoardPart("f1", "fuse", {"1": "g6", "2": "e6"}, "50 mA", lean_mm=(0.0, 0.5)),
+            # C2 is thicker than the columns are apart, so it leans away from C3.
+            BoardPart("c2", "c2", {"1": "d6", "2": "d7"}, "10 µF", lean_mm=(-0.85, 0.0)),
+            BoardPart("c3", "c3", {"1": "c6", "2": "c7"}, "100 nF"),
+            BoardPart("hub_b", "sensor_connector", {"1": "a9", "2": "a10"}, "2-way", "x+"),
+            # R1's body sits towards row 14, clear of the back of the piezo's socket.
+            _resistor("r1", PIEZO_AUDIO.parallel_load_ohms, "b9", "b14", lean_mm=(0.0, 2.0)),
+            BoardPart(
+                "d3", "signal_diode", {"anode": "c9", "cathode": "c14"}, HUB.piezo_clamp_diode
+            ),
+            BoardPart(
+                "d4", "signal_diode", {"cathode": "i9", "anode": "i14"}, HUB.piezo_clamp_diode
+            ),
+            BoardPart("c1", "c1", {"1": "g9", "2": "g11"}, f"{PIEZO_AUDIO.dc_block_uf:g} µF"),
+        ),
+        wire_holes={
+            "hub.gnd": "i1",
+            "r12.1": "i2",
+            "r10.1": "i3",
+            "r11.1": "i4",
+            "r13.1": "i5",
+            "f1.1": "i6",
+            "hub.inst": "j9",
+            "hub.mic": "j11",
+            "hub.shield": "j14",
+        },
+        links=(
+            "a1 i1",
+            "a2 e2",
+            "g2 i2",
+            "a3 e3",
+            "g3 i3",
+            "a4 e4",
+            "g4 i4",
+            "a5 e5",
+            "g5 i5",
+            "a6 e6",
+            "g6 i6",
+            "b7 d7",
+            "a9 j9",
+            "a10 d10 d14",
+            "b14 j14",
+            "g11 j11",
+        ),
+        jumpers=("b1 b7",),
+        breadboard_jumpers=("f1 e1", "b1 b7", "d9 f9", "d10 d14", "e14 f14"),
+    ),
+    # The wires from the ESP32-S3 arrive on the right, the sync plug on the left, the pod's plug below.
+    "sync": BoardLayout(
+        title="Sync board",
+        columns="ABCDEFG",
+        rows=30,
+        edge_mm=(1.0, 1.27),  # so that the socket's nose stands clear of the edge
+        parts=(
+            BoardPart(
+                "pod",
+                "pod_connector",
+                {"1": "B27", "2": "C27", "3": "D27", "4": "E27"},
+                "4-way",
+                "z+",
+            ),
+            _resistor("r14", CONTROLS.button_series_ohms, "F25", "B25"),
+            _resistor("r15", CONTROLS.button_series_ohms, "F23", "B23"),
+            _resistor("r5", CONTROLS.led_resistor_ohms, "F21", "B21"),
+            _resistor("r6", CONTROLS.pulse_series_ohms, "F19", "B19"),
+            _resistor("r7", CONTROLS.pulse_shunt_ohms, "B17", "F17"),
+            _mini_socket("sync", "B10", "D12", "D8", "x-"),
+        ),
+        wire_holes={
+            "r14.1": "G25",
+            "r15.1": "G23",
+            "r5.1": "G21",
+            "r6.1": "G19",
+            "r7.2": "G17",
+            "base.gnd": "A25",
+        },
+        links=(
+            "F25 G25",
+            "F23 G23",
+            "F21 G21",
+            "F19 G19",
+            "B25 C25 C27",
+            "B23 D23 D27",
+            "B21 E21 E27",
+            "A25 A27 B27",
+            "B19 B14 D14 D12",
+            "G17 F17 F10 B10",
+        ),
+    ),
+    # The four wires of the lead arrive in row 2. A switch has two pins for each of its two contacts.
+    "pod": BoardLayout(
+        title="Button pod's board",
+        columns="ABCDEFGHIJKLMNOPQRSTU",
+        rows=14,
+        parts=(
+            BoardPart("sw1", "button", {"1": "C8", "2": "H10", "1b": "H8", "2b": "C10"}, "SYNC"),
+            BoardPart("sw2", "button", {"1": "N8", "2": "N10", "1b": "S8", "2b": "S10"}, "MARK"),
+            BoardPart("led1", "led", {"cathode": "J4", "anode": "K4"}, "green"),
+        ),
+        wire_holes={"sw1.1": "D2", "led1.cathode": "H2", "led1.anode": "K2", "sw2.1": "N2"},
+        links=("D2 D8 C8", "H2 H4 J4 J10 N10", "J10 H10", "K2 K4", "N2 N8"),
+    ),
+    # The phone's socket is at the end of row 1, the sync pulse's at the other end.
+    "mixer": BoardLayout(
+        title="Mixer",
+        columns="ABCDEFGHIJKLM",
+        rows=11,
+        edge_mm=(1.27, 1.0),
+        parts=(
+            _mini_socket("mixer_in", "G2", "E4", "I4", "z-"),
+            _resistor("r8", MIXER.channel_ohms, "D4", "D8"),
+            _resistor("r9", MIXER.channel_ohms, "J4", "J8"),
+            _mini_socket("mixer_sync", "G10", "I8", "E8", "z+"),
+        ),
+        wire_holes={"r9.2": "K8", "mixer.gnd": "L8"},
+        links=("E4 D4", "I4 J4", "D8 D6 I6 I8 K8", "G2 L2 L10 G10"),
+    ),
+    # Path C, with its circuit as it is: only the holes are on the grid now.
+    "path_c": BoardLayout(
+        title="Path C board",
+        columns="ABCDEFGHIJKLMNOP",
+        rows=11,
+        parts=(
+            _resistor("r2", PIEZO_ADC.bias_resistor_ohms, "B2", "G2"),
+            _resistor("r3", PIEZO_ADC.bias_resistor_ohms, "G4", "C4"),
+            _resistor("r4", PIEZO_ADC.series_resistor_ohms, "G6", "K6"),
+            BoardPart("d1", "schottky", {"anode": "K8", "cathode": "G8"}, "1N5819"),
+            BoardPart("d2", "schottky", {"anode": "G10", "cathode": "K10"}, "1N5819"),
+            BoardPart("hub_c", "sensor_connector", {"1": "M5", "2": "M6"}, "2-way", "x+"),
+        ),
+        wire_holes={"r2.1": "B5", "d2.cathode": "L10", "d2.anode": "F11"},
+        links=(
+            "G6 G2 M2 M5",
+            "K6 K10 L10",
+            "B2 B8 G8",
+            "C4 C7 I7 I9 G9 G11 M11 M6",
+            "G11 F11",
+        ),
+    ),
+}
 
 
 # --------------------------------------------------------------------------- #

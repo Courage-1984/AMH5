@@ -3,14 +3,13 @@
 import * as THREE from 'three';
 import { rig } from './data.js';
 import { world } from './units.js';
-import { BOARD_TOP, add, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor } from './parts.js';
+import { BOARD_TOP, add, boardPins, boardSpec, cylinder, group, label, layResistor, mat, miniSocket, mouthOf, perfboard, pin } from './parts.js';
 import { adapterSocket } from './bench.js';
 import { addAnchor, registerComp } from './registry.js';
 
 const { audio_boxes: BOXES, audio_plugs: PLUGS, panel_out_mm: OUT } = rig;
 // The two conductors of a lead leave a plug one above the other, this far from its axis.
 export const PAIR = 1.2;
-const facing = (mesh) => { mesh.rotation.x = Math.PI / 2; return mesh; };   // a cylinder along Z
 
 // --- Building blocks. On a face, x runs to the right, y up and z out of it. ---
 const rod = (r, long, x = 0, y = 0, z = 0, { end = r, segments = 28 } = {}) => new THREE.CylinderGeometry(end, r, long, segments).rotateX(Math.PI / 2).translate(x, y, z + long / 2);
@@ -124,12 +123,17 @@ function phoria(key) {
   }));
   return { spec, root, shell, faces, w, d, h, body, foot };
 }
+// What stands out of a socket, piece by piece as in config.py. It starts at the socket and runs towards +Z.
+const pieces = ({ pieces: all, inside }, inks) => {
+  let z = 0;
+  return all.slice(inside).map(({ long_mm: long, across_mm: [from, to] }, i) => { z += long; return [rod(from / 2, long, 0, 0, z - long, { end: to / 2, segments: 24 }), inks[i]]; });
+};
 // A 6.35 mm plug in each input, one conductor above the other at its end.
-const jackLong = PLUGS.jack.outside_mm, jackWide = PLUGS.jack.diameter_mm / 2;
+const jackLong = PLUGS.jack.outside_mm;
 function jackPlugs({ spec, root, w, d, h }, name) {
   const plugs = group(root, 0, 0, d / 2 + OUT.combo);
   spec.faces.front.filter(({ kind }) => kind === 'combo').forEach((item, i) => {
-    const x = item.x_mm - w / 2, y = h - item.y_mm, plug = fused(plugs, [[rod(jackWide, 30, 0, 0, 4), 0x2b2d38], [rod(jackWide, 4), INK.steel], [rod(jackWide, 14, 0, 0, 34, { end: 4.4 }), 0x2b2d38], [rod(3.4, jackLong - 48, 0, 0, 48, { segments: 16 }), INK.black]], 0.45, 0.2);
+    const x = item.x_mm - w / 2, y = h - item.y_mm, plug = fused(plugs, pieces(PLUGS.jack, [INK.steel, 0x2b2d38, 0x34363f, 0x2b2d38, INK.black]), 0.45, 0.2);
     plug.position.set(x, y, 0);
     plug.name = item.name;
     pin(`${name}.in${i + 1}_tip`, plugs, x, y + PAIR, jackLong);
@@ -194,10 +198,10 @@ ucaBody.name = 'body';
     words('USB', 17.5, 36.2, 2.2);
   });
 }
-const rca = group(uca), rcaLong = PLUGS.rca.outside_mm, rcaWide = PLUGS.rca.diameter_mm / 2;
+const rca = group(uca), rcaLong = PLUGS.rca.outside_mm;
 [['left', 'input_l', INK.white], ['right', 'input_r', 0xd32f2f]].forEach(([name, socket, colour]) => {
   const item = small.faces.rear.find((i) => i.name === socket), x = ucaW / 2 - item.x_mm, y = ucaH - item.y_mm, z = back + 0.2;   // pushed on, up to the case
-  const plug = fused(rca, [[rod(rcaWide, 17, 0, 0, 6), colour], [rod(rcaWide, 6), INK.steel], [rod(rcaWide, 6, 0, 0, 23, { end: 3 }), colour], [rod(2.4, rcaLong - 29, 0, 0, 29, { segments: 14 }), INK.black]], 0.45, 0.1);
+  const plug = fused(rca, pieces(PLUGS.rca, [INK.steel, INK.steel, colour]), 0.45, 0.1);
   plug.position.set(x, y, z);
   plug.name = socket;
   pin(`uca.${name}`, rca, x, y + PAIR, z + rcaLong);
@@ -207,12 +211,13 @@ registerComp(rca, 'rca_plugs');
 registerComp(uca, 'uca222');
 addAnchor('uca222', ucaBody, 0, ucaH / 2, 0);
 
-// The 3.5 mm plug that carries the phone's sound out of the Lightning adapter.
+// A 3.5 mm plug, pushed into a socket whose mouth is at z = 0. Its cable leaves towards +Z.
+const MINI = PLUGS.mini;
 export function plug35(parent, name, part, ends) {
-  facing(cylinder(parent, 4, 18, mat(0x181825, 0.6), 0, 0, 9, 20));
-  facing(cylinder(parent, 2, 6, mat(0x11111b, 0.8), 0, 0, 21, 12));
-  facing(cylinder(parent, 1.75, 6, metal(0xcdd6f4), 0, 0, -3, 16));
-  ends.forEach(([end, x, y]) => pin(`${name}.${end}`, parent, x, y, 24));
+  const finger = MINI.pieces[0];
+  fused(parent, pieces(MINI, [INK.steel, INK.steel, INK.steel, 0x181825]), 0.5, 0.2);
+  fused(parent, [[rod(finger.across_mm[0] / 2, finger.long_mm, 0, 0, -finger.long_mm, { segments: 16 }), INK.steel]], 0.3, 0.7);
+  ends.forEach(([end, x, y]) => pin(`${name}.${end}`, parent, x, y, MINI.outside_mm));
   registerComp(parent, part);
 }
 export const phonePlug = group(adapterSocket, 0, 0, rig.adapter.body_mm / 2);
@@ -223,32 +228,25 @@ addAnchor('phone_lead', phonePlug, 0, 3, 8);
 // The phone's lead plugs in on the -Z side; the mixed sound leaves on the +X side. With the UMC202HD the sync pulse
 // joins the mix through a socket of its own on the +Z side, as far from the phone's as the board allows.
 export const mixer = group(world);
-perfboard(mixer);
-const onMixer = group(mixer, 0, BOARD_TOP, 0);
-[['r8', -5.08], ['r9', 5.08]].forEach(([name, z]) => {
-  registerComp(resistor(onMixer, -5.08, 5.08, z, 2), name);
-  label(onMixer, `${name.toUpperCase()} 1k`, 8, 2.2, 0, 0.1, z - 3.2);
-  leg(`${name}.1`, mixer, -5.08, z); leg(`${name}.2`, mixer, 5.08, z);
-});
-const mixerJack = group(onMixer, 0, 0, -14);
-box(mixerJack, 11, 9, 10, mat(0x181825, 0.6), 0, 4.5, 0);
-facing(cylinder(mixerJack, 3.6, 1.4, metal(0xc0c5ce), 0, 4.5, -5.5, 20));
-export const mixerSync = group(onMixer, 0, 0, 14);   // the socket and its label
-box(mixerSync, 11, 9, 10, mat(0x45475a, 0.6), 0, 4.5, 0);
-facing(cylinder(mixerSync, 3.6, 1.4, metal(0xc0c5ce), 0, 4.5, 5.5, 20));
-label(mixerSync, 'SYNC', 9, 2.4, 0, 9.1, 0, '#f9e2af');
-label(mixerJack, 'PHONE', 9, 2.4, 0, 9.1, 0, '#a6e3a1');
+perfboard(mixer, 'mixer');
+boardPins(mixer, 'mixer');
+const onMixer = group(mixer, 0, BOARD_TOP, 0), { legs: LEGS } = boardSpec('mixer');
+['r8', 'r9'].forEach((name) => registerComp(layResistor(onMixer, 'mixer', name), name));
+label(onMixer, 'R8 1k', 5, 1.8, LEGS['r8.1'][0] - 4.3, 0.1, 0); label(onMixer, 'R9 1k', 5, 1.8, LEGS['r9.1'][0] + 5, 0.1, -3.4);
+const mixerJack = miniSocket(onMixer, 'mixer', 'mixer_in');
+export const mixerSync = miniSocket(onMixer, 'mixer', 'mixer_sync', 0x45475a);
+// Its name on top of each socket, read from the side where the plug goes in.
+[[mixerSync, 'SYNC', '#f9e2af'], [mixerJack, 'PHONE', '#a6e3a1']].forEach(([socket, text, ink]) => { label(socket, text, 9, 2.4, -2, rig.mini_socket.body_mm[2] + 0.05, 0, ink).rotation.z = Math.PI / 2; });
 registerComp(mixerJack, 'mixer_jack');
 registerComp(mixerSync, 'mixer_sync_jack');
-leg('mixer_sync.tip', mixer, -7.62, 12.7); leg('mixer_sync.sleeve', mixer, 7.62, 12.7);
-leg('mixer_in.tip', mixer, -7.62, -12.7); leg('mixer_in.ring', mixer, -10.16, -10.16); leg('mixer_in.sleeve', mixer, 7.62, -12.7);
-leg('mixer.gnd', mixer, 10.16, 10.16);
 registerComp(mixer, 'mixer_board');
-addAnchor('mixer_board', onMixer, 0, 3, 5);
+addAnchor('mixer_board', onMixer, 10, 3, 0);
 
-const mixerPlug = group(mixer, 0, BOARD_TOP + 4.5, -20.4);
-mixerPlug.rotation.y = Math.PI;
+const inMouth = mouthOf('mixer', 'mixer_in'), syncMouth = mouthOf('mixer', 'mixer_sync');
+const mixerPlug = group(mixer, ...inMouth.at);
+mixerPlug.rotation.y = inMouth.turn;
 plug35(mixerPlug, 'mixer_plug', 'phone_lead', [['tip', -1.5, PAIR], ['ring', 1.5, PAIR], ['sleeve', 0, -PAIR]]);
 // The sync lead's other plug, which goes into the mixer.
-export const mixerSyncPlug = group(mixer, 0, BOARD_TOP + 4.5, 20.4);
+export const mixerSyncPlug = group(mixer, ...syncMouth.at);
+mixerSyncPlug.rotation.y = syncMouth.turn;
 plug35(mixerSyncPlug, 'mixer_sync_plug', 'sync_lead', [['tip', 0, PAIR], ['sleeve', 0, -PAIR]]);

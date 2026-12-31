@@ -8,7 +8,7 @@ import { cradle, floorTop, outerX } from './cradle.js';
 import { arm, base, holds, hubSeat, leadClamp, lanes, mixHold, mixerTray } from './prints.js';
 import { PLUG, hub } from './hub.js';
 import { PAIR, mixer } from './audio.js';
-import { pinPosition } from './parts.js';
+import { BOARD_TOP, OVER, UNDER, pinPosition } from './parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -50,6 +50,17 @@ function arch(a, b, height) {
 
 const BOARDS = [[/^(hub|hub_[ab]|r1|r1[0-3]|f1|c[1-3]|d[34])\./, hub], [/^(hub_c|r[2-4]|d[12])\./, pathCBoard], [/^(r[89]|mixer|mixer_in|mixer_sync)\./, mixer], [/^(r[5-7]|r1[45]|sync|base|pod)\./, controlBoard], [/^(sw\d|led1)\./, podBoard]];
 export const boardOf = (end) => BOARDS.find(([pattern]) => pattern.test(end))?.[1] ?? null;
+// Between two legs on the same board: along the bare wires on its solder side, and over the parts where a jumper crosses them.
+const WAYS = Object.assign({}, ...Object.values(rig.boards).map(({ ways }) => ways));
+function onOneBoard(w, a, b) {
+  const board = boardOf(w.from), level = [BOARD_TOP - 1.6 - UNDER, BOARD_TOP + OVER], points = [a];
+  board.updateMatrix();
+  WAYS[`${w.from}>${w.to}`].forEach(([x, z, side], i, all) => {
+    const before = i ? all[i - 1][2] : side;
+    [before, ...(before === side ? [] : [side])].forEach((s) => points.push(V(x, level[s], z).applyMatrix4(board.matrix)));
+  });
+  return fillet([...points, b], 0.6);
+}
 export const isSensor = (end) => /^(mems|piezo)\./.test(end);
 
 // Heights of the sensor wires inside the cavity, measured from the wire level there: wires that swap places pass at different levels.
@@ -94,7 +105,7 @@ function overPhoneC(end, s, contact) {
 const HUB_LANE = { GND: 0, MISO: 1, SCK: 2, MOSI: 3, CS: 4 };
 function toHub(name, a, b, cradled) {
   const y = a.y + ({ GND: 9.2, '3V3': 3.4 }[name] ?? 6.2), up = V(a.x, y, a.z), down = V(b.x, y, b.z);
-  if (name === '3V3' && !cradled) return [[a, up, V(b.x - 16, y, b.z), down, b], 5];   // round the piezo's way out
+  if (name === '3V3' && !cradled) return [[a, up, V(b.x - 8.4, y, b.z), down, b], 5];   // round the piezo's way out
   if (!cradled || !(name in HUB_LANE)) return [[a, up, down, b], 5];
   const x = lanes.x + (hub.position.x - hubSeat.x) - HUB_LANE[name] * lanes.pitch;
   return [[a, up, V(x, y, a.z + 11), V(x, y, b.z - (name === 'GND' ? 11 : 0)), down, b], 5];
@@ -152,19 +163,19 @@ function piezoMiddle(w, cradled) {
     // Down behind the mixer's tray and under the sync lead, to the input beside it.
     if (w.to.startsWith('umc202')) return [...start, V(edge - 8, 2.3, 26), V(end.x, 2.3, 26), V(end.x, end.y, end.z + 16)];
     if (toBox) return [...start, V(edge - 44, 2.3, z + 34), V(end.x, 2.3, z + 34), V(end.x, end.y, end.z + 16)];
-    return [...start, V(edge, hold.y, end.z), V(edge - 16, hold.y, end.z)];
+    return [...start, V(edge, hold.y, end.z + 9), V(edge - 16, hold.y, end.z + 9)];   // to the front of the screw plug
   }
   // Round the front of the phone, along the desk.
   const far = x - 10.5, level = Math.max(y + 14, pinPosition(w.from).y + 12);
   if (!toBox) end.x = (pinPosition('trs.tip').x + pinPosition('trs.sleeve').x) / 2;   // the middle of the plug
-  const last = toBox ? [V(end.x, end.y, end.z + 16)] : [V(end.x, 2.3, end.z + 36), V(end.x, 16, end.z + 12)];
+  const last = [V(end.x, end.y, end.z + 16)];
   return [V(far, level, z + 23), V(far, level, z + 34), V(far, 2.3, z + 62), V(far, 2.3, LANE.piezo), V(last[0].x, 2.3, LANE.piezo), ...last];
 }
 function piezoOut(w, a, b, cradled) {
   const ground = w.from === 'hub.shield', toBox = intoBox(w.to);
-  const path = strand(piezoMiddle(w, cradled), 0, (ground ? -0.6 : 0.6) * (!toBox && cradled ? -1 : 1)), first = path[0], end = path.at(-1);
+  const path = strand(piezoMiddle(w, cradled), 0, ground ? -0.6 : 0.6), first = path[0], end = path.at(-1);
   const out = [V(a.x, first.y, a.z)];
-  const into = toBox ? [V(b.x, b.y, b.z + 12)] : [V(b.x, end.y, b.z)];
+  const into = [V(b.x, b.y, b.z + (toBox ? 12 : 9))];
   return [[a, ...out, ...path, ...into, b], 10];
 }
 export const SHEATHS = [
@@ -214,7 +225,7 @@ function phoneLead(w, a, b, cradled) {
   const ground = y < 2;
   if (cradled) {
     const hx = mixHold.x + mixerTray.position.x, hy = mixHold.y + mixerTray.position.y + (ground ? -PAIR : PAIR), hz = mixHold.z + mixerTray.position.z;
-    return [[a, V(a.x, Math.max(hy, a.y + 4), a.z - 2), V(hx, hy, hz + 1), V(hx, hy, hz - 6), V(b.x, b.y, b.z + 14), b], 5];
+    return [[a, V(a.x, Math.max(hy, a.y + (ground ? 1.9 : 4)), a.z - 2), V(hx, hy, hz + 1), V(hx, hy, hz - 6), V(b.x, b.y, b.z + 14), b], 5];
   }
   const over = ground ? 9.5 : 12.5, x = 150;
   return [[a, V(a.x, over, a.z), V(x, over, a.z), V(x, over, b.z + 34), V(b.x, over, b.z + 34), V(b.x, b.y, b.z + 12), b], 5];
@@ -240,6 +251,8 @@ export function route(w, a, b) {
       const x = cradled ? a.x + 26 : Math.max(a.x + 26, b.x + USB_RUN[name]);
       return fillet([a, V(x, a.y, a.z), V(x, 2.3, a.z - 44), V(x, 2.3, b.z), V(b.x + (cradled ? -24 : 14), b.y, b.z), b], 14);
     }
+    // The sound card's cable goes down at once, under the sync lead.
+    if (cradled && name === 'USB_AUDIO') return fillet([a, V(a.x, a.y, a.z - 10), V(a.x, 2.3, a.z - 32), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
     // In the cradle rig every other USB socket faces the laptop: straight back, then in from its left side.
     if (cradled) return fillet([a, V(a.x, a.y, a.z - 24), V(a.x, 2.3, a.z - 54), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
     if (name === 'USB_DATA') return fillet([a, V(a.x, a.y, -152), V(a.x, 2.3, -184), V(-135, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
@@ -249,10 +262,7 @@ export function route(w, a, b) {
   if (name === 'AUDIO_OUT') return adapterCable(a, b);
   // Joints on the same board are linked on its solder side.
   const board = boardOf(w.from);
-  if (board && board === boardOf(w.to)) {
-    const under = /^GND/.test(name) ? 3.9 : 2.6;   // ground passes below the other links
-    return fillet([a, V(a.x, a.y - under, a.z), V(b.x, b.y - under, b.z), b], 1);
-  }
+  if (board && board === boardOf(w.to)) return onOneBoard(w, a, b);
   if (w.from.startsWith('esp32') && boardOf(w.to) === hub) return fillet(...toHub(name, a, b, cradled));
   if (w.from.startsWith('esp32') && boardOf(w.to) === controlBoard) return fillet(...toButtons(name, a, b));
   if (boardOf(w.to) === podBoard) return fillet(...podLead(w, a, b, cradled));

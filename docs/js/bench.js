@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rig, netlist } from './data.js';
 import { world } from './units.js';
-import { BOARD_TOP, add, axial, box, cylinder, group, label, leg, mat, metal, perfboard, pin, resistor, rounded, xhPair } from './parts.js';
+import { BOARD_TOP, add, boardPins, boardSpec, box, cylinder, group, label, layDiode, layResistor, mat, metal, perfboard, pin, rounded, xhOnBoard } from './parts.js';
 import { createDeskGridTexture, laptopScreenTex } from './textures.js';
 import { addAnchor, registerComp, showOnly } from './registry.js';
 
@@ -142,50 +142,53 @@ export function seatEspBoard(name, onBreadboard) {
 
 // --- Path C board, the alternative to Path B. Its socket for the piezo's plug faces the phone. ---
 export const pathCBoard = group(world);
-perfboard(pathCBoard, 42);
-const cParts = group(pathCBoard, 0, BOARD_TOP, 0);
-registerComp(resistor(cParts, -16.51, -3.81, -10.16, 5), 'r2');
-registerComp(resistor(cParts, -13.97, -3.81, -5.08, 5), 'r3');
-registerComp(resistor(cParts, -3.81, 6.35, 0, 3), 'r4');
-// Cathode bands mark the end that faces 3V3.
-registerComp(axial(cParts, -3.81, 6.35, 5.08, 5.2, 1.35, 0x1b1b22, [[-1.8, 0xe6e9ef]]), 'd1');
-registerComp(axial(cParts, -3.81, 6.35, 10.16, 5.2, 1.35, 0x1b1b22, [[1.8, 0xe6e9ef]]), 'd2');
-[['R2', -18.7, -10.16], ['R3', -16.2, -5.08], ['R4', -7.4, 0], ['D1', -7.4, 5.08], ['D2', -7.4, 10.16]].forEach(([name, x, z]) =>
-  label(cParts, name, 4, 2, x, 0.1, z));
-[['r2.1', -16.51, -10.16], ['r2.2', -3.81, -10.16], ['r3.2', -13.97, -5.08], ['r3.1', -3.81, -5.08], ['r4.1', -3.81, 0], ['r4.2', 6.35, 0],
-  ['d1.cathode', -3.81, 5.08], ['d1.anode', 6.35, 5.08], ['d2.anode', -3.81, 10.16], ['d2.cathode', 6.35, 10.16]]
-  .forEach(([name, x, z]) => leg(name, pathCBoard, x, z));
+perfboard(pathCBoard, 'path_c');
+boardPins(pathCBoard, 'path_c');
+const cParts = group(pathCBoard, 0, BOARD_TOP, 0), cLegs = boardSpec('path_c').legs;
+['r2', 'r3', 'r4'].forEach((name) => registerComp(layResistor(cParts, 'path_c', name), name));
+['d1', 'd2'].forEach((name) => registerComp(layDiode(cParts, 'path_c', name, 0x1b1b22, 0xe6e9ef), name));
+Object.entries({ r2: 'r2.1', r3: 'r3.2', r4: 'r4.1', d1: 'd1.cathode', d2: 'd2.anode' }).forEach(([name, end]) => label(cParts, name.toUpperCase(), 3, 1.6, cLegs[end][0] - 2.4, 0.1, cLegs[end][1]));
 // The same 2-way plug as on the hub: it moves here.
-const [pcWide, pcLong, pcHigh] = rig.parts.sensor_connector.size_mm, pcSocket = group(pathCBoard, 12.7, BOARD_TOP, 0);
-export const pathCPlug = group(pathCBoard, 12.7, BOARD_TOP, 0);
-const twoWide = pcWide - 2.5 * 4;
-xhPair(pcSocket, pathCPlug, twoWide, pcLong, pcHigh);
-leg('hub_c.1', pathCBoard, 12.7, -1.25); leg('hub_c.2', pathCBoard, 12.7, 1.25);
+const [, pcLong, pcHigh] = rig.parts.sensor_connector.size_mm;
+export const { socket: pcSocket, plug: pathCPlug } = xhOnBoard(pathCBoard, pathCBoard, 'path_c', 'hub_c', pcLong, pcHigh);
 registerComp(pcSocket, 'pathc_plug');
 registerComp(pathCPlug, 'sensor_connector');
 registerComp(pathCBoard, 'pathc_circuit');
 addAnchor('pathc_plug', pcSocket, 0, pcHigh, 0);
 
-// --- USB sound card with the screw-terminal plug pushed into its pink jack (−X end) ---
+// --- USB sound card with the screw-terminal plug pushed into its pink jack (−X end). The maker prints its outside only: that the
+// length includes the USB plug, and where the two jacks are, is assumed. ---
 export const soundcard = group(world);
-export const scBody = rounded(soundcard, 52, 12, 24, 3, mat(0x363a52, 0.5, 0.1), 0, 6, 0);
-const jack = (z, colour) => { cylinder(soundcard, 4, 1.5, mat(colour, 0.4), -26.4, 6, z, 20).rotation.z = Math.PI / 2; };
-jack(-5, 0xf38ba8); jack(6, 0xa6e3a1);
-registerComp(box(soundcard, 9, 4.5, 12, metal(0x9399b2), 28, 6, 0), 'usb_audio');
+const [cardLong, cardWide, cardHigh] = rig.parts.soundcard.size_mm, USB_A = [12, 12, 4.5], caseLong = cardLong - USB_A[0], JACK = 6.5;
+export const scBody = rounded(soundcard, caseLong, cardHigh, cardWide, 3, mat(0x363a52, 0.5, 0.1), 0, cardHigh / 2, 0);
+const jack = (z, colour) => { cylinder(soundcard, 4, 1.5, mat(colour, 0.4), 0.4 - caseLong / 2, cardHigh / 2, z, 20).rotation.z = Math.PI / 2; };
+jack(-JACK, 0xf38ba8); jack(JACK, 0xa6e3a1);
+registerComp(box(soundcard, USB_A[0], USB_A[2], USB_A[1], metal(0x9399b2), cardLong / 2, cardHigh / 2, 0), 'usb_audio');
 registerComp(soundcard, 'soundcard');
-export const trsPlug = group(soundcard, -26.4, 6, -5);
-cylinder(trsPlug, 1.75, 8, metal(0xcdd6f4), 2, 0, 0).rotation.z = Math.PI / 2;        // shaft inside the jack
-cylinder(trsPlug, 4.2, 14, mat(0x181825, 0.6), -7.5, 0, 0).rotation.z = Math.PI / 2;  // barrel
-rounded(trsPlug, 12, 8, 11, 1, mat(0x22c55e, 0.45), -20.5, 0, 0);                     // screw terminals
-[['S', -3.6], ['R', 0], ['T', 3.6]].forEach(([name, z]) => {
-  cylinder(trsPlug, 1.3, 0.8, metal(0xcdd6f4), -20.5, 4.2, z, 12);
-  label(trsPlug, name, 2.6, 2.6, -16.6, 4.15, z, '#11111b');
+// The plug, piece by piece. Its origin is the mouth of the jack and it runs towards −X, with its screws up.
+const SCREW = rig.audio_plugs.screw, [finger, collar, grip, housing, block] = SCREW.pieces, pitch = rig.screw_pitch_mm;
+export const trsPlug = group(soundcard, -caseLong / 2 - 0.35, cardHigh / 2, -JACK);
+const lying = (r0, r1, long, x, material) => { const m = add(trsPlug, new THREE.CylinderGeometry(r0, r1, long, 24), material, x, 0, 0); m.rotation.z = Math.PI / 2; return m; };
+lying(finger.across_mm[0] / 2, finger.across_mm[0] / 2, finger.long_mm, finger.long_mm / 2, metal(0xcdd6f4));
+lying(collar.across_mm[0] / 2, collar.across_mm[0] / 2, collar.long_mm, -collar.long_mm / 2, metal(0xcdd6f4));
+let back = collar.long_mm + grip.long_mm;
+lying(grip.across_mm[1] / 2, grip.across_mm[0] / 2, grip.long_mm, -back + grip.long_mm / 2, mat(0x181825, 0.6)).scale.x = housing.high_mm / grip.across_mm[1];   // flat, as the housing is. Assumed
+rounded(trsPlug, housing.long_mm, housing.high_mm, housing.across_mm[0], 1, mat(0x181825, 0.6), -back - housing.long_mm / 2, 0, 0);
+back += housing.long_mm;
+const blockTop = housing.high_mm / 2 + 0.4;
+rounded(trsPlug, block.long_mm, block.high_mm, block.across_mm[0], 0.5, mat(0x22c55e, 0.45), -back - block.long_mm / 2, blockTop - block.high_mm / 2, 0);
+back += block.long_mm;
+// Seen from above with the finger pointing away from the cable: tip, ring, ground, as the maker marks them.
+[['L', -pitch], ['R', 0], ['⏚', pitch]].forEach(([name, z]) => {
+  cylinder(trsPlug, 1.9, 0.3, metal(0xcdd6f4), -back + block.long_mm / 2, blockTop, z, 16);
+  box(trsPlug, 0.1, 2, 2.4, mat(0x08080c), -back, blockTop - 7.4, z);
+  label(trsPlug, name, 2.6, 2.6, -back + block.long_mm + 2.6, housing.high_mm / 2 + 0.05, z, '#e6e9ef');
 });
-pin('trs.sleeve', trsPlug, -23, 4.2, -3.6);
-pin('trs.tip', trsPlug, -23, 4.2, 3.6);
-pin('soundcard.USB', soundcard, 33, 6, 0);
+pin('trs.sleeve', trsPlug, -back, blockTop - 7.4, pitch);
+pin('trs.tip', trsPlug, -back, blockTop - 7.4, -pitch);
+pin('soundcard.USB', soundcard, cardLong / 2 + USB_A[0] / 2, cardHigh / 2, 0);
 registerComp(trsPlug, 'trs_plug');
-addAnchor('trs_plug', trsPlug, -20, 4, 0);
+addAnchor('trs_plug', trsPlug, -20, 6, 0);
 addAnchor('soundcard', scBody, 0, 6, 0);
 
 // --- Laptop ---
