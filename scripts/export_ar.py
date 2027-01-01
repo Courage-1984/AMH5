@@ -230,6 +230,13 @@ def _material(stage: Usd.Stage, path: str, look: tuple) -> UsdShade.Material:
     return material
 
 
+def qr_code(build: str) -> bytes:
+    """The code that leads an iPhone to ``docs/ar/index.html``, a small page without any 3D."""
+    code = io.BytesIO()
+    segno.make(f"{PAGE}ar/?build={build}", error="m").save(code, kind="svg", border=2, dark="#11111b", light="#ffffff", xmldecl=False, svgclass=None, lineclass=None, omitsize=True)  # fmt: skip
+    return code.getvalue()
+
+
 def main() -> None:
     handler = functools.partial(_Quiet, directory=PROJECT_ROOT / "docs")
     server = _Server(("127.0.0.1", 0), handler)
@@ -247,9 +254,7 @@ def main() -> None:
             page.wait_for_timeout(1200)
             page.locator("#tool-hide").evaluate("e => { e.style.display = 'none'; }")
             page.screenshot(path=str(AR_DIR / f"{name.value}.jpg"), type="jpeg", quality=80)
-            code = io.BytesIO()
-            segno.make(f"{PAGE}?build={name.value}&ar=1", error="m").save(code, kind="svg", border=2, dark="#11111b", light="#ffffff", xmldecl=False, svgclass=None, lineclass=None, omitsize=True)  # fmt: skip
-            (AR_DIR / f"{name.value}.svg").write_bytes(code.getvalue())
+            (AR_DIR / f"{name.value}.svg").write_bytes(qr_code(name.value))
             made = index[name.value]
             size = (AR_DIR / f"{name.value}.usdz").stat().st_size / 1e6
             print(

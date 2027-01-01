@@ -48,7 +48,8 @@ once whether the part fits its print. It also shows how far you are, and what co
 **Other device** puts them into a link. The list is also in [`SHOPPING_LIST.md`](hardware/bom/SHOPPING_LIST.md).
 
 **On your desk**, in the `⋯` menu, puts the chosen build on your own table at true size, through the camera of an iPhone or
-iPad. A computer shows a QR code for it. It is a trial until somebody has laid a ruler beside it.
+iPad. A computer shows a QR code for it, which opens a small page: tap the picture there, in Safari. It is a trial until
+somebody has laid a ruler beside it.
 
 **Diagrams** holds 80 drawings, those of the chosen build first, with a search box and zoom: every print, board, lead and
 bought part to scale, how each build is laid out and connected, the circuits, and A4 templates to print at true size.

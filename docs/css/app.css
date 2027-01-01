@@ -338,10 +338,8 @@ body:not(.bare) #tool-hide .off { display: none; }
 #ar { width: min(380px, calc(100vw - 24px)); padding: 8px 14px 14px; text-align: center; }
 #ar form { display: flex; align-items: center; justify-content: space-between; margin-right: -6px; text-align: left; }
 #ar p { margin: 6px 0; }
-#ar img { display: block; width: 100%; border-radius: 8px; }
-#ar #ar-code { width: 220px; margin: 10px auto; }
-#ar-room { color: var(--subtext); }
-#ar-check { color: var(--yellow); font-size: 12px; }
+#ar-code { display: block; width: 220px; aspect-ratio: 1; margin: 10px auto; border-radius: 8px; }
+#ar p:last-child { color: var(--subtext); }
 
 /* Shortcuts */
 dialog { margin: auto; padding: 16px 18px; color: var(--text); }

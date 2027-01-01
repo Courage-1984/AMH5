@@ -41,13 +41,11 @@ def test_the_file_is_sound_and_at_true_size(build: str) -> None:
     assert count <= 100_000
 
 
-def test_the_codes_lead_to_the_page() -> None:
+def test_the_codes_lead_to_the_small_page() -> None:
     segno = pytest.importorskip("segno", reason="needs the 'ar' extra")
+    assert (FOLDER / "index.html").exists()
     for build in BUILDS:
-        code = segno.make(
-            f"https://courage-1984.github.io/AMH5/?build={build.value}&ar=1", error="m"
-        )
-        width = code.symbol_size(border=2)[0]
-        assert f'viewBox="0 0 {width} {width}"' in (FOLDER / f"{build.value}.svg").read_text(
-            encoding="utf-8"
-        )
+        address = f"https://courage-1984.github.io/AMH5/ar/?build={build.value}"
+        code = segno.make(address, error="m").svg_inline(border=2, dark="#11111b", light="#ffffff", svgclass=None, lineclass=None, omitsize=True)  # fmt: skip
+        drawn = (FOLDER / f"{build.value}.svg").read_text(encoding="utf-8")
+        assert code[code.index("viewBox") :].strip() == drawn[drawn.index("viewBox") :].strip()

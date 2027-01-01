@@ -8,7 +8,7 @@ import { ACT_NAMES } from './vibration.js';
 import { framed, poseInWords } from './camera.js';
 
 const FLAGS = { slow: 'slowMotion', map: 'motionMap', motor: 'motorOpen', colours: 'printColours', taptic: 'showTaptic', sizes: 'showSizes', phone: 'phoneOnly', out: 'phoneOut', sensors: 'showSensors', xray: 'xrayMode', keepouts: 'showKeepOuts', magsafe: 'showMagsafe', trace: 'dockOpen', flat: 'flat', only: 'isolate' };
-const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'inrig', 'cam', 'stop', 'act', 'compare', 'step', 'ar', ...Object.keys(FLAGS)];
+const OWN = ['rig', 'view', 'build', 'paths', 'part', 'shell', 'explode', 'labels', 'audio', 'hub', 'board', 'hide', 'section', 'arrows', 'print', 'bed', 'inrig', 'cam', 'stop', 'act', 'compare', 'step', ...Object.keys(FLAGS)];
 // Prints that were renamed or merged, so that old links still open the right part.
 const RENAMED = { hub_module: 'hub_tray', bay_module: 'electronics_base', audio_dock: 'mixer_tray', audio_tray: 'mixer_tray', dovetails: 'electronics_base', mixer_box: 'mixer_tray' };
 const AUDIO = { two: 'two_input', small: 'small_box', one: 'one_box' };   // names in links

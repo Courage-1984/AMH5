@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMH5: on your desk</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#11111b" />
+  <link rel="icon" href="../favicon.ico?v=2" sizes="32x32" />
+  <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <!-- What a shared link shows. No og:url: an app that follows it would lose the build in the address. -->
+  <meta name="description" content="Put the AMH5 rig on your own table at true size, through the camera of an iPhone or iPad." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="AMH5" />
+  <meta property="og:locale" content="en_GB" />
+  <meta property="og:title" content="AMH5: the rig on your own desk" />
+  <meta property="og:description" content="Put the rig on your own table at true size, through the camera of an iPhone or iPad." />
+  <meta property="og:image" content="https://courage-1984.github.io/AMH5/brand/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The AMH5 logo beside the 3D model of the rig" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <style>
+    html, body { height: auto; overflow: auto; }
+    main { max-width: 480px; margin: 0 auto; padding: 20px 16px 32px; font-size: 15px; text-align: center; }
+    h1 { font-size: 20px; }
+    p { margin: 12px 0; }
+    #open { display: block; overflow: hidden; margin: 16px 0; border: 1px solid var(--blue); border-radius: 12px; text-decoration: none; }
+    #open img { display: block; width: 100%; }
+    #open[href]::after { content: 'Open the camera view'; display: block; padding: 14px; background: var(--blue); color: var(--crust); font-weight: 600; }
+    #open:not([href]) { border-color: var(--surface0); }
+    #room { color: var(--subtext); }
+    #safari.first { color: var(--yellow); }
+    #copy { display: flex; margin: 8px auto 0; background: var(--surface0); }
+    #check { color: var(--subtext); font-size: 13px; }
+    #model { color: var(--blue); }
+  </style>
+</head>
+<body>
+  <!-- The QR code of "On your desk" leads here. No 3D, so it opens at once. The link works before, and without, the script below.
+       Safari opens the camera view from a link with rel="ar" whose only child is a picture. At true size only: that is the point of it. -->
+  <main>
+    <h1 id="title">On your desk</h1>
+    <p id="text">Tap the picture, then point the camera at a free table.</p>
+    <a id="open" rel="ar" href="umc202hd.usdz#allowsContentScaling=0"><img id="picture" src="umc202hd.jpg" width="900" height="600" style="height: auto" alt="Open the camera view of the rig" /></a>
+    <p id="room"></p>
+    <div id="safari"><span id="safari-text">Nothing opens? Open this page in Safari.</span><button id="copy" type="button">Copy link</button></div>
+    <p id="check"></p>
+    <p><a id="model" href="../">See the 3D model</a></p>
+  </main>
+  <script type="module">
+    import { isIphone, opensAr } from '../js/iphone.js';
+    const $ = (id) => document.getElementById(id);
+    const builds = ['umc202hd', 'uca222-esp32', 'uca222-card', 'umc404hd'], asked = new URLSearchParams(window.location.search).get('build');
+    const key = builds.includes(asked) ? asked : builds[0];
+    $('open').href = `${key}.usdz#allowsContentScaling=0`;
+    $('picture').src = `${key}.jpg`;
+    $('model').href = `../?build=${key}`;
+    if (!isIphone()) {
+      $('open').removeAttribute('href'); $('safari').hidden = true;
+      $('text').textContent = 'This needs an iPhone or iPad. Open this page on one.';
+    } else if (!opensAr()) {
+      $('safari').className = 'first'; $('open').before($('safari'));
+      $('safari-text').textContent = 'This browser may fail. Paste the link in Safari.';
+    }
+    $('copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(window.location.href); $('copy').textContent = 'Copied: paste it in Safari'; }
+      catch { window.prompt('Copy this link', window.location.href); }
+    });
+    try {
+      const [sizes, rig] = await Promise.all(['index.json', '../data/rig.json'].map(async (file) => (await fetch(file)).json()));
+      const [x, , z] = sizes[key].size_mm, [long, wide] = rig.cradle.button_pod_mm;
+      $('title').textContent = `On your desk: ${rig.builds[key].title}`;
+      $('room').textContent = `It needs a table of about ${Math.ceil(x / 100) * 10} × ${Math.ceil(z / 100) * 10} cm.`;
+      $('check').textContent = `Trial: lay a ruler beside the button pod. It must be ${wide} × ${long} mm.`;
+    } catch { /* the camera view does not need these lines */ }
+  </script>
+</body>
+</html>

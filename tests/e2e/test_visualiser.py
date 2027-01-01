@@ -5734,6 +5734,25 @@ def test_icons_and_share_images_exist_at_their_stated_size(page) -> None:
     assert len(found["out"]) == 9 and found["card"]
     for name, stated, real in found["out"]:
         assert real[0] > 0 and stated in (None, real), name
+    # The page behind the QR code has a button that copies its link, so that link shows a picture too.
+    small = page.evaluate(
+        """async () => {
+          const d = new DOMParser().parseFromString(await (await fetch('ar/index.html')).text(), 'text/html'), of = (n) => d.querySelector(`meta[property="og:${n}"]`)?.content;
+          return [of('title'), of('description'), of('image'), Number(of('image:width')), Number(of('image:height'))];
+        }"""
+    )
+    assert small[0] and small[1] and small[2:] == [found["out"][0][0], *found["out"][0][1]]
+    # The logo has no background, and neither has the icon in the tab. An iPhone's home screen needs one.
+    seen = page.evaluate(
+        """() => Promise.all(['favicon.ico', 'favicon.svg', 'brand/icon-192.png', 'brand/icon-512.png', 'apple-touch-icon.png'].map(async (src) => {
+          const image = new Image(); image.src = src; await image.decode();
+          const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage(image, 0, 0, 64, 64);
+          const d = x.getImageData(0, 0, 64, 64).data, see = (i) => d[i * 4 + 3]; let none = 0; for (let i = 0; i < 4096; i++) none += see(i) === 0;
+          return [src, none / 4096];
+        }))"""
+    )
+    for name, clear in seen:
+        assert clear == 0 if "apple" in name else clear > 0.5, (name, clear)
 
 
 # --- The vibration ---
@@ -6070,28 +6089,68 @@ def test_my_build_fits_the_screen(page, size) -> None:
 # --- On your desk ---
 
 
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+#: Safari on an iPhone says that it can show such files. Chrome, Firefox and Edge there say no.
+SAYS_AR = "const own = DOMTokenList.prototype.supports; DOMTokenList.prototype.supports = function (t) { return t === 'ar' || own.call(this, t); };"
+
+
 @pytest.mark.still
-def test_a_computer_shows_a_code_and_an_iphone_the_rig(page) -> None:
+def test_a_computer_shows_a_code(page) -> None:
     use_build(page, "umc404hd")
     page.click("#menu-more-button")
     page.click("#open-ar")
-    assert page.locator("#ar-code").is_visible() and page.locator("#ar-open").is_hidden()
+    assert page.locator("#ar-code").is_visible()
     assert page.locator("#ar-code").get_attribute("src") == "ar/umc404hd.svg"
-    page.wait_for_function("document.getElementById('ar-room').textContent.includes('60 × 50 cm')")
-    assert "68 × 46 mm" in page.locator("#ar-check").inner_text()
-    page.keyboard.press("Escape")
-    # An iPhone's Safari says that it can show such files. The link with ar=1 is the one in the code.
-    page.add_init_script(
-        "const own = DOMTokenList.prototype.supports; DOMTokenList.prototype.supports = function (t) { return t === 'ar' || own.call(this, t); };"
+
+
+@pytest.mark.still
+@pytest.mark.parametrize("browser_says_ar", [True, False])
+def test_an_iphone_never_gets_a_code(page, browser_says_ar) -> None:
+    """The code once led to a page that showed the phone the same code again."""
+    use_build(page, "umc404hd")
+    phone = SAYS_AR if browser_says_ar else f"Object.defineProperty(navigator, 'userAgent', {{ value: '{IPHONE}' }});"  # fmt: skip
+    page.evaluate(f"() => {{ {phone} }}")
+    page.add_init_script(phone)  # the page that it goes to has to see an iPhone too
+    page.click("#menu-more-button")
+    page.click("#open-ar")
+    page.wait_for_url("**/ar/?build=umc404hd")
+    assert page.locator("#open").get_attribute("href") == "umc404hd.usdz#allowsContentScaling=0"
+
+
+@pytest.mark.parametrize("build", [*BUILD_KEYS, "nonsense"])
+@pytest.mark.parametrize("device", ["safari", "other", "computer"])
+def test_the_page_behind_the_code(browser, page_url, build, device) -> None:
+    context = browser.new_context(
+        viewport={"width": 428, "height": 746},
+        **({} if device == "computer" else {"user_agent": IPHONE}),
     )
-    page.goto(f"{page.url.split('?')[0]}?build=uca222-card&ar=1&debug=1")
-    page.wait_for_function("window.__AMH5__ && getComputedStyle(boot).display === 'none'")
-    link = page.locator("#ar-open")
-    assert link.is_visible() and link.get_attribute("rel") == "ar"
-    assert link.get_attribute("href") == "ar/uca222-card.usdz#allowsContentScaling=0"
-    assert link.evaluate("a => a.children.length === 1 && a.firstElementChild.tagName") == "IMG"
-    settle(page)
-    page.wait_for_function("!location.search.includes('ar=1')")
+    if device == "safari":
+        context.add_init_script(SAYS_AR)
+    page, errors = context.new_page(), []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    page.goto(f"{page_url.split('index.html')[0]}ar/?build={build}")
+    page.wait_for_function("document.getElementById('check').textContent.includes('68 × 46 mm')")
+    key = build if build in BUILD_KEYS else "umc202hd"
+    link = page.locator("#open")
+    if device == "computer":
+        assert link.get_attribute("href") is None and not page.locator("#safari").is_visible()
+    else:
+        # Safari opens the camera view only from rel="ar" with a picture as its one child.
+        assert link.get_attribute("rel") == "ar"
+        assert link.get_attribute("href") == f"{key}.usdz#allowsContentScaling=0"
+        assert link.evaluate("a => a.children.length === 1 && a.firstElementChild.tagName") == "IMG"
+        above = page.locator("#safari").bounding_box()["y"] < link.bounding_box()["y"]
+        assert above == (device == "other")  # a browser that may fail says so first
+        reply = page.request.get(f"{page_url.split('index.html')[0]}ar/{key}.usdz")
+        assert reply.ok and reply.body()[:2] == b"PK"
+    assert page.locator("#picture").evaluate("i => i.decode().then(() => i.naturalWidth)") == 900
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not [url for url in asked if "three" in url]  # no 3D, so it opens at once
+    assert errors == []
+    context.close()
 
 
 @pytest.mark.still

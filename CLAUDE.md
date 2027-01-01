@@ -285,7 +285,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   **My build** (`js/my-build.js`) shows `shopping.json` with ticks and typed sizes. They are kept in `localStorage` (`amh5.mine`), and travel in a link after the
   `#`, so no server sees them; `takeFromLink()` checks everything that comes in and asks first. The page never changes a print: a size counts once it is in
   `config.py` with `measured=True`. It never claims the owner's approval either. The tour's first two steps open it (`mine`).
-  **On your desk** (`js/ar.js`) hands `docs/ar/<build>.usdz` to Apple's own viewer, or shows a QR code. `scripts/export_ar.py` makes these files from the page, with
+  **On your desk** (`js/ar.js`) shows a QR code on a computer. The code leads to `docs/ar/index.html`, a small page without any 3D, written by hand, which hands
+  `docs/ar/<build>.usdz` to Apple's own viewer; an iPhone goes straight there and never sees a code (`js/iphone.js`), because Chrome, Firefox and Edge on it deny
+  that they can show such files. `scripts/export_ar.py` makes the files and the codes from the page, with
   fewer corners (at most 100,000 triangles each), in metres, without the laptop and its cables; run it after any change of a shape or a place, or a browser test
   fails. It stays marked **Trial** until the owner has measured the button pod (68 × 46 mm) on a real desk.
   **The Diagrams window** (`js/diagrams.js`) lists `drawings.json` in groups, the chosen build first, with search and zoom. `drawingFor(id)` is the sized
@@ -318,7 +320,9 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `js/cradle.js`, every other print `js/prints.js`. The jig shows only in its steps of the tour, when selected
   and when exploded. Cables with a jacket are in `SHEATHS` (`routes.js`).
   **Logo:** `docs/brand/amh5-logo.svg` is the owner's own file: never change it. The favicons, the app icons, `og-image.jpg` (1200 × 630) and `og-square.jpg`
-  are made from it by hand, not by a script. A test checks that each file named in the page's head exists at the size it states.
+  are made from it by hand, not by a script. A test checks that each file named in the page's head exists at the size it states. The logo has no background, so
+  `favicon.*` and `icon-*.png` have none either: `favicon.svg` is the owner's file with a tighter `viewBox`. Only `apple-touch-icon.png` and the maskable
+  icon are filled, as iOS and Android need. After a change of a favicon, raise the `?v=` in both heads, or browsers keep the old one.
   `docs/diagrams/*.svg` are generated copies of `hardware/schematics/`. Card text
   limits: 3-word labels, 12-word lines, 3 facts, warnings only for real risk.
 
