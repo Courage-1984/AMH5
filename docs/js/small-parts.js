@@ -192,7 +192,7 @@ export const SMALL_PARTS = {
   module_foam: {
     card: ['Foam tape', 'Lies under the sync board and the mixer.', [`${cradle.foam_tape_mm} mm thick`]], path: 'mech', name: 'Thin Foam Tape',
     role: 'Stops the two loose boards sliding and buzzing. It is far too firm to go under the phone.',
-    spec: `Thickness: ${cradle.foam_tape_mm} mm once pressed`, buy: 'One roll of thin single-sided foam tape, 1.5 to 2 mm, about 10 mm wide', safety: 'Never use it as a phone pad: it would pass vibration straight through.'
+    spec: `Thickness: ${cradle.foam_tape_mm} mm once pressed`, buy: 'One roll of thin single-sided foam tape, about 1.6 mm thick and 10 mm wide', safety: 'Never use it as a phone pad: it would pass vibration straight through.'
   },
   hub_breadboard: {
     card: ['Mini breadboard', 'For trying the hub before you solder it.', ['170 points', 'Trial only']], path: 'mech', name: '170-Point Mini Breadboard',

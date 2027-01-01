@@ -91,10 +91,10 @@ Builds: **1** UMC202HD, **2** UCA222 + ESP32 (not recommended), **3** UCA222 + c
 | Very soft foam | Open-cell, CV40 of 3 to 4 kPa, at least 15 mm thick, 200 × 200 mm | sheet | sheet | sheet | sheet | Buy 2. Buy two kinds and test them |
 | Acoustic foam | Open-cell, 20 to 30 mm thick, for the reference rig | sheet | sheet | sheet | sheet |  |
 | Microfibre cloth | Clean, without lint | 1 | 1 | 1 | 1 |  |
-| Thin foam tape | Single-sided, 1.5 to 2 mm thick, about 10 mm wide | roll | roll | roll | roll |  |
+| Thin foam tape | Single-sided, about 1.6 mm thick and 10 mm wide | roll | roll | roll | roll |  |
 | Hook-and-loop tape | The kind that sticks to itself. Cut into strips 4 mm wide | 0.5 m | 0.5 m | 0.5 m | 0.5 m |  |
 | Rubber feet | Self-adhesive, 8 mm wide, 3 mm high | 16 | 16 | 20 | 12 | Buy 25 |
-| Nylon screw M3 × 6 | Never steel | 4 | 5 | 4 | 4 | Buy 10 |
+| Nylon screw M3 × 6, cheese head | Never steel | 4 | 5 | 4 | 4 | Buy 10 |
 | Nylon screw M3 × 8, countersunk | One for each hatch button | 2 | 2 | 2 | 2 | Buy 10 |
 | Steel screw M3 × 8 | Only to cut the threads: in once, and out again | 1 | 1 | 1 | 1 |  |
 

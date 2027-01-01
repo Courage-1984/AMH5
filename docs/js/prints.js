@@ -13,7 +13,7 @@ const part = (parent) => (x0, x1, y0, y1, z0, z1, holes) => block(parent, shellM
 const tapeMat = mat(0x313244, 0.98);
 // Printed stops around a board, so that no plug pulled out of it can drag it along. *halfX* and *halfZ* are half its size, *skip* names
 // the stops that something else replaces: 'x+' or 'z-', followed by the end it is nearer to.
-const play4 = c.board_play_mm, SCREW = 6;
+const play4 = c.board_play_mm, [SCREW, headAcross, headHigh] = c.tray_screw_mm;
 const half = (key) => { const [across, along] = boardSpec(key).size_mm; return [across / 2, along / 2]; };
 function stops(parent, { x, z, halfX, halfZ, from, to, inset = 2, skip = [] }) {
   const add = part(parent), span = (sign, a, b) => [sign * a, sign * b].sort((p, q) => p - q);
@@ -92,10 +92,10 @@ TRAYS.forEach((tray) => {
   part(print)(x - wide / 2, x + wide / 2, floorTop, trayTop, z - long / 2, z + long / 2, fixings(tray));
   screwHead(print, sx, trayTop, sz);
 });
-function screwHead(parent, x, y, z) {   // a nylon M3 × 6 mm screw, down through the tray or the arm into the print below
-  cylinder(parent, 2.7, 1.6, mat(0xe6e9ef, 0.5), x, y + 0.8, z, 20);
+function screwHead(parent, x, y, z) {   // a nylon M3 × 6 mm screw with a cheese head, down through the tray or the arm into the print below
+  cylinder(parent, headAcross / 2, headHigh, mat(0xe6e9ef, 0.5), x, y + headHigh / 2, z, 20);
   cylinder(parent, PILOT - 0.02, SCREW, mat(0xe6e9ef, 0.5), x, y - SCREW / 2, z, 20);
-  box(parent, 3.6, 0.2, 0.7, mat(0x45475a), x, y + 1.62, z);
+  box(parent, 3.6, 0.2, 0.7, mat(0x45475a), x, y + headHigh + 0.02, z);
 }
 
 // Stops at all four corners of the hub's board: high ones at its ends, and low ones at its sides, under the plugs and the wires.

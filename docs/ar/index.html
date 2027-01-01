@@ -75,7 +75,7 @@
       const [x, , z] = sizes[key].size_mm, [long, wide] = rig.cradle.button_pod_mm;
       $('title').textContent = `On your desk: ${rig.builds[key].title}`;
       $('room').textContent = `It needs a table of about ${Math.ceil(x / 100) * 10} × ${Math.ceil(z / 100) * 10} cm.`;
-      $('check').textContent = `Trial: lay a ruler beside the button pod. It must be ${wide} × ${long} mm.`;
+      $('check').textContent = `At true size: the button pod is ${wide} × ${long} mm.`;
     } catch { /* the camera view does not need these lines */ }
   </script>
 </body>

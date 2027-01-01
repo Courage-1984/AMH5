@@ -220,6 +220,9 @@ def _material(stage: Usd.Stage, path: str, look: tuple) -> UsdShade.Material:
         paint.ConnectToSource(image.CreateOutput("rgb", kinds.Float3))
         if cutout:
             shader.CreateInput("opacity", kinds.Float).ConnectToSource(image.CreateOutput("a", kinds.Float))  # fmt: skip
+            # The letters are cut out, not blended: Apple's viewer lets even clear parts shine, which
+            # showed as a pale box round every name.
+            shader.CreateInput("opacityThreshold", kinds.Float).Set(0.4)
     else:
         paint.Set(Gf.Vec3f(*colour))
     shader.CreateInput("roughness", kinds.Float).Set(rough)

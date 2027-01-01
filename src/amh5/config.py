@@ -1854,7 +1854,7 @@ class CradleSpec:
     button_pod_lead_mm: tuple[float, float] = (300.0, 500.0)  # shortest and longest
     mixer_tray_mm: tuple[float, float] = (49.0, 50.0)  # wherever the phone is mixed to one channel
     card_tray_mm: tuple[float, float] = (106.0, 37.0)  # for the piezo's own sound card only
-    foam_tape_mm: float = 1.5  # under the sync board and the mixer
+    foam_tape_mm: float = 1.6  # under the sync board and the mixer: the usual thickness
     #: Fits over the bottom corner of the phone while the sensors go on, then comes off.
     jig_mm: tuple[float, float] = (45.0, 72.0)
     jig_gap_mm: float = 0.2  # play around each sensor
@@ -1871,6 +1871,8 @@ class CradleSpec:
     hatch_button_at_mm: tuple[tuple[float, float], ...] = ((24.5, 151.0), (56.0, 151.0))
     hatch_boss_mm: tuple[float, float] = (8.0, 4.0)  # across, height above the floor
     hatch_screw_mm: tuple[float, float, float] = (8.0, 5.5, 1.65)  # length, head across, head high
+    #: Nylon M3 screw with a cheese head (DIN 84) for each tray and the arm: length, head across, head high.
+    tray_screw_mm: tuple[float, float, float] = (6.0, 5.5, 2.0)
     #: Play between a board and the printed stops around it.
     board_play_mm: float = 0.4
     #: Strips of hook-and-loop tape, cut 4 mm wide, go through slots of this size.
@@ -2070,9 +2072,10 @@ PRINTS: dict[str, PrintSpec] = {
     ),
 }
 
-#: Tightest bend allowed in the drawn wires and cables, away from soldered joints.
+#: Tightest bend allowed in the drawn wires and cables, away from soldered joints. A cable with a jacket takes
+#: four times its width when it lies still: 14.4 mm for a PVC lead of 3.6 mm (LAPP LiYY 4 × 0.14 mm²).
 MIN_WIRE_BEND_MM: float = 4.0
-MIN_CABLE_BEND_MM: float = 10.0
+MIN_CABLE_BEND_MM: float = 14.4
 
 #: Usable bed of the printer at hand, a Bambu Lab A1 (256 × 256), less a margin for a brim.
 PRINT_BED_MM: float = 246.0

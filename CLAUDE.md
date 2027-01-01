@@ -240,7 +240,7 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   Three.js and the fonts self-hosted in `vendor/` (no CDN), and generated
   `data/*.json` (never edit by hand). Parts are built in millimetres; every wire
   is drawn from the netlist, so change `NETLIST` in `config.py`, not the page; its path is
-  in `js/routes.js` (wires bend at 4 mm or more, cables at 10 mm, clear of no-metal zones). Controls change `js/state.js`,
+  in `js/routes.js` (wires bend at 4 mm or more, cables with a jacket at 14.4 mm, clear of no-metal zones). Controls change `js/state.js`,
   then `refresh()` redraws them; frames are drawn only on `invalidate()`.
   **Drawing** goes through `drawScene()` in `js/skins.js`, never `renderer.render()`: it joins the shapes of a part that share a finish into one for the
   length of one picture, which halves the time. Everything else (tapping, cutting, tests) sees the shapes themselves. `js/shade.js` lays soft shading
@@ -289,7 +289,8 @@ Both phases are plans. Now: choose, buy, build and confirm the hardware.
   `docs/ar/<build>.usdz` to Apple's own viewer; an iPhone goes straight there and never sees a code (`js/iphone.js`), because Chrome, Firefox and Edge on it deny
   that they can show such files. `scripts/export_ar.py` makes the files and the codes from the page, with
   fewer corners (at most 100,000 triangles each), in metres, without the laptop and its cables; run it after any change of a shape or a place, or a browser test
-  fails. It stays marked **Trial** until the owner has measured the button pod (68 × 46 mm) on a real desk.
+  fails. The owner checked it with a ruler on 01/01/2027, and the photos read 68.0 × 46.5 mm for the button pod (68 × 46)
+  and 172.9 mm for the UMC202HD's front (170), so it is at true size. Names are cut out (`opacityThreshold`), or a pale box shows round them.
   **The Diagrams window** (`js/diagrams.js`) lists `drawings.json` in groups, the chosen build first, with search and zoom. `drawingFor(id)` is the sized
   drawing of a part and `circuitFor(id)` its circuit; every part but the desk, the cloth and the laptop has one.
   **The Phone panel** shows the phone in the rig, alone or lifted out. Alone it goes through the stops of `js/phone-tour.js`, which list every row of

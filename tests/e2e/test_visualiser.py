@@ -395,6 +395,17 @@ TIGHT_BENDS = """([wire, cable]) => {
     }
     if (least < limit) bad.push(`${w.net.name} (${w.from} to ${w.to}): ${least.toFixed(1)} mm`);
   });
+  // The jackets round several wires are cables too.
+  A.jackets().filter((j) => j.mesh.visible).forEach((j) => {
+    const length = j.curve.len.at(-1);
+    let least = Infinity;
+    for (let d = 5; d <= length - 5; d += 0.5) {
+      const [a, b, c] = [d - 2, d, d + 2].map((x) => j.curve.getPoint(x / length));
+      const twiceArea = b.clone().sub(a).cross(c.clone().sub(a)).length();
+      if (twiceArea > 1e-6) least = Math.min(least, a.distanceTo(b) * b.distanceTo(c) * a.distanceTo(c) / (2 * twiceArea));
+    }
+    if (least < cable) bad.push(`jacket ${j.part}: ${least.toFixed(1)} mm`);
+  });
   return bad;
 }"""
 

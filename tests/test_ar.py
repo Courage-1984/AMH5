@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zipfile
 
 import pytest
 
@@ -39,6 +40,22 @@ def test_the_file_is_sound_and_at_true_size(build: str) -> None:
     assert floor * unit == pytest.approx(0, abs=0.1)  # it stands on the table
     count = sum(len(UsdGeom.Mesh(p).GetFaceVertexCountsAttr().Get()) for p in stage.Traverse() if p.IsA(UsdGeom.Mesh))  # fmt: skip
     assert count <= 100_000
+
+
+@pytest.mark.parametrize("build", [b.value for b in BUILDS])
+def test_names_are_cut_out_and_their_pictures_are_inside(build: str) -> None:
+    """Apple's viewer lets even the clear parts of a blended picture shine: a pale box round each name."""
+    pytest.importorskip("pxr", reason="needs the 'ar' extra")
+    from pxr import Usd, UsdShade
+
+    package = FOLDER / f"{build}.usdz"
+    inside = set(zipfile.ZipFile(package).namelist())
+    stage = Usd.Stage.Open(str(package))  # held open: its parts go with it
+    shaders = [UsdShade.Shader(p) for p in stage.Traverse() if p.IsA(UsdShade.Shader)]
+    pictures = [s.GetInput("file").Get().path for s in shaders if s.GetInput("file")]
+    assert pictures and {p.removeprefix("./") for p in pictures} <= inside
+    names = [s for s in shaders if s.GetInput("opacity") and s.GetInput("opacity").HasConnectedSource()]  # fmt: skip
+    assert names and all(s.GetInput("opacityThreshold").Get() > 0 for s in names)
 
 
 def test_the_codes_lead_to_the_small_page() -> None:

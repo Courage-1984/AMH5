@@ -11,6 +11,8 @@ import { PAIR, mixer } from './audio.js';
 import { BOARD_TOP, OVER, UNDER, pinPosition } from './parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// Every cable with a jacket is drawn with this radius, so that it keeps above MIN_CABLE_BEND_MM also where a corner is short of room.
+const CABLE = 17;
 
 // Round the corners of a polyline with true arcs of *radius*, or less where a segment is too short.
 export function fillet(corners, radius) {
@@ -138,17 +140,17 @@ function strand(middle, across, up) {
 const POD_WIRES = { 1: [0.6, 0.6], 2: [0.6, -0.6], 3: [-0.6, 0.6], 4: [-0.6, -0.6] };
 function podMiddle(cradled) {
   const { x, y, z } = controlBoard.position, end = podBoard.position, level = y + 7.8, desk = 2.3;
-  const into = [V(end.x - 40, end.y + 13, end.z - 13), V(end.x - 24, end.y + 13, end.z - 13)];
+  const into = [V(end.x - (cradled ? 40 : 36), end.y + 13, end.z - 13), V(end.x - 24, end.y + 13, end.z - 13)];
   if (cradled) {
     const left = end.x - 112;
     return [V(x, level, z + 47), V(x, level, z + 78), V(x, desk, z + 98), V(x, desk, 134), V(left, desk, 134), V(left, desk, into[0].z), V(end.x - 60, desk, into[0].z), ...into];
   }
-  const left = end.x - 48;
-  return [V(x, level, z + 47), V(x, level, z + 50), V(x, desk, z + 66), V(left, desk, z + 66), V(left, desk + 1, into[0].z), ...into];
+  const left = end.x - 56;
+  return [V(x, level, z + 47), V(x, level, z + 50), V(x, desk, z + 72), V(left, desk, z + 72), V(left, desk + 1, into[0].z), ...into];
 }
 function podLead(w, a, b, cradled) {
   const [across, up] = POD_WIRES[w.from.at(-1)], path = strand(podMiddle(cradled), across, up), end = path.at(-1);
-  return [[a, V(a.x, a.y + 3.2, a.z), V(a.x, path[0].y, a.z + 13), ...path, V(b.x, end.y, end.z), b], 10];
+  return [[a, V(a.x, a.y + 3.2, a.z), V(a.x, path[0].y, a.z + 13), ...path, V(b.x, end.y, end.z), b], CABLE];
 }
 const LANE = { piezo: 112, sync: 130 };   // on the bench, the two leads that pass in front of the phone
 const intoBox = (end) => /^(umc|umc202)\./.test(end);
@@ -159,7 +161,7 @@ function piezoMiddle(w, cradled) {
   if (cradled) {
     // Off the hub, down into its block on the base, and on over the sync board.
     const hold = new THREE.Vector3(holds.piezo.x, holds.piezo.y, holds.piezo.z).add(base.position), level = Math.max(hold.y, pinPosition(w.from).y + 10), edge = controlBoard.position.x - 24;
-    // The jacket begins on the straight line that its two wires already follow, so that they stay in the middle of it.
+    // The first point lies on the straight line that the two wires already follow from the board.
     const between = z + 6.35, start = [V(x - 23, level, between + 0.75 * (hold.z - between)), V(x - 26, level, hold.z), V(hold.x + 7, hold.y, hold.z), V(hold.x - 9, hold.y, hold.z), V(edge, hold.y, hold.z)];
     // Down behind the mixer's tray and under the sync lead, to the input beside it.
     if (w.to.startsWith('umc202')) return [...start, V(edge - 8, 2.3, 26), V(end.x, 2.3, 26), V(end.x, end.y, end.z + 16)];
@@ -177,11 +179,18 @@ function piezoOut(w, a, b, cradled) {
   const path = strand(piezoMiddle(w, cradled), 0, ground ? -0.6 : 0.6), first = path[0], end = path.at(-1);
   const out = [V(a.x, first.y, a.z)];
   const into = [V(b.x, b.y, b.z + (toBox ? 12 : 9))];
-  return [[a, ...out, ...path, ...into, b], 10];
+  return [[a, ...out, ...path, ...into, b], CABLE];
+}
+// In the cradle the two bare wires turn the tight corner beside the hub, and the jacket begins at its block, where it runs straight.
+function piezoJacket(w) {
+  const cradled = state.rig === 'cradle', path = fillet(piezoMiddle(w, cradled), CABLE);
+  if (!cradled) return path;
+  const from = holds.piezo.x + base.position.x + 4, first = path.findIndex((p) => p.x < from), { y, z } = path[first];
+  return [V(from, y, z), ...path.slice(first)];
 }
 export const SHEATHS = [
-  { part: 'pod_lead', colour: 0x45475a, radius: 2, holds: (w) => boardOf(w.from) === controlBoard && boardOf(w.to) === podBoard, centre: () => fillet(podMiddle(state.rig === 'cradle'), 10) },
-  { part: 'piezo_lead', colour: 0x3b4a63, radius: 1.5, holds: (w) => boardOf(w.from) === hub && /^(trs|umc|umc202)\./.test(w.to), centre: (w) => fillet(piezoMiddle(w, state.rig === 'cradle'), 10) }
+  { part: 'pod_lead', colour: 0x45475a, radius: 2, holds: (w) => boardOf(w.from) === controlBoard && boardOf(w.to) === podBoard, centre: () => fillet(podMiddle(state.rig === 'cradle'), CABLE) },
+  { part: 'piezo_lead', colour: 0x3b4a63, radius: 1.5, holds: (w) => boardOf(w.from) === hub && /^(trs|umc|umc202)\./.test(w.to), centre: piezoJacket }
 ];
 
 // The two conductors of a lead run one above the other: signal on top, ground below.
@@ -250,15 +259,15 @@ export function route(w, a, b) {
     // The UCA222's cable leaves from its short side, away from the other boxes.
     if (name === 'USB_UCA') {
       const x = cradled ? a.x + 26 : Math.max(a.x + 26, b.x + USB_RUN[name]);
-      return fillet([a, V(x, a.y, a.z), V(x, 2.3, a.z - 44), V(x, 2.3, b.z), V(b.x + (cradled ? -24 : 14), b.y, b.z), b], 14);
+      return fillet([a, V(x, a.y, a.z), V(x, 2.3, a.z - 44), V(x, 2.3, b.z), V(b.x + (cradled ? -24 : 14), b.y, b.z), b], CABLE);
     }
     // The sound card's cable goes down at once, under the sync lead.
-    if (cradled && name === 'USB_AUDIO') return fillet([a, V(a.x, a.y, a.z - 10), V(a.x, 2.3, a.z - 32), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
+    if (cradled && name === 'USB_AUDIO') return fillet([a, V(a.x, a.y, a.z - 10), V(a.x, 2.3, a.z - 32), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], CABLE);
     // In the cradle rig every other USB socket faces the laptop: straight back, then in from its left side.
-    if (cradled) return fillet([a, V(a.x, a.y, a.z - 24), V(a.x, 2.3, a.z - 54), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
-    if (name === 'USB_DATA') return fillet([a, V(a.x, a.y, -152), V(a.x, 2.3, -184), V(-135, 2.3, b.z), V(b.x - 24, b.y, b.z), b], 14);
+    if (cradled) return fillet([a, V(a.x, a.y, a.z - 24), V(a.x, 2.3, a.z - 54), V(a.x, 2.3, b.z), V(b.x - 24, b.y, b.z), b], CABLE);
+    if (name === 'USB_DATA') return fillet([a, V(a.x, a.y, -152), V(a.x, 2.3, -184), V(-135, 2.3, b.z), V(b.x - 24, b.y, b.z), b], CABLE);
     const run = Math.max(a.x, b.x + USB_RUN[name]);
-    return fillet([a, V(a.x, a.y, a.z - 28), V(run, 2.3, a.z - 72), V(run, 2.3, b.z), V(b.x + 14, b.y, b.z), b], 14);
+    return fillet([a, V(a.x, a.y, a.z - 28), V(run, 2.3, a.z - 72), V(run, 2.3, b.z), V(b.x + 14, b.y, b.z), b], CABLE);
   }
   if (name === 'AUDIO_OUT') return adapterCable(a, b);
   // Joints on the same board are linked on its solder side.

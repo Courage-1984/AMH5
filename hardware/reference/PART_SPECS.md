@@ -1520,12 +1520,12 @@ Opened: "yes" means the page or file itself was read. PDFs were read from the ma
 | 9 | Rubber feet 8 × **3 mm** (`foot_mm` 3.0) | The nearest 3M part is 8.0 × **2.8 mm** [SM62] | Either. With 2.8 mm feet the arm's foam foot is squeezed 0.2 mm more |
 | 10 | LED 3 × 3 × **5 mm** | Flange Ø 3.2 mm; 4.6 mm from flange to tip, 5.4 mm with the epoxy [SM6] | Kingbright, for its own part. Leave the pod's hole at 3.2 mm or more if the flange must pass |
 | 11 | `hub_breadboard` 47 × 35 × **8.5 mm**, with 0.4 mm of play in the tray | 8 mm [SM14] and 10 mm [SM16]. RS allows ± 1 mm on every side | Measure the real board before printing the hub tray |
-| 12 | `foam_tape_mm` **1.5** | The standard thickness is 1.6 mm ± 20 % [SM63] | Use 1.6 mm |
-| 13 | `MIN_CABLE_BEND_MM` **10 mm** for all cables | A PVC 4-core lead of Ø 3.6 mm should not bend tighter than 14.4 mm, or 36 mm when it moves [SM44] | LAPP, for a PVC cable. Silicone wires in a sleeve avoid the problem |
+| 12 | `foam_tape_mm` **1.5** | The standard thickness is 1.6 mm ± 20 % [SM63] | **Done:** 1.6 mm |
+| 13 | `MIN_CABLE_BEND_MM` **10 mm** for all cables | A PVC 4-core lead of Ø 3.6 mm should not bend tighter than 14.4 mm, or 36 mm when it moves [SM44] | LAPP, for a PVC cable. **Done:** 14.4 mm, for every cable with a jacket. Silicone wires in a sleeve avoid the problem |
 | 14 | Slots of 5 × **2.5 mm** for hook-and-loop | One shop lists ONE-WRAP at 2.35 mm thick [SM65], not opened | Unclear. Measure a strip first; 3M's thinner type is quoted at 0.66 mm |
 | 15 | 3D page: 6.35 mm plug Ø 13 × 36 mm (`audio.js`) | Neutrik NP2X: Ø 14.5, about 60 mm outside the socket [SM34] | Neutrik, for this example. **Done:** the 3D plugs have this size |
 | 16 | 3D page: RCA plug Ø 10 × 16 mm (`audio.js`) | REAN NYS352: Ø 11.3, about 35 mm outside the socket [SM37] | REAN, for this example. **Done** |
-| 17 | 3D page: tray screw heads Ø 5.4 × 1.6 mm (`prints.js`) | Nylon cheese head Ø 5.5 × 2.0; pan head Ø 6.0 × 2.4 [SM68] [SM69] | The sheets. Name one head type in `BOM.md` |
+| 17 | 3D page: tray screw heads Ø 5.4 × 1.6 mm (`prints.js`) | Nylon cheese head Ø 5.5 × 2.0; pan head Ø 6.0 × 2.4 [SM68] [SM69] | **Done:** cheese heads, 5.5 × 2.0, in the page and in `BOM.md` |
 
 #### Checked and right
 

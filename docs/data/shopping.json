@@ -1060,7 +1060,7 @@
    "key": "foam_tape",
    "group": "Foam, tape and screws",
    "name": "Thin foam tape",
-   "spec": "Single-sided, 1.5 to 2 mm thick, about 10 mm wide",
+   "spec": "Single-sided, about 1.6 mm thick and 10 mm wide",
    "unit": "roll",
    "note": "",
    "buy": 0,
@@ -1116,7 +1116,7 @@
   {
    "key": "screw_m3x6",
    "group": "Foam, tape and screws",
-   "name": "Nylon screw M3 × 6",
+   "name": "Nylon screw M3 × 6, cheese head",
    "spec": "Never steel",
    "unit": "",
    "note": "",
@@ -1676,9 +1676,9 @@
    "sizes": [
     {
      "name": "Thickness",
-     "assumed": 1.5,
-     "low": 1.0,
-     "high": 2.0
+     "assumed": 1.6,
+     "low": 1.1,
+     "high": 2.1
     }
    ],
    "how": "Pressed down as the board will press it",

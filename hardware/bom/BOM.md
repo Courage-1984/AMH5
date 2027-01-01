@@ -108,7 +108,7 @@ value and its legs fit the same holes.
 | Perfboard | 2.54 mm pitch, 76.2 × 17.2 mm: 30 × 7 holes | The sync board: the resistors, the socket and the pod's plug. |
 | Perfboard | 2.54 mm pitch, 53.3 × 35.6 mm: 21 × 14 holes | The pod board: both buttons and the LED. |
 | Plug and socket, 4-way | JST XH, 2.5 mm, side-entry header, keyed | The pod's lead to the sync board. It fits neither of the hub's sockets. Buy a spare set. |
-| Lead for the button pod | 4 wires, 26–28 AWG, soft: silicone wires in a sleeve, or flexible 4-core cable | 300–500 mm long, so a press does not travel back to the rig. |
+| Lead for the button pod | 4 wires, 26–28 AWG, soft: silicone wires in a sleeve, or flexible 4-core cable | 300–500 mm long, so a press does not travel back to the rig. A PVC cable must not bend tighter than 15 mm. |
 
 ## Sensor hub
 
@@ -210,9 +210,9 @@ Buy these with the rig, so that the design uses their real sizes.
 | Soft bumpers | same foam, cut to size | Four corners, two long edges. Clear of the ports and the Lightning plug. |
 | Rubber feet | 3 mm high, 8 mm wide, self-adhesive | Four under each print that stands on the desk. Buy 25. They stop sliding and let air reach the vents. |
 | Foam saddle and foam foot | same foam: 15 × 6 mm, two of 4 × 4 mm, all 11.5 mm long; and 12 × 12 mm, 6.5 mm tall | For the arm. The saddle holds the adapter's socket; the foot steadies the arm while the rubber feet carry the cradle. |
-| Thin foam tape | single-sided, 1.5–2 mm thick, about 10 mm wide | Under the sync board and the mixer. |
+| Thin foam tape | single-sided, about 1.6 mm thick and 10 mm wide | Under the sync board and the mixer. |
 | Hook-and-loop tape | the kind that sticks to itself, any width | Cut into strips 4 mm wide and about 100 mm long, to fit the 5 × 2.5 mm slots. Up to seven are needed: one wherever a cable is tied down. |
-| Screws | Nylon, M3 × 6 mm | One holds each tray to the electronics base, and two hold the arm to the cradle. Turn a steel M3 screw in and out first to cut the thread, then fit the nylon one fingertip tight: 0.1 N·m at most. Buy 10. Non-magnetic. |
+| Screws | Nylon, M3 × 6 mm, cheese head (DIN 84: 5.5 mm across, 2 mm high) | One holds each tray to the electronics base, and two hold the arm to the cradle. Turn a steel M3 screw in and out first to cut the thread, then fit the nylon one fingertip tight: 0.1 N·m at most. Buy 10. Non-magnetic. |
 | Screws, countersunk | Nylon, M3 × 8 mm | One for each hatch button. The hole is about 2.6 mm: cut its thread with a steel screw first, as above. Buy 10. |
 
 ### What holds each part

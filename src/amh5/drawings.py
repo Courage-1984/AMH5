@@ -2786,7 +2786,8 @@ def fixings_sheet() -> str:
         for i in range(int(long / 0.5)):
             v.path([(-1.5, start + i * 0.5 + 0.1), (1.5, start + i * 0.5 + 0.35)], MUTED, 0.6)
 
-    s.put(80, y - 50, "M3 × 6, cheese head", size=14, anchor="start", bold=True)
+    down, wide, high = config.CRADLE.tray_screw_mm
+    s.put(80, y - 50, f"M3 × {mm(down)}, cheese head", size=14, anchor="start", bold=True)
     s.put(
         80,
         y - 34,
@@ -2796,11 +2797,12 @@ def fixings_sheet() -> str:
         ink=MUTED,
     )
     v = Placed(s, 160, y, k)
-    v.box(-2.75, 0, 2.75, 2.0, "#eef0f4")
-    shank(v, 2.0, 6.0)
-    s.across(v.at(-2.75, 0)[0], v.at(2.75, 0)[0], y - 14, "5.5", start=y)
-    s.down(y, y + 2 * k, v.at(2.75, 0)[0] + 20, "2", start=v.at(2.75, 0)[0])
-    s.down(y + 2 * k, y + 8 * k, v.at(2.75, 0)[0] + 60, "6", start=v.at(1.5, 0)[0])
+    v.box(-wide / 2, 0, wide / 2, high, "#eef0f4")
+    shank(v, high, down)
+    side = v.at(wide / 2, 0)[0]
+    s.across(v.at(-wide / 2, 0)[0], side, y - 14, mm(wide), start=y)
+    s.down(y, y + high * k, side + 20, mm(high), start=side)
+    s.down(y + high * k, y + (high + down) * k, side + 60, mm(down), start=v.at(1.5, 0)[0])
     s.put(400, y - 50, f"M3 × {mm(screw)}, countersunk", size=14, anchor="start", bold=True)
     s.put(400, y - 34, "Nylon. One for each hatch button", size=11.5, anchor="start", ink=MUTED)
     v = Placed(s, 480, y, k)
@@ -2850,7 +2852,8 @@ def fixings_sheet() -> str:
     s.across(80, 80 + 600, y + 34 + 24 + 22, "100", start=y + 34 + 24)
     s.down(y + 34, y + 34 + 24, 80 + 600 + 20, "4", start=680)
     y += 130
-    s.put(80, y, "Foam tape, one sticky side, 1.5 thick", size=14, anchor="start", bold=True)
+    thick = mm(config.CRADLE.foam_tape_mm)
+    s.put(80, y, f"Foam tape, one sticky side, {thick} thick", size=14, anchor="start", bold=True)
     s.put(80, y + 16, "Never under the phone or a sensor", size=11.5, anchor="start", ink=MUTED)
     x = 80.0
     for key, name in (
@@ -2867,7 +2870,7 @@ def fixings_sheet() -> str:
         x += long * 6 + 110
     y += 190
     for text in ("Turn a steel M3 screw in and out first to cut the thread, then fit the nylon one fingertip tight: 0.1 N·m at most.",
-                 "Head sizes: DIN 84 and DIN 963, from the seller's tables. Pan heads (Ø 6.0 × 2.4) fit as well."):  # fmt: skip
+                 "Head sizes: DIN 84 and DIN 963, from the seller's tables. The page draws the cheese head. A pan head (Ø 6.0 × 2.4) fits as well."):  # fmt: skip
         y = paragraph(s, 80, y, text, 1050) + 2
     scale_bar(s, 80, y + 8, k, 10)
     s.height = int(y + 52)

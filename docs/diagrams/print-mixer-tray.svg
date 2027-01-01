@@ -7,13 +7,13 @@
 <polygon points="128.00,716.00 128.00,116.00 152.00,116.00 152.00,716.00" fill="#c1d2f4" stroke="#c1d2f4" stroke-width="0.6"/>
 <polygon points="326.00,716.00 326.00,692.00 518.00,692.00 518.00,716.00" fill="#c1d2f4" stroke="#c1d2f4" stroke-width="0.6"/>
 <polygon points="326.00,140.00 326.00,116.00 518.00,116.00 518.00,140.00" fill="#c1d2f4" stroke="#c1d2f4" stroke-width="0.6"/>
-<polygon points="259.88,609.20 259.88,585.20 331.88,585.20 331.88,609.20" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
-<polygon points="195.08,544.40 195.08,472.40 219.08,472.40 219.08,544.40" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
-<polygon points="512.12,609.20 512.12,585.20 584.12,585.20 584.12,609.20" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
-<polygon points="259.88,246.80 259.88,222.80 331.88,222.80 331.88,246.80" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
-<polygon points="624.92,544.40 624.92,472.40 648.92,472.40 648.92,544.40" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
-<polygon points="512.12,246.80 512.12,222.80 584.12,222.80 584.12,246.80" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
-<polygon points="624.92,359.60 624.92,287.60 648.92,287.60 648.92,359.60" fill="#abc2ef" stroke="#abc2ef" stroke-width="0.6"/>
+<polygon points="259.88,609.20 259.88,585.20 331.88,585.20 331.88,609.20" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
+<polygon points="195.08,544.40 195.08,472.40 219.08,472.40 219.08,544.40" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
+<polygon points="512.12,609.20 512.12,585.20 584.12,585.20 584.12,609.20" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
+<polygon points="259.88,246.80 259.88,222.80 331.88,222.80 331.88,246.80" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
+<polygon points="624.92,544.40 624.92,472.40 648.92,472.40 648.92,544.40" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
+<polygon points="512.12,246.80 512.12,222.80 584.12,222.80 584.12,246.80" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
+<polygon points="624.92,359.60 624.92,287.60 648.92,287.60 648.92,359.60" fill="#abc1ef" stroke="#abc1ef" stroke-width="0.6"/>
 <polygon points="158.00,380.00 158.00,269.60 218.00,269.60 218.00,380.00" fill="#a4bced" stroke="#a4bced" stroke-width="0.6"/>
 <polygon points="692.00,716.00 692.00,116.00 716.00,116.00 716.00,716.00" fill="#7fa1e4" stroke="#7fa1e4" stroke-width="0.6"/>
 <polygon points="152.00,716.00 152.00,692.00 326.00,692.00 326.00,716.00" fill="#7fa1e4" stroke="#7fa1e4" stroke-width="0.6"/>
@@ -82,7 +82,7 @@
 <path d="M772.00 416.00L780.10 419.91L780.10 412.09Z" fill="#1b2028" stroke="#1b2028" stroke-width="0.5"/>
 <rect x="832.0" y="132" width="16" height="14" fill="#d8e3fa" stroke="#1b2028" stroke-width="0.8"/>
 <rect x="902.0" y="132" width="16" height="14" fill="#c1d2f4" stroke="#1b2028" stroke-width="0.8"/>
-<rect x="972.0" y="132" width="16" height="14" fill="#abc2ef" stroke="#1b2028" stroke-width="0.8"/>
+<rect x="972.0" y="132" width="16" height="14" fill="#abc1ef" stroke="#1b2028" stroke-width="0.8"/>
 <rect x="1042.0" y="132" width="16" height="14" fill="#a4bced" stroke="#1b2028" stroke-width="0.8"/>
 <rect x="1112.0" y="132" width="16" height="14" fill="#7fa1e4" stroke="#1b2028" stroke-width="0.8"/>
 <rect x="832.0" y="154" width="16" height="14" fill="#7ea0e4" stroke="#1b2028" stroke-width="0.8"/>
@@ -99,14 +99,14 @@
 <polygon points="158.00,969.20 218.00,969.20 218.00,1053.20 158.00,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="158.00,908.00 218.00,908.00 218.00,969.20 158.00,969.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="158.00,908.00 218.00,908.00 218.00,969.20 158.00,969.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="259.88,981.20 331.88,981.20 331.88,1053.20 259.88,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="195.08,981.20 219.08,981.20 219.08,1053.20 195.08,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="512.12,981.20 584.12,981.20 584.12,1053.20 512.12,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="259.88,981.20 331.88,981.20 331.88,1053.20 259.88,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="624.92,981.20 648.92,981.20 648.92,1053.20 624.92,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="512.12,981.20 584.12,981.20 584.12,1053.20 512.12,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="624.92,981.20 648.92,981.20 648.92,1053.20 624.92,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<path d="M128.00 1089.20L716.00 1089.20M152.00 909.20L326.00 909.20M518.00 909.20L716.00 909.20M128.00 1017.20L152.00 1017.20M326.00 1017.20L518.00 1017.20M158.00 908.00L218.00 908.00M326.00 981.20L331.88 981.20M512.12 981.20L518.00 981.20M128.00 1017.20L128.00 1089.20M716.00 909.20L716.00 1089.20M158.00 908.00L158.00 909.20M218.00 908.00L218.00 909.20M152.00 909.20L152.00 1017.20M326.00 909.20L326.00 1017.20M518.00 909.20L518.00 1017.20M331.88 981.20L331.88 1017.20M512.12 981.20L512.12 1017.20" fill="none" stroke="#1b2028" stroke-width="1.3" stroke-linecap="round"/>
+<polygon points="259.88,980.00 331.88,980.00 331.88,1053.20 259.88,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="195.08,980.00 219.08,980.00 219.08,1053.20 195.08,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="512.12,980.00 584.12,980.00 584.12,1053.20 512.12,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="259.88,980.00 331.88,980.00 331.88,1053.20 259.88,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="624.92,980.00 648.92,980.00 648.92,1053.20 624.92,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="512.12,980.00 584.12,980.00 584.12,1053.20 512.12,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="624.92,980.00 648.92,980.00 648.92,1053.20 624.92,1053.20" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<path d="M128.00 1089.20L716.00 1089.20M152.00 909.20L326.00 909.20M518.00 909.20L716.00 909.20M128.00 1017.20L152.00 1017.20M326.00 1017.20L518.00 1017.20M158.00 908.00L218.00 908.00M326.00 980.00L331.88 980.00M512.12 980.00L518.00 980.00M128.00 1017.20L128.00 1089.20M716.00 909.20L716.00 1089.20M158.00 908.00L158.00 909.20M218.00 908.00L218.00 909.20M152.00 909.20L152.00 1017.20M326.00 909.20L326.00 1017.20M518.00 909.20L518.00 1017.20M331.88 980.00L331.88 1017.20M512.12 980.00L512.12 1017.20" fill="none" stroke="#1b2028" stroke-width="1.3" stroke-linecap="round"/>
 <path d="M125.00 908.00L118.00 908.00L107.00 902.10L102.00 902.10" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 909.20L118.00 909.20L107.00 915.10L102.00 915.10" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 1017.20L118.00 1017.20L107.00 1017.20L102.00 1017.20" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
@@ -123,13 +123,13 @@
 <polygon points="464.00,1224.40 574.40,1224.40 574.40,1308.40 464.00,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="464.00,1163.20 492.80,1163.20 492.80,1224.40 464.00,1224.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="545.60,1163.20 574.40,1163.20 574.40,1224.40 545.60,1224.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="234.80,1236.40 258.80,1236.40 258.80,1308.40 234.80,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="299.60,1236.40 371.60,1236.40 371.60,1308.40 299.60,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="234.80,1236.40 258.80,1236.40 258.80,1308.40 234.80,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="597.20,1236.40 621.20,1236.40 621.20,1308.40 597.20,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="299.60,1236.40 371.60,1236.40 371.60,1308.40 299.60,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="597.20,1236.40 621.20,1236.40 621.20,1308.40 597.20,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="484.40,1236.40 556.40,1236.40 556.40,1308.40 484.40,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="234.80,1235.20 258.80,1235.20 258.80,1308.40 234.80,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="299.60,1235.20 371.60,1235.20 371.60,1308.40 299.60,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="234.80,1235.20 258.80,1235.20 258.80,1308.40 234.80,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="597.20,1235.20 621.20,1235.20 621.20,1308.40 597.20,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="299.60,1235.20 371.60,1235.20 371.60,1308.40 299.60,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="597.20,1235.20 621.20,1235.20 621.20,1308.40 597.20,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="484.40,1235.20 556.40,1235.20 556.40,1308.40 484.40,1308.40" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <path d="M128.00 1344.40L728.00 1344.40M128.00 1164.40L728.00 1164.40M464.00 1163.20L492.80 1163.20M545.60 1163.20L574.40 1163.20M128.00 1164.40L128.00 1344.40M728.00 1164.40L728.00 1344.40M464.00 1163.20L464.00 1164.40M574.40 1163.20L574.40 1164.40M492.80 1163.20L492.80 1164.40M545.60 1163.20L545.60 1164.40" fill="none" stroke="#1b2028" stroke-width="1.3" stroke-linecap="round"/>
 <path d="M125.00 1163.20L118.00 1163.20L107.00 1157.30L102.00 1157.30" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 1164.40L118.00 1164.40L107.00 1170.30L102.00 1170.30" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
@@ -144,19 +144,19 @@
 <polygon points="518.00,1479.60 692.00,1479.60 692.00,1623.60 518.00,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="158.00,1539.60 218.00,1539.60 218.00,1623.60 158.00,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="158.00,1478.40 218.00,1478.40 218.00,1539.60 158.00,1539.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="259.88,1551.60 331.88,1551.60 331.88,1623.60 259.88,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="512.12,1551.60 584.12,1551.60 584.12,1623.60 512.12,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
-<polygon points="624.92,1551.60 648.92,1551.60 648.92,1623.60 624.92,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="259.88,1550.40 331.88,1550.40 331.88,1623.60 259.88,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="512.12,1550.40 584.12,1550.40 584.12,1623.60 512.12,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
+<polygon points="624.92,1550.40 648.92,1550.40 648.92,1623.60 624.92,1623.60" fill="#f3f6fd" stroke="#f3f6fd" stroke-width="0.6"/>
 <polygon points="128.00,1623.60 716.00,1623.60 716.00,1659.60 128.00,1659.60" fill="url(#cutface)" stroke="none" stroke-width="0.6"/>
 <polygon points="692.00,1479.60 716.00,1479.60 716.00,1623.60 692.00,1623.60" fill="url(#cutface)" stroke="none" stroke-width="0.6"/>
 <polygon points="128.00,1587.60 152.00,1587.60 152.00,1623.60 128.00,1623.60" fill="url(#cutface)" stroke="none" stroke-width="0.6"/>
 <polygon points="158.00,1539.60 218.00,1539.60 218.00,1623.60 158.00,1623.60" fill="url(#cutface)" stroke="none" stroke-width="0.6"/>
-<polygon points="624.92,1551.60 648.92,1551.60 648.92,1623.60 624.92,1623.60" fill="url(#cutface)" stroke="none" stroke-width="0.6"/>
-<path d="M128.00 1659.60L716.00 1659.60M152.00 1623.60L158.00 1623.60M218.00 1623.60L624.92 1623.60M648.92 1623.60L692.00 1623.60M152.00 1479.60L158.00 1479.60M218.00 1479.60L326.00 1479.60M518.00 1479.60L716.00 1479.60M128.00 1587.60L152.00 1587.60M331.88 1587.60L512.12 1587.60M158.00 1539.60L218.00 1539.60M158.00 1478.40L218.00 1478.40M259.88 1551.60L331.88 1551.60M512.12 1551.60L584.12 1551.60M624.92 1551.60L648.92 1551.60M128.00 1587.60L128.00 1659.60M716.00 1479.60L716.00 1659.60M158.00 1478.40L158.00 1623.60M218.00 1478.40L218.00 1623.60M692.00 1479.60L692.00 1623.60M152.00 1479.60L152.00 1623.60M326.00 1479.60L326.00 1551.60M518.00 1479.60L518.00 1551.60M259.88 1551.60L259.88 1623.60M331.88 1551.60L331.88 1623.60M512.12 1551.60L512.12 1623.60M584.12 1551.60L584.12 1623.60M624.92 1551.60L624.92 1623.60M648.92 1551.60L648.92 1623.60" fill="none" stroke="#1b2028" stroke-width="1.3" stroke-linecap="round"/>
+<polygon points="624.92,1550.40 648.92,1550.40 648.92,1623.60 624.92,1623.60" fill="url(#cutface)" stroke="none" stroke-width="0.6"/>
+<path d="M128.00 1659.60L716.00 1659.60M152.00 1623.60L158.00 1623.60M218.00 1623.60L624.92 1623.60M648.92 1623.60L692.00 1623.60M152.00 1479.60L158.00 1479.60M218.00 1479.60L326.00 1479.60M518.00 1479.60L716.00 1479.60M128.00 1587.60L152.00 1587.60M331.88 1587.60L512.12 1587.60M158.00 1539.60L218.00 1539.60M158.00 1478.40L218.00 1478.40M259.88 1550.40L331.88 1550.40M512.12 1550.40L584.12 1550.40M624.92 1550.40L648.92 1550.40M128.00 1587.60L128.00 1659.60M716.00 1479.60L716.00 1659.60M158.00 1478.40L158.00 1623.60M218.00 1478.40L218.00 1623.60M692.00 1479.60L692.00 1623.60M152.00 1479.60L152.00 1623.60M326.00 1479.60L326.00 1550.40M518.00 1479.60L518.00 1550.40M259.88 1550.40L259.88 1623.60M331.88 1550.40L331.88 1623.60M512.12 1550.40L512.12 1623.60M584.12 1550.40L584.12 1623.60M624.92 1550.40L624.92 1623.60M648.92 1550.40L648.92 1623.60" fill="none" stroke="#1b2028" stroke-width="1.3" stroke-linecap="round"/>
 <path d="M125.00 1478.40L118.00 1478.40L107.00 1472.50L102.00 1472.50" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 1479.60L118.00 1479.60L107.00 1485.50L102.00 1485.50" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
-<path d="M125.00 1539.60L118.00 1539.60L107.00 1539.10L102.00 1539.10" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
-<path d="M125.00 1551.60L118.00 1551.60L107.00 1552.10L102.00 1552.10" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
+<path d="M125.00 1539.60L118.00 1539.60L107.00 1538.50L102.00 1538.50" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
+<path d="M125.00 1550.40L118.00 1550.40L107.00 1551.50L102.00 1551.50" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 1587.60L118.00 1587.60L107.00 1587.60L102.00 1587.60" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 1623.60L118.00 1623.60L107.00 1623.60L102.00 1623.60" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
 <path d="M125.00 1659.60L118.00 1659.60L107.00 1659.60L102.00 1659.60" fill="none" stroke="#1f5fbf" stroke-width="0.6"/>
@@ -246,7 +246,7 @@
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="832.0" y="120.0" font-size="11" fill="#5b6472" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">Height above the printer&#x27;s bed</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="854.0" y="144.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">3</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="924.0" y="144.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">6</text>
-<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="994.0" y="144.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">9</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="994.0" y="144.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">9.1</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="1064.0" y="144.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">10</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="1134.0" y="144.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">15</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="854.0" y="166.0" font-size="12" fill="#1b2028" text-anchor="start" stroke="#ffffff" stroke-width="0" stroke-linejoin="round" paint-order="stroke">15.1</text>
@@ -287,8 +287,8 @@
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="128.0" y="1460.4" font-size="14" fill="#b4552d" text-anchor="start" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">Section C–C</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1476.5" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">15.1</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1489.5" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">15</text>
-<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1543.1" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">10</text>
-<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1556.1" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">9</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1542.5" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">10</text>
+<text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1555.5" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">9.1</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1591.6" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">6</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1627.6" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">3</text>
 <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" x="98.0" y="1663.6" font-size="11" fill="#1f5fbf" text-anchor="end" font-weight="700" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">0</text>
